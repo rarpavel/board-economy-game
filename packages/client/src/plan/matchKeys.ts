@@ -105,7 +105,13 @@ function pick(doc: Document, key: string): HTMLElement | null {
  * bar; anywhere else it stays, and the assertive line tells the player.
  */
 export function focusMainOnTurn(doc: Document): boolean {
-  return focusIfFree(doc, mainAction(doc));
+  const main = mainAction(doc);
+  // Scenario audit r3 group 7 L-2: in jail the roll is the card's last button; focus goes to the card's name, so
+  // «Сплатити» and the roll are the next Tab stops (Enter there still rolls, as on the button).
+  const jail = main
+    ?.closest('[data-testid="jail-card"]')
+    ?.querySelector<HTMLElement>('.rib h3 > [tabindex="-1"]');
+  return focusIfFree(doc, jail ?? main);
 }
 
 /**
@@ -118,6 +124,30 @@ export function focusIfFree(doc: Document, el: HTMLElement | null | undefined): 
   if (!free || el === null || el === undefined) return false;
   el.focus();
   return true;
+}
+
+/**
+ * Scenario audit r3 group 7 M-4: focusIfFree once `el` is in view; a card waiting in the phone's slot queue is checked a
+ * few times a second until it comes to the front. Returns the cancel.
+ */
+export function focusFreeWhenShown(doc: Document, el: HTMLElement): () => void {
+  let poll: number | undefined;
+  const ready = (): boolean => {
+    if (!el.isConnected) return true;
+    if (el.closest('[data-queued]') !== null) return false;
+    focusIfFree(doc, el);
+    return true;
+  };
+  const id = requestAnimationFrame(() => {
+    if (ready()) return;
+    poll = window.setInterval(() => {
+      if (ready()) window.clearInterval(poll);
+    }, 250);
+  });
+  return () => {
+    cancelAnimationFrame(id);
+    window.clearInterval(poll);
+  };
 }
 
 /** Where «До дій» looks after the main action, in this order: the auction's bids, a decision card, the bar, the dock. */

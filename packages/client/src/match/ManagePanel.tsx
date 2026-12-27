@@ -41,6 +41,7 @@ import { Button, Chip } from '../ui/index.ts';
 import { Segmented } from '../ui/forms/index.ts';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
+import { ConfirmModal } from '../ui/overlay/index.ts';
 import { useReceivedAt } from './useReceivedAt.ts';
 
 type Seat = State['seats'][number]['seat'];
@@ -90,6 +91,9 @@ const DEBT_CAUSES: Readonly<Partial<Record<string, MessageKey>>> = {
   globalPay: 'ui.debt.cause.globalPay',
 };
 
+/** Clarity audit r4 M1: a confirm tap sooner than this after the window opened is ignored. */
+const BANKRUPT_GUARD_MS = 500;
+
 export function ManagePanel({
   session,
   send,
@@ -114,7 +118,33 @@ export function ManagePanel({
   const [sent, setSent] = useState<{ seq: number; basket: boolean } | null>(null);
   const [basketChanged, setBasketChanged] = useState(false);
   const [bankruptArmed, setBankruptArmed] = useState(false);
+  /** Clarity audit r4 M1 (D490): bankruptcy is asked in its own window; when it opened, to ignore a double tap. */
+  const [bankruptAskAt, setBankruptAskAt] = useState<number | null>(null);
+  /** Clarity audit r4 M3: the card's own «Сплатити» row is on screen, so the bottom row steps aside. */
+  const debtActions = useRef<HTMLDivElement | null>(null);
+  const [debtActionsSeen, setDebtActionsSeen] = useState(false);
   const timersAt = useReceivedAt(session.timers);
+  const debtOpen =
+    session.state !== null && activeDebt(session.state)?.debtor === (session.welcome?.seat ?? null);
+  useEffect(() => {
+    const el = debtActions.current;
+    if (!debtOpen) {
+      // A debt that ended (paid, timed out) leaves no window or armed button for the next one.
+      setBankruptAskAt(null);
+      setBankruptArmed(false);
+    }
+    if (!debtOpen || el === null || typeof IntersectionObserver !== 'function') {
+      setDebtActionsSeen(false);
+      return;
+    }
+    // Only a fully visible row of the card's buttons hides the bottom row: at a scroll edge one of them shows.
+    const io = new IntersectionObserver(
+      ([e]) => setDebtActionsSeen(e !== undefined && e.intersectionRatio >= 0.9),
+      { threshold: [0, 0.9, 1] },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [debtOpen]);
   /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
   const [highlight, setHighlight] = useState<number | null>(null);
   // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
@@ -211,7 +241,17 @@ export function ManagePanel({
         })}
       </p>
     ) : null;
-  if (mine === undefined || mine.status !== 'active') return otherDebt;
+  if (mine === undefined) return otherDebt;
+  // Clarity audit r4 M4 (D493): an empty «Майно» after a bankruptcy or a surrender says why.
+  if (mine.status !== 'active')
+    return (
+      <>
+        {otherDebt}
+        <p className="hint" data-testid="manage-out">
+          {t('ui.banner.outBankrupt')}
+        </p>
+      </>
+    );
 
   const groups = buildGroups(state, config, me);
   const maxed = allLevelsMax(state, config, me);
@@ -245,6 +285,9 @@ export function ManagePanel({
         : quickHolding.sell;
   const quick =
     quickStep === null || quickAmount === null ? null : { ...quickStep, amount: quickAmount };
+  // Clarity audit r4 M2 (D491): when even everything sold and mortgaged falls short, the card says so and the
+  // mortgage is no longer the main button.
+  const hopeless = ownDebt !== null && canBankrupt && mine.cash < ownDebt.amount;
   const bankruptButton = (
     <button
       type="button"
@@ -253,8 +296,10 @@ export function ManagePanel({
       aria-describedby="debt-bankrupt-note"
       onClick={() => {
         if (!canBankrupt) return;
-        if (!bankruptArmed) setBankruptArmed(true);
-        else act({ type: 'DECLARE_BANKRUPTCY' });
+        // Clarity audit r4 M1 (D490): a second tap on the same spot used to end the match; now a window asks, with
+        // «Скасувати» first.
+        setBankruptArmed(true);
+        setBankruptAskAt(performance.now());
       }}
     >
       {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
@@ -317,10 +362,18 @@ export function ManagePanel({
               <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
             )}
           </div>
-          <div className="debt-actions">
+          {hopeless && (
+            <p className="debt-hopeless" data-testid="debt-hopeless">
+              {t(state.lastRound ? 'ui.debt.hopelessLast' : 'ui.debt.hopeless', {
+                total: amount(liquidationValue(state, config, me)),
+                amount: amount(ownDebt.amount),
+              })}
+            </p>
+          )}
+          <div className="debt-actions" ref={debtActions}>
             {quick !== null && (
               <Button
-                variant="primary"
+                variant={hopeless ? 'secondary' : 'primary'}
                 className="debt-step"
                 data-testid="debt-step"
                 aria-disabled={busy}
@@ -339,7 +392,7 @@ export function ManagePanel({
               </Button>
             )}
             <Button
-              variant={quick === null ? 'primary' : 'secondary'}
+              variant={quick === null && !hopeless ? 'primary' : 'secondary'}
               aria-disabled={busy || mine.cash < ownDebt.amount}
               onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
             >
@@ -350,7 +403,8 @@ export function ManagePanel({
             <details className="debt-more" data-testid="debt-more">
               <summary>{t('ui.debt.more')}</summary>
               <p id="debt-hint" className="hint">
-                {t('ui.debt.how')}
+                {/* Scenario audit r3 group 2 M-2 (D449): in the last round trades are closed, so no «міняйся». */}
+                {t(state.lastRound ? 'ui.debt.howLast' : 'ui.debt.how')}
               </p>
               {debtDeadline !== undefined && (
                 <p className="meta" data-testid="debt-timeout">
@@ -372,6 +426,26 @@ export function ManagePanel({
           )}
         </DecisionCard>
       )}
+      <ConfirmModal
+        open={ownDebt !== null && canBankrupt && bankruptAskAt !== null}
+        title={t('ui.debt.bankruptAsk')}
+        description={t('ui.debt.bankruptWhat')}
+        confirmLabel={t('ui.debt.bankruptConfirm')}
+        cancelLabel={t('ui.match.cancel')}
+        danger
+        testId="bankrupt-confirm"
+        onConfirm={() => {
+          // A tap that lands within half a second of the window opening is the same double tap, not a choice.
+          if (bankruptAskAt !== null && performance.now() - bankruptAskAt < BANKRUPT_GUARD_MS)
+            return;
+          setBankruptAskAt(null);
+          act({ type: 'DECLARE_BANKRUPTCY' });
+        }}
+        onCancel={() => {
+          setBankruptAskAt(null);
+          setBankruptArmed(false);
+        }}
+      />
 
       {mine.fairDiscountThisTurn &&
         (groups.length > 0 ? (
@@ -627,6 +701,31 @@ export function ManagePanel({
               </button>
             </>
           )}
+        </div>
+      )}
+      {ownDebt !== null && (
+        // Clarity audit r4 M3 (D492): below 760 px (or with large text) the card scrolls away with the list; this one
+        // button high row (last in the panel, so it sticks to the bottom over the list) keeps what is short, the time and «Сплатити» in view. CSS shows it only there.
+        <div
+          className="debt-dock"
+          data-testid="debt-dock"
+          data-covered={debtActionsSeen || undefined}
+        >
+          <span className="grow">
+            {mine.cash < ownDebt.amount
+              ? t('ui.debt.dockShort', { short: amount(ownDebt.amount - mine.cash) })
+              : t('ui.debt.dockReady')}
+          </span>
+          {debtDeadline !== undefined && (
+            <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} />
+          )}
+          <Button
+            variant={mine.cash >= ownDebt.amount ? 'primary' : 'secondary'}
+            aria-disabled={busy || mine.cash < ownDebt.amount}
+            onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
+          >
+            {t('ui.debt.pay')}
+          </Button>
         </div>
       )}
     </section>

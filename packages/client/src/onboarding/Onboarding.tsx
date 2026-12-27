@@ -126,7 +126,11 @@ export function Onboarding({
   onDone,
   checkInvite,
 }: {
-  readonly onDone: () => void;
+  /**
+   * `returning`: the player came back with an account from another device (transfer code or sign-in): scenario audit
+   * r3 group 3 L-6, «Вперше в такій грі?» is not asked again.
+   */
+  readonly onDone: (returning?: boolean) => void;
   /**
    * Scenario audit r1 group 4 M2: the app was opened by a `/c/` link; asked once past the age step, true when the link
    * is already used or closed (then a notice shows on the rest of the steps).
@@ -283,7 +287,7 @@ export function Onboarding({
     setBusy(false);
     if (result.ok) {
       await TOKENS.set(result.token);
-      onDone();
+      onDone(true);
       return;
     }
     setClaimError(
@@ -540,6 +544,17 @@ export function Onboarding({
           <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
             {t('onb.claim.open')}
           </Button>
+          {/* Scenario audit r3 g6 L-1: the signed-out banner says «Увійди знову»; the age step had no way to. Age first
+              (legal gate), then the sign-in, as from the language step. */}
+          {!toSignIn && (
+            <Button
+              variant="text"
+              data-testid="onb-sign-in-age-step"
+              onClick={() => setToSignIn(true)}
+            >
+              {t('onb.nick.login')}
+            </Button>
+          )}
         </form>
       )}
 
@@ -608,7 +623,7 @@ export function Onboarding({
             mode="signIn"
             onLinked={() => {
               analytics().track('onboarding_step', { step: 'nick', action: 'skip' });
-              onDone();
+              onDone(true);
             }}
             onCancel={() => setStep({ kind: 'nick', nick: step.nick })}
           />

@@ -4,13 +4,14 @@
  * in cash after buying, the rents as tiles and the turn's buttons below. Numbers come from the rules config, names and
  * art from the skin pack. The ribbon is a rounded gradient header with a chip, not a deed's flat band (trade dress).
  */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { PropertyCard } from '../ui/hud/index.ts';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import type { BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
+import { focusFreeWhenShown } from '../plan/matchKeys.ts';
 import './cards-v2.css';
 
 /** Mirrors the cards-v2.css rules that hide the building preview. */
@@ -27,6 +28,7 @@ export function BuyCard({
   model,
   after = null,
   note,
+  takeFocus = false,
   children,
 }: {
   model: BuyCardModel;
@@ -34,9 +36,22 @@ export function BuyCard({
   after?: number | null;
   /** A line above the buttons: the on-card hint L01 (#96). */
   note?: ReactNode;
+  /**
+   * Scenario audit r3 group 7 M-4 (UX spec v2 §7.3): the match's own buy card takes free focus to its name once, as the
+   * auction and the choice card do, so a screen reader does not lose its place after the roll. The name, not «Купити»
+   * (Enter there acts as from the page, F3); never from a player who is typing or reading elsewhere; a card in the
+   * phone's queue once it comes to the front.
+   */
+  takeFocus?: boolean;
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const heading = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = heading.current;
+    if (!takeFocus || el === null) return;
+    return focusFreeWhenShown(document, el);
+  }, [takeFocus]);
   // The preview is hidden on the shortest phones and with large text (cards-v2.css): no cut from the atlas there.
   const art = useSkinArtUrl(previewShown() ? model.art : undefined);
   const n = (v: number): string => formatAmount(locale, v);
@@ -56,7 +71,15 @@ export function BuyCard({
       className="rl-card buy-card"
       testId="buy-card"
       label={title}
-      title={title}
+      title={
+        takeFocus ? (
+          <span ref={heading} tabIndex={-1}>
+            {title}
+          </span>
+        ) : (
+          title
+        )
+      }
       kicker={model.groupName === null ? number : `${model.groupName} · ${number}`}
       group={model.group === null ? 'infra' : model.group.toLowerCase()}
       art={art}

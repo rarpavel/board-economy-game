@@ -156,6 +156,8 @@ function SeatSafety({
       {mode === 'block' && (
         <span className="person-menu" role="group" data-testid="seat-block-confirm">
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+          <span className="block-note">{t('ui.friends.blockNote')}</span>
           <Button aria-disabled={busy} data-testid="seat-block-yes" onClick={() => act('block')}>
             {t('ui.friends.block')}
           </Button>
@@ -401,6 +403,14 @@ export function WaitingRoom({
         t('ui.react.player', { nick: `${nextHost.slot + 1}` }));
   const people = lobby.members.length;
   const free = rows.length - people;
+  // Scenario audit r3 g1 M-7: a seat more or less can move the match clock (20 → 25 min for five); say so by the seats.
+  const limit = lobby.settings?.limitMin ?? null;
+  const [seenShape, setSeenShape] = useState({ seats: rows.length, limit });
+  const [clockMoved, setClockMoved] = useState<number | null>(null);
+  if (seenShape.seats !== rows.length || seenShape.limit !== limit) {
+    setClockMoved(seenShape.seats !== rows.length && seenShape.limit !== limit ? limit : null);
+    setSeenShape({ seats: rows.length, limit });
+  }
   // Sound audit M5 (D318): a friend who comes in is heard; the player waits with the phone in hand, eyes elsewhere.
   const seenPeople = useRef(people);
   useEffect(() => {
@@ -427,9 +437,12 @@ export function WaitingRoom({
         <p className="room-code" data-testid="room-code" lang="en">
           {lobby.code}
         </p>
-        <p className="wr-invite" data-testid="room-invite">
-          {t('ui.room.invite')}
-        </p>
+        {/* Scenario audit r3 g1 L-2: no free seat, nobody to sit on one. */}
+        {free > 0 && (
+          <p className="wr-invite" data-testid="room-invite">
+            {t('ui.room.invite')}
+          </p>
+        )}
         {becameHost && (
           <p className="wr-status" data-testid="room-now-host" role="status">
             {t('ui.room.nowHost')}
@@ -496,6 +509,11 @@ export function WaitingRoom({
             onChange={onSeats}
             valueTestId="room-seats"
           />
+        )}
+        {clockMoved !== null && (
+          <p className="wr-count" data-testid="room-clock-moved" role="status">
+            {t('ui.room.clockMoved', { limit: clockMoved })}
+          </p>
         )}
         {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
         <p className="wr-count" data-testid="room-field">
@@ -615,6 +633,13 @@ export function WaitingRoom({
       )}
 
       <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
+        {/* Clarity audit r3 M16 (D445): the host need not wait for everyone; a friend can take a bot's seat later.
+            Inside the bar, so it stays right above «Старт» on a phone and in the desktop grid. */}
+        {amHost && free > 0 && onInviteFriend !== undefined && (
+          <p className="hint wr-call-later" data-testid="room-call-later">
+            {t('ui.room.callLater')}
+          </p>
+        )}
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
         <Button onClick={amHost ? () => setLeaveAsk(true) : onLeave}>{t('ui.room.leave')}</Button>

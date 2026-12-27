@@ -83,6 +83,8 @@ export type RoomEnd =
   | 'replaced'
   | 'codeInvalid'
   | 'roomFull'
+  /** Scenario audit r3 g1 M-3: full, but under five seats, so the host can add one (З111). */
+  | 'roomFullAsk'
   | 'roomGone'
   | 'versionMismatch'
   /** #70: too many attempts from this address for now (HTTP 429). */
@@ -95,6 +97,8 @@ export type RoomEnd =
   | 'payingReleased'
   /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */
   | 'matchStarted'
+  /** Scenario audit r3 g1 M-4: started, and no bot seat a friend can call them into now: only the rematch is left. */
+  | 'matchStartedRematch'
   /**
    * Network audit r1 L2: the server restarted and closed the waiting room (it is not saved): the room's `serverMoving`
    * notice came before its close (App, `restartedReason`).
@@ -132,10 +136,13 @@ export function joinFailure(e: unknown): RoomEnd {
       // D275: the host removed this player from the waiting room; the code does not bring them back.
       if (String((e as { message?: unknown }).message) === 'kicked') return 'kicked';
       // «room is full» and «unknown seat token» are both 403; a rejoin with a bad token reads as a gone room.
+      if (String((e as { message?: unknown }).message).includes('add a seat')) return 'roomFullAsk';
       return String((e as { message?: unknown }).message).includes('full')
         ? 'roomFull'
         : 'roomGone';
     case 409:
+      if (String((e as { message?: unknown }).message).includes('rematch only'))
+        return 'matchStartedRematch';
       return String((e as { message?: unknown }).message).includes('match started')
         ? 'matchStarted'
         : 'network';
@@ -166,6 +173,15 @@ export function hubFailure(e: unknown): RoomEnd {
   return failure === 'network' && err?.code === 503 && err.message === 'storage unavailable'
     ? 'serverBusy'
     : failure;
+}
+
+/**
+ * Network audit r3 L2: a new room or a code join (not a seat coming back) refused with «auth unavailable» is the same
+ * server that cannot start a game (its database is down), not this device's network.
+ */
+export function newRoomFailure(e: unknown): RoomEnd {
+  const err = e as { code?: unknown; message?: unknown } | null;
+  return err?.code === 503 && err.message === 'auth unavailable' ? 'serverBusy' : hubFailure(e);
 }
 
 /** Network audit r1 L2: an expiry close that came after the room's `serverMoving` notice was a restart, not expiry. */

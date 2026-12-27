@@ -6,7 +6,14 @@ import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import { reports, users } from '../db/schema.ts';
-import { closeReport, decisionsAbout, lockNick, resetNick, suspend } from './moderation.ts';
+import {
+  closeReport,
+  decisionsAbout,
+  lockNick,
+  nickReplacedAt,
+  resetNick,
+  suspend,
+} from './moderation.ts';
 
 const NOW = new Date('2027-04-01T10:00:00Z');
 const DAY = 86_400_000;
@@ -96,4 +103,12 @@ it('a guest signing into an account: the suspension, the nick lock and the log f
     'lock-nick',
     'suspend',
   ]);
+});
+
+it('D335: the reset is reported for 30 days, then no more', async () => {
+  const target = await user();
+  expect(await nickReplacedAt(h.db, target, NOW)).toBeNull();
+  await resetNick(h.db, target, 'uk', { actor: 'op', reason: 'образа', now: NOW });
+  expect((await nickReplacedAt(h.db, target, NOW))?.getTime()).toBe(NOW.getTime());
+  expect(await nickReplacedAt(h.db, target, new Date(NOW.getTime() + 31 * DAY))).toBeNull();
 });

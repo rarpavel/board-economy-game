@@ -123,9 +123,15 @@ const SPOKEN_LINES: ReadonlySet<string> = new Set([
  * a rival's, are spoken politely with the journal's own line, so a screen reader hears what happened without going to
  * the journal. The line is already in the journal: the announcement does not write it again.
  */
-export function lineSay(e: WireEvent, line: string | null): Say | null {
+export function lineSay(
+  e: WireEvent,
+  line: string | null,
+  detail: string | null = null,
+): Say | null {
   if (line === null || !SPOKEN_LINES.has(e.type)) return null;
-  return { level: 'polite', text: line, journal: null };
+  // Scenario audit r3 group 7 M-6: the player's own event card also says what it does, which the journal leaves out.
+  const text = detail === null ? line : `${line}. ${detail}`;
+  return { level: 'polite', text, journal: null };
 }
 
 /** Round-2 audit (u1 M9): the seat an announcement of `e` is about, for its flag in the journal. */

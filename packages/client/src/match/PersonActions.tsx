@@ -47,7 +47,10 @@ export function PersonActions({
           aria-disabled={people.busy}
           onClick={() => void people.add(id)}
         >
-          {t('ui.people.addFriend')}
+          {/* Scenario audit r3 g4 L-2: the hint says «відповісти в картці»; for a person who asked, it is «Прийняти». */}
+          {people.incomingSeats.some((p) => p.userId === id)
+            ? t('ui.friends.accept')
+            : t('ui.people.addFriend')}
         </button>
       )}
       {showName && confirm === null && (
@@ -136,6 +139,8 @@ export function PersonActions({
       {confirm === 'block' && (
         <span className="person-menu" role="group" data-testid="block-confirm">
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+          <span className="block-note">{t('ui.friends.blockNote')}</span>
           <button
             type="button"
             aria-disabled={people.busy}

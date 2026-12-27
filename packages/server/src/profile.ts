@@ -4,9 +4,12 @@
  * Settings or returns it to «авто за результатом» (UX v2 §4.4). The bearer session token of #69 identifies the
  * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
  */
+import type { PeerReturn } from './deploy/forward.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
+import { nickReplacedAt } from './friends/moderation.ts';
+import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
 import type { GameAuth } from './auth/auth.ts';
@@ -111,11 +114,15 @@ export async function handleBotLevel(
 /** Spec 121 decision 1: the player's policy flags; never an age or a date. */
 export const ME_PATH = '/api/me';
 
-/** Handles `GET /api/me` → `{ policy }` (MinorPolicy). Never throws. */
+/**
+ * Handles `GET /api/me` → `{ policy }` (MinorPolicy), plus `nickReplacedAt` (ISO) while moderation replaced the
+ * player's nick in the last 30 days (safety audit r1 M4, D335), so the profile can say why. Never throws.
+ */
 export async function handleMe(
   auth: GameAuth,
   req: IncomingMessage,
   res: ServerResponse,
+  db: Db | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -124,7 +131,12 @@ export async function handleMe(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    return send(res, 200, { policy: minorPolicy(session.user, new Date()) });
+    const now = new Date();
+    const replaced = db === null ? null : await nickReplacedAt(db, session.user.id, now);
+    return send(res, 200, {
+      policy: minorPolicy(session.user, now),
+      ...(replaced === null ? {} : { nickReplacedAt: replaced.toISOString() }),
+    });
   } catch (e) {
     console.error('me request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
@@ -146,7 +158,8 @@ export async function handleMyMatch(
   returnMatchOf: (userId: string) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
-  elsewhere: ((userId: string, authorization: string) => Promise<string | null>) | null = null,
+  elsewhere:
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
 ): Promise<void> {
   try {
@@ -162,10 +175,19 @@ export async function handleMyMatch(
       elsewhere !== null &&
       authorization !== undefined &&
       req.headers[FORWARDED_HEADER] === undefined
-    )
-      matchId = await elsewhere(session.user.id, authorization);
+    ) {
+      const peer = await elsewhere(session.user.id, authorization);
+      // Network audit r3 M1: the other container's waiting room is told as one (the hub's «Твоя кімната ще чекає»).
+      if (peer !== null && typeof peer !== 'string')
+        return send(
+          res,
+          200,
+          peer.waiting ? { matchId: peer.matchId, waiting: true } : { matchId: peer.matchId },
+        );
+      matchId = peer;
+    }
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
-    // match (its peer lookup reads only matches in play).
+    // match unless the peer says it is a waiting room (network audit r3 M1, above).
     return send(
       res,
       200,

@@ -13,6 +13,7 @@ import {
   isFirstGame,
   hubFailure,
   joinFailure,
+  newRoomFailure,
   restartedReason,
   loadSeat,
   saveSeat,
@@ -20,6 +21,7 @@ import {
   type RoomHandlers,
   type StoredSeat,
 } from '../net/connection.ts';
+import { ClockStopped } from '../match/clockStopped.ts';
 import { withGuest } from '../net/guest.ts';
 import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
@@ -435,7 +437,8 @@ export function App({
           setView({ kind: 'rematchWait', invite: wait });
           return;
         }
-        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
+        const failure = resume?.seat === undefined ? newRoomFailure(e) : hubFailure(e);
+        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : failure, busy: false });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
@@ -706,23 +709,28 @@ export function App({
     pendingFriend.current = null;
     inviteToRoom(friend.userId, roomId, friend.nick);
   }, [lobbyCode, roomId, inviteToRoom]);
-  // Scenario audit r2 group 4 M-1: the viewer's friends, read once per waiting room (not for a solo room).
+  // Scenario audit r2 group 4 M-1: the viewer's friends, read per waiting room (not for a solo room).
   const [roomFriends, setRoomFriends] = useState<{
     readonly roomId: string;
     readonly friends: readonly Friend[];
+    readonly seated: ReadonlySet<string>;
   } | null>(null);
+  // Clarity audit r3 M13 (D443): read again when someone sits down or leaves, so a friend already in the room is
+  // not offered «Запросити».
+  const lobbyPeople = view.kind === 'room' ? (view.session.lobby?.members.length ?? 0) : 0;
   useEffect(() => {
     if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
-      const view = await new FriendsApi(ENDPOINT, token).load();
-      if (live && view !== null) setRoomFriends({ roomId, friends: view.friends });
+      const view = await new FriendsApi(ENDPOINT, token).load(roomId);
+      if (live && view !== null)
+        setRoomFriends({ roomId, friends: view.friends, seated: new Set(view.seated) });
     });
     return () => {
       live = false;
     };
-  }, [lobbyCode, roomId]);
+  }, [lobbyCode, roomId, lobbyPeople]);
   // A room that never opened (refused, offline) must not invite the friend into the next one.
   const idleHome = view.kind === 'home' && !view.busy;
   useEffect(() => {
@@ -886,7 +894,10 @@ export function App({
     void c?.leave();
   };
   return (
-    <>
+    // Network audit r3 L3: under «Сервер оновлюється, годинник стоїть» the countdown rings stop too.
+    <ClockStopped.Provider
+      value={phase === 'match' && (session.storagePaused === true || (restoring && serverSide))}
+    >
       {/* Scenario audit r2 group 3 L-5: a rejoin after a drop is still offline: «Зв'язок відновлено» waits for it. */}
       <OnlineSay dropped={dropped || restoring} />
       {(dropped ||
@@ -962,7 +973,7 @@ export function App({
           friends={
             roomFriends?.roomId === session.matchId
               ? roomFriends.friends
-                  .filter((f) => f.status.kind !== 'inMatch')
+                  .filter((f) => f.status.kind !== 'inMatch' && !roomFriends.seated.has(f.userId))
                   // Online first, a short list: the code and the link stay the main way in.
                   .sort(
                     (a, b) =>
@@ -1033,6 +1044,6 @@ export function App({
         </Suspense>
       )}
       {phase === 'connecting' && <Banner tone="hint" className="banner" />}
-    </>
+    </ClockStopped.Provider>
   );
 }

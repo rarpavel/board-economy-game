@@ -32,6 +32,7 @@ import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
 import { blockedAmong } from './friends/friends.ts';
+import { peerWaitingCodes } from './friends/room-invites.ts';
 import { claimCallFriend } from './invites/invites.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
@@ -40,7 +41,13 @@ import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limi
 import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
-import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
+import {
+  codeStartedElsewhere,
+  ownersOfUserMatches,
+  ownersOfWaitingRooms,
+  routeByCode,
+  routeById,
+} from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import {
@@ -56,7 +63,8 @@ import {
   parseRematchBody,
 } from './deploy/rematch-elsewhere.ts';
 import {
-  askPeerMatch,
+  askPeerReturn,
+  type PeerReturn,
   forwardMatchmaking,
   INSTANCE_ID,
   peersFromEnv,
@@ -203,25 +211,29 @@ const pushTransport = db === null || vapid === null ? null : webPushTransport(va
  * player who closed the tab is looked up in the other container too (only the VPS proxy relay; Fly has no peers).
  */
 function elsewhereMatchOf():
-  ((userId: string, authorization: string) => Promise<string | null>) | null {
+  ((userId: string, authorization: string) => Promise<PeerReturn | null>) | null {
   if (db === null || vpsInstance === null) return null;
   const peers = peersFromEnv(env('INSTANCE_PEERS'));
   if (peers.length === 0) return null;
   const gameDb = db.db;
   const self = vpsInstance;
-  const ask = askPeerMatch(port);
+  const ask = askPeerReturn(port);
   return async (userId, authorization) => {
     let owners: string[];
     try {
-      owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+      const now = new Date();
+      owners = await ownersOfUserMatches(gameDb, userId, self, now);
+      // Network audit r3 M1: a waiting room of the other slot is asked about too, after the matches.
+      for (const o of await ownersOfWaitingRooms(gameDb, self, now))
+        if (!owners.includes(o)) owners.push(o);
     } catch (e) {
       // Without the database the hub answers as before: nothing to come back to here.
       console.error('looking up matches on other slots failed', (e as Error).message);
       return null;
     }
     for (const owner of owners.filter((o) => peers.includes(o))) {
-      const matchId = await ask(owner, authorization);
-      if (matchId !== null) return matchId;
+      const found = await ask(owner, authorization);
+      if (found !== null) return found;
     }
     return null;
   };
@@ -251,6 +263,27 @@ function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
     return target !== null && relay(target, req, res, body);
   };
 }
+/** Network audit r3 M2: a code whose match plays on the other slot of the VPS during a rollout. */
+function startedElsewhere(): ((code: string) => Promise<boolean>) | null {
+  if (db === null || vpsInstance === null) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  return async (code) => {
+    try {
+      return await codeStartedElsewhere(gameDb, code, self, new Date());
+    } catch (e) {
+      console.error('looking up a code on other slots failed', (e as Error).message);
+      return false;
+    }
+  };
+}
+/** Network audit r3 M3: friend invites into waiting rooms of the other slot of the VPS during a rollout. */
+function peerInviteCodes(): NonNullable<GameServerOptions['peerInviteCodes']> | null {
+  if (db === null || vpsInstance === null) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  return (userId, now) => peerWaitingCodes(gameDb, userId, self, now);
+}
 const server = createGameServer({
   auth,
   webOrigin,
@@ -269,7 +302,9 @@ const server = createGameServer({
   devEmailCodes,
   devProgress,
   elsewhereMatchOf: elsewhereMatchOf(),
+  startedElsewhere: startedElsewhere(),
   relayInvite: relayInvite(),
+  peerInviteCodes: peerInviteCodes(),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

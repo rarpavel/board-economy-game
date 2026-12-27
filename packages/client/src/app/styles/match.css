@@ -596,6 +596,45 @@
   html[data-text-large] .debt-card {
     position: static;
   }
+  /* Clarity audit r4 M2: the line that says the debt cannot be covered stands out from the plain hints. */
+  .debt-hopeless {
+    margin: 0;
+    font: var(--text-label);
+    color: var(--ink);
+  }
+  /* Clarity audit r4 M3: where the card scrolls away (short screens, large text), a one-button-high row sticks to the
+     bottom of the list with the shortfall, the timer and «Сплатити». Elsewhere the sticky card already shows them. */
+  .debt-dock {
+    display: none;
+  }
+  @media (max-height: 759px) {
+    .debt-dock {
+      display: flex;
+    }
+  }
+  html[data-text-large] .debt-dock {
+    display: flex;
+  }
+  .debt-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise-3);
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    padding: var(--space-1) var(--space-3);
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    font: var(--text-label);
+  }
+  /* The card's own «Сплатити» row is on screen: the bottom row steps aside. */
+  .debt-dock[data-covered] {
+    visibility: hidden;
+  }
+  .debt-dock > .grow {
+    flex: 1;
+  }
   /* Large text: the two buttons stack, each a full line. */
   html[data-text-large] .debt-card .debt-actions {
     flex-direction: column;

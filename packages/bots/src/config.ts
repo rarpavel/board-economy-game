@@ -8,7 +8,7 @@ import type { EasyParams } from './easy.ts';
 import type { MediumParams } from './medium.ts';
 import type { BotLevel } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.3.0';
+export const BOTS_CONFIG_VERSION = '1.5.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -43,7 +43,13 @@ export interface BotsConfig {
 
 export const BOTS_CONFIG: BotsConfig = Object.freeze({
   version: BOTS_CONFIG_VERSION,
-  easy: Object.freeze({ reserve: 250, acceptTradeBp: 12000, newcomerSalePct: 55 }),
+  easy: Object.freeze({
+    reserve: 250,
+    acceptTradeBp: 12000,
+    newcomerSalePct: 55,
+    // Spec §25 З190 (D450): at a table with two or more people it trades by the intermediate bot's rules.
+    peopleSale: 'medium',
+  }),
   intermediate: Object.freeze({
     ...MEDIUM,
     buyReserve: 200,

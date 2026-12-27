@@ -134,6 +134,18 @@ function cardText(t: Translate, id: string): string | null {
   return text.replace(/\.$/, '') === t(cardKey(id, 'title')) ? null : text;
 }
 
+/**
+ * Scenario audit r3 group 7 M-6: what the player's own event card does, for the screen reader after its title; null for
+ * an unknown card or one whose text is its title.
+ */
+export function drawnCardText(t: Translate, id: unknown): string | null {
+  try {
+    return cardText(t, String(id));
+  } catch {
+    return null;
+  }
+}
+
 function useCardText(id: string): { title: string; text: string | null } {
   const { t } = useI18n();
   return { title: t(cardKey(id, 'title')), text: cardText(t, id) };

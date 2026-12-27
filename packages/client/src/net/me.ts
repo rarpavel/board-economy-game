@@ -77,3 +77,27 @@ export async function showOnline(
     return null;
   }
 }
+
+/**
+ * Safety audit r1 M4 (D335): when moderation replaced this player's nick in the last 30 days (`GET /api/me` →
+ * `nickReplacedAt`); null = not replaced, no session or no answer.
+ */
+export async function nickReplacedAt(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null> {
+  try {
+    const token = await tokens.get();
+    if (token === null) return null;
+    const res = await fetchFn(`${endpoint}/api/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const at = ((await res.json().catch(() => null)) as { nickReplacedAt?: unknown } | null)
+      ?.nickReplacedAt;
+    return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : null;
+  } catch {
+    return null;
+  }
+}
