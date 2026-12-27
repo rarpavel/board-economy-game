@@ -14,8 +14,8 @@ function fakeClock() {
 }
 
 describe('waiting room rejoin window', () => {
-  it('is 10 minutes, longer than the match restore', () => {
-    expect(LOBBY_REJOIN_WINDOW_MS).toBe(10 * 60_000);
+  it('is 30 minutes, the room whole life (З210), longer than the match restore', () => {
+    expect(LOBBY_REJOIN_WINDOW_MS).toBe(30 * 60_000);
     expect(LOBBY_REJOIN_WINDOW_MS).toBeGreaterThan(REJOIN_WINDOW_MS);
   });
 

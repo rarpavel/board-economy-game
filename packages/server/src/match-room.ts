@@ -129,9 +129,10 @@ export const RECONNECT_WINDOW_SEC = 20;
 /**
  * Before the start a dropped member keeps its seat (and an empty room its code) much longer: the host who went to a
  * messenger to send the code, or a phone that slept, comes back into the same room (scenario audit r1 C-1, H-2).
- * The waiting room's own 30 minutes still bound it.
+ * As long as the waiting room itself lives (З210, D470: 10 min lost the room of a host whose link was already in
+ * the chat, scenario audit r3 g1 H-1); the room's own 30 minutes end it.
  */
-export const LOBBY_RECONNECT_WINDOW_SEC = 10 * 60;
+export const LOBBY_RECONNECT_WINDOW_SEC = WAITING_ROOM_TTL_MS / 1000;
 
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
