@@ -16,6 +16,7 @@
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET /api/profile/progress` → level, stars and XP into the level (UI redesign S9; `next` null at level 30)
  * - `GET /api/profile/last-result` → `{ result }`, the latest finished match of 3 days (retention audit H3)
+ * - `GET /api/profile/matches` → `{ matches }`, the last 5 finished matches for «Профіль» (retention audit r2 M5)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -30,6 +31,7 @@ import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
+import { historyOf } from '../meta/history.ts';
 import { lastResultOf } from '../meta/last-result.ts';
 import { appearanceOf, equip, equipEvent } from './appearance.ts';
 import type { Analytics } from '../analytics/analytics.ts';
@@ -74,6 +76,7 @@ export const ACHIEVEMENTS_PATH = '/api/profile/achievements';
 export const PROGRESS_PATH = '/api/profile/progress';
 /** Retention audit H3: how the latest match ended, for the hub card «Поки тебе не було». */
 export const LAST_RESULT_PATH = '/api/profile/last-result';
+export const HISTORY_PATH = '/api/profile/matches';
 export const GOALS_PATH = '/api/goals';
 export const GOALS_REPLACE_PATH = '/api/goals/replace';
 export const LEAGUE_PATH = '/api/league';
@@ -399,6 +402,9 @@ export async function handleShop(
     }
     if (path === LAST_RESULT_PATH && method === 'GET') {
       return send(res, 200, { result: await lastResultOf(db, me, now) });
+    }
+    if (path === HISTORY_PATH && method === 'GET') {
+      return send(res, 200, { matches: await historyOf(db, me) });
     }
     if (path === PROGRESS_PATH && method === 'GET') {
       return send(res, 200, await progressView(db, me));

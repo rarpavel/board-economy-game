@@ -1621,6 +1621,9 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.goals.left` | ще {d} д {h} год | {d} d {h} h left |
 | `ui.profile.level` | Рів. {n} | Lv {n} |
 | `ui.profile.xp` | {xp} / {next} XP до рівня {level} | {xp} / {next} XP to level {level} |
+| `ui.profile.history.title` | Останні партії | Recent matches |
+| `ui.profile.history.bots` | з ботами | with bots |
+| `ui.profile.history.people` | людей: {n} | players: {n} |
 | `ui.profile.titleLine` | Титул: {title} | Title: {title} |
 | `ui.skins.new` | Нове | New |
 
