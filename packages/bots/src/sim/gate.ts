@@ -51,6 +51,11 @@ export interface GateCell {
   readonly people: boolean;
   /** Inclusive target band, percent; null = report only. */
   readonly band: readonly [number, number] | null;
+  /**
+   * Matches in a gate run, when not GATE_MATCHES: a cell whose true share sits near an edge of its band needs a
+   * narrower interval to stop failing by chance (spec §25 З197: I1).
+   */
+  readonly matches?: number;
 }
 
 /** «Swapfit» may win up to 7 p.p. above the fair share (D360; it was +18 p.p. on 4 players with config 1.2.0). */
@@ -86,6 +91,8 @@ export const GATE_CELLS: readonly GateCell[] = [
     measure: 'focus',
     people: true,
     band: [25, 30],
+    // Spec §25 З197 (#846): ≈28% with 1600 matches (±2.2) still fell outside 25–30 in about one run in ten.
+    matches: 4 * GATE_MATCHES,
   },
   {
     id: 'I2',
