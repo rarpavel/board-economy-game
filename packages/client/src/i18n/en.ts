@@ -784,6 +784,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.serverBusy': "The server isn't taking new games right now. Try again in a minute",
   'ui.hub.away.title': 'Your match ended while you were away',
   'ui.hub.away.ok': 'Got it',
+  'ui.hub.away.cancelled':
+    "The game was updated and this match couldn't continue. It doesn't count",
   'ui.hub.away.short': "The match ended too early, so goals and achievements didn't count",
   'ui.turn.other': 'Turn: {nick}',
   'ui.auction.start': 'Open at {amount}',

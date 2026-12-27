@@ -811,6 +811,7 @@ export function Home({
                   : {})}
                 onShown={setReturnShown}
                 onReturnFailed={() => setReturnFailed((n) => n + 1)}
+                onGone={() => setReturnFailed((n) => n + 1)}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

@@ -3,9 +3,10 @@
  * see to the end (a closed tab, the 30-minute pause). `GET /api/profile/last-result` → `{ result }`; the client shows
  * it once (up to 30 days, r2 M4), only for a match it joined on this device and whose results it did not show (net/lastResult.ts).
  */
-import { and, desc, eq, gt, isNotNull } from 'drizzle-orm';
+import { ENGINE_VERSION } from '@rollisle/engine';
+import { and, desc, eq, gt, isNotNull, ne } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matches } from '../db/schema.ts';
+import { matchResults, matchSeats, matches } from '../db/schema.ts';
 
 /** A result older than this is no news on the hub (retention audit r2 M4, З261: a week away still hears of it). */
 export const LAST_RESULT_MAX_AGE_MS = 30 * 86_400_000;
@@ -65,4 +66,37 @@ export async function lastResultOf(
     botsCut: row.xp > 0 && b['botsCut'] === true,
     finishedAt: row.finishedAt.toISOString(),
   };
+}
+
+/** Backlog C09 (spec §25 З456): a match stopped by an update is news on the hub this long. */
+export const CANCELLED_MAX_AGE_MS = 86_400_000;
+
+/**
+ * Backlog C09 (spec §25 З456): the player's latest match that an update stopped (a rollback to another rules version
+ * leaves a match nobody can play on: it is abandoned, D164), if it ended after `after` and within a day. Other
+ * abandoned matches (nobody played, D157) are not told here.
+ */
+export async function cancelledByUpdateOf(
+  db: Pick<Db, 'select'>,
+  userId: string,
+  now: Date,
+  after: Date | null,
+): Promise<{ readonly matchId: string } | null> {
+  const since = new Date(now.getTime() - CANCELLED_MAX_AGE_MS);
+  const [row] = await db
+    .select({ matchId: matches.id, finishedAt: matches.finishedAt })
+    .from(matches)
+    .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+    .where(
+      and(
+        eq(matchSeats.userId, userId),
+        eq(matches.status, 'abandoned'),
+        ne(matches.engineVersion, ENGINE_VERSION),
+        isNotNull(matches.finishedAt),
+        gt(matches.finishedAt, after !== null && after > since ? after : since),
+      ),
+    )
+    .orderBy(desc(matches.finishedAt))
+    .limit(1);
+  return row === undefined ? null : { matchId: row.matchId };
 }

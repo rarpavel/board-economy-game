@@ -465,6 +465,27 @@ export async function orphanMatchesOfUser(
 }
 
 /**
+ * Backlog D09 (spec §25 З457): whether the user still holds a seat in a live match another machine owns. The hub asks
+ * again for it a while (its slot may be down and come back, or its lease run out so this machine claims it).
+ */
+export async function heldElsewhere(db: Db, userId: string, self: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+    .where(
+      and(
+        inArray(matches.status, LIVE),
+        ne(matches.ownerMachine, self),
+        eq(matchSeats.userId, userId),
+        isNull(matchSeats.leftSeq),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
  * Network audit r3 M1: the other live machines with a waiting room. A waiting room keeps no seats in the database
  * (they are written at the start), so such a machine is asked about the user and answers from its own rooms.
  */

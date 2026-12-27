@@ -38,17 +38,34 @@ export async function askMyReturn(
   token: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<MyReturn | null | typeof UNREACHABLE> {
+  return (await askMyReturnPending(endpoint, token, fetchFn)).answer;
+}
+
+/**
+ * As `askMyReturn`; `pending` = no room answers, but a live match on another machine still holds the seat (backlog
+ * D09, spec §25 З457): worth asking again a while. An older server never says so.
+ */
+export async function askMyReturnPending(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ readonly answer: MyReturn | null | typeof UNREACHABLE; readonly pending: boolean }> {
   try {
     const res = await fetchFn(`${endpoint}/api/me/match`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (res.status >= 500) return UNREACHABLE;
-    if (!res.ok) return null;
-    const body = (await res.json()) as { matchId?: unknown; waiting?: unknown } | null;
+    if (res.status >= 500) return { answer: UNREACHABLE, pending: false };
+    if (!res.ok) return { answer: null, pending: false };
+    const body = (await res.json()) as {
+      matchId?: unknown;
+      waiting?: unknown;
+      pending?: unknown;
+    } | null;
     const id = body?.matchId;
-    if (typeof id !== 'string' || !MATCH_ID.test(id)) return null;
-    return { matchId: id, waiting: body?.waiting === true };
+    if (typeof id !== 'string' || !MATCH_ID.test(id))
+      return { answer: null, pending: body?.pending === true };
+    return { answer: { matchId: id, waiting: body?.waiting === true }, pending: false };
   } catch {
-    return UNREACHABLE;
+    return { answer: UNREACHABLE, pending: false };
   }
 }

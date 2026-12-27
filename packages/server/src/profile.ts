@@ -234,6 +234,7 @@ export async function handleMyMatch(
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
   orphans: ((userId: string) => Promise<boolean>) | null = null,
+  held: ((userId: string) => Promise<boolean>) | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -272,6 +273,11 @@ export async function handleMyMatch(
         peer.waiting ? { matchId: peer.matchId, waiting: true } : { matchId: peer.matchId },
       );
     if (matchId === null) matchId = peer;
+    // Backlog D09 (spec §25 З457): no room answers, but a live match another machine owns still holds the seat (its slot
+    // is down and may come back, or its lease runs out and a machine claims it): the hub asks again a while. Additive:
+    // older clients read only `matchId`. Never for a forwarded request (the asking machine says it).
+    if (matchId === null && held !== null && !forwarded && (await held(userId).catch(() => false)))
+      return send(res, 200, { matchId: null, pending: true });
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
     // match unless the peer says it is a waiting room (network audit r3 M1, above).
     return send(

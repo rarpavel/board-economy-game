@@ -41,7 +41,7 @@ import {
   shutdown,
   startLeaseRenewal,
 } from './recovery.ts';
-import { routeByCode, routeById } from './db/matches-repo.ts';
+import { heldElsewhere, routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { slotOptions } from './deploy/slot-options.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
@@ -235,6 +235,8 @@ const server = createGameServer({
     db === null || claimOrphan === null
       ? null
       : (userId) => claimOrphansOf(db.db, userId, machineId, claimOrphan),
+  // Backlog D09 (spec §25 З457): the hub keeps asking while another machine's live match holds the seat.
+  heldElsewhere: db === null ? null : (userId) => heldElsewhere(db.db, userId, machineId),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

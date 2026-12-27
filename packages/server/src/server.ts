@@ -179,6 +179,11 @@ export interface GameServerOptions {
    * `claimOrphansOf`); true = look again. Null = only the rooms of this process and the peer count.
    */
   readonly claimOrphansOf?: ((userId: string) => Promise<boolean>) | null;
+  /**
+   * Backlog D09 (spec §25 З457): the user holds a seat in a live match another machine owns (matches-repo
+   * `heldElsewhere`); the hub then asks again a while. Null = never said.
+   */
+  readonly heldElsewhere?: ((userId: string) => Promise<boolean>) | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -248,6 +253,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.peerInviteCodes ?? null,
             options.seatElsewhere ?? null,
             options.claimOrphansOf ?? null,
+            options.heldElsewhere ?? null,
           ),
         }),
   });
@@ -278,6 +284,7 @@ function mountAuth(
   peerInviteCodes: NonNullable<FriendsDeps['peerCodes']> | null,
   seatElsewhere: SeatElsewhere | null,
   claimOrphansOf: ((userId: string) => Promise<boolean>) | null,
+  heldElsewhere: ((userId: string) => Promise<boolean>) | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -317,6 +324,7 @@ function mountAuth(
         elsewhereMatchOf,
         (id) => MatchRoom.isWaitingRoom(id),
         claimOrphansOf,
+        heldElsewhere,
       );
     });
     // Network audit r7 M2: the other slot asks whether this session holds a seat here.

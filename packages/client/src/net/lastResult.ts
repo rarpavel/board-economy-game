@@ -21,6 +21,8 @@ export interface LastResult {
 
 const JOINED_KEY = 'rollisle.matches.joined';
 const SEEN_KEY = 'rollisle.matches.resultsSeen';
+/** Backlog C15 (З455): waiting rooms this device sat in (room id = match id). */
+const WAITED_KEY = 'rollisle.matches.waited';
 const KEEP = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,16 +45,33 @@ export function parseLastResult(body: unknown): LastResult | null {
   };
 }
 
+/** Backlog C09 (З456): the id of the player's match an update stopped, newer than the result; an older server: null. */
+export function parseCancelled(body: unknown): string | null {
+  const c = ((body ?? null) as { cancelled?: unknown } | null)?.cancelled;
+  if (typeof c !== 'object' || c === null) return null;
+  const id = (c as { matchId?: unknown }).matchId;
+  return typeof id === 'string' && UUID.test(id) ? id : null;
+}
+
+/**
+ * The latest result. Backlog C09 (З456): `onCancelled` hears of a later match an update stopped (an older server never
+ * says). Any failure reads as neither.
+ */
 export async function loadLastResult(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
+  onCancelled?: (matchId: string) => void,
 ): Promise<LastResult | null> {
   try {
     const res = await fetchFn(`${endpoint}/api/profile/last-result`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return res.ok ? parseLastResult(await res.json().catch(() => null)) : null;
+    if (!res.ok) return null;
+    const body: unknown = await res.json().catch(() => null);
+    const cancelled = parseCancelled(body);
+    if (cancelled !== null) onCancelled?.(cancelled);
+    return parseLastResult(body);
   } catch {
     return null;
   }
@@ -93,6 +112,11 @@ export function markJoined(matchId: string, storage = deviceStorage()): void {
   add(storage, JOINED_KEY, matchId);
 }
 
+/** Backlog C15 (З455): this device sat in this match's waiting room. */
+export function markWaited(matchId: string, storage = deviceStorage()): void {
+  add(storage, WAITED_KEY, matchId);
+}
+
 /** The results of this match were shown on this device, or its hub card was dismissed. */
 export function markResultSeen(matchId: string, storage = deviceStorage()): void {
   add(storage, SEEN_KEY, matchId);
@@ -106,10 +130,15 @@ export function joinedHere(
   return read(storage, JOINED_KEY).includes(matchId);
 }
 
-/** The hub tells about this result: joined here, results never shown here. */
+/**
+ * The hub tells about this result: joined here (or, backlog C15 З455, sat in its waiting room here), results never
+ * shown here.
+ */
 export function isAwayResult(
   matchId: string,
   storage: Pick<Storage, 'getItem'> = deviceStorage(),
 ): boolean {
-  return read(storage, JOINED_KEY).includes(matchId) && !read(storage, SEEN_KEY).includes(matchId);
+  const here =
+    read(storage, JOINED_KEY).includes(matchId) || read(storage, WAITED_KEY).includes(matchId);
+  return here && !read(storage, SEEN_KEY).includes(matchId);
 }
