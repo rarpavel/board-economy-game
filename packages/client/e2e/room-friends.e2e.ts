@@ -41,7 +41,8 @@ for (const c of CASES) {
       const page = await context.newPage();
       const invited: unknown[] = [];
       await page.route('**/api/inbox', (route) => reply(route, 200, { requests: [], invites: [] }));
-      await page.route('**/api/friends', (route) =>
+      // Since #804 the waiting room asks GET /api/friends?room=…; a glob without the query does not match it.
+      await page.route(/\/api\/friends(\?.*)?$/, (route) =>
         reply(route, 200, {
           code: 'ABCD34',
           tag: 5,
