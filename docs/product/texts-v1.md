@@ -732,7 +732,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.capital` | Капітал | Net worth |
 | `ui.results.cash` | Готівка | Cash |
 | `ui.results.holdings` | Майно | Properties |
-| `ui.results.levels` | Рівні | Levels |
+| `ui.results.levels` (✎ v1.12, З424: «Рівні 0» плутали з рівнем гравця) | Будівлі | Buildings |
 | `ui.results.rematch` | Реванш | Rematch |
 
 ### 4.25 Реванш і «Грати далі» ✎ v1.4

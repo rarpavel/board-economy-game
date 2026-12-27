@@ -231,6 +231,11 @@
     background: var(--honey-soft);
     color: var(--honey-ink);
   }
+  /* Scenario audit r5 group 2 L-9 (З424): the fourth place under the podium. */
+  .results-podium-rest {
+    align-self: center;
+    margin-top: var(--space-2);
+  }
 
   /* Level, XP of this match and the weekly goal */
   .results-xp {

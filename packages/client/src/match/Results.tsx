@@ -383,6 +383,17 @@ export function Results({
             );
           })}
         </ol>
+        {/* Scenario audit r5 group 2 L-9 (З424): the places past the podium right under it, not at the screen's end,
+            where a phone found the fourth only after scrolling. */}
+        {rows.slice(3).map((r) => (
+          <p key={r.seat} className="results-chip results-podium-rest" data-testid="results-other">
+            {t('ui.results.other', {
+              place: r.place,
+              nick: nick(r.seat),
+              amount: amount(r.capital.total),
+            })}
+          </p>
+        ))}
       </div>
       <div className="results-body">
         {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. Retention
@@ -549,15 +560,6 @@ export function Results({
               {t(`ui.results.leagueSkip.${leagueSkip}`)}
             </p>
           )}
-          {rows.slice(3).map((r) => (
-            <p key={r.seat} className="results-chip" data-testid="results-other">
-              {t('ui.results.other', {
-                place: r.place,
-                nick: nick(r.seat),
-                amount: amount(r.capital.total),
-              })}
-            </p>
-          ))}
         </div>
         {firstGame !== null && bankrupt && firstGame.why !== null && (
           <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
