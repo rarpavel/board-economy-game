@@ -1012,7 +1012,7 @@
     flex: 1 1 0;
     min-width: min-content;
   }
-  .screen.match.frame .action-bar .buy-card .card-actions > .rl-cta:not(.rl-cta-md) {
+  .screen.match.frame .action-bar .buy-card .card-actions > .rl-cta {
     min-height: calc(var(--control-hero) * max(1, var(--text-scale, 1) / 1.25));
   }
   /* From 150 % text-large.css stacks the buttons at full width; under the zoom they share the row as at 125 %. */
@@ -1025,15 +1025,25 @@
     flex: 1 1 0;
     min-width: min-content;
   }
-  .screen.match.frame .action-bar .buy-card .card-actions > :is(.far, .buy-short) {
+  .screen.match.frame .action-bar .buy-card .card-actions > .far {
     min-height: calc(var(--control-sm) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  .screen.match.frame .action-bar .buy-card .card-actions > .buy-short {
+    min-height: calc(var(--control-md) * max(1, var(--text-scale, 1) / 1.25));
   }
   /* The same for the trade draft's foot: at 150–200 % on a phone held sideways «Надіслати» and its reason covered the
      whole slot, and no holding could be picked. */
   .screen.match.frame .card-slot .trade-draft .rl2-card > .body > .foot {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
-  .screen.match.frame .card-slot .trade-draft .rl2-card > .body > .foot .trade-send {
+  html[data-text-large]
+    .screen.match.frame
+    .card-slot
+    .trade-draft
+    .rl2-card
+    > .body
+    > .foot
+    .trade-send {
     min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
   /* UI re-audit r8 M5 (З399): the jail card the same way: from 150 % on 360×640 with an event, and at 200 % on

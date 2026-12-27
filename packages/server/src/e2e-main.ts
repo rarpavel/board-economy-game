@@ -135,7 +135,12 @@ createServer((req, res) => {
   let body = '';
   req.on('data', (chunk: Buffer) => (body += chunk.toString()));
   req.on('end', () => {
-    const hook = req.method === 'POST' ? HOOKS[req.url ?? ''] : undefined;
+    const hook =
+      req.method === 'POST'
+        ? Object.hasOwn(HOOKS, req.url ?? '')
+          ? HOOKS[req.url ?? '']
+          : undefined
+        : undefined;
     const ok = hook !== undefined;
     const out = hook !== undefined ? hook(body.trim()) : 'not found';
     res.writeHead(ok && out === 'ok' ? 200 : ok ? 409 : 404, { 'content-type': 'text/plain' });

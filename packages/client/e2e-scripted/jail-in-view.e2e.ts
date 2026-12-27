@@ -63,7 +63,9 @@ for (const viewport of PHONES) {
       expect(await res.text()).toBe('ok');
       await expect(page.getByTestId('jail-card')).toBeVisible(SETTLED);
       await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
-      // The match's opening toasts (the role taken twice) go by themselves; they are not what is checked here.
+      // The match's opening toasts (the role taken twice) go by themselves; they are not what is checked here. A
+      // toast waits while the pointer is on it, and the test's mouse stays where the last tap was: move it away.
+      await page.mouse.move(0, 0);
       await expect(page.locator('.rl-toastx')).toHaveCount(0, { timeout: 20_000 });
       for (const scale of SCALES) {
         await setScale(page, scale);
