@@ -74,6 +74,24 @@ export function decideRoute(req: RouteRequest, ctx: RouteContext): RouteDecision
   return ctx.draining ? ELSEWHERE : { kind: 'claim' };
 }
 
+/**
+ * Backlog C15, D08 (spec §25 З459): a match whose room this machine does not have (Colyseus 522) and that will not come
+ * back: abandoned after its start, or finished with its results room gone (it lived on this machine, which keeps it only while it runs,
+ * or the owner's trust window has passed). A finished match whose results room may still be open on a live owner is
+ * not (its rejoin is routed there).
+ */
+export function endedForGood(
+  row: (RouteRow & { readonly started: boolean }) | null,
+  self: string,
+  now: number,
+): boolean {
+  if (row === null) return false;
+  // A waiting room closed without a start keeps its own notice («Кімната закрилася», З210).
+  if (row.status === 'abandoned') return row.started;
+  if (row.status !== 'finished') return false;
+  return row.ownerMachine === self || now >= row.leaseUntil + FINISHED_ROUTE_MS;
+}
+
 export function flyReplayHeader(target: 'elsewhere' | { readonly instance: string }): string {
   return target === 'elsewhere' ? 'elsewhere=true' : `instance=${target.instance}`;
 }
