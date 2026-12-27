@@ -1802,6 +1802,7 @@ export function MatchScreen({
           ref={debug}
           className="debug"
           data-motion="idle"
+          data-camera="still"
           data-testid="match"
           data-seat={session.welcome?.seat ?? 'spectator'}
           data-seq={state?.seq ?? ''}

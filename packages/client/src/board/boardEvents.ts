@@ -997,9 +997,13 @@ export function useBoardEvents({
     if (
       (queue.current === null || queue.current.eventsSettled) &&
       !finaleShown.current &&
-      showFinale(view, state, finaleShown)
-    )
-      easeRef.current?.();
+      state.status === 'finished'
+    ) {
+      // Settle placed the tokens of the state before this one (a bankrupt's token may still stand).
+      positions.current = tokenPositions(state);
+      view.placeTokens(positions.current);
+      if (showFinale(view, state, finaleShown)) easeRef.current?.();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [board, state, locale]);
   // Island plan I-M7: the lasting global event's badge on the plaza, while it lasts.

@@ -215,10 +215,9 @@ export function useMatchFrame(
       el.style.setProperty('--rl-dock-h', `${band}px`);
       root.style.setProperty('--rl-toast-top', `${area.top + 8}px`);
       root.style.setProperty('--rl-sheet-bottom', `${band}px`);
-      if (performance.now() < snapUntil) {
-        snapUntil = 0;
-        setSafeArea(area, true);
-      } else setSafeArea(area);
+      // Every step of the area in the window snaps: the dock may settle in two (the button's entrance re-measures).
+      if (performance.now() < snapUntil) setSafeArea(area, true);
+      else setSafeArea(area);
     };
     measure();
     const watch = new ResizeObserver(measure);
