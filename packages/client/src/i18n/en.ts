@@ -9,7 +9,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.banner.lastRoundMore': 'Extra round, and it is the final one',
   'ui.banner.reconnecting': 'Reconnecting…',
   'ui.banner.serverRestore': 'Server updating, clock paused',
-  'ui.match.botPlayed': 'While you were away, the bot played turns for you: {n}',
+  'ui.match.botPlayed':
+    'While you were away, the bot played turns for you: {n}. The journal shows what it did',
   'ui.banner.botPlays': "A bot is playing for you · I'm back",
   'ui.banner.out': "You're out: watch to the end or leave",
   'ui.banner.outBankrupt': "You're out; property went to auction",

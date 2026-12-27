@@ -43,6 +43,11 @@ export interface WaitingRoomProps {
   readonly lobby: Lobby;
   readonly link: string;
   readonly onStart: () => void;
+  /**
+   * Scenario audit r7 g3 L-3 (spec §25 З441): this device has no connection to the room now («Відновлюємо зв'язок…»
+   * above). «Старт» looked live and a tap did nothing; it is off until the room answers again.
+   */
+  readonly offline?: boolean;
   readonly onKick: (slot: number) => void;
   readonly onLeave: () => void;
   readonly onSettings?: (patch: Partial<RoomSettingsInput>) => void;
@@ -339,6 +344,7 @@ export function WaitingRoom({
   onSeats,
   friends = NO_FRIENDS,
   onInviteFriend,
+  offline = false,
 }: WaitingRoomProps) {
   const { t } = useI18n();
   /** Round-3 audit u4 M3: who sits in a row, by nick; «Гравець N» for a member the room names to nobody. */
@@ -655,7 +661,11 @@ export function WaitingRoom({
           </p>
         )}
         {amHost && (
-          <ContextButton onClick={() => (droppedNames.length > 0 ? setStartAsk(true) : onStart())}>
+          <ContextButton
+            disabled={offline}
+            data-testid="room-start"
+            onClick={() => (droppedNames.length > 0 ? setStartAsk(true) : onStart())}
+          >
             {t('ui.room.start')}
           </ContextButton>
         )}
