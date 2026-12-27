@@ -181,8 +181,9 @@ describe('back on the results screen after a long drop (network audit r4 H1, M1)
     a.room.send('rematch', { type: 'rematch' });
     await until(() => last(b, 'rematch'), 'broadcast');
     await a.room.leave(false);
-    // Past A's window B is alone in the count: a vote of B now would start without A.
-    await until(() => (last(b, 'rematch')?.of === 1 ? true : undefined), 'of = 1', 400);
+    // Network audit r5 H1: past A's window A's vote still counts (B's vote now would start with A's seat in it).
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect(last(b, 'rematch')?.of).toBe(2);
 
     const back = await rejoin(a, results);
     // A hears the running vote after its welcome, with its own vote in it.

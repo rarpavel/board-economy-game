@@ -30,6 +30,7 @@ import {
   LOBBY_REJOIN_WINDOW_MS,
   rejoinWithBackoff,
   RoomGoneError,
+  lobbyGoneNotice,
   roomGoneTracker,
   serverAnswered,
 } from '../net/rejoin.ts';
@@ -82,6 +83,7 @@ import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner } from '../ui/index.ts';
+import { ConfirmModal } from '../ui/overlay/index.ts';
 
 type View =
   | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
@@ -141,6 +143,8 @@ const ROOM_GONE = { code: 522, message: 'room gone' };
  * away). The hub's «Поки тебе не було» card tells how it ended; «Попроси в друга новий код» would be wrong.
  */
 const MATCH_ENDED = { matchEnded: true };
+/** The stored seat is gone and a `/c/` link came with the page: the hub stays quiet while the link is followed. */
+const LINK_NEXT = { linkNext: true };
 
 /** A link join: «no room with this code» becomes a gone room. */
 async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnection> {
@@ -363,6 +367,8 @@ export function App({
       early.current = [];
       resend.current = { seat: null, seq: null };
       const roomGone = roomGoneTracker(serverSaid);
+      /** The server side refused (5xx other than «no such room») during this rejoin: it restarted or moved. */
+      let serverSideSeen = serverSaid;
       try {
         const c = await rejoinWithBackoff(
           async () => {
@@ -373,6 +379,7 @@ export function App({
             } catch (e) {
               // «No such room» (522) says nothing about an update: a match that ended answers it too (N7).
               const serverSide = serverSaid || (serverAnswered(e) && !isRoomMissing(e));
+              serverSideSeen ||= serverSide;
               setView((v) =>
                 v.kind === 'room' && v.restoring === true && v.serverSide !== serverSide
                   ? { ...v, serverSide }
@@ -400,7 +407,12 @@ export function App({
         }
         if (c === null) {
           if (results !== undefined) results.settle();
-          else setView({ kind: 'home', notice: 'network', busy: false });
+          else if (lobby) {
+            // Scenario audit r4 g1 (PR 818 Low): the window is the room's whole life, so a waiting room is gone by its
+            // end. Offline to the last try, «Немає зв'язку» vanished with the network and nothing said the room closed.
+            saveSeat(tabStorage(), null);
+            setView({ kind: 'home', notice: lobbyGoneNotice(serverSideSeen), busy: false });
+          } else setView({ kind: 'home', notice: 'network', busy: false });
           return;
         }
         conn.current = c;
@@ -438,7 +450,11 @@ export function App({
         // Network audit r2 N7, N8: a match that is gone ended while the player was away (the hub tells its result);
         // a waiting room that is gone was closed by a server restart. «Попроси в друга новий код» fits neither.
         // Only the 522 path: a seat the server refused (403, 404, 410) keeps its own notice.
-        const notice = !(e instanceof RoomGoneError) ? failure : lobby ? 'serverRestarted' : null;
+        const notice = !(e instanceof RoomGoneError)
+          ? failure
+          : lobby
+            ? lobbyGoneNotice(serverSideSeen)
+            : null;
         setView({ kind: 'home', notice, busy: false });
       }
     },
@@ -480,12 +496,132 @@ export function App({
           return;
         }
         const failure = resume?.seat === undefined ? newRoomFailure(e) : hubFailure(e);
-        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : failure, busy: false });
+        setView({
+          kind: 'home',
+          notice: e === MATCH_ENDED || e === LINK_NEXT ? null : failure,
+          busy: false,
+        });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
     [],
   );
+
+  /**
+   * Follows a friend's link: a `/c/` call or rematch link, else a `/r/` room code. On first load, and from the tab of
+   * the player's own waiting room (scenario audit r4 g1 H-1).
+   */
+  const followLink = useCallback(
+    (code: string | null, call: string | null): void => {
+      if (call !== null) {
+        // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
+        // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
+        void enter(
+          () =>
+            withGuest(ENDPOINT, TOKENS, async (token) => {
+              const lead = await openInvite(ENDPOINT, token, call);
+              if (lead === null) throw INVITE_GONE;
+              if (lead.kind === 'rematch') throw { rematchWait: call };
+              try {
+                return await RoomConnection.joinCalled(
+                  ENDPOINT,
+                  lead.matchId,
+                  call,
+                  tabStorage(),
+                  stable,
+                  token,
+                );
+              } catch (e) {
+                const why = joinFailure(e);
+                throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
+                  ? e
+                  : INVITE_GONE;
+              }
+            }),
+          // Network audit r4 M3: the match runs on an older server; the copy of its build opens the link from `?call=`
+          // (`/c/` is served at the root only).
+          { call },
+        );
+      } else if (code !== null) {
+        void enter(
+          () =>
+            linkJoin(() =>
+              withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+              ),
+            ),
+          { code },
+        );
+      }
+    },
+    [enter, stable],
+  );
+  /**
+   * Scenario audit r4 g1 H-1: a friend's link opened in the tab of the player's own room. The seat comes back first;
+   * then a waiting room goes over to the friend's (asking first when others wait there) and a match says why it stays.
+   */
+  const linkOver = useRef<{
+    readonly code: string | null;
+    readonly call: string | null;
+    /** The stored seat's room: the link waits for that room only. */
+    readonly matchId: string;
+  } | null>(null);
+  const [linkAsk, setLinkAsk] = useState<{
+    readonly code: string | null;
+    readonly call: string | null;
+  } | null>(null);
+  const [linkSkipped, setLinkSkipped] = useState(false);
+  /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
+  const leaveRoom = useCallback((): void => {
+    const c = conn.current;
+    conn.current = null;
+    inRoom.current = false;
+    generation.current += 1;
+    saveSeat(tabStorage(), null);
+    outbox.clear();
+    resend.current = null;
+    setView({ kind: 'home', notice: null, busy: false });
+    void c?.leave();
+  }, [outbox]);
+  const goToLink = useCallback(
+    (link: { readonly code: string | null; readonly call: string | null }): void => {
+      leaveRoom();
+      followLink(link.code, link.call);
+    },
+    [leaveRoom, followLink],
+  );
+  const linkSession = view.kind === 'room' ? view.session : null;
+  useEffect(() => {
+    const link = linkOver.current;
+    if (link === null || linkSession === null) return;
+    if (linkSession.matchId !== link.matchId) {
+      linkOver.current = null;
+      return;
+    }
+    const phase = phaseOf(linkSession);
+    const lobby = linkSession.lobby;
+    if (phase === 'lobby' && lobby !== null) {
+      linkOver.current = null;
+      if (link.call === null && link.code === lobby.code) return;
+      const to = { code: link.code, call: link.call };
+      if (lobby.members.some((m) => m.slot !== lobby.you)) setLinkAsk(to);
+      else goToLink(to);
+    } else if (phase === 'match') {
+      // `welcome` comes before the state: whether the match has ended is known only then.
+      if (linkSession.state === null) return;
+      linkOver.current = null;
+      // The results of an ended match hold nothing: the link wins, as from an empty waiting room.
+      if (linkSession.state?.status === 'finished') goToLink({ code: link.code, call: link.call });
+      else setLinkSkipped(true);
+    }
+  }, [linkSession, goToLink]);
+  // Back on the hub, the note of the match that kept this tab is done.
+  const onHub = view.kind === 'home';
+  useEffect(() => {
+    if (!onHub) return;
+    setLinkSkipped(false);
+    setLinkAsk(null);
+  }, [onHub]);
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
   useEffect(() => {
@@ -496,6 +632,8 @@ export function App({
     const call = callFromLocation(location.pathname, location.search);
     clearInviteFromUrl();
     if (seat !== null) {
+      if (code !== null || call !== null) linkOver.current = { code, call, matchId: seat.matchId };
+      let callNext = false;
       void enter(
         async () => {
           try {
@@ -503,6 +641,8 @@ export function App({
               RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
             );
           } catch (e) {
+            // No room came back: the link must not wait for one (a later return to this seat is the player's own).
+            linkOver.current = null;
             // #72: the match runs on another server build; `enter` moves the tab to its client copy, the seat stays
             // stored (network audit r3 H1: one follow, with the seat).
             if (joinFailure(e) === 'versionMismatch') throw e;
@@ -516,6 +656,11 @@ export function App({
                   ),
                 );
               }
+              // Scenario audit r4 g1 H-1 review: a `/c/` link is followed too, with its own resume.
+              if (call !== null) {
+                callNext = true;
+                throw LINK_NEXT;
+              }
               if ((e as { code?: unknown } | null)?.code === 522 && joinedHere(seat.matchId))
                 throw MATCH_ENDED;
             }
@@ -523,50 +668,15 @@ export function App({
           }
         },
         { seat },
-      );
-    } else if (call !== null) {
-      // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
-      // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
-      void enter(
-        () =>
-          withGuest(ENDPOINT, TOKENS, async (token) => {
-            const lead = await openInvite(ENDPOINT, token, call);
-            if (lead === null) throw INVITE_GONE;
-            if (lead.kind === 'rematch') throw { rematchWait: call };
-            try {
-              return await RoomConnection.joinCalled(
-                ENDPOINT,
-                lead.matchId,
-                call,
-                tabStorage(),
-                stable,
-                token,
-              );
-            } catch (e) {
-              const why = joinFailure(e);
-              throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
-                ? e
-                : INVITE_GONE;
-            }
-          }),
-        // Network audit r4 M3: the match runs on an older server; the copy of its build opens the link from `?call=`
-        // (`/c/` is served at the root only).
-        { call },
-      );
-    } else if (code !== null) {
-      void enter(
-        () =>
-          linkJoin(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
-            ),
-          ),
-        { code },
-      );
+      ).then(() => {
+        if (callNext) followLink(null, call);
+      });
+    } else if (call !== null || code !== null) {
+      followLink(code, call);
     } else {
       setView({ kind: 'home', notice: startNotice, busy: false });
     }
-  }, [enter, stable, startNotice]);
+  }, [enter, stable, startNotice, followLink]);
 
   // #93 rematch: leave the results room quietly and join the new match, where this session already has a seat.
   useEffect(() => {
@@ -926,18 +1036,6 @@ export function App({
   if (!finishedRef.current) resultsOpenUntil.current = null;
   else resultsOpenUntil.current ??= Date.now() + RESULTS_WINDOW_MS;
   mySeatRef.current = session.welcome?.seat ?? null;
-  /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
-  const leaveRoom = (): void => {
-    const c = conn.current;
-    conn.current = null;
-    inRoom.current = false;
-    generation.current += 1;
-    saveSeat(tabStorage(), null);
-    outbox.clear();
-    resend.current = null;
-    setView({ kind: 'home', notice: null, busy: false });
-    void c?.leave();
-  };
   return (
     // Network audit r3 L3: under «Сервер оновлюється, годинник стоїть» the countdown rings stop too.
     <ClockStopped.Provider
@@ -952,6 +1050,23 @@ export function App({
           {t('ui.banner.reconnecting')}
         </Banner>
       )}
+      {phase === 'match' && linkSkipped && !finishedRef.current && (
+        <Banner tone="hint" className="banner" role="status" testId="link-skipped">
+          {t('ui.room.linkAfterMatch')}
+        </Banner>
+      )}
+      <ConfirmModal
+        open={phase === 'lobby' && linkAsk !== null}
+        title={t('ui.room.linkAsk')}
+        description={t('ui.room.linkAskWhy')}
+        confirmLabel={t('ui.room.linkGo')}
+        cancelLabel={t('ui.room.linkStay')}
+        onConfirm={() => {
+          if (linkAsk !== null) goToLink(linkAsk);
+        }}
+        onCancel={() => setLinkAsk(null)}
+        testId="link-ask"
+      />
       {phase === 'match' && (session.storagePaused || (restoring && serverSide)) && (
         <Banner tone="hint" className="banner">
           {t('ui.banner.serverRestore')}

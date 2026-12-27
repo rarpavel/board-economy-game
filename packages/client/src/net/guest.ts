@@ -1,6 +1,11 @@
 /**
  * Guest session (spec #69 §1, §4, §5): the first launch signs in anonymously and keeps the token; every room join
  * sends it. A token the server no longer knows (401 on join) is dropped and a new guest is made once.
+ *
+ * Retention audit r3 (spec §25 З330): where the page and the server share one address (the playtest site), the server's
+ * session cookie lives in the browser beside the token. A browser that lost localStorage but kept the cookie (Safari
+ * after 7 days away) is the same player: the sign-in takes that session back instead of a new guest, which the server
+ * refuses for a signed-in cookie. The cookie never travels cross-site, so other setups are unchanged.
  */
 import type { TokenStore } from './token-store.ts';
 
@@ -11,7 +16,7 @@ export function tokenOf(body: unknown): string | null {
 }
 
 /** A refused sign-in or join, with the HTTP status as `code` like the Colyseus SDK's errors. */
-class AuthError extends Error {
+export class AuthError extends Error {
   readonly code: number;
 
   constructor(code: number) {
@@ -59,12 +64,78 @@ export interface SignInOptions {
   readonly minorUntil?: string | null;
 }
 
+/** The onboarding's sign-in (З330): whether this browser's cookie session is the player coming back. */
+export interface AgeStepOptions extends SignInOptions {
+  /**
+   * `restore` (default): a session the cookie still holds, guest or account, is this player and comes back as it is
+   * (its nick and the server's age record stay). `drop`: this device chose to start over (signed out, deleted the
+   * account, or its session went elsewhere): the cookie's session is ended first, so it never returns.
+   */
+  readonly cookie?: 'restore' | 'drop';
+  /** Called when the cookie's session came back, with the server's `minorUntil` (null: an adult by its record). */
+  readonly onRestored?: (minorUntil: string | null) => void;
+}
+
+/** A session this browser's cookie still holds: its token, the player's nick and the server's minorUntil. */
+interface CookieSession {
+  readonly token: string;
+  readonly nick: string | null;
+  /** `YYYY-MM-01` while the player is 13–17 by the server's record, else null. */
+  readonly minorUntil: string | null;
+}
+
+/** Better Auth's answer to an anonymous sign-in while the cookie holds a guest's session (З330). */
+const SIGNED_IN_ALREADY = 'ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY';
+
+/** The month of the server's `minorUntil` while it lies ahead, as the age step writes it. */
+function minorUntilOf(user: unknown, now: Date): string | null {
+  const raw = (user as { minorUntil?: unknown } | null)?.minorUntil;
+  if (typeof raw !== 'string') return null;
+  const at = new Date(raw);
+  if (Number.isNaN(at.getTime()) || at.getTime() <= now.getTime()) return null;
+  return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, '0')}-01`;
+}
+
+/**
+ * The session of this browser's cookie (`GET /api/auth/get-session` without a token): null when there is none, it
+ * expired or was revoked, or the server cannot be reached (the sign-in that follows then reports why).
+ */
+async function cookieSession(
+  endpoint: string,
+  fetchFn: typeof fetch,
+): Promise<CookieSession | null> {
+  try {
+    const res = await fetchFn(`${endpoint}/api/auth/get-session`, { method: 'GET' });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => null)) as {
+      session?: unknown;
+      user?: unknown;
+    } | null;
+    const token = tokenOf(body?.session ?? null);
+    if (token === null) return null;
+    return { token, nick: nickOf(body), minorUntil: minorUntilOf(body?.user, new Date()) };
+  } catch {
+    return null;
+  }
+}
+
+/** Ends the session of this browser's cookie, if any (`POST /api/auth/sign-out` without a token); errors are ignored. */
+async function dropCookieSession(endpoint: string, fetchFn: typeof fetch): Promise<void> {
+  try {
+    await fetchFn(`${endpoint}/api/auth/sign-out`, { method: 'POST' });
+  } catch {
+    // Offline: the sign-in after it says so.
+  }
+}
+
 async function signIn(
   endpoint: string,
   store: TokenStore,
   fetchFn: typeof fetch,
   options: SignInOptions = {},
-): Promise<{ token: string; nick: string | null }> {
+  /** false after the device chose to start over: a refusal never takes the cookie's session back. */
+  restoreOnRefusal = true,
+): Promise<{ token: string; nick: string | null; restored: CookieSession | null }> {
   const headers: Record<string, string> = {};
   if (options.locale !== undefined) headers['Accept-Language'] = options.locale;
   const init: RequestInit = { method: 'POST', headers };
@@ -73,12 +144,24 @@ async function signIn(
     init.body = JSON.stringify({ minorUntil: options.minorUntil });
   }
   const res = await fetchFn(`${endpoint}/api/auth/sign-in/anonymous`, init);
-  if (!res.ok) throw new AuthError(res.status);
+  if (!res.ok) {
+    // З330: the cookie holds a guest's session; that guest is this player, so its session is taken back.
+    const refused =
+      restoreOnRefusal && res.status === 400 ? await res.json().catch(() => null) : null;
+    if ((refused as { code?: unknown } | null)?.code === SIGNED_IN_ALREADY) {
+      const back = await cookieSession(endpoint, fetchFn);
+      if (back !== null) {
+        await store.set(back.token);
+        return { token: back.token, nick: back.nick, restored: back };
+      }
+    }
+    throw new AuthError(res.status);
+  }
   const body: unknown = await res.json();
   const token = tokenOf(body);
   if (token === null) throw new AuthError(502);
   await store.set(token);
-  return { token, nick: nickOf(body) };
+  return { token, nick: nickOf(body), restored: null };
 }
 
 /**
@@ -88,21 +171,45 @@ async function signIn(
 export async function signInAfterAgeStep(
   endpoint: string,
   store: TokenStore,
-  options: SignInOptions,
+  options: AgeStepOptions,
   fetchFn: typeof fetch = fetch,
 ): Promise<string | null> {
   // One guest per profile: a tab that onboarded first already made it (the second sign-in would replace it).
   if ((await store.get()) !== null || signingIn.has(store)) return null;
-  const running = signIn(endpoint, store, fetchFn, options);
+  const { cookie = 'restore', onRestored, ...signInOptions } = options;
+  const running = ageStepSignIn(endpoint, store, fetchFn, signInOptions, cookie);
   const token = running.then((r) => r.token);
   // Only a join that waits on it reports a failure; this branch just keeps the rejection handled.
   token.catch(() => undefined);
   signingIn.set(store, token);
   try {
-    return (await running).nick;
+    const done = await running;
+    if (done.restored !== null) onRestored?.(done.restored.minorUntil);
+    return done.nick;
   } finally {
     signingIn.delete(store);
   }
+}
+
+/**
+ * The age step's sign-in. A returning browser asks for its cookie's session first, so an account (Google, email) comes
+ * back too: only a guest's cookie makes the server refuse a new guest, an account's would quietly be replaced by one.
+ */
+async function ageStepSignIn(
+  endpoint: string,
+  store: TokenStore,
+  fetchFn: typeof fetch,
+  options: SignInOptions,
+  cookie: 'restore' | 'drop',
+): Promise<{ token: string; nick: string | null; restored: CookieSession | null }> {
+  if (cookie === 'drop') {
+    await dropCookieSession(endpoint, fetchFn);
+    return signIn(endpoint, store, fetchFn, options, false);
+  }
+  const back = await cookieSession(endpoint, fetchFn);
+  if (back === null) return signIn(endpoint, store, fetchFn, options);
+  await store.set(back.token);
+  return { token: back.token, nick: back.nick, restored: back };
 }
 
 /**

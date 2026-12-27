@@ -470,7 +470,7 @@
   /* The sheet and the cards (u2 M4): an open sheet keeps the cards out of view rather than half under it; closing it
      brings them back as they were. Not the sheet that own debt holds open: a trade in the slot is a way out (edge-cases 12, 45). */
   .screen.match.frame
-    .match-area--panel:has(> .match-sheet.framed:not([hidden], [data-must-open]))
+    .match-area--panel:has(> .match-sheet.framed:not([hidden], [data-must-open], [data-debt-aside]))
     :is(
       .slot-queue,
       .card-slot,
@@ -812,6 +812,59 @@
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
     margin-right: var(--control);
   }
+  /* UI re-audit r7 H1: own debt steps aside for a trade. The sheet keeps one row, what is short and the timer, with
+     «До боргу» beside them. It stands in the panel's flow, first (over the card slot), so the draft or the offer
+     under it stays whole and the dock keeps the bottom; «Сплатити» and the next step wait on the debt card. */
+  .screen.match.frame .match-sheet.framed[data-debt-aside] {
+    order: -1;
+    position: static;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    max-height: none;
+    margin: 0 var(--space-2) var(--space-2);
+    padding-right: var(--space-2);
+    border-radius: var(--r-lg);
+    background: var(--surface-1);
+    box-shadow: var(--e2);
+  }
+  .screen.match.frame .match-sheet.framed[data-debt-aside] > .rl-sheet {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  .screen.match.frame .match-sheet.framed[data-debt-aside] .rl-sheettabs,
+  .screen.match.frame .match-sheet.framed[data-debt-aside] .manage-panel > :not(.debt-dock),
+  .screen.match.frame .match-sheet.framed[data-debt-aside] .debt-dock > button {
+    display: none;
+  }
+  .screen.match.frame .match-sheet.framed[data-debt-aside] .debt-dock {
+    display: flex;
+    visibility: visible;
+    position: static;
+    background: none;
+    box-shadow: none;
+  }
+  .screen.match.frame .match-sheet.framed[data-debt-aside] > .debt-back {
+    order: 1;
+    flex: none;
+  }
+  /* Held sideways the dock's slots keep the column's top; the row stands under them, the column's width. */
+  .screen.match.frame.phoneLandscape
+    .match-area--panel:has(> .match-sheet.framed[data-debt-aside])
+    .match-dock
+    > .slots {
+    order: -2;
+  }
+  .screen.match.frame.phoneLandscape .match-sheet.framed[data-debt-aside] {
+    width: auto;
+    margin: 0;
+    padding-top: 0;
+  }
 
   /* The test hook paragraph has no box, but its margins (1em, 32 px at 200 % text) would lift the dock. */
   .screen.match.frame .match-area--panel > .debug {
@@ -945,6 +998,18 @@
     top: max(var(--space-2), env(safe-area-inset-top));
     left: var(--space-3);
     right: var(--space-3);
+    z-index: var(--z-toast);
+  }
+
+  /* Scenario audit r4 group 3 L-4: on the desktop page too the connection banner lies over the top instead of pushing
+     the page down (the bottom row with «Кинути» went off the screen while offline). Below the clock row, over the
+     board's top edge, so the clock stays readable. */
+  .banner:not(.still-there):has(~ .screen.match:not(.frame)) {
+    position: fixed;
+    top: calc(var(--space-2) + var(--control) + var(--space-3));
+    left: 50%;
+    width: min(30rem, calc(100vw - 2 * var(--space-3)));
+    transform: translateX(-50%);
     z-index: var(--z-toast);
   }
 
