@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "rejected"
+    },
+    "clientActionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "NOT_YOUR_TURN",
+        "WRONG_PHASE",
+        "BLOCKED_BY_INTERRUPT",
+        "INSUFFICIENT_CASH",
+        "NOT_OWNER",
+        "GROUP_INCOMPLETE",
+        "GROUP_HAS_MORTGAGE",
+        "MAX_LEVEL",
+        "LEVEL_COOLDOWN",
+        "HAS_UPGRADES",
+        "NOT_MORTGAGED",
+        "ALREADY_MORTGAGED",
+        "BID_TOO_LOW",
+        "STALE_HIGH",
+        "ALREADY_HIGH_BIDDER",
+        "PASSED",
+        "NOT_ELIGIBLE",
+        "BID_ABOVE_CAP",
+        "TRADE_LAST_ROUND",
+        "TRADE_REVERSE_BLOCKED",
+        "TRADE_LIMIT",
+        "TRADE_COOLDOWN",
+        "TRADE_STALE",
+        "TRADE_UNFAIR",
+        "TRADE_ITEM_UNAVAILABLE",
+        "TRADE_GROUP_UPGRADED",
+        "JAIL_PASS_LIMIT",
+        "DEBT_NOT_COVERED",
+        "BANKRUPTCY_NOT_ALLOWED",
+        "DEBT_ACTION_NOT_ALLOWED",
+        "DEBTOR_CASH_DECREASE",
+        "CASH_RESERVE_10PCT",
+        "OFFER_CHANGED",
+        "CHOICE_DISABLED",
+        "ROLE_TAKEN",
+        "ROLE_NOT_OFFERED",
+        "MATCH_FINISHED",
+        "INVALID_MESSAGE",
+        "FRAME_TOO_LARGE",
+        "RATE_LIMITED",
+        "NOT_YOUR_SEAT",
+        "INTERNAL_ERROR",
+        "NOT_HOST",
+        "STORAGE_PAUSED"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "clientActionId",
+    "code"
+  ],
+  "additionalProperties": false
+}

@@ -1864,7 +1864,7 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hub.join` | Зайти | Join |
-| `onb.claim.where` | Код показує старий пристрій: Налаштування, унизу «Перейти на інший пристрій» | Your old device shows it: Settings, at the bottom, «Move to another device» |
+| `onb.claim.where` | Код показує старий пристрій: «Перейти на інший пристрій» у Меню партії або внизу Налаштувань | Your old device shows it: «Move to another device» in the match Menu or at the bottom of Settings |
 
 ### 4.89.1 Годинник і час гри поруч, різниця темпів ✎ v1.10
 
@@ -2276,6 +2276,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.room.linkGo` | Перейти | Go |
 | `ui.room.linkStay` | Лишитися | Stay |
 | `ui.room.linkAfterMatch` | Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться | Your game is still on. Open your friend's link once it ends |
+
+### 4.135 Старт, коли когось немає на зв'язку ✎ v1.12
+
+Аудит сценаріїв р5, група 1 (C-1, 27.12): хост тиснув «Старт», поки гість відновлював зв'язок, і на місце гостя без попередження сідав бот. Тепер «Старт» спершу питає (З365), а місце того, кого немає, чекає на нього: поки його немає, грає бот-підміна (З366).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.startAwayAsk` | Не на зв'язку: {nicks} | Not connected: {nicks} |
+| `ui.room.startAwayWhy` | Якщо почати зараз, поки їх немає, за них гратиме бот. Повернувшись, вони сядуть на своє місце | If you start now, a bot plays for them while they are away. Back, they take their own seat |
+| `ui.room.startWait` | Зачекати | Wait |
 
 ### 4.136 Повернення з незавершеної оплати ✎ v1.12
 

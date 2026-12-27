@@ -11,6 +11,32 @@ import type { SeatId } from '@rollisle/engine';
 export const RESULTS_WINDOW_MS = 60_000;
 export const REMATCH_WINDOW_MS = 45_000;
 
+/**
+ * Tech-lead audit r4 M4 (spec §25 З356): where a person of the match is for the vote. `here` = on the results screen;
+ * `dropped` = lost the connection less than a reconnect window ago; `away` = longer; `left` = went to the hub on
+ * purpose («На головну», or «Вийти» during the match).
+ */
+export type RematchPlace = 'here' | 'dropped' | 'away' | 'left';
+
+/**
+ * The one rule of the vote (tech-lead audit r4 M4): every person counts except those who left on purpose; the
+ * rematch starts early only when all of them agreed, otherwise at the deadline with those who agreed. `present`
+ * (here or just dropped) is who must include a ready seat for any start: a rematch nobody present asked for does not
+ * start (З345).
+ */
+export function rematchSets(places: ReadonlyMap<SeatId, RematchPlace>): {
+  readonly counted: Set<SeatId>;
+  readonly present: Set<SeatId>;
+} {
+  const counted = new Set<SeatId>();
+  const present = new Set<SeatId>();
+  for (const [seat, place] of places) {
+    if (place !== 'left') counted.add(seat);
+    if (place === 'here' || place === 'dropped') present.add(seat);
+  }
+  return { counted, present };
+}
+
 export type RematchOutcome =
   | { readonly kind: 'wait' }
   /** No rematch: the window ended with nobody ready, or nobody is left to vote. */
@@ -59,6 +85,11 @@ export class RematchVote {
     } else if (now >= this.deadline) return false;
     this.ready.add(seat);
     return true;
+  }
+
+  /** Code security r4 L1 (D641): this seat voted for the rematch (connected or not). */
+  hasVoted(seat: SeatId): boolean {
+    return this.ready.has(seat);
   }
 
   /** Ready seats among the connected ones, in seat order. */

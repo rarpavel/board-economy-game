@@ -10,7 +10,8 @@
  *   one exception is L06 for a group completed in this action (clarity audit r2 H3, spec §25 З130).
  * - When several line hints are due at once, the first of `LINE_PRIORITY` wins: the ones with an action button first.
  *   The others are not queued: event triggers come again (still unlearned), and a hint tied to a one-off change
- *   (L04, L15) waits for the next match, as «перша поява» in any match allows. L06 comes back when the seat's turn starts
+ *   (L04, L15) waits for the next match, as «перша поява» in any match allows; L04 also comes back at the seat's turn
+ *   start until its first deal (spec §25 З361). L06 comes back when the seat's turn starts
  *   while it holds a full group it can build on.
  * - L07 approximates «"+" недоступний через D56» by the seat's own level: the built cell is on cooldown from then.
  */
@@ -108,6 +109,14 @@ export function hintsFor(input: HintInput): HintMessage[] {
     return out;
   }
   const line = lineHints(input).filter((h) => due(h.concept));
+  // Spec §25 З361 (D621; code audit r5 M1): «Збери групу» comes back when the seat's turn starts while it holds two of
+  // a group whose third is at another active seat, until its first deal: a person who never offers lost to the easy
+  // bots, which trade among themselves.
+  // It only fills a turn no other line hint wants, so it never shuts out one (D16).
+  if (input.ledger.L04?.done !== true && line.length === 0) {
+    const again = heldTwoHint(input);
+    if (again !== null) line.push(again);
+  }
   line.sort((a, b) => LINE_PRIORITY.indexOf(a.concept) - LINE_PRIORITY.indexOf(b.concept));
   const first = line[0];
   if (first !== undefined) out.push(first);
@@ -141,7 +150,11 @@ export function learnedBy(
         if (e.payload.seat === seat) out.add('L02');
         break;
       case 'TRADE_ACCEPTED':
-        if (e.payload.from === seat || e.payload.to === seat) out.add('L05');
+        // Spec §25 З361 (D621): the first deal also learns «Збери групу», which comes back until then.
+        if (e.payload.from === seat || e.payload.to === seat) {
+          out.add('L05');
+          out.add('L04');
+        }
         break;
       case 'UPGRADE_BUILT':
         if (e.payload.seat === seat) {
@@ -270,6 +283,20 @@ function groupHints({ seat, before, after, offer }: HintInput): HintMessage | nu
     const now = twoOfThree(after, g, seat);
     if (now === null || twoOfThree(before, g, seat)?.target === now.target) continue;
     return { type: 'hint', concept: 'L04', params: { button: offer(now.target, now.cell) } };
+  }
+  return null;
+}
+
+/** L04 again (З361): at the start of the seat's own turn, for a group it holds two of. */
+function heldTwoHint({ seat, after, events, offer }: HintInput): HintMessage | null {
+  if (after.lastRound) return null;
+  if (!events.some((e) => e.type === 'TURN_STARTED' && e.payload.seat === seat)) return null;
+  // Not while its own offer waits for an answer.
+  if (Object.values(after.trades).some((o) => o.from === seat)) return null;
+  for (const g of groupIds(after)) {
+    const now = twoOfThree(after, g, seat);
+    if (now !== null)
+      return { type: 'hint', concept: 'L04', params: { button: offer(now.target, now.cell) } };
   }
   return null;
 }

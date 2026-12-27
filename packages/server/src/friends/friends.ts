@@ -7,6 +7,7 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@rollisle/protocol';
+import type { Tx } from '../accounts/delete.ts';
 import type { Db } from '../db/client.ts';
 import { onFriendsChanged } from '../meta/achievements-store.ts';
 import { aliasLocale, minorAlias } from '../accounts/minor-alias.ts';
@@ -525,12 +526,19 @@ export async function removeFriend(
 
 /** Decision 5: block = no friendship, no open requests either way, no status, no invites, no shared waiting room. */
 /** Returns true when the block is new (a repeated block changes nothing). */
-export async function block(db: Db, userId: string, otherId: string, now: Date): Promise<boolean> {
+export async function block(
+  db: Db,
+  userId: string,
+  otherId: string,
+  now: Date,
+  aliasScope: string | null = null,
+): Promise<boolean> {
   if (userId === otherId) return false;
   return db.transaction(async (tx) => {
+    const scope = aliasScope ?? (await sharedAliasScope(tx, userId, otherId));
     const added = await tx
       .insert(blocks)
-      .values({ blocker: userId, blocked: otherId, createdAt: now })
+      .values({ blocker: userId, blocked: otherId, createdAt: now, aliasScope: scope })
       .onConflictDoNothing()
       .returning({ blocker: blocks.blocker });
     const p = pair(userId, otherId);
@@ -765,9 +773,30 @@ function aliasRow(
   return { userId, nick: a.nick, tag: tag === null ? null : a.tag };
 }
 
+/**
+ * Code security r4 L2 (D638): the alias scope of the latest match both sat in (a rematch's is the match it follows,
+ * D438), so the blocked list names a 13–17 player as that match did; null when they shared none.
+ */
+async function sharedAliasScope(tx: Tx, a: string, b: string): Promise<string | null> {
+  const r = await tx.execute<{ scope: string }>(
+    sql`select coalesce(m.alias_scope::text, m.id::text) as scope
+      from match_seats x join match_seats y on y.match_id = x.match_id
+      join matches m on m.id = x.match_id
+      where x.user_id = ${a} and y.user_id = ${b}
+      order by m.created_at desc limit 1`,
+  );
+  return r.rows[0]?.scope ?? null;
+}
+
 export async function blockedOf(db: Db, userId: string, now = new Date()): Promise<BlockedRow[]> {
   const rows = await db
-    .select({ userId: users.id, nick: users.nick, tag: users.tag, minorUntil: users.minorUntil })
+    .select({
+      userId: users.id,
+      nick: users.nick,
+      tag: users.tag,
+      minorUntil: users.minorUntil,
+      aliasScope: blocks.aliasScope,
+    })
     .from(blocks)
     .innerJoin(users, eq(users.id, blocks.blocked))
     .where(and(eq(blocks.blocker, userId), isNull(users.deletionAt)))
@@ -775,7 +804,11 @@ export async function blockedOf(db: Db, userId: string, now = new Date()): Promi
     .limit(BLOCKED_LIST_MAX);
   return rows.map((r) =>
     isMinor(r, now)
-      ? aliasRow(r.userId, minorAlias(r.userId, `blocked:${userId}`, aliasLocale(r.nick)), r.tag)
+      ? aliasRow(
+          r.userId,
+          minorAlias(r.userId, r.aliasScope ?? `blocked:${userId}`, aliasLocale(r.nick)),
+          r.tag,
+        )
       : { userId: r.userId, nick: r.nick, tag: r.tag },
   );
 }

@@ -140,9 +140,11 @@ export function ManagePanel({
       return;
     }
     // Only a fully visible row of the card's buttons hides the bottom row: at a scroll edge one of them shows.
+    // Scenario audit r5 group 7 H-1 (З372): 90 % of the row still left the bottom 10 px of a wrapped «Заставити …»
+    // under the sheet's edge with the bottom row hidden; only a whole row counts now (0.99 for sub-pixel edges).
     const io = new IntersectionObserver(
-      ([e]) => setDebtActionsSeen(e !== undefined && e.intersectionRatio >= 0.9),
-      { threshold: [0, 0.9, 1] },
+      ([e]) => setDebtActionsSeen(e !== undefined && e.intersectionRatio >= 0.99),
+      { threshold: [0, 0.99, 1] },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -753,8 +755,9 @@ export function ManagePanel({
         </div>
       )}
       {ownDebt !== null && (
-        // Clarity audit r4 M3 (D492): below 760 px (or with large text) the card scrolls away with the list; this one
-        // button high row (last in the panel, so it sticks to the bottom over the list) keeps what is short, the time and «Сплатити» in view. CSS shows it only there.
+        // Clarity audit r4 M3 (D492): where the card scrolls away with the list, this one button high row (last in the
+        // panel, so it sticks to the bottom over the list) keeps what is short, the time and «Сплатити» in view. З372:
+        // on any screen; it steps aside only while the card's own row is wholly in view (`data-covered`).
         <div
           className="debt-dock"
           data-testid="debt-dock"

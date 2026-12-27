@@ -161,6 +161,8 @@ export function Home({
   const [fieldJoin, setFieldJoin] = useState(false);
   /** Scenario audit r2 group 3 M-2: «Твоя партія ще триває» shows, so «Партія вже йде. Попроси друга…» is not said. */
   const [returnShown, setReturnShown] = useState(false);
+  /** Scenario audit r5 g3 H-1 (З386): «Повернутися в партію» found the match over; the away result asks again. */
+  const [returnFailed, setReturnFailed] = useState(0);
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
@@ -701,7 +703,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult recheck={notice} />
+      <AwayResult recheck={notice} again={returnFailed} hidden={returnShown} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
@@ -801,6 +803,7 @@ export function Home({
                   ? { onReachable }
                   : {})}
                 onShown={setReturnShown}
+                onReturnFailed={() => setReturnFailed((n) => n + 1)}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

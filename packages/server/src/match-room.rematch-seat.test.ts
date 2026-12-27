@@ -289,16 +289,20 @@ describe('rematch state table (network audit r5 H1)', () => {
     for (const p of [b, b2]) await p.room.leave();
   });
 
-  it('row 3: not voted, away past the window: not counted, the friend starts without it', async () => {
+  it('row 3: not voted, away past the window: still waited for, the friend starts at the deadline (З356)', async () => {
     MatchRoom.resultsWindowMs = 10_000;
-    MatchRoom.rematchWindowMs = 8_000;
+    MatchRoom.rematchWindowMs = 3_000;
     MatchRoom.reconnectWindowSec = 1;
     const { players } = await finished(2);
     const [a, b] = players as [Player, Player];
     await a.room.leave(false);
     await sleep(1_500);
     b.room.send('rematch', { type: 'rematch' });
-    await until(() => last(b, 'rematchRoom'), 'rematchRoom B');
+    await until(() => last(b, 'rematch'), 'broadcast');
+    await sleep(1_000);
+    // A did not leave on purpose, so nothing starts early without A.
+    expect(last(b, 'rematchRoom')).toBeUndefined();
+    await until(() => last(b, 'rematchRoom'), 'rematchRoom B at the deadline', 400);
     await b.room.leave();
   });
 });

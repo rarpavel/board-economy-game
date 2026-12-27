@@ -262,6 +262,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.seats': 'Seats',
   'ui.room.limit': 'Game clock',
   'ui.room.clockMoved': 'The game clock is now {limit} min',
+  'ui.room.startAwayAsk': 'Not connected: {nicks}',
+  'ui.room.startAwayWhy':
+    'If you start now, a bot plays for them while they are away. Back, they take their own seat',
+  'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
   'ui.room.linkGo': 'Go',
@@ -995,7 +999,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
-  'onb.claim.where': 'Your old device shows it: Settings, at the bottom, «Move to another device»',
+  'onb.claim.where':
+    'Your old device shows it: «Move to another device» in the match Menu or at the bottom of Settings',
   'onb.claim.code': 'Transfer code',
   'onb.claim.submit': 'Move here',
   'onb.claim.notFound':

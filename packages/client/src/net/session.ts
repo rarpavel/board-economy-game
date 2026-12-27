@@ -221,6 +221,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
           s.closedOffers,
           msg.state,
           (s.welcome?.seat ?? null) as Seat | null,
+          s.welcome?.config,
         ),
       };
     case 'presence':
@@ -261,7 +262,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
     case 'events': {
       // Events feed the animation queue (#50); acceptance matters to the action sender (#51+).
       const me = (s.welcome?.seat ?? null) as Seat | null;
-      const closedOffers = noteClosed(s.closedOffers, s.state, me, msg.events);
+      const closedOffers = noteClosed(s.closedOffers, s.state, me, msg.events, s.welcome?.config);
       const tradeWaits = noteWaits(s.tradeWaits, s.state, me, msg.events, msg.seq);
       const sentOffers = noteSent(s.sentOffers, me, msg.events, msg.seq);
       return closedOffers === s.closedOffers &&

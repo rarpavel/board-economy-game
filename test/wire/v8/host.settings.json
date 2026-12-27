@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "settings"
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "limitMin": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 90
+        },
+        "stepSec": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 90
+        },
+        "reserveSec": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 180
+        },
+        "calmPace": {
+          "type": "boolean"
+        },
+        "learningPace": {
+          "type": "boolean"
+        },
+        "noTimers": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "settings"
+  ],
+  "additionalProperties": false
+}
