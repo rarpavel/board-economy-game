@@ -147,12 +147,20 @@ describe('after a bankruptcy (clarity audit r4 M4, M5)', () => {
     expect(types.indexOf('MONEY')).toBeLessThan(types.indexOf('BANKRUPT'));
     const liquidating = r.state.interrupts.some((x) => x.kind === 'liquidation' && x.debtor === 0);
     expect(liquidating).toBe(true);
-    expect(bankruptLine(384, 57, liquidating)).toBe('ui.debt.bankruptToYou');
+    // A declared bankruptcy does not settle the debt first, so the owed sum is still known when BANKRUPT plays.
+    expect(types).not.toContain('DEBT_SETTLED');
+    expect(bankruptLine(384, 57, liquidating)).toEqual({
+      text: 'ui.debt.bankruptToYou',
+      rest: 'ui.debt.restAuctions',
+    });
   });
 
   it('picks the line by what came and what is left to auction', () => {
-    expect(bankruptLine(384, 57, false)).toBe('ui.debt.bankruptToYouLost');
-    expect(bankruptLine(384, 384, true)).toBe('ui.log.bankrupt');
-    expect(bankruptLine(undefined, 0, true)).toBe('ui.log.bankrupt');
+    expect(bankruptLine(384, 57, false)).toEqual({
+      text: 'ui.debt.bankruptToYou',
+      rest: 'ui.debt.restLost',
+    });
+    expect(bankruptLine(384, 384, true)).toEqual({ text: 'ui.log.bankrupt', rest: null });
+    expect(bankruptLine(undefined, 0, true)).toEqual({ text: 'ui.log.bankrupt', rest: null });
   });
 });

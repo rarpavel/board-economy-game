@@ -237,18 +237,9 @@ export function MatchScreen({
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
   latest.current = state;
-  /**
-   * Clarity audit r4 M5 (D494): what each debtor owed this viewer, read while the debt card was open (the debt is gone
-   * from the state by the time BANKRUPT arrives), and what the bankruptcy paid of it.
-   */
+  /** Clarity audit r4 M5 (D494): what each open debt owes this viewer, and what a bankruptcy paid of it. */
   const owedToMe = useRef<Map<number, number>>(new Map());
   const paidToMe = useRef<Map<number, number>>(new Map());
-  {
-    const meNow = session.welcome?.seat ?? null;
-    for (const x of state?.interrupts ?? [])
-      if (x.kind === 'debt' && x.creditor.kind === 'player' && x.creditor.seat === meNow)
-        owedToMe.current.set(x.debtor, x.amount);
-  }
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
   const [said, setSaid] = useState({ polite: '', assertive: '' });
@@ -581,14 +572,22 @@ export function MatchScreen({
                 (x) => x.kind === 'liquidation' && x.debtor === e.payload.seat,
               ) === true,
             )
-          : 'ui.log.bankrupt';
+          : bankruptLine(undefined, 0, false);
       pushToast(
-        text.current.t(line, {
+        text.current.t(line.text, {
           nick,
           got: formatAmount(text.current.locale, got),
           owed: formatAmount(text.current.locale, owed ?? 0),
         }),
       );
+      if (line.rest !== null) pushToast(text.current.t(line.rest));
+    } else if (e.type === 'DEBT_OPENED') {
+      if (e.payload.creditor === seatRef.current && seatRef.current !== null)
+        owedToMe.current.set(e.payload.debtor, e.payload.amount);
+      else owedToMe.current.delete(e.payload.debtor);
+    } else if (e.type === 'DEBT_SETTLED') {
+      owedToMe.current.delete(e.payload.debtor);
+      paidToMe.current.delete(e.payload.debtor);
     } else if (
       e.type === 'MONEY' &&
       e.payload.cause === 'bankruptcy' &&
