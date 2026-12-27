@@ -1002,6 +1002,15 @@
   .match-banners {
     display: contents;
   }
+  /* Scenario audit r7 group 3 (spec §25 З405): whom the pause waits for is a line of its own over «Ти поза грою»; the
+     rest wraps, so «На головну» stays inside the banner on a 360 px phone. */
+  .banner.out-banner {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .banner.out-banner > .pause-waits {
+    flex-basis: 100%;
+  }
   .global-banner {
     margin: 0;
     padding: var(--space-3) var(--space-4);

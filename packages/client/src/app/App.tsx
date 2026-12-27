@@ -22,6 +22,7 @@ import {
   type StoredSeat,
 } from '../net/connection.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
+import { pauseWaitsFor } from '../match/presence.ts';
 import { withGuest } from '../net/guest.ts';
 import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
@@ -1100,6 +1101,12 @@ export function App({
   if (!finishedRef.current) resultsOpenUntil.current = null;
   else resultsOpenUntil.current ??= Date.now() + RESULTS_WINDOW_MS;
   mySeatRef.current = session.welcome?.seat ?? null;
+  // Scenario audit r7 group 3 (spec §25 З405): one who surrendered or watches neither holds nor lifts the pause; the
+  // match screen tells them whom it waits for, no «Продовжити?» here.
+  const pauseWaits =
+    phase === 'match' && session.soloPaused && session.state !== null
+      ? pauseWaitsFor(session.state.seats, session.presence, session.leftSeats, mySeatRef.current)
+      : null;
   return (
     // Network audit r3 L3: under «Сервер оновлюється, годинник стоїть» the countdown rings stop too.
     <ClockStopped.Provider
@@ -1136,7 +1143,7 @@ export function App({
           {t('ui.banner.serverRestore')}
         </Banner>
       )}
-      {phase === 'match' && (session.stillThere || session.soloPaused) && (
+      {phase === 'match' && pauseWaits === null && (session.stillThere || session.soloPaused) && (
         <div
           role="alertdialog"
           aria-label={t('ui.solo.stillThere')}
