@@ -346,6 +346,8 @@ export function Friends({
                 ? t('ui.friends.blockConfirmNoNick')
                 : t('ui.friends.blockConfirm', { nick: name })}
             </span>
+            {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+            <span className="block-note">{t('ui.friends.blockNote')}</span>
             <button
               type="button"
               aria-disabled={busy}
@@ -420,6 +422,8 @@ export function Friends({
                 ? t('ui.friends.blockConfirmNoNick')
                 : t('ui.friends.blockConfirm', { nick: name })}
             </span>
+            {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+            <span className="block-note">{t('ui.friends.blockNote')}</span>
             <Button
               aria-disabled={busy}
               onClick={() =>
@@ -624,6 +628,32 @@ export function Friends({
               <h2 id="add-h" className="fr-sec">
                 {t('ui.friends.add')}
               </h2>
+              {/* Clarity audit r3 M14 (D446): the field for a friend's code and the answer come first, above this
+                  user's own code, so neither sits under the bottom bar on a phone. */}
+              <form onSubmit={(e) => void submit(e)} className="code-form">
+                <label className="fr-field">
+                  <span className="fr-code-label">{t('ui.friends.friendCode')}</span>
+                  <input
+                    data-testid="friend-code"
+                    className="fr-input num"
+                    value={code}
+                    maxLength={8}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    aria-describedby="friend-line"
+                    onChange={(e) => {
+                      setCode(e.currentTarget.value);
+                      setLine(null);
+                    }}
+                  />
+                </label>
+                <button type="submit" className="fr-btn teal fr-submit" aria-disabled={busy}>
+                  {t('ui.friends.add')}
+                </button>
+              </form>
+              <p id="friend-line" role="status" className="meta" data-testid="friend-line">
+                {line === null ? '' : t(line, { email: OPERATOR_EMAIL })}
+              </p>
               <div className="fr-code">
                 <span className="fr-code-label">{t('ui.friends.myCode')}</span>
                 <strong className="fr-code-value num" data-testid="my-code">
@@ -713,30 +743,6 @@ export function Friends({
                   }
                 />
               )}
-              <form onSubmit={(e) => void submit(e)} className="code-form">
-                <label className="fr-field">
-                  <span className="fr-code-label">{t('ui.friends.friendCode')}</span>
-                  <input
-                    data-testid="friend-code"
-                    className="fr-input num"
-                    value={code}
-                    maxLength={8}
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    aria-describedby="friend-line"
-                    onChange={(e) => {
-                      setCode(e.currentTarget.value);
-                      setLine(null);
-                    }}
-                  />
-                </label>
-                <button type="submit" className="fr-btn teal fr-submit" aria-disabled={busy}>
-                  {t('ui.friends.add')}
-                </button>
-              </form>
-              <p id="friend-line" role="status" className="meta" data-testid="friend-line">
-                {line === null ? '' : t(line, { email: OPERATOR_EMAIL })}
-              </p>
               {recent.length > 0 && (
                 <>
                   <h3 className="fr-sec">{t('ui.friends.recent')}</h3>

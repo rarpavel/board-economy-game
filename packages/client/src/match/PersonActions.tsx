@@ -136,6 +136,8 @@ export function PersonActions({
       {confirm === 'block' && (
         <span className="person-menu" role="group" data-testid="block-confirm">
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+          <span className="block-note">{t('ui.friends.blockNote')}</span>
           <button
             type="button"
             aria-disabled={people.busy}

@@ -9,6 +9,7 @@ import type { RoleId, SeatId } from '@rollisle/engine';
 import { BOTS_CONFIG, BOTS_CONFIG_VERSION } from '../config.ts';
 import { createBot } from '../create.ts';
 import type { Bot, BotLevel, Rng, Table } from '../types.ts';
+import { createMediumBot } from '../medium.ts';
 import { createExploiterBot } from './exploiter.ts';
 import { runMatch, type Tempo } from './match.ts';
 import { createNewbieBot, POST_FIRST_GAME } from './newbie.ts';
@@ -45,6 +46,8 @@ export interface GateCell {
    */
   readonly measure: 'focus' | 'bots' | 'noBuild';
   readonly opponent?: () => Bot;
+  /** A second person at the table, across from the focus seat (spec §25 З190: a friends' room plays the easy bots). */
+  readonly friend?: () => Bot;
   readonly people: boolean;
   /** Inclusive target band, percent; null = report only. */
   readonly band: readonly [number, number] | null;
@@ -172,6 +175,35 @@ export const HUMAN_TABLE_CELLS: readonly GateCell[] = [
   })),
 ];
 
+/**
+ * Spec §25 З190 (D450): the exploiter (buys every third piece at 1.45×, never sells) with a friend at medium's level
+ * against easy bots. Before the fix it won 76 / 80 / 87%; the band lets it win at most 14–15 p.p. above an
+ * ordinary person in the same seat (two medium-level persons win 49 / 44 / 40% there).
+ */
+const PEOPLE_EXPLOIT_BANDS: Readonly<Record<3 | 4 | 5, readonly [number, number]>> = {
+  3: [0, 64],
+  4: [0, 58],
+  5: [0, 55],
+};
+
+/** Gate cells of friends' rooms: two people, the rest easy bots (D120, З190). */
+export const FRIENDS_TABLE_CELLS: readonly GateCell[] = ([3, 4, 5] as const).map(
+  (players): GateCell => ({
+    id: `Y${players}`,
+    what: `exploiter with a medium-level friend vs ${players - 2} easy, ${players} players, 40 min`,
+    players,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createExploiterBot(),
+    friend: () => createMediumBot(),
+    bots: 'easy',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: PEOPLE_EXPLOIT_BANDS[players],
+  }),
+);
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
@@ -188,13 +220,22 @@ export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
   let wins = 0;
   for (let m = 0; m < n; m++) {
     const seat = (m % cell.players) as SeatId;
+    const friend =
+      cell.friend === undefined
+        ? null
+        : (((m + Math.floor(cell.players / 2)) % cell.players) as SeatId);
     const bots = Array.from({ length: cell.players }, (_, i) =>
-      i === seat ? cell.focus() : createBot(cell.bots),
+      i === seat
+        ? cell.focus()
+        : i === friend && cell.friend
+          ? cell.friend()
+          : createBot(cell.bots),
     );
+    const people = friend === null ? [seat] : [seat, friend];
     // M1 is a bot-only table (#37); a stand-in sits as a human, a newcomer in E1 (issue #163, К6).
     const table: Table =
       cell.measure !== 'bots'
-        ? { humans: [seat], newcomers: cell.newcomer ? [seat] : [] }
+        ? { humans: people, newcomers: cell.newcomer ? [seat] : [] }
         : { humans: [], newcomers: [] };
     const run = runMatch(
       {
@@ -205,7 +246,9 @@ export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
         table,
         ...(cell.people
           ? {
-              thinkSec: bots.map((_, i) => (i === seat ? HUMAN_SEC : ROOM_BOT_SEC)),
+              thinkSec: bots.map((_, i) =>
+                people.includes(i as SeatId) ? HUMAN_SEC : ROOM_BOT_SEC,
+              ),
               decisionScale: PEOPLE,
             }
           : {}),

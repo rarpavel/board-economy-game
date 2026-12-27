@@ -44,6 +44,8 @@ export interface FriendsView {
   readonly incoming: readonly IncomingRequest[];
   /** Safety audit r1 M2 (D323): players this user blocked, latest first; empty from an older server. */
   readonly blocked: readonly BlockedPlayer[];
+  /** Clarity audit r3 M13 (D443): friends already seated in the room asked about with `load(roomId)`. */
+  readonly seated: readonly string[];
 }
 
 export interface BlockedPlayer {
@@ -148,7 +150,12 @@ export function parseFriends(body: unknown): FriendsView | null {
   const from = b['requestsFrom'];
   const requestsFrom: RequestsFrom | null =
     from === 'all' || from === 'played' || from === 'off' ? from : null;
-  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked };
+  const seated: string[] = [];
+  for (const x of Array.isArray(b['seated']) ? (b['seated'] as unknown[]) : []) {
+    const userId = str(x);
+    if (userId !== null) seated.push(userId);
+  }
+  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked, seated };
 }
 
 /** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */
@@ -223,8 +230,11 @@ export class FriendsApi {
     }
   }
 
-  async load(): Promise<FriendsView | null> {
-    const res = await this.call('/api/friends');
+  /** `roomId`: a room this user sits in; the answer then names the friends seated there too. */
+  async load(roomId?: string): Promise<FriendsView | null> {
+    const res = await this.call(
+      roomId === undefined ? '/api/friends' : `/api/friends?room=${encodeURIComponent(roomId)}`,
+    );
     if (res === null || !res.ok) return null;
     return parseFriends(await res.json().catch(() => null));
   }

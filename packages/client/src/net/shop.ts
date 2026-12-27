@@ -287,10 +287,23 @@ export class ShopApi {
   }
 }
 
-/** The provider's page: the fake provider gives a path on the game server (spec 129 note), a real one a full URL. */
-export function checkoutUrl(endpoint: string, redirectUrl: string): string | null {
+/**
+ * The provider's page: the fake provider gives a path on the game server (spec 129 note), a real one a full URL.
+ * A release build's endpoint is a path itself (`VITE_SERVER_URL=/game`, deploy/playtest/Caddyfile), so it is read
+ * against the page and a server path goes under it (scenario audit r3 g6 H-1: `new URL(x, '/game')` threw, and «Оплатити»
+ * said «Немає зв'язку»).
+ */
+export function checkoutUrl(
+  endpoint: string,
+  redirectUrl: string,
+  page: string = location.href,
+): string | null {
   try {
-    const url = new URL(redirectUrl, endpoint);
+    const base = new URL(endpoint, page);
+    const onServer = redirectUrl.startsWith('/') && !redirectUrl.startsWith('//');
+    const url = onServer
+      ? new URL(`${base.pathname.replace(/\/$/, '')}${redirectUrl}`, base)
+      : new URL(redirectUrl);
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
   } catch {
     return null;
