@@ -235,6 +235,8 @@
   .results-podium-rest {
     align-self: center;
     margin-top: var(--space-2);
+    /* The stage's text is light (on espresso); the chip is a light surface. */
+    color: var(--ink);
   }
 
   /* Level, XP of this match and the weekly goal */
@@ -419,6 +421,11 @@
   }
   .results[data-sequence='on'] .results-pod[data-place='1'] {
     animation-delay: calc(940ms * var(--seq-k));
+  }
+  /* З424: the places past the podium come in before it rises, as the last places do. */
+  .results[data-sequence='on'] .results-podium-rest {
+    animation: rl-results-in calc(220ms * var(--seq-k)) var(--ease-out) calc(600ms * var(--seq-k))
+      backwards;
   }
   .results[data-sequence='on'] .results-body {
     animation: rl-results-rise calc(300ms * var(--seq-k)) var(--ease-out)
