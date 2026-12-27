@@ -160,10 +160,43 @@ function choiceScenario(matchId: string): string {
   return 'ok';
 }
 
+/**
+ * Scenario audit r7 group 7 H-2 (spec §25 З417): seat 0, before its roll, three cells short of cell 13, whose name in
+ * the Ukrainian skin is one of the longest («Медоварня «Бортник»»). The scripted dice (1 + 2) bring its buy card.
+ */
+function longNameScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
+  const s = structuredClone(match.current);
+  const cell = s.cells[13];
+  if (cell === undefined || cell.owner !== null) return 'cell 13 is not for sale';
+  s.interrupts = [];
+  s.cardChoice = null;
+  s.globalTurn += 1;
+  s.turn = {
+    seat: 0,
+    phase: 'preRoll',
+    rollsThisTurn: 0,
+    lastRoll: null,
+    pendingExtraRoll: false,
+    turnId: s.globalTurn,
+  };
+  for (const seat of s.seats) {
+    seat.doublesInTurn = 0;
+    if (seat.seat === 0) Object.assign(seat, { position: 10, jail: null });
+  }
+  match.current = s;
+  room.afterChange([]);
+  return 'ok';
+}
+
 const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/debt': debtScenario,
   '/e2e/jail': jailScenario,
   '/e2e/choice': choiceScenario,
+  '/e2e/long-name': longNameScenario,
 };
 
 const hookPort = Number(process.env['PORT'] || 2567) + 1000;
