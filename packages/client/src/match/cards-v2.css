@@ -53,6 +53,26 @@
     order: 1;
     flex: 1 0 100%;
   }
+  /* Clarity audit r4 M11: «піде на аукціон» under «Не купувати», on a row of its own at the far edge. */
+  .action-bar .buy-card .card-actions:has(> .no-buy-why) {
+    flex-wrap: wrap;
+  }
+  /* The buttons share the row; with larger text (З123) a label wraps inside its button, never past its longest word.
+     From 150 % (D172) they stand in a column, so the rule stops there. */
+  html:not([data-text-large]) .action-bar .buy-card .card-actions:has(> .no-buy-why) > .rl-cta {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  /* Short of money the auction line stays right under «Не купувати», above the way to the money (M6). */
+  .action-bar .buy-card .card-actions:has(> .no-buy-why) > .buy-short {
+    order: 2;
+  }
+  .action-bar .buy-card .card-actions > .no-buy-why {
+    order: 1;
+    flex: 1 0 100%;
+    margin: 0;
+    text-align: end;
+  }
   .buy-card .card-actions .far {
     display: inline-flex;
     align-items: center;

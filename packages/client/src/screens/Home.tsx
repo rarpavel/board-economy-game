@@ -160,6 +160,8 @@ export function Home({
   const [fieldJoin, setFieldJoin] = useState(false);
   /** Scenario audit r2 group 3 M-2: «Твоя партія ще триває» shows, so «Партія вже йде. Попроси друга…» is not said. */
   const [returnShown, setReturnShown] = useState(false);
+  /** Scenario audit r5 g3 H-1 (З386): «Повернутися в партію» found the match over; the away result asks again. */
+  const [returnFailed, setReturnFailed] = useState(0);
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
@@ -214,6 +216,17 @@ export function Home({
     forkSeen(deviceStorage());
     setFork(false);
   };
+  /**
+   * Scenario audit r4 group 5 L-5: a join by code may be refused (a wrong code, «Кімната повна»), so the fork stays
+   * on the hub until the room opens, which takes the hub away.
+   */
+  const forkOnJoin = useRef(false);
+  useEffect(
+    () => () => {
+      if (forkOnJoin.current) forkSeen(deviceStorage());
+    },
+    [],
+  );
   /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
   const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
@@ -246,7 +259,7 @@ export function Home({
   const submit = (e: FormEvent): void => {
     e.preventDefault();
     if (valid === null || busy) return;
-    closeFork();
+    if (fork) forkOnJoin.current = true;
     choose('friends');
     // Scenario audit r1 H-5, M-5: the sheet stays open, so a refusal shows under the field and one letter is fixed
     // in place; a join that works leaves the hub.
@@ -689,7 +702,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult recheck={notice} />
+      <AwayResult recheck={notice} again={returnFailed} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
@@ -704,7 +717,7 @@ export function Home({
       onRequests={setRequests}
       onJoin={(c) => {
         if (busy) return;
-        closeFork();
+        if (fork) forkOnJoin.current = true;
         setSettings(false);
         setTab('play');
         choose('friends');
@@ -789,6 +802,7 @@ export function Home({
                   ? { onReachable }
                   : {})}
                 onShown={setReturnShown}
+                onReturnFailed={() => setReturnFailed((n) => n + 1)}
                 onReturn={(id) => {
                   closeFork();
                   setFieldJoin(false);

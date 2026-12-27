@@ -1,0 +1,49 @@
+name: Protected changes
+# A PR that changes or removes a committed test, reference snapshot or golden replay (.claude/hooks/protected-paths.mjs)
+# needs, in its description, a consent line per file naming the human's decision (scripts/protected-changes.mjs).
+# When the repository variable PROTECTED_APPROVER is set, that account must also approve the head commit (strict mode).
+# New files pass. This guards against oversight and a bypassed agent hook, not against a forged line.
+# The scripts come from main (sparse checkout, no PR code); the description is read through the API, never placed in a
+# command. pull_request, not pull_request_target: GitHub blocks the latter in public repositories by default (every run
+# was a startup_failure, tech-lead audit r4 M1). A PR can edit its own copy of this file, which is the forgery this
+# check does not claim to stop. Auto-merge runs the same gate itself and ignores this check.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  # A review runs the PR's copy of this file with a read-only token; it only refreshes the check after an approval.
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: protected-changes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: Protected changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      APPROVER: ${{ vars.PROTECTED_APPROVER }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .claude/hooks/protected-paths.mjs
+            scripts/protected-changes.mjs
+            scripts/protected-gate.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check
+        run: |
+          set -o pipefail
+          bash scripts/protected-gate.sh | tee -a "$GITHUB_STEP_SUMMARY"

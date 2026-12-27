@@ -159,7 +159,7 @@ describe('waiting room holds a dropped seat (scenario audit r1 C-1, H-2)', () =>
     );
   });
 
-  it('a start while a member is away gives its seat to a bot; a short drop keeps the seat', async () => {
+  it('a start while a member is away keeps its seat for a substitute (З366); a short drop keeps the seat', async () => {
     const a = await create(4);
     const code = (await until(() => last(a, 'lobby'), 'lobby')).code;
     const b = await joinCode(code);
@@ -175,8 +175,10 @@ describe('waiting room holds a dropped seat (scenario audit r1 C-1, H-2)', () =>
     a.room.send('host', { type: 'start' });
     await until(() => last(a, 'welcome'), 'welcome');
     const presence = await until(() => last(a, 'presence'), 'presence');
-    expect(presence.seats.filter((s) => s.control === 'bot')).toHaveLength(2);
-    expect(presence.seats.filter((s) => s.control === 'human')).toHaveLength(2);
+    // Scenario audit r5 g1 C-1 (З366): B, away at the start, keeps its seat (not connected); one free seat is a bot.
+    expect(presence.seats.filter((s) => s.control === 'bot')).toHaveLength(1);
+    expect(presence.seats.filter((s) => s.control !== 'bot')).toHaveLength(3);
+    expect(presence.seats.filter((s) => s.control !== 'bot' && !s.connected)).toHaveLength(1);
     expect(last(c2, 'welcome')?.seat).not.toBeNull();
     for (const p of [a, c2]) await p.room.leave();
   });

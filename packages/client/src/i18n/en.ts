@@ -527,7 +527,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.shop.success': 'The skin is yours',
   'ui.shop.chooseNow': 'Choose now',
   'ui.shop.fieldNotYet':
-    'The field is yours. You can choose it for your rooms as soon as it arrives in the game',
+    'The board is yours. You can choose it for your rooms as soon as it arrives in the game',
   'ui.shop.toSkins': 'To Skins',
   'ui.skins.paying': 'Payment in progress',
   'ui.skins.refunded': 'The payment for «{name}» was refunded, so it is no longer among your items',
@@ -759,6 +759,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.turn.rollAgain': 'Roll again',
   'ui.turn.buy': 'Buy for {amount}',
   'ui.turn.toAuction': "Don't buy",
+  'ui.turn.toAuctionWhy': 'Then the cell goes to auction',
   'ui.turn.buyShort': '{amount} short · Mortgage or sell',
   'ui.turn.end': 'End turn',
   'ui.turn.autoEnd': 'Your turn is ending',
@@ -964,6 +965,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   // texts-v1 §4.1, §4.27: first launch (#94)
   'onb.lang.title': 'Game language',
   'onb.roomWaits': 'A friend is waiting for you in a room. Just a few steps',
+  'onb.callWaits': 'A friend is calling you into the game. Just a few steps',
   'onb.lang.hint': 'Choose a language to continue',
   'onb.age.title': 'Month and year of birth',
   'onb.age.why': 'So the game can set itself up for your age',
