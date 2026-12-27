@@ -56,7 +56,7 @@ test('a refused code keeps «Вперше в такій грі?» on the hub', a
     await expect(page.getByTestId('onb-fork')).toBeVisible();
 
     await openPlay(page);
-    await page.getByRole('textbox', { name: 'Код кімнати' }).fill('ZZZZZZ');
+    await page.getByRole('textbox', { name: 'Код кімнати' }).fill('ABCDEF');
     await page.getByRole('button', { name: 'Зайти' }).click();
     await expect(page.getByTestId('notice')).toBeVisible();
     await page.keyboard.press('Escape');
