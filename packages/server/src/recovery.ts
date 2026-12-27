@@ -151,7 +151,12 @@ export async function claimOrphansOf(
     return false;
   }
   let found = false;
-  for (const id of ids) if ((await claim(id)) !== 'gone') found = true;
+  for (const id of ids) {
+    if (MatchRoom.draining || MatchRoom.deployDraining) break;
+    const r = await claim(id);
+    if (r === 'restored') MatchRoom.settleRestored(id);
+    if (r !== 'gone') found = true;
+  }
   return found;
 }
 

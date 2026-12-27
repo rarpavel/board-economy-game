@@ -52,6 +52,10 @@ beforeAll(async () => {
   MatchRoom.auth = auth;
 });
 afterAll(async () => {
+  // Live rows this file handed over (expired leases): a later boot restore in another file would claim them.
+  await h.db.execute(
+    `update matches set status = 'abandoned' where status in ('playing', 'paused') and owner_machine in ('${OLD}', '${NEW}')`,
+  );
   MatchRoom.persistence = null;
   MatchRoom.auth = null;
   await h.close();
@@ -261,7 +265,8 @@ describe('a match nobody holds after an urgent rollout (З406)', () => {
 
     const fresh = await slot(NEW);
     MatchRoom.now = () => Date.now() + 31 * MIN;
-    const named = await myMatch(fresh.endpoint, token);
+    // Not offered: the room applied the end before the answer.
+    expect(await myMatch(fresh.endpoint, token)).toBeNull();
     expect(fresh.claims).toContain(matchId);
     await until(
       async () =>
@@ -270,7 +275,7 @@ describe('a match nobody holds after an urgent rollout (З406)', () => {
         )
           ? true
           : undefined,
-      `ended (named ${String(named)}, room ${internals(matchId)?.match?.state.status})`,
+      'ended',
     );
     const rec = await loadForRecovery(h.db, matchId);
     expect(rec?.journal.some((e) => e.action.type === 'SYS_NO_HUMANS')).toBe(true);

@@ -984,6 +984,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
   }
 
+  /**
+   * Scenario audit r7 group 3 (spec §25 З406): a match just claimed for «Повернутися в партію» applies what fell due
+   * while nobody held it (a pause that ran out ends it) before the answer names it.
+   */
+  static settleRestored(matchId: string): void {
+    for (const room of MatchRoom.live) if (room.roomId === matchId) room.fireDue();
+  }
+
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
   static returnMatchOf(userId: string, suspended = false): string | null {
     // Scenario audit r4 group 2 M-2: a seat still in play (or a waiting room) first; one only to watch after it, and
