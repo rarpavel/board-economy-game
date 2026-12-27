@@ -4,7 +4,7 @@
  * it once (up to 30 days, r2 M4), only for a match it joined on this device and whose results it did not show (net/lastResult.ts).
  */
 import { ENGINE_VERSION } from '@rollisle/engine';
-import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { matchResults, matchSeats, matches, snapshots } from '../db/schema.ts';
 
@@ -81,8 +81,9 @@ export type ClosedWhy = 'update' | 'idle';
 /**
  * Backlog C09, C18 (spec §25 З456, З458): the player's latest match closed without a result, if it ended after `after`
  * and within a day. The room's last snapshot tells the two apart: a match the room ended is `finished` there, a
- * stopped one is still in play. A seat left with «Вийти» is no news. Known limit: a stopped match of these rules
- * (a restore that failed for another reason) is not told.
+ * stopped one is still in play. A seat left with «Вийти» is no news. Known limits: a stopped match of these rules
+ * (a restore that failed for another reason) is not told; a played match whose final write was lost and that a rollback
+ * then abandoned reads as idle (rare).
  */
 export async function cancelledByUpdateOf(
   db: Pick<Db, 'select'>,
@@ -94,7 +95,6 @@ export async function cancelledByUpdateOf(
   const [row] = await db
     .select({
       matchId: matches.id,
-      engineVersion: matches.engineVersion,
       state: sql<string | null>`${snapshots.state}->>'status'`,
     })
     .from(matches)
@@ -105,6 +105,12 @@ export async function cancelledByUpdateOf(
         eq(matchSeats.userId, userId),
         isNull(matchSeats.leftSeq),
         eq(matches.status, 'abandoned'),
+        // Closed by the room (idle) or stopped with other rules (update); a same-rules match whose restore failed
+        // otherwise is no news and does not hide an older one.
+        or(
+          sql`${snapshots.state}->>'status' = 'finished'`,
+          ne(matches.engineVersion, ENGINE_VERSION),
+        ),
         isNotNull(matches.finishedAt),
         gt(matches.finishedAt, after !== null && after > since ? after : since),
       ),
@@ -112,6 +118,5 @@ export async function cancelledByUpdateOf(
     .orderBy(desc(matches.finishedAt))
     .limit(1);
   if (row === undefined) return null;
-  if (row.state === 'finished') return { matchId: row.matchId, why: 'idle' };
-  return row.engineVersion !== ENGINE_VERSION ? { matchId: row.matchId, why: 'update' } : null;
+  return { matchId: row.matchId, why: row.state === 'finished' ? 'idle' : 'update' };
 }

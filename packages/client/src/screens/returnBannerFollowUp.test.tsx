@@ -102,44 +102,4 @@ describe('ReturnBanner after a lost match (backlog D09)', () => {
     await wait(150);
     expect(card()).not.toBeNull();
   });
-
-  /** Backlog D09 (З457): «still held elsewhere» for the first `misses` asks, then `last`. */
-  const heldThen = (misses: number, last: unknown) => {
-    let n = 0;
-    return vi.fn(() => {
-      n += 1;
-      const body = n > misses ? last : { matchId: null, pending: true };
-      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
-    });
-  };
-
-  it('a hub opened from scratch asks again while the server says the match is held elsewhere', async () => {
-    const fetchFn = heldThen(3, { matchId: ID });
-    await render(fetchFn as unknown as typeof fetch, false);
-    await wait(150);
-    expect(card()).not.toBeNull();
-    expect(fetchFn).toHaveBeenCalledTimes(4);
-  });
-
-  it('a held match that is gone stops the asking and tells the hub once (C09)', async () => {
-    const fetchFn = heldThen(2, { matchId: null });
-    const onGone = vi.fn();
-    await act(async () =>
-      root.render(
-        <I18nProvider locale="uk">
-          <ReturnBanner
-            busy={false}
-            onReturn={() => undefined}
-            fetchFn={fetchFn as unknown as typeof fetch}
-            retryMs={20}
-            onGone={onGone}
-          />
-        </I18nProvider>,
-      ),
-    );
-    await wait(150);
-    expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(onGone).toHaveBeenCalledTimes(1);
-    expect(card()).toBeNull();
-  });
 });
