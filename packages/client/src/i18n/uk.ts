@@ -856,6 +856,12 @@ export const uk = {
   'ui.debt.bankrupt': 'Оголосити банкрутство',
   'ui.debt.bankruptWhat': 'Майно піде на аукціони, а ти дивитимешся партію до кінця',
   'ui.debt.bankruptLocked': 'Можна, лише коли застава й продаж усього не покриють борг',
+  'ui.debt.bankruptAsk': 'Оголосити банкрутство?',
+  'ui.debt.hopeless':
+    'Навіть з усім майном вийде {total} з {amount}. Лишається обмін або банкрутство',
+  'ui.debt.hopelessLast': 'Навіть з усім майном вийде {total} з {amount}. Лишається банкрутство',
+  'ui.debt.dockShort': 'Бракує {short}',
+  'ui.debt.dockReady': 'Суми досить',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',

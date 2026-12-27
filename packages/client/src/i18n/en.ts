@@ -868,6 +868,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.bankrupt': 'Declare bankruptcy',
   'ui.debt.bankruptWhat': 'Your property goes to auction and you watch the rest of the match',
   'ui.debt.bankruptLocked': "Only if mortgaging and selling everything can't cover the debt",
+  'ui.debt.bankruptAsk': 'Declare bankruptcy?',
+  'ui.debt.hopeless':
+    'Even with all your property you get {total} of {amount}. A trade or bankruptcy is left',
+  'ui.debt.hopelessLast':
+    'Even with all your property you get {total} of {amount}. Bankruptcy is left',
+  'ui.debt.dockShort': '{short} short',
+  'ui.debt.dockReady': 'Enough to pay',
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
   'ui.match.pauseNote':
