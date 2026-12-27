@@ -153,6 +153,11 @@ export interface GameServerOptions {
    * Network audit r2 N1: the match in play of another server container (a deploy drains the old slot) that this
    * session can come back to; null = only the rooms of this process count.
    */
+  /**
+   * Network audit r3 M2: a code whose match plays on another server container (a deploy drains the old slot), so a
+   * code join answers «Партія вже йде», not «Цієї кімнати вже немає».
+   */
+  readonly startedElsewhere?: ((code: string) => Promise<boolean>) | null;
   readonly elsewhereMatchOf?:
     ((userId: string, authorization: string) => Promise<string | null>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
@@ -179,7 +184,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   guardMatchmaking(
     options.limits ?? null,
     Date.now,
-    (code) => MatchRoom.startedWithCode(code),
+    async (code) =>
+      MatchRoom.startedWithCode(code) || ((await options.startedElsewhere?.(code)) ?? false),
     (code) => roomCodes.wasRecent(code),
   );
   MatchRoom.limits = options.limits ?? null;

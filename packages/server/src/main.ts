@@ -40,7 +40,12 @@ import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limi
 import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
-import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
+import {
+  codeStartedElsewhere,
+  ownersOfUserMatches,
+  routeByCode,
+  routeById,
+} from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import {
@@ -251,6 +256,20 @@ function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
     return target !== null && relay(target, req, res, body);
   };
 }
+/** Network audit r3 M2: a code whose match plays on the other slot of the VPS during a rollout. */
+function startedElsewhere(): ((code: string) => Promise<boolean>) | null {
+  if (db === null || vpsInstance === null) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  return async (code) => {
+    try {
+      return await codeStartedElsewhere(gameDb, code, self, new Date());
+    } catch (e) {
+      console.error('looking up a code on other slots failed', (e as Error).message);
+      return false;
+    }
+  };
+}
 const server = createGameServer({
   auth,
   webOrigin,
@@ -269,6 +288,7 @@ const server = createGameServer({
   devEmailCodes,
   devProgress,
   elsewhereMatchOf: elsewhereMatchOf(),
+  startedElsewhere: startedElsewhere(),
   relayInvite: relayInvite(),
 });
 // #120: the «Реванш разом» push from the results room.
