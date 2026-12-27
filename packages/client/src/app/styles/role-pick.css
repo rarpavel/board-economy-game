@@ -107,6 +107,12 @@
     font: 800 1.125rem/1.375rem var(--font-display);
     overflow-wrap: anywhere;
   }
+  /* Scenario audit r3 group 7 L-9: with larger text the name broke mid-word («Будівельни к») and pushed the second
+     character under the edge of a 360×640 phone; it stays the size it has at 125 % and keeps its words whole. */
+  html[data-text-grown] .role-pick .role-name {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    overflow-wrap: normal;
+  }
   .role-character {
     color: var(--ink-muted);
     font: var(--text-caption-soft);
