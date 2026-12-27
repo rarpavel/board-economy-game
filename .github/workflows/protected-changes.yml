@@ -1,0 +1,45 @@
+name: Protected changes
+# A PR that changes or removes a committed test, reference snapshot, golden replay or applied migration, or the gate
+# itself (paths: .claude/hooks/protected-paths.mjs), needs an approving review on its head commit from the account in
+# the repository variable PROTECTED_APPROVER. That account is the human's own; agents never hold it, and the PR author
+# cannot approve their own PR. New files pass. Auto-merge needs this check green like any other.
+# pull_request_target runs this file and the scripts from main, never the PR's copy, and checks out no PR code.
+# An approval does not start a run. Auto-merge runs the same gate itself (scripts/protected-gate.sh) and ignores this
+# check, so toggling the `auto-merge` label after the approval merges; this check is for the PR page and a ruleset.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: protected-changes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: Protected changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      APPROVER: ${{ vars.PROTECTED_APPROVER }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .claude/hooks/protected-paths.mjs
+            scripts/protected-changes.mjs
+            scripts/protected-gate.sh
+            .nvmrc
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check
+        run: |
+          set -o pipefail
+          bash scripts/protected-gate.sh | tee -a "$GITHUB_STEP_SUMMARY"

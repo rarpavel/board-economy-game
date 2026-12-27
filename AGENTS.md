@@ -25,7 +25,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 ## Workflow
 - One GitHub issue = one branch ({issue-number}-{slug}) = one small PR (reviewable in 15–30 min).
 - Non-trivial work: plan first (plan mode or docs/specs/{id}-{slug}.md), then failing tests (test-writer), then code.
-- Do not modify committed tests or golden replays unless the task explicitly requires it.
+- Do not modify committed tests or golden replays unless the task explicitly requires it. A PR that changes or removes a committed test, reference snapshot, golden replay or applied migration (paths in .claude/hooks/protected-paths.mjs) does not auto-merge until the account in the repo variable PROTECTED_APPROVER approves its head commit (check «Protected changes»); then toggle the `auto-merge` label. New files pass.
 - If the task cannot be done as specified, stop and explain why. Never fake success (skipped tests, stubs, exit 0).
 - Every step of the MVP plan ends in a playable build; keep main playable.
 - Merging: when CI is green and the reviewer subagent is done, mark the PR ready and add the `auto-merge` label. `.github/workflows/auto-merge.yml` squash-merges it once every check, including "AI review", is green. This applies to every area, including protocol, DB, dependencies, .github/ and .claude/. Do not merge with `gh pr merge` or `--admin`; let the workflow do it.

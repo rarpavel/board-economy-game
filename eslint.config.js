@@ -173,7 +173,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['packages/server/**/*.ts', '*.js', '*.ts'],
+    files: ['packages/server/**/*.ts', '*.js', '*.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
 );
