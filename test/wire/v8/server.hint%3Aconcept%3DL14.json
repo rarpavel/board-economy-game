@@ -24,7 +24,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["role", "amount"],
+          "required": [
+            "role",
+            "amount"
+          ],
           "additionalProperties": false
         },
         {
@@ -35,7 +38,9 @@
               "const": "negotiator"
             }
           },
-          "required": ["role"],
+          "required": [
+            "role"
+          ],
           "additionalProperties": false
         },
         {
@@ -51,7 +56,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["role", "amount"],
+          "required": [
+            "role",
+            "amount"
+          ],
           "additionalProperties": false
         },
         {
@@ -67,7 +75,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["role", "amount"],
+          "required": [
+            "role",
+            "amount"
+          ],
           "additionalProperties": false
         },
         {
@@ -86,7 +97,11 @@
               "type": "boolean"
             }
           },
-          "required": ["role", "amount", "redeem"],
+          "required": [
+            "role",
+            "amount",
+            "redeem"
+          ],
           "additionalProperties": false
         },
         {
@@ -102,12 +117,19 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["role", "amount"],
+          "required": [
+            "role",
+            "amount"
+          ],
           "additionalProperties": false
         }
       ]
     }
   },
-  "required": ["type", "concept", "params"],
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
   "additionalProperties": false
 }

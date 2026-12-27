@@ -43,7 +43,13 @@
             "anyOf": [
               {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               {
                 "type": "null"
@@ -60,7 +66,11 @@
             "const": true
           }
         },
-        "required": ["scope", "seat", "msLeft"],
+        "required": [
+          "scope",
+          "seat",
+          "msLeft"
+        ],
         "additionalProperties": false
       }
     },
@@ -72,7 +82,13 @@
         "properties": {
           "seat": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "msLeft": {
             "type": "integer",
@@ -80,7 +96,10 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["seat", "msLeft"],
+        "required": [
+          "seat",
+          "msLeft"
+        ],
         "additionalProperties": false
       }
     },
@@ -109,6 +128,12 @@
       ]
     }
   },
-  "required": ["type", "seq", "clockMs", "limitMs", "deadlines"],
+  "required": [
+    "type",
+    "seq",
+    "clockMs",
+    "limitMs",
+    "deadlines"
+  ],
   "additionalProperties": false
 }

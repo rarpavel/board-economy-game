@@ -8,9 +8,15 @@
     },
     "state": {
       "type": "string",
-      "enum": ["background", "foreground"]
+      "enum": [
+        "background",
+        "foreground"
+      ]
     }
   },
-  "required": ["type", "state"],
+  "required": [
+    "type",
+    "state"
+  ],
   "additionalProperties": false
 }

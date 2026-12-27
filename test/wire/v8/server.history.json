@@ -43,17 +43,26 @@
                   }
                 }
               },
-              "required": ["type"],
+              "required": [
+                "type"
+              ],
               "additionalProperties": false
             }
           }
         },
-        "required": ["seq", "events"],
+        "required": [
+          "seq",
+          "events"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seq", "batches"],
+  "required": [
+    "type",
+    "seq",
+    "batches"
+  ],
   "additionalProperties": false,
   "$defs": {
     "__schema0": {

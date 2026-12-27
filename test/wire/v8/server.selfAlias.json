@@ -12,6 +12,9 @@
       "maxLength": 64
     }
   },
-  "required": ["type", "nick"],
+  "required": [
+    "type",
+    "nick"
+  ],
   "additionalProperties": false
 }

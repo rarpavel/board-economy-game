@@ -18,6 +18,10 @@
       "const": true
     }
   },
-  "required": ["protocolVersion", "matchId", "spectate"],
+  "required": [
+    "protocolVersion",
+    "matchId",
+    "spectate"
+  ],
   "additionalProperties": false
 }

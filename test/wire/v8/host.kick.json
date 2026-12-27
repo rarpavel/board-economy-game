@@ -12,6 +12,9 @@
       "maximum": 4
     }
   },
-  "required": ["type", "slot"],
+  "required": [
+    "type",
+    "slot"
+  ],
   "additionalProperties": false
 }

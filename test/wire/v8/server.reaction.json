@@ -8,7 +8,13 @@
     },
     "seat": {
       "type": "number",
-      "enum": [0, 1, 2, 3, 4]
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
     },
     "id": {
       "type": "string",
@@ -41,6 +47,11 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["type", "seat", "id", "at"],
+  "required": [
+    "type",
+    "seat",
+    "id",
+    "at"
+  ],
   "additionalProperties": false
 }

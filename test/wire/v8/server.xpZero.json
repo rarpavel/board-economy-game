@@ -8,9 +8,14 @@
     },
     "why": {
       "type": "string",
-      "enum": ["byBot"]
+      "enum": [
+        "byBot"
+      ]
     }
   },
-  "required": ["type", "why"],
+  "required": [
+    "type",
+    "why"
+  ],
   "additionalProperties": false
 }

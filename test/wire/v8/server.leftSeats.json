@@ -16,10 +16,20 @@
       "type": "array",
       "items": {
         "type": "number",
-        "enum": [0, 1, 2, 3, 4]
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
       }
     }
   },
-  "required": ["type", "seq", "seats"],
+  "required": [
+    "type",
+    "seq",
+    "seats"
+  ],
   "additionalProperties": false
 }

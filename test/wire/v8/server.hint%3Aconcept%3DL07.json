@@ -18,10 +18,16 @@
           "maximum": 99
         }
       },
-      "required": ["n"],
+      "required": [
+        "n"
+      ],
       "additionalProperties": false
     }
   },
-  "required": ["type", "concept", "params"],
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
   "additionalProperties": false
 }

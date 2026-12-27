@@ -17,6 +17,9 @@
       "type": "boolean"
     }
   },
-  "required": ["protocolVersion", "code"],
+  "required": [
+    "protocolVersion",
+    "code"
+  ],
   "additionalProperties": false
 }

@@ -15,7 +15,13 @@
       "anyOf": [
         {
           "type": "number",
-          "enum": [0, 1, 2, 3, 4]
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
         },
         {
           "type": "null"
@@ -28,6 +34,11 @@
       "maximum": 86400000
     }
   },
-  "required": ["type", "seq", "seat", "inMs"],
+  "required": [
+    "type",
+    "seq",
+    "seat",
+    "inMs"
+  ],
   "additionalProperties": false
 }

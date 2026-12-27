@@ -7,6 +7,8 @@
       "const": "a11yTempo"
     }
   },
-  "required": ["type"],
+  "required": [
+    "type"
+  ],
   "additionalProperties": false
 }

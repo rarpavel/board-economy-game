@@ -32,12 +32,18 @@
             }
           }
         },
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seq", "events"],
+  "required": [
+    "type",
+    "seq",
+    "events"
+  ],
   "additionalProperties": false,
   "$defs": {
     "__schema0": {

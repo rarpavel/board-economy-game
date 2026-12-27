@@ -14,7 +14,13 @@
         "properties": {
           "seat": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "userId": {
             "type": "string",
@@ -47,11 +53,19 @@
             ]
           }
         },
-        "required": ["seat", "userId", "nick", "tag"],
+        "required": [
+          "seat",
+          "userId",
+          "nick",
+          "tag"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seats"],
+  "required": [
+    "type",
+    "seats"
+  ],
   "additionalProperties": false
 }

@@ -14,13 +14,22 @@
       "properties": {
         "side": {
           "type": "string",
-          "enum": ["payer", "receiver"]
+          "enum": [
+            "payer",
+            "receiver"
+          ]
         }
       },
-      "required": ["side"],
+      "required": [
+        "side"
+      ],
       "additionalProperties": false
     }
   },
-  "required": ["type", "concept", "params"],
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
   "additionalProperties": false
 }

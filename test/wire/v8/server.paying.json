@@ -28,6 +28,10 @@
       ]
     }
   },
-  "required": ["type", "slots", "startInMs"],
+  "required": [
+    "type",
+    "slots",
+    "startInMs"
+  ],
   "additionalProperties": false
 }

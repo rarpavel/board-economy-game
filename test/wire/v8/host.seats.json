@@ -12,6 +12,9 @@
       "maximum": 5
     }
   },
-  "required": ["type", "seats"],
+  "required": [
+    "type",
+    "seats"
+  ],
   "additionalProperties": false
 }

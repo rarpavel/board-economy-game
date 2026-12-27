@@ -14,7 +14,13 @@
         "properties": {
           "seat": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "appearance": {
             "type": "object",
@@ -43,11 +49,17 @@
             "additionalProperties": false
           }
         },
-        "required": ["seat", "appearance"],
+        "required": [
+          "seat",
+          "appearance"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seats"],
+  "required": [
+    "type",
+    "seats"
+  ],
   "additionalProperties": false
 }

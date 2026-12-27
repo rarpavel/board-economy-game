@@ -12,6 +12,9 @@
       "maximum": 3
     }
   },
-  "required": ["type", "points"],
+  "required": [
+    "type",
+    "points"
+  ],
   "additionalProperties": false
 }

@@ -26,6 +26,9 @@
       "pattern": "^[0-9A-Za-z]{10}$"
     }
   },
-  "required": ["protocolVersion", "matchId"],
+  "required": [
+    "protocolVersion",
+    "matchId"
+  ],
   "additionalProperties": false
 }

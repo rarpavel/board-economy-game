@@ -9,7 +9,13 @@
     },
     "seatId": {
       "type": "number",
-      "enum": [0, 1, 2, 3, 4]
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
     },
     "action": {
       "oneOf": [
@@ -22,10 +28,20 @@
             },
             "role": {
               "type": "string",
-              "enum": ["builder", "negotiator", "auctioneer", "logist", "financier", "traveler"]
+              "enum": [
+                "builder",
+                "negotiator",
+                "auctioneer",
+                "logist",
+                "financier",
+                "traveler"
+              ]
             }
           },
-          "required": ["type", "role"],
+          "required": [
+            "type",
+            "role"
+          ],
           "additionalProperties": false
         },
         {
@@ -36,7 +52,9 @@
               "const": "ROLL"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -47,7 +65,9 @@
               "const": "JAIL_PAY"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -58,7 +78,9 @@
               "const": "JAIL_USE_PASS"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -69,7 +91,9 @@
               "const": "BUY"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -80,7 +104,9 @@
               "const": "DECLINE_BUY"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -108,7 +134,11 @@
               ]
             }
           },
-          "required": ["type", "amount", "expectedHigh"],
+          "required": [
+            "type",
+            "amount",
+            "expectedHigh"
+          ],
           "additionalProperties": false
         },
         {
@@ -119,7 +149,9 @@
               "const": "AUCTION_PASS"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -135,7 +167,10 @@
               "maximum": 31
             }
           },
-          "required": ["type", "cell"],
+          "required": [
+            "type",
+            "cell"
+          ],
           "additionalProperties": false
         },
         {
@@ -156,7 +191,10 @@
               }
             }
           },
-          "required": ["type", "cells"],
+          "required": [
+            "type",
+            "cells"
+          ],
           "additionalProperties": false
         },
         {
@@ -172,7 +210,10 @@
               "maximum": 31
             }
           },
-          "required": ["type", "cell"],
+          "required": [
+            "type",
+            "cell"
+          ],
           "additionalProperties": false
         },
         {
@@ -188,7 +229,10 @@
               "maximum": 31
             }
           },
-          "required": ["type", "cell"],
+          "required": [
+            "type",
+            "cell"
+          ],
           "additionalProperties": false
         },
         {
@@ -204,7 +248,10 @@
               "maximum": 31
             }
           },
-          "required": ["type", "cell"],
+          "required": [
+            "type",
+            "cell"
+          ],
           "additionalProperties": false
         },
         {
@@ -215,7 +262,9 @@
               "const": "END_TURN"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -227,7 +276,13 @@
             },
             "to": {
               "type": "number",
-              "enum": [0, 1, 2, 3, 4]
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
             },
             "give": {
               "type": "object",
@@ -248,10 +303,17 @@
                 },
                 "jailPass": {
                   "type": "number",
-                  "enum": [0, 1]
+                  "enum": [
+                    0,
+                    1
+                  ]
                 }
               },
-              "required": ["cash", "cells", "jailPass"],
+              "required": [
+                "cash",
+                "cells",
+                "jailPass"
+              ],
               "additionalProperties": false
             },
             "get": {
@@ -273,14 +335,26 @@
                 },
                 "jailPass": {
                   "type": "number",
-                  "enum": [0, 1]
+                  "enum": [
+                    0,
+                    1
+                  ]
                 }
               },
-              "required": ["cash", "cells", "jailPass"],
+              "required": [
+                "cash",
+                "cells",
+                "jailPass"
+              ],
               "additionalProperties": false
             }
           },
-          "required": ["type", "to", "give", "get"],
+          "required": [
+            "type",
+            "to",
+            "give",
+            "get"
+          ],
           "additionalProperties": false
         },
         {
@@ -319,10 +393,17 @@
                 },
                 "jailPass": {
                   "type": "number",
-                  "enum": [0, 1]
+                  "enum": [
+                    0,
+                    1
+                  ]
                 }
               },
-              "required": ["cash", "cells", "jailPass"],
+              "required": [
+                "cash",
+                "cells",
+                "jailPass"
+              ],
               "additionalProperties": false
             },
             "get": {
@@ -344,14 +425,27 @@
                 },
                 "jailPass": {
                   "type": "number",
-                  "enum": [0, 1]
+                  "enum": [
+                    0,
+                    1
+                  ]
                 }
               },
-              "required": ["cash", "cells", "jailPass"],
+              "required": [
+                "cash",
+                "cells",
+                "jailPass"
+              ],
               "additionalProperties": false
             }
           },
-          "required": ["type", "offerId", "expectedVersion", "give", "get"],
+          "required": [
+            "type",
+            "offerId",
+            "expectedVersion",
+            "give",
+            "get"
+          ],
           "additionalProperties": false
         },
         {
@@ -367,7 +461,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "offerId"],
+          "required": [
+            "type",
+            "offerId"
+          ],
           "additionalProperties": false
         },
         {
@@ -388,7 +485,11 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "offerId", "expectedVersion"],
+          "required": [
+            "type",
+            "offerId",
+            "expectedVersion"
+          ],
           "additionalProperties": false
         },
         {
@@ -404,7 +505,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "offerId"],
+          "required": [
+            "type",
+            "offerId"
+          ],
           "additionalProperties": false
         },
         {
@@ -415,7 +519,9 @@
               "const": "DEBT_PAY"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -426,7 +532,9 @@
               "const": "DECLARE_BANKRUPTCY"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -437,7 +545,9 @@
               "const": "FORFEIT"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -449,7 +559,10 @@
             },
             "option": {
               "type": "number",
-              "enum": [0, 1]
+              "enum": [
+                0,
+                1
+              ]
             },
             "cell": {
               "type": "integer",
@@ -457,12 +570,19 @@
               "maximum": 31
             }
           },
-          "required": ["type", "option"],
+          "required": [
+            "type",
+            "option"
+          ],
           "additionalProperties": false
         }
       ]
     }
   },
-  "required": ["clientActionId", "seatId", "action"],
+  "required": [
+    "clientActionId",
+    "seatId",
+    "action"
+  ],
   "additionalProperties": false
 }

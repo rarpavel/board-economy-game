@@ -14,7 +14,13 @@
         "properties": {
           "seat": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "slot": {
             "type": "integer",
@@ -22,11 +28,17 @@
             "maximum": 4
           }
         },
-        "required": ["seat", "slot"],
+        "required": [
+          "seat",
+          "slot"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seats"],
+  "required": [
+    "type",
+    "seats"
+  ],
   "additionalProperties": false
 }

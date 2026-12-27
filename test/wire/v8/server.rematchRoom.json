@@ -13,6 +13,9 @@
       "pattern": "^[\\x21-\\x7e]*$"
     }
   },
-  "required": ["type", "roomId"],
+  "required": [
+    "type",
+    "roomId"
+  ],
   "additionalProperties": false
 }

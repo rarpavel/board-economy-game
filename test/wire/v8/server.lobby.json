@@ -45,7 +45,10 @@
             "type": "boolean"
           }
         },
-        "required": ["slot", "connected"],
+        "required": [
+          "slot",
+          "connected"
+        ],
         "additionalProperties": false
       }
     },
@@ -77,13 +80,27 @@
           "type": "boolean"
         }
       },
-      "required": ["limitMin", "stepSec", "reserveSec", "calmPace", "learningPace", "noTimers"],
+      "required": [
+        "limitMin",
+        "stepSec",
+        "reserveSec",
+        "calmPace",
+        "learningPace",
+        "noTimers"
+      ],
       "additionalProperties": false
     },
     "learningAuto": {
       "type": "boolean"
     }
   },
-  "required": ["type", "code", "seats", "host", "you", "members"],
+  "required": [
+    "type",
+    "code",
+    "seats",
+    "host",
+    "you",
+    "members"
+  ],
   "additionalProperties": false
 }

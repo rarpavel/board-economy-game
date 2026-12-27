@@ -37,6 +37,9 @@
       "additionalProperties": false
     }
   },
-  "required": ["type", "settings"],
+  "required": [
+    "type",
+    "settings"
+  ],
   "additionalProperties": false
 }

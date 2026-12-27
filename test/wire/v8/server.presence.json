@@ -19,21 +19,39 @@
         "properties": {
           "seat": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "control": {
             "type": "string",
-            "enum": ["human", "substitute", "bot"]
+            "enum": [
+              "human",
+              "substitute",
+              "bot"
+            ]
           },
           "connected": {
             "type": "boolean"
           }
         },
-        "required": ["seat", "control", "connected"],
+        "required": [
+          "seat",
+          "control",
+          "connected"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "seq", "seats"],
+  "required": [
+    "type",
+    "seq",
+    "seats"
+  ],
   "additionalProperties": false
 }

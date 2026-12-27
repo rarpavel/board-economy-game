@@ -15,6 +15,9 @@
       "pattern": "^[A-Za-z0-9_-]{16,64}$"
     }
   },
-  "required": ["type", "skin"],
+  "required": [
+    "type",
+    "skin"
+  ],
   "additionalProperties": false
 }

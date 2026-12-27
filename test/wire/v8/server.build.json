@@ -11,6 +11,9 @@
       "pattern": "^(dev|[0-9a-f]{7,40})$"
     }
   },
-  "required": ["type", "serverBuild"],
+  "required": [
+    "type",
+    "serverBuild"
+  ],
   "additionalProperties": false
 }

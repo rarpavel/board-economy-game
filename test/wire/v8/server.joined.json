@@ -23,6 +23,11 @@
       "pattern": "^[\\x21-\\x7e]+$"
     }
   },
-  "required": ["type", "matchId", "slot", "seatToken"],
+  "required": [
+    "type",
+    "matchId",
+    "slot",
+    "seatToken"
+  ],
   "additionalProperties": false
 }

@@ -32,6 +32,11 @@
       }
     }
   },
-  "required": ["type", "xp", "level", "unlocked"],
+  "required": [
+    "type",
+    "xp",
+    "level",
+    "unlocked"
+  ],
   "additionalProperties": false
 }

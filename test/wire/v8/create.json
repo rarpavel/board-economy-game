@@ -33,6 +33,9 @@
       "const": "firstGame"
     }
   },
-  "required": ["protocolVersion", "seats"],
+  "required": [
+    "protocolVersion",
+    "seats"
+  ],
   "additionalProperties": false
 }

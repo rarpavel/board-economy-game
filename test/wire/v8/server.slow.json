@@ -11,10 +11,19 @@
       "type": "array",
       "items": {
         "type": "number",
-        "enum": [0, 1, 2, 3, 4]
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
       }
     }
   },
-  "required": ["type", "seats"],
+  "required": [
+    "type",
+    "seats"
+  ],
   "additionalProperties": false
 }

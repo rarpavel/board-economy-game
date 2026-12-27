@@ -21,7 +21,13 @@
       "anyOf": [
         {
           "type": "number",
-          "enum": [0, 1, 2, 3, 4]
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
         },
         {
           "type": "null"
@@ -50,7 +56,9 @@
                     "const": "start"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               },
               {
@@ -62,14 +70,29 @@
                   },
                   "group": {
                     "type": "string",
-                    "enum": ["A", "B", "C", "D", "E", "F"]
+                    "enum": [
+                      "A",
+                      "B",
+                      "C",
+                      "D",
+                      "E",
+                      "F"
+                    ]
                   },
                   "indexInGroup": {
                     "type": "number",
-                    "enum": [0, 1, 2]
+                    "enum": [
+                      0,
+                      1,
+                      2
+                    ]
                   }
                 },
-                "required": ["kind", "group", "indexInGroup"],
+                "required": [
+                  "kind",
+                  "group",
+                  "indexInGroup"
+                ],
                 "additionalProperties": false
               },
               {
@@ -81,10 +104,18 @@
                   },
                   "infraIndex": {
                     "type": "number",
-                    "enum": [0, 1, 2, 3]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3
+                    ]
                   }
                 },
-                "required": ["kind", "infraIndex"],
+                "required": [
+                  "kind",
+                  "infraIndex"
+                ],
                 "additionalProperties": false
               },
               {
@@ -95,7 +126,9 @@
                     "const": "event"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               },
               {
@@ -106,7 +139,9 @@
                     "const": "tax"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               },
               {
@@ -117,7 +152,9 @@
                     "const": "jail"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               },
               {
@@ -128,7 +165,9 @@
                     "const": "goToJail"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               },
               {
@@ -139,7 +178,9 @@
                     "const": "fair"
                   }
                 },
-                "required": ["kind"],
+                "required": [
+                  "kind"
+                ],
                 "additionalProperties": false
               }
             ]
@@ -149,7 +190,14 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "enum": ["A", "B", "C", "D", "E", "F"]
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ]
           },
           "additionalProperties": {
             "type": "object",
@@ -170,10 +218,21 @@
                 "maximum": 9007199254740991
               }
             },
-            "required": ["price", "baseRent", "levelPrice"],
+            "required": [
+              "price",
+              "baseRent",
+              "levelPrice"
+            ],
             "additionalProperties": false
           },
-          "required": ["A", "B", "C", "D", "E", "F"]
+          "required": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
         },
         "infra": {
           "type": "object",
@@ -212,7 +271,10 @@
               "maxItems": 4
             }
           },
-          "required": ["price", "rentByCount"],
+          "required": [
+            "price",
+            "rentByCount"
+          ],
           "additionalProperties": false
         },
         "startCash": {
@@ -278,7 +340,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["flat", "pctOfCashBp"],
+          "required": [
+            "flat",
+            "pctOfCashBp"
+          ],
           "additionalProperties": false
         },
         "groupRentMultiplier": {
@@ -361,7 +426,10 @@
               "maxItems": 3
             }
           },
-          "required": ["minBidBp", "stepsBp"],
+          "required": [
+            "minBidBp",
+            "stepsBp"
+          ],
           "additionalProperties": false
         },
         "trade": {
@@ -437,7 +505,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -462,7 +533,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -482,7 +558,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -498,7 +578,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -519,7 +602,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -535,7 +622,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -555,7 +645,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -580,7 +673,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -600,7 +698,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -616,7 +718,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -637,7 +742,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -653,7 +762,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -673,7 +785,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -698,7 +813,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -718,7 +838,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -734,7 +858,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -755,7 +882,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -771,7 +902,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -791,7 +925,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -816,7 +953,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -836,7 +978,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -852,7 +998,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -873,7 +1022,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -889,7 +1042,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -909,7 +1065,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -934,7 +1093,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -954,7 +1118,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -970,7 +1138,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -991,7 +1162,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1007,7 +1182,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -1027,7 +1205,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "upgradeDiscountBp"],
+                  "required": [
+                    "id",
+                    "upgradeDiscountBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1052,7 +1233,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "tradeCooldown", "offerTtlSec", "maxTradesPerPair"],
+                  "required": [
+                    "id",
+                    "tradeCooldown",
+                    "offerTtlSec",
+                    "maxTradesPerPair"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1072,7 +1258,11 @@
                       "const": true
                     }
                   },
-                  "required": ["id", "auctionPayDiscountBp", "seesPassed"],
+                  "required": [
+                    "id",
+                    "auctionPayDiscountBp",
+                    "seesPassed"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1088,7 +1278,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "infraRentBonusBp"],
+                  "required": [
+                    "id",
+                    "infraRentBonusBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1109,7 +1302,11 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "mortgageBp", "redeemFeeBp"],
+                  "required": [
+                    "id",
+                    "mortgageBp",
+                    "redeemFeeBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1125,13 +1322,23 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["id", "passStartExtra"],
+                  "required": [
+                    "id",
+                    "passStartExtra"
+                  ],
                   "additionalProperties": false
                 }
               ]
             }
           },
-          "required": ["builder", "negotiator", "auctioneer", "logist", "financier", "traveler"],
+          "required": [
+            "builder",
+            "negotiator",
+            "auctioneer",
+            "logist",
+            "financier",
+            "traveler"
+          ],
           "additionalProperties": false
         },
         "deck": {
@@ -1146,13 +1353,20 @@
               },
               "scope": {
                 "type": "string",
-                "enum": ["personal", "global"]
+                "enum": [
+                  "personal",
+                  "global"
+                ]
               },
               "effect": {
                 "$ref": "#/$defs/__schema0"
               }
             },
-            "required": ["id", "scope", "effect"],
+            "required": [
+              "id",
+              "scope",
+              "effect"
+            ],
             "additionalProperties": false
           }
         },
@@ -1161,7 +1375,14 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["G1", "G2", "G3", "G4", "G5", "G6"]
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6"
+            ]
           }
         }
       },
@@ -1196,7 +1417,13 @@
       "additionalProperties": false
     }
   },
-  "required": ["type", "protocolVersion", "matchId", "seat", "config"],
+  "required": [
+    "type",
+    "protocolVersion",
+    "matchId",
+    "seat",
+    "config"
+  ],
   "additionalProperties": false,
   "$defs": {
     "__schema0": {
@@ -1217,7 +1444,11 @@
               "type": "boolean"
             }
           },
-          "required": ["type", "amount", "scaleByRound"],
+          "required": [
+            "type",
+            "amount",
+            "scaleByRound"
+          ],
           "additionalProperties": false
         },
         {
@@ -1236,7 +1467,11 @@
               "type": "boolean"
             }
           },
-          "required": ["type", "amount", "scaleByRound"],
+          "required": [
+            "type",
+            "amount",
+            "scaleByRound"
+          ],
           "additionalProperties": false
         },
         {
@@ -1252,7 +1487,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "discountBp"],
+          "required": [
+            "type",
+            "discountBp"
+          ],
           "additionalProperties": false
         },
         {
@@ -1268,7 +1506,10 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "steps"],
+          "required": [
+            "type",
+            "steps"
+          ],
           "additionalProperties": false
         },
         {
@@ -1287,7 +1528,11 @@
               "type": "boolean"
             }
           },
-          "required": ["type", "cell", "passStartBonus"],
+          "required": [
+            "type",
+            "cell",
+            "passStartBonus"
+          ],
           "additionalProperties": false
         },
         {
@@ -1298,7 +1543,9 @@
               "const": "skipNextTurn"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -1309,7 +1556,9 @@
               "const": "extraDie"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -1320,7 +1569,9 @@
               "const": "jailPass"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -1331,7 +1582,9 @@
               "const": "drawAnother"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -1352,7 +1605,11 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "bonusBp", "maxBidBp"],
+          "required": [
+            "type",
+            "bonusBp",
+            "maxBidBp"
+          ],
           "additionalProperties": false
         },
         {
@@ -1363,7 +1620,9 @@
               "const": "nothing"
             }
           },
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "additionalProperties": false
         },
         {
@@ -1388,7 +1647,12 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "op", "pctBp", "cap"],
+          "required": [
+            "type",
+            "op",
+            "pctBp",
+            "cap"
+          ],
           "additionalProperties": false
         },
         {
@@ -1408,7 +1672,11 @@
               "maximum": 9007199254740991
             }
           },
-          "required": ["type", "op", "amount"],
+          "required": [
+            "type",
+            "op",
+            "amount"
+          ],
           "additionalProperties": false
         },
         {
@@ -1433,7 +1701,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["kind", "multBp"],
+                  "required": [
+                    "kind",
+                    "multBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1449,7 +1720,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["kind", "multBp"],
+                  "required": [
+                    "kind",
+                    "multBp"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -1465,13 +1739,19 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["kind", "multBp"],
+                  "required": [
+                    "kind",
+                    "multBp"
+                  ],
                   "additionalProperties": false
                 }
               ]
             }
           },
-          "required": ["type", "mod"],
+          "required": [
+            "type",
+            "mod"
+          ],
           "additionalProperties": false
         },
         {
@@ -1497,10 +1777,17 @@
             },
             "timeoutPick": {
               "type": "number",
-              "enum": [0, 1]
+              "enum": [
+                0,
+                1
+              ]
             }
           },
-          "required": ["type", "options", "timeoutPick"],
+          "required": [
+            "type",
+            "options",
+            "timeoutPick"
+          ],
           "additionalProperties": false
         }
       ]

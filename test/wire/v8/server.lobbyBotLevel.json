@@ -8,9 +8,16 @@
     },
     "level": {
       "type": "string",
-      "enum": ["easy", "intermediate", "medium"]
+      "enum": [
+        "easy",
+        "intermediate",
+        "medium"
+      ]
     }
   },
-  "required": ["type", "level"],
+  "required": [
+    "type",
+    "level"
+  ],
   "additionalProperties": false
 }

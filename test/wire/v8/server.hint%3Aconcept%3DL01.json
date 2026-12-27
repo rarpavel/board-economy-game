@@ -15,6 +15,10 @@
       "additionalProperties": false
     }
   },
-  "required": ["type", "concept", "params"],
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
   "additionalProperties": false
 }

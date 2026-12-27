@@ -22,13 +22,29 @@
             },
             "scope": {
               "type": "string",
-              "enum": ["rolePick", "roll", "end", "jail", "buy", "card", "debt", "auction", "offer"]
+              "enum": [
+                "rolePick",
+                "roll",
+                "end",
+                "jail",
+                "buy",
+                "card",
+                "debt",
+                "auction",
+                "offer"
+              ]
             },
             "seat": {
               "anyOf": [
                 {
                   "type": "number",
-                  "enum": [0, 1, 2, 3, 4]
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
                 },
                 {
                   "type": "null"
@@ -36,7 +52,11 @@
               ]
             }
           },
-          "required": ["kind", "scope", "seat"],
+          "required": [
+            "kind",
+            "scope",
+            "seat"
+          ],
           "additionalProperties": false
         },
         {
@@ -52,7 +72,10 @@
               "maximum": 60
             }
           },
-          "required": ["kind", "sec"],
+          "required": [
+            "kind",
+            "sec"
+          ],
           "additionalProperties": false
         },
         {
@@ -63,7 +86,9 @@
               "const": "storagePause"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -74,7 +99,9 @@
               "const": "resumed"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -85,7 +112,9 @@
               "const": "serverMoving"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -96,7 +125,9 @@
               "const": "stillThere"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -107,7 +138,9 @@
               "const": "soloPause"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -118,7 +151,9 @@
               "const": "cannotJoin"
             }
           },
-          "required": ["kind"],
+          "required": [
+            "kind"
+          ],
           "additionalProperties": false
         },
         {
@@ -134,7 +169,10 @@
               "maximum": 2
             }
           },
-          "required": ["kind", "turns"],
+          "required": [
+            "kind",
+            "turns"
+          ],
           "additionalProperties": false
         },
         {
@@ -150,7 +188,10 @@
               "maximum": 999
             }
           },
-          "required": ["kind", "turns"],
+          "required": [
+            "kind",
+            "turns"
+          ],
           "additionalProperties": false
         },
         {
@@ -164,12 +205,19 @@
               "type": "boolean"
             }
           },
-          "required": ["kind", "again"],
+          "required": [
+            "kind",
+            "again"
+          ],
           "additionalProperties": false
         }
       ]
     }
   },
-  "required": ["type", "seq", "notice"],
+  "required": [
+    "type",
+    "seq",
+    "notice"
+  ],
   "additionalProperties": false
 }

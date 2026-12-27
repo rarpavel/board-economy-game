@@ -7,8 +7,8 @@
  * URI-encoded), one file per message (tech-lead audit r4 M2): a new message is a new file, which passes «Protected
  * changes» by itself, while a changed or removed one needs the human's consent there. A file never changes: a change to
  * an existing message needs a PROTOCOL_VERSION bump (a new folder). `UPDATE_WIRE=1 pnpm exec vitest run --dir test wire`
- * adds the files of new messages and starts the folder of a new version (then `pnpm format`); it never rewrites a file
- * that is already there.
+ * adds the files of new messages and starts the folder of a new version; it never rewrites a file that is already there
+ * (.prettierignore leaves them as written).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

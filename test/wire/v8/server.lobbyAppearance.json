@@ -44,11 +44,17 @@
             "additionalProperties": false
           }
         },
-        "required": ["slot", "appearance"],
+        "required": [
+          "slot",
+          "appearance"
+        ],
         "additionalProperties": false
       }
     }
   },
-  "required": ["type", "members"],
+  "required": [
+    "type",
+    "members"
+  ],
   "additionalProperties": false
 }

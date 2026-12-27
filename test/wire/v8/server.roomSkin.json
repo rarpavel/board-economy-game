@@ -11,6 +11,9 @@
       "pattern": "^skin\\.[a-z0-9_-]{1,32}$"
     }
   },
-  "required": ["type", "skin"],
+  "required": [
+    "type",
+    "skin"
+  ],
   "additionalProperties": false
 }

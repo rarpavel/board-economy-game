@@ -17,6 +17,10 @@
       "maximum": 9007199254740991
     }
   },
-  "required": ["type", "clientActionId", "seq"],
+  "required": [
+    "type",
+    "clientActionId",
+    "seq"
+  ],
   "additionalProperties": false
 }

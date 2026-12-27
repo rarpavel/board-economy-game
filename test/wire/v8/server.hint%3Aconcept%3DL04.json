@@ -25,7 +25,13 @@
                     },
                     "target": {
                       "type": "number",
-                      "enum": [0, 1, 2, 3, 4]
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
                     },
                     "cell": {
                       "type": "integer",
@@ -38,7 +44,12 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["kind", "target", "cell", "amount"],
+                  "required": [
+                    "kind",
+                    "target",
+                    "cell",
+                    "amount"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -50,7 +61,13 @@
                     },
                     "target": {
                       "type": "number",
-                      "enum": [0, 1, 2, 3, 4]
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
                     },
                     "cell": {
                       "type": "integer",
@@ -63,7 +80,12 @@
                       "maximum": 31
                     }
                   },
-                  "required": ["kind", "target", "cell", "give"],
+                  "required": [
+                    "kind",
+                    "target",
+                    "cell",
+                    "give"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -74,10 +96,16 @@
           ]
         }
       },
-      "required": ["button"],
+      "required": [
+        "button"
+      ],
       "additionalProperties": false
     }
   },
-  "required": ["type", "concept", "params"],
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
   "additionalProperties": false
 }

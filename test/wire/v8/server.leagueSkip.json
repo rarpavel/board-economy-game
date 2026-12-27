@@ -8,9 +8,19 @@
     },
     "why": {
       "type": "string",
-      "enum": ["guest", "short", "ownTurns", "callFriend", "people", "device"]
+      "enum": [
+        "guest",
+        "short",
+        "ownTurns",
+        "callFriend",
+        "people",
+        "device"
+      ]
     }
   },
-  "required": ["type", "why"],
+  "required": [
+    "type",
+    "why"
+  ],
   "additionalProperties": false
 }

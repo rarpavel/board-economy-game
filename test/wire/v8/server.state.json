@@ -84,7 +84,11 @@
         },
         "status": {
           "type": "string",
-          "enum": ["rolePick", "playing", "finished"]
+          "enum": [
+            "rolePick",
+            "playing",
+            "finished"
+          ]
         },
         "seats": {
           "minItems": 2,
@@ -95,7 +99,13 @@
             "properties": {
               "seat": {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               "playerRef": {
                 "type": "string",
@@ -132,7 +142,11 @@
               },
               "status": {
                 "type": "string",
-                "enum": ["active", "surrendered", "bankrupt"]
+                "enum": [
+                  "active",
+                  "surrendered",
+                  "bankrupt"
+                ]
               },
               "jail": {
                 "anyOf": [
@@ -141,10 +155,16 @@
                     "properties": {
                       "turnsServed": {
                         "type": "number",
-                        "enum": [0, 1, 2]
+                        "enum": [
+                          0,
+                          1,
+                          2
+                        ]
                       }
                     },
-                    "required": ["turnsServed"],
+                    "required": [
+                      "turnsServed"
+                    ],
                     "additionalProperties": false
                   },
                   {
@@ -154,11 +174,17 @@
               },
               "jailPasses": {
                 "type": "number",
-                "enum": [0, 1]
+                "enum": [
+                  0,
+                  1
+                ]
               },
               "upgradeDiscountToken": {
                 "type": "number",
-                "enum": [0, 1]
+                "enum": [
+                  0,
+                  1
+                ]
               },
               "fairDiscountThisTurn": {
                 "type": "boolean"
@@ -175,7 +201,11 @@
               },
               "doublesInTurn": {
                 "type": "number",
-                "enum": [0, 1, 2]
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
               },
               "zapasLeftMs": {
                 "type": "integer",
@@ -218,7 +248,13 @@
                 "anyOf": [
                   {
                     "type": "number",
-                    "enum": [0, 1, 2, 3, 4]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
                   },
                   {
                     "type": "null"
@@ -227,7 +263,12 @@
               },
               "level": {
                 "type": "number",
-                "enum": [0, 1, 2, 3]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
               },
               "mortgage": {
                 "anyOf": [
@@ -243,7 +284,10 @@
                         "type": "boolean"
                       }
                     },
-                    "required": ["principal", "feePaid"],
+                    "required": [
+                      "principal",
+                      "feePaid"
+                    ],
                     "additionalProperties": false
                   },
                   {
@@ -264,7 +308,13 @@
                 ]
               }
             },
-            "required": ["index", "owner", "level", "mortgage", "builtAtGlobalTurn"],
+            "required": [
+              "index",
+              "owner",
+              "level",
+              "mortgage",
+              "builtAtGlobalTurn"
+            ],
             "additionalProperties": false
           }
         },
@@ -275,11 +325,22 @@
               "properties": {
                 "seat": {
                   "type": "number",
-                  "enum": [0, 1, 2, 3, 4]
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
                 },
                 "phase": {
                   "type": "string",
-                  "enum": ["preRoll", "awaitBuy", "postRoll", "ended"]
+                  "enum": [
+                    "preRoll",
+                    "awaitBuy",
+                    "postRoll",
+                    "ended"
+                  ]
                 },
                 "rollsThisTurn": {
                   "type": "integer",
@@ -354,11 +415,22 @@
                   },
                   "reason": {
                     "type": "string",
-                    "enum": ["declined", "timeout", "liquidation", "cardTrade"]
+                    "enum": [
+                      "declined",
+                      "timeout",
+                      "liquidation",
+                      "cardTrade"
+                    ]
                   },
                   "seller": {
                     "type": "number",
-                    "enum": [0, 1, 2, 3, 4]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
                   },
                   "nominal": {
                     "type": "integer",
@@ -389,7 +461,13 @@
                         "properties": {
                           "seat": {
                             "type": "number",
-                            "enum": [0, 1, 2, 3, 4]
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
                           },
                           "bid": {
                             "type": "integer",
@@ -397,7 +475,10 @@
                             "maximum": 9007199254740991
                           }
                         },
-                        "required": ["seat", "bid"],
+                        "required": [
+                          "seat",
+                          "bid"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -410,7 +491,13 @@
                     "type": "array",
                     "items": {
                       "type": "number",
-                      "enum": [0, 1, 2, 3, 4]
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
                     }
                   },
                   "eligible": {
@@ -418,7 +505,13 @@
                     "type": "array",
                     "items": {
                       "type": "number",
-                      "enum": [0, 1, 2, 3, 4]
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
                     }
                   },
                   "mortgaged": {
@@ -434,7 +527,9 @@
                             "const": "bank"
                           }
                         },
-                        "required": ["kind"],
+                        "required": [
+                          "kind"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -446,10 +541,19 @@
                           },
                           "debtor": {
                             "type": "number",
-                            "enum": [0, 1, 2, 3, 4]
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
                           }
                         },
-                        "required": ["kind", "debtor"],
+                        "required": [
+                          "kind",
+                          "debtor"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -461,10 +565,19 @@
                           },
                           "seat": {
                             "type": "number",
-                            "enum": [0, 1, 2, 3, 4]
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
                           }
                         },
-                        "required": ["kind", "seat"],
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
                         "additionalProperties": false
                       }
                     ]
@@ -493,7 +606,13 @@
                   },
                   "debtor": {
                     "type": "number",
-                    "enum": [0, 1, 2, 3, 4]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
                   },
                   "creditor": {
                     "oneOf": [
@@ -505,7 +624,9 @@
                             "const": "bank"
                           }
                         },
-                        "required": ["kind"],
+                        "required": [
+                          "kind"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -517,10 +638,19 @@
                           },
                           "seat": {
                             "type": "number",
-                            "enum": [0, 1, 2, 3, 4]
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
                           }
                         },
-                        "required": ["kind", "seat"],
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
                         "additionalProperties": false
                       }
                     ]
@@ -532,7 +662,14 @@
                   },
                   "cause": {
                     "type": "string",
-                    "enum": ["rent", "tax", "card", "jailFine", "redeemFee", "globalPay"]
+                    "enum": [
+                      "rent",
+                      "tax",
+                      "card",
+                      "jailFine",
+                      "redeemFee",
+                      "globalPay"
+                    ]
                   },
                   "resume": {
                     "oneOf": [
@@ -544,7 +681,9 @@
                             "const": "postRoll"
                           }
                         },
-                        "required": ["kind"],
+                        "required": [
+                          "kind"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -560,13 +699,23 @@
                             "maximum": 9007199254740991
                           }
                         },
-                        "required": ["kind", "steps"],
+                        "required": [
+                          "kind",
+                          "steps"
+                        ],
                         "additionalProperties": false
                       }
                     ]
                   }
                 },
-                "required": ["kind", "debtor", "creditor", "amount", "cause", "resume"],
+                "required": [
+                  "kind",
+                  "debtor",
+                  "creditor",
+                  "amount",
+                  "cause",
+                  "resume"
+                ],
                 "additionalProperties": false
               },
               {
@@ -578,7 +727,13 @@
                   },
                   "debtor": {
                     "type": "number",
-                    "enum": [0, 1, 2, 3, 4]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
                   },
                   "creditor": {
                     "oneOf": [
@@ -590,7 +745,9 @@
                             "const": "bank"
                           }
                         },
-                        "required": ["kind"],
+                        "required": [
+                          "kind"
+                        ],
                         "additionalProperties": false
                       },
                       {
@@ -602,10 +759,19 @@
                           },
                           "seat": {
                             "type": "number",
-                            "enum": [0, 1, 2, 3, 4]
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3,
+                              4
+                            ]
                           }
                         },
-                        "required": ["kind", "seat"],
+                        "required": [
+                          "kind",
+                          "seat"
+                        ],
                         "additionalProperties": false
                       }
                     ]
@@ -625,7 +791,13 @@
                     }
                   }
                 },
-                "required": ["kind", "debtor", "creditor", "owedRemaining", "queue"],
+                "required": [
+                  "kind",
+                  "debtor",
+                  "creditor",
+                  "owedRemaining",
+                  "queue"
+                ],
                 "additionalProperties": false
               }
             ]
@@ -655,11 +827,23 @@
               },
               "from": {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               "to": {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               "give": {
                 "type": "object",
@@ -680,10 +864,17 @@
                   },
                   "jailPass": {
                     "type": "number",
-                    "enum": [0, 1]
+                    "enum": [
+                      0,
+                      1
+                    ]
                   }
                 },
-                "required": ["cash", "cells", "jailPass"],
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
                 "additionalProperties": false
               },
               "get": {
@@ -705,10 +896,17 @@
                   },
                   "jailPass": {
                     "type": "number",
-                    "enum": [0, 1]
+                    "enum": [
+                      0,
+                      1
+                    ]
                   }
                 },
-                "required": ["cash", "cells", "jailPass"],
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
                 "additionalProperties": false
               },
               "createdSeq": {
@@ -747,7 +945,14 @@
               "properties": {
                 "cardId": {
                   "type": "string",
-                  "enum": ["G1", "G2", "G3", "G4", "G5", "G6"]
+                  "enum": [
+                    "G1",
+                    "G2",
+                    "G3",
+                    "G4",
+                    "G5",
+                    "G6"
+                  ]
                 },
                 "mod": {
                   "oneOf": [
@@ -764,7 +969,10 @@
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["kind", "multBp"],
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
                       "additionalProperties": false
                     },
                     {
@@ -780,7 +988,10 @@
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["kind", "multBp"],
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
                       "additionalProperties": false
                     },
                     {
@@ -796,7 +1007,10 @@
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["kind", "multBp"],
+                      "required": [
+                        "kind",
+                        "multBp"
+                      ],
                       "additionalProperties": false
                     }
                   ]
@@ -805,7 +1019,13 @@
                   "anyOf": [
                     {
                       "type": "number",
-                      "enum": [0, 1, 2, 3, 4]
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
                     },
                     {
                       "type": "null"
@@ -818,7 +1038,12 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": ["cardId", "mod", "drawnBy", "expiresAtEndOfRound"],
+              "required": [
+                "cardId",
+                "mod",
+                "drawnBy",
+                "expiresAtEndOfRound"
+              ],
               "additionalProperties": false
             },
             {
@@ -857,7 +1082,13 @@
           "type": "array",
           "items": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           }
         },
         "deck": {
@@ -874,7 +1105,10 @@
               "maximum": 20
             }
           },
-          "required": ["drawPile", "discard"],
+          "required": [
+            "drawPile",
+            "discard"
+          ],
           "additionalProperties": false
         },
         "globalMiniDeck": {
@@ -891,7 +1125,10 @@
               "maximum": 20
             }
           },
-          "required": ["drawPile", "discard"],
+          "required": [
+            "drawPile",
+            "discard"
+          ],
           "additionalProperties": false
         },
         "globalsThisRound": {
@@ -899,7 +1136,14 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["G1", "G2", "G3", "G4", "G5", "G6"]
+            "enum": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6"
+            ]
           }
         },
         "cardChoice": {
@@ -909,7 +1153,13 @@
               "properties": {
                 "seat": {
                   "type": "number",
-                  "enum": [0, 1, 2, 3, 4]
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
                 },
                 "cardId": {
                   "type": "string",
@@ -920,11 +1170,18 @@
                   "type": "array",
                   "items": {
                     "type": "number",
-                    "enum": [0, 1]
+                    "enum": [
+                      0,
+                      1
+                    ]
                   }
                 }
               },
-              "required": ["seat", "cardId", "disabled"],
+              "required": [
+                "seat",
+                "cardId",
+                "disabled"
+              ],
               "additionalProperties": false
             },
             {
@@ -941,7 +1198,13 @@
                   "type": "object",
                   "propertyNames": {
                     "type": "string",
-                    "enum": ["0", "1", "2", "3", "4"]
+                    "enum": [
+                      "0",
+                      "1",
+                      "2",
+                      "3",
+                      "4"
+                    ]
                   },
                   "additionalProperties": {
                     "type": "array",
@@ -978,7 +1241,13 @@
                   "type": "object",
                   "propertyNames": {
                     "type": "string",
-                    "enum": ["0", "1", "2", "3", "4"]
+                    "enum": [
+                      "0",
+                      "1",
+                      "2",
+                      "3",
+                      "4"
+                    ]
                   },
                   "additionalProperties": {
                     "anyOf": [
@@ -1000,7 +1269,10 @@
                   }
                 }
               },
-              "required": ["offers", "picks"],
+              "required": [
+                "offers",
+                "picks"
+              ],
               "additionalProperties": false
             },
             {
@@ -1015,18 +1287,31 @@
               "properties": {
                 "reason": {
                   "type": "string",
-                  "enum": ["time", "lastStanding", "noHumans"]
+                  "enum": [
+                    "time",
+                    "lastStanding",
+                    "noHumans"
+                  ]
                 },
                 "ranking": {
                   "maxItems": 5,
                   "type": "array",
                   "items": {
                     "type": "number",
-                    "enum": [0, 1, 2, 3, 4]
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
                   }
                 }
               },
-              "required": ["reason", "ranking"],
+              "required": [
+                "reason",
+                "ranking"
+              ],
               "additionalProperties": false
             },
             {
@@ -1062,11 +1347,23 @@
             "properties": {
               "from": {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               "to": {
                 "type": "number",
-                "enum": [0, 1, 2, 3, 4]
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
               },
               "round": {
                 "type": "integer",
@@ -1074,7 +1371,11 @@
                 "maximum": 9007199254740991
               }
             },
-            "required": ["from", "to", "round"],
+            "required": [
+              "from",
+              "to",
+              "round"
+            ],
             "additionalProperties": false
           }
         },
@@ -1083,7 +1384,13 @@
           "type": "array",
           "items": {
             "type": "number",
-            "enum": [0, 1, 2, 3, 4]
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
           }
         }
       },
@@ -1117,6 +1424,9 @@
       "additionalProperties": false
     }
   },
-  "required": ["type", "state"],
+  "required": [
+    "type",
+    "state"
+  ],
   "additionalProperties": false
 }

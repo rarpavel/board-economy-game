@@ -68,6 +68,10 @@
       ]
     }
   },
-  "required": ["type", "clientActionId", "code"],
+  "required": [
+    "type",
+    "clientActionId",
+    "code"
+  ],
   "additionalProperties": false
 }
