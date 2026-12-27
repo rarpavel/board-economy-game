@@ -1,4 +1,5 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
+import type { PeerReturn } from './deploy/forward.ts';
 import { DEV_LEVEL_PATH, handleDevLevel } from './meta/dev-level.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
@@ -154,7 +155,7 @@ export interface GameServerOptions {
    * session can come back to; null = only the rooms of this process count.
    */
   readonly elsewhereMatchOf?:
-    ((userId: string, authorization: string) => Promise<string | null>) | null;
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
 }
@@ -193,7 +194,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
   // Scenario audit r1 group 3 L2: a restored match names its seats before their users come back.
   MatchRoom.people =
-    wardrobeDb === null ? null : (ids) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()));
+    wardrobeDb === null
+      ? null
+      : (ids, matchId) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()), matchId);
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
@@ -241,7 +244,8 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
-  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
+  elsewhereMatchOf:
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null,
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
 ) {
   const handler = toNodeHandler(auth);
@@ -266,7 +270,7 @@ function mountAuth(
     });
     // #121: the 13–17 policy flags (D191) for the client; no age or date.
     app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
-      void handleMe(auth, req, res);
+      void handleMe(auth, req, res, db);
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {

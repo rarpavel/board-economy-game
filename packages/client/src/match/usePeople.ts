@@ -60,6 +60,19 @@ const REFUSAL_TEXT: Partial<Record<RequestRefusal, MessageKey>> = {
   rate: 'ui.friends.err.rate',
 };
 
+/**
+ * Safety audit r3 L3 (D433): a block from before a reload comes back from the server, so the match keeps hiding that
+ * player's trade cards and reactions. Read once when the match opens (later the match's own blocks and unblocks are the
+ * truth); a block made here meanwhile stays even if this answer predates it.
+ */
+function withBlocked(
+  prev: ReadonlySet<string>,
+  blocked: readonly { readonly userId: string }[],
+): ReadonlySet<string> {
+  if (blocked.every((b) => prev.has(b.userId))) return prev;
+  return new Set([...prev, ...blocked.map((b) => b.userId)]);
+}
+
 export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): PeopleView {
   const you = session.welcome?.seat ?? null;
   const matchId = session.matchId;
@@ -92,6 +105,7 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
       if (view !== null) {
         setFriends(new Set(view.friends.map((f) => f.userId)));
         setIncoming(incomingOf(view.incoming));
+        setBlocked((prev) => withBlocked(prev, view.blocked));
       }
     });
     return () => {
