@@ -1162,6 +1162,10 @@
     background: var(--surface-0);
     border-top: 1px solid var(--line);
   }
+  /* A control reached with Tab scrolls into view above the pinned buttons, not under them (WCAG 2.4.11). */
+  .rl-sheetov-body:has(> .match-menu-exit) {
+    scroll-padding-bottom: calc(var(--space-4) * 6);
+  }
   .match-menu-exit > button {
     flex: 1 1 0;
     display: inline-flex;

@@ -173,3 +173,11 @@ it('a player outside the trade still reads it, as before', () => {
   act(() => played.current?.(accepted(1, 2)));
   expect(toasts()).toContain('Обмін: Соня і Бот');
 });
+
+it('the proposer gets their own toast, not the journal line as well', () => {
+  render();
+  // Ілля (this seat) offered, Соня accepted.
+  act(() => played.current?.(accepted(0, 1)));
+  expect(toasts()).toContain('Соня: обмін прийнято');
+  expect(toasts()).not.toContain('Обмін: Ілля і Соня');
+});
