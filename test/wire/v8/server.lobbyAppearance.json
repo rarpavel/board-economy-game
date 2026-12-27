@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "lobbyAppearance"
+    },
+    "members": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "appearance": {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "string",
+                "pattern": "^frame\\.[a-z0-9-]{1,40}$"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "^title\\.[a-z0-9-]{1,40}$"
+              },
+              "pawnColor": {
+                "type": "string",
+                "pattern": "^pawnColor\\.[a-z0-9-]{1,40}$"
+              },
+              "diceMaterial": {
+                "type": "string",
+                "pattern": "^diceMaterial\\.[a-z0-9-]{1,40}$"
+              },
+              "pawnSet": {
+                "type": "string",
+                "pattern": "^pawnSet\\.[a-z0-9-]{1,40}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["slot", "appearance"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["type", "members"],
+  "additionalProperties": false
+}

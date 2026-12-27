@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "leftSeats"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "seats": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "number",
+        "enum": [0, 1, 2, 3, 4]
+      }
+    }
+  },
+  "required": ["type", "seq", "seats"],
+  "additionalProperties": false
+}

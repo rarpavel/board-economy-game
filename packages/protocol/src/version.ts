@@ -7,7 +7,7 @@
  * of a waiting room whose old slot was stopped, end on an empty hub without a word) and r4 L3 (the first «Почати з
  * ботами» from an old hub only reloads). Lifting the hold, with `version.hold.test.ts`, is the PR that bumps the version
  * on purpose and says how it weighs those two. Until then a change to an existing message cannot ship: add a new message
- * instead (test/wire/v8.json, tech-lead audit r3 M3). Rule work that changes state, events or intents changes existing
+ * instead (test/wire/v8/, tech-lead audit r3 M3). Rule work that changes state, events or intents changes existing
  * messages, so it needs that bump.
  */
 export const PROTOCOL_VERSION = 8;

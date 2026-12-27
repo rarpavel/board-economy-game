@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "seats": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 5
+    },
+    "limitMin": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 90
+    },
+    "stepSec": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 90
+    },
+    "calmPace": {
+      "type": "boolean"
+    },
+    "hints": {
+      "type": "boolean"
+    },
+    "preset": {
+      "type": "string",
+      "const": "firstGame"
+    }
+  },
+  "required": ["protocolVersion", "seats"],
+  "additionalProperties": false
+}
