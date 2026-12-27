@@ -692,7 +692,8 @@ export function WaitingRoom({
         onCancel={() => setLeaveAsk(false)}
       />
       <ConfirmModal
-        open={startAsk && droppedNames.length > 0}
+        // З441: offline, the question closes with the button it came from.
+        open={startAsk && droppedNames.length > 0 && !offline}
         title={t('ui.room.startAwayAsk', { nicks: droppedNames.join(', ') })}
         description={t(
           droppedNames.length === 1 ? 'ui.room.startAwayWhyOne' : 'ui.room.startAwayWhy',

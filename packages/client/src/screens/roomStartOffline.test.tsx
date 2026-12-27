@@ -49,4 +49,37 @@ it.each([
   expect(onStart).toHaveBeenCalledTimes(works ? 1 : 0);
   act(() => root.unmount());
   host.remove();
+  delete document.documentElement.dataset['motion'];
+});
+
+it('the «someone is away» question closes when the connection goes', () => {
+  // No closing animation: the modal leaves the page at once.
+  document.documentElement.dataset['motion'] = 'none';
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const away = { ...lobby, members: [0, 1].map((slot) => ({ slot, connected: slot === 0 })) };
+  const draw = (offline: boolean): void =>
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <WaitingRoom
+            lobby={away}
+            link="https://x/r/ABC234"
+            offline={offline}
+            onStart={() => undefined}
+            onKick={() => undefined}
+            onLeave={() => undefined}
+          />
+        </I18nProvider>,
+      ),
+    );
+  draw(false);
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="room-start"]')?.click());
+  expect(document.querySelector('[data-testid="start-away"]')).not.toBeNull();
+  draw(true);
+  expect(document.querySelector('[data-testid="start-away"]')).toBeNull();
+  act(() => root.unmount());
+  host.remove();
+  delete document.documentElement.dataset['motion'];
 });
