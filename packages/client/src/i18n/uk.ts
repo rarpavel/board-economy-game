@@ -543,6 +543,8 @@ export const uk = {
   'ui.goals.title': 'Цілі тижня',
   'ui.goals.progress': '{progress} / {target}',
   'ui.goals.done': 'Виконано',
+  'ui.goals.reward': '+{n} XP',
+  'ui.goals.replaceFree': 'Одну ціль на тиждень можна замінити безплатно',
   'ui.goals.replace': 'Замінити',
   'ui.goals.replaceTitle': 'Замінити ціль?',
   'ui.goals.replaceText':
@@ -1254,6 +1256,7 @@ export const uk = {
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
   'ui.results.xpZero.byBot': 'XP не нараховано: понад половину твоїх ходів зіграв бот',
+  'ui.results.xpBotsDay': 'Партія з ботами з 4-ї за день дає XP ×0,6',
   'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',

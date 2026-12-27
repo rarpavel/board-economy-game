@@ -49,6 +49,13 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
               ) : (
                 <span className="num goal-count">
                   {t('ui.goals.progress', { progress: g.progress, target: g.target })}
+                  {/* Clarity audit r4 M18 (spec §25 З444): what the goal gives. */}
+                  {view.goalXp !== undefined && ' '}
+                  {view.goalXp !== undefined && (
+                    <span className="goal-reward" data-testid="goal-reward">
+                      {t('ui.goals.reward', { n: view.goalXp })}
+                    </span>
+                  )}
                 </span>
               )}
             </span>
@@ -73,6 +80,11 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
           </li>
         ))}
       </ul>
+      {view.canReplace && view.goals.some((g) => !g.done) && (
+        <p className="meta" data-testid="goal-replace-free">
+          {t('ui.goals.replaceFree')}
+        </p>
+      )}
       <ConfirmModal
         open={asking !== null}
         title={t('ui.goals.replaceTitle')}

@@ -651,6 +651,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.goals.title': 'Weekly goals',
   'ui.goals.progress': '{progress} / {target}',
   'ui.goals.done': 'Done',
+  'ui.goals.reward': '+{n} XP',
+  'ui.goals.replaceFree': 'You can replace one goal a week, for free',
   'ui.goals.replace': 'Replace',
   'ui.goals.replaceTitle': 'Replace this goal?',
   'ui.goals.replaceText':
@@ -1241,6 +1243,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
   'ui.results.xpZero.byBot': 'No XP: a bot played over half of your turns',
+  'ui.results.xpBotsDay': 'From the 4th bots-only game of the day, XP is ×0.6',
   'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',

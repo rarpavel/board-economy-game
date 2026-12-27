@@ -3,6 +3,7 @@
  * finished match (30 days, retention audit r2 M4); the hub shows it once, only for a match this device joined and whose results it did not
  * show. Both lists live in the device's storage, newest last, a few ids each.
  */
+import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { deviceStorage } from '../app/storage.ts';
 
 export interface LastResult {
@@ -14,6 +15,8 @@ export interface LastResult {
   readonly short: boolean;
   /** No XP because a bot played over half of the player's turns (r3 M1, З269): still news on the hub. */
   readonly byBot: boolean;
+  /** XP came at ×0.6: the 4th or later bots-only match of the day (retention r3 L7, З443). */
+  readonly botsCut: boolean;
 }
 
 const JOINED_KEY = 'rollisle.matches.joined';
@@ -24,7 +27,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseLastResult(body: unknown): LastResult | null {
   const r = ((body ?? null) as { result?: unknown } | null)?.result;
   if (typeof r !== 'object' || r === null) return null;
-  const { matchId, place, xp, levelTo, short, byBot } = r as Record<string, unknown>;
+  const { matchId, place, xp, levelTo, short, byBot, botsCut } = r as Record<string, unknown>;
   if (typeof matchId !== 'string' || !UUID.test(matchId)) return null;
   if (!Number.isInteger(place) || (place as number) < 1) return null;
   if (!Number.isInteger(xp) || (xp as number) < 0) return null;
@@ -36,6 +39,7 @@ export function parseLastResult(body: unknown): LastResult | null {
     levelTo: levelTo as number | null,
     short: short === true,
     byBot: byBot === true && xp === 0,
+    botsCut: botsCut === true && (xp as number) > 0,
   };
 }
 
@@ -52,6 +56,17 @@ export async function loadLastResult(
   } catch {
     return null;
   }
+}
+
+/**
+ * Retention audit r3 L7 (spec §25 З443): whether this finished match's XP was cut to ×0.6 as the 4th or later
+ * bots-only match of the day, read once the room has sent its rewards (the meta job has written the result by then).
+ */
+export async function botsCutOf(matchId: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  const token = await TOKENS.get();
+  if (token === null) return false;
+  const last = await loadLastResult(ENDPOINT, token, fetchFn);
+  return last !== null && last.matchId === matchId && last.botsCut;
 }
 
 function read(storage: Pick<Storage, 'getItem'>, key: string): string[] {

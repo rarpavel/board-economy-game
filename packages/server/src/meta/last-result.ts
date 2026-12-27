@@ -21,6 +21,8 @@ export interface LastResult {
   readonly short: boolean;
   /** No XP because a bot played over half of this player's turns (xp.ts `substituted`, `ownTurns`; r3 M1, З269). */
   readonly byBot: boolean;
+  /** XP came at ×0.6: the 4th or later bots-only match of the day (xp.ts `botsCut`; retention r3 L7, З443). */
+  readonly botsCut: boolean;
   readonly finishedAt: string;
 }
 
@@ -60,6 +62,7 @@ export async function lastResultOf(
     levelTo,
     short: row.xp > 0 && !row.countedProgress,
     byBot: row.xp === 0 && (b['zero'] === 'substituted' || b['zero'] === 'ownTurns'),
+    botsCut: row.xp > 0 && b['botsCut'] === true,
     finishedAt: row.finishedAt.toISOString(),
   };
 }

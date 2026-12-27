@@ -130,7 +130,7 @@ import { cellName, drawnCardText } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
-import { markJoined, markResultSeen } from '../net/lastResult.ts';
+import { botsCutOf, markJoined, markResultSeen } from '../net/lastResult.ts';
 import { useGoalsBefore } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
@@ -330,6 +330,13 @@ export function MatchScreen({
     if (resultsShown) markResultSeen(session.matchId);
     else markJoined(session.matchId);
   }, [session.matchId, resultsShown]);
+  // Retention audit r3 L7 (З443): a match with no other person may have had its XP cut as the day's 4th bots-only one.
+  const botsOnly = (session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1;
+  const matchId = session.matchId;
+  const xpCut = useMemo(
+    () => (botsOnly && matchId !== '' ? () => botsCutOf(matchId) : undefined),
+    [botsOnly, matchId],
+  );
   const shownSession = useMemo(
     () => (hold.stale ? { ...session, state: shownState } : session),
     [hold.stale, session, shownState],
@@ -1713,6 +1720,7 @@ export function MatchScreen({
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
             goalsBefore={goalsBefore}
+            {...(xpCut === undefined ? {} : { xpCut })}
             clockMs={session.timers?.clockMs ?? null}
             newcomerRoom={session.newcomerRoom}
             wake={wakeMotion}
