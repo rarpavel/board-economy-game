@@ -299,7 +299,10 @@ export class Camera {
     // The board point under (x, y) now, and the look that keeps it there at the new zoom.
     const wx = (x - t.x) / t.scale;
     const wy = (y - t.y) / t.scale;
-    const f = this.frame(zoom);
+    // An eased move settles in the frame the safe area and the card inset head to: a card that has just come (the
+    // double tap's first tap picked its cell) would otherwise slide the point from under the finger as it eases in.
+    const settled = !immediate;
+    const f = this.frame(zoom, settled);
     let [lx, ly] = [wx + ((f.x0 + f.x1) / 2 - x) / f.scale, wy + ((f.y0 + f.y1) / 2 - y) / f.scale];
     if (zoom <= 1) [lx, ly] = [this.view.width / 2, this.view.height / 2];
     this.follow = null;
@@ -308,7 +311,7 @@ export class Camera {
       this.az.value = zoom;
       this.az.speed = 0;
     }
-    [lx, ly] = this.clampLook(lx, ly, zoom);
+    [lx, ly] = this.clampLook(lx, ly, zoom, settled);
     this.target = { ...this.target, x: lx, y: ly };
     if (immediate) {
       this.ax.value = lx;
@@ -318,8 +321,14 @@ export class Camera {
     }
   }
 
-  /** Scale and visible part of the view at `zoom` (the current one by default), from the eased safe area and inset. */
-  private frame(zoom = this.az.value): {
+  /**
+   * Scale and visible part of the view at `zoom` (the current one by default), from the eased safe area and inset, or
+   * from the ones they head to (`settled`).
+   */
+  private frame(
+    zoom = this.az.value,
+    settled = false,
+  ): {
     scale: number;
     x0: number;
     x1: number;
@@ -329,12 +338,9 @@ export class Camera {
     const { width: w, height: h } = this.view;
     const z = Math.max(1, zoom);
     const slide = Math.min(Math.max((z - 1) / (ZOOM - 1), 0), 1);
-    const [top, right, bottom, left] = SIDES.map((side) => Math.max(0, this.safe[side].value)) as [
-      number,
-      number,
-      number,
-      number,
-    ];
+    const [top, right, bottom, left] = SIDES.map((side) =>
+      Math.max(0, settled ? this.safeTarget[side] : this.safe[side].value),
+    ) as [number, number, number, number];
     const cw = Math.min(w, this.content?.width ?? w);
     const ch = Math.min(h, this.content?.height ?? h);
     const fit = Math.min(1, (w - left - right) / cw, (h - top - bottom) / ch);
@@ -343,14 +349,14 @@ export class Camera {
       x0: left,
       x1: w - right,
       y0: top,
-      y1: Math.min(h - bottom, h - Math.max(0, this.ai.value) * slide),
+      y1: Math.min(h - bottom, h - Math.max(0, settled ? this.insetTarget : this.ai.value) * slide),
     };
   }
 
   /** A look kept where it still moves the board at `zoom`: past that the board edge holds and a drag would stick. */
-  private clampLook(x: number, y: number, zoom = this.az.value): [number, number] {
+  private clampLook(x: number, y: number, zoom = this.az.value, settled = false): [number, number] {
     const { width: w, height: h } = this.view;
-    const f = this.frame(zoom);
+    const f = this.frame(zoom, settled);
     // Where the board fits on an axis it stays centred there: the look keeps to the centre, never drifts off it.
     const clamp = (a: number, b: number, size: number, look: number, centre: number): number => {
       if (size <= b - a) return centre;
