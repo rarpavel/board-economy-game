@@ -544,6 +544,17 @@ export function Onboarding({
           <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
             {t('onb.claim.open')}
           </Button>
+          {/* Scenario audit r3 g6 L-1: the signed-out banner says «Увійди знову»; the age step had no way to. Age first
+              (legal gate), then the sign-in, as from the language step. */}
+          {!toSignIn && (
+            <Button
+              variant="text"
+              data-testid="onb-sign-in-age-step"
+              onClick={() => setToSignIn(true)}
+            >
+              {t('onb.nick.login')}
+            </Button>
+          )}
         </form>
       )}
 

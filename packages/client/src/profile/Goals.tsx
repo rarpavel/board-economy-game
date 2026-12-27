@@ -29,7 +29,12 @@ export function Goals({ view, busy, onReplace }: GoalsProps) {
         <h2 id="goals-h" className="profile-sec">
           {t('ui.goals.title')}
         </h2>
-        <p className="meta">{t('ui.goals.left', { d: String(left.d), h: String(left.h) })}</p>
+        {/* Scenario audit r3 g5 L-7, as the league: no «0 д». */}
+        <p className="meta">
+          {left.d === 0
+            ? t('ui.goals.leftHours', { h: String(left.h) })
+            : t('ui.goals.left', { d: String(left.d), h: String(left.h) })}
+        </p>
       </div>
       <ul className="goal-list">
         {view.goals.map((g) => (
