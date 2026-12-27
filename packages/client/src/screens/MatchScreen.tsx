@@ -1310,7 +1310,7 @@ export function MatchScreen({
       ? pauseWaitsFor(state.seats, session.presence, session.leftSeats, me)
       : null;
   const pauseLine =
-    pauseWaits === null
+    pauseWaits === null || pauseWaits.length === 0
       ? null
       : t('ui.solo.pausedWaits', { names: pauseWaits.map(name).join(', ') });
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
@@ -1618,8 +1618,12 @@ export function MatchScreen({
             </Banner>
           )}
         {outOfMatch && (
-          <Banner tone="hint" className="banner" testId="out-banner">
-            {pauseLine !== null && <span data-testid="pause-waits">{pauseLine} </span>}
+          <Banner tone="hint" className="banner out-banner" testId="out-banner">
+            {pauseLine !== null && (
+              <span className="pause-waits" data-testid="pause-waits">
+                {pauseLine}
+              </span>
+            )}
             {/* Clarity audit r4 M4 (D493): after a bankruptcy the banner says where the property went. */}
             {t(outBankrupt ? 'ui.banner.outBankrupt' : 'ui.banner.out')}{' '}
             <Button variant="text" data-testid="out-leave" onClick={onLeave}>

@@ -99,7 +99,11 @@ interface Internals {
   lonePause: { paused: boolean } | null;
   solo: unknown;
   timers: { standingStill: boolean } | null;
-  seatPresence: { loneHuman(): number | null; connected(seat: number): boolean } | null;
+  seatPresence: {
+    loneHuman(): number | null;
+    connected(seat: number): boolean;
+    snapshot(): { seat: number; budgetMs: number }[];
+  } | null;
 }
 const internals = (id: string): Internals =>
   matchMaker.getLocalRoomById(id) as unknown as Internals;
@@ -318,5 +322,26 @@ describe('nobody at the table connected pauses the match (З405)', () => {
     await until(() => (room.lonePause?.paused === false ? true : undefined), 'resumed');
     await t.a.room.leave();
     await t.b.room.leave();
+  });
+
+  it('the pause for a hidden tab spends no disconnect budget of one who dropped (review)', async () => {
+    const t = await startTwoHumans();
+    const room = internals(t.matchId);
+    const budgetB = (): number | undefined =>
+      room.seatPresence?.snapshot().find((x) => x.seat === t.seatB)?.budgetMs;
+    await t.b.room.leave(false);
+    await downInRoom(t, t.seatB);
+    shift(t.matchId, 10_000);
+    await settle();
+    t.a.room.send('seat', { type: 'presence', state: 'background' });
+    await until(() => (room.lonePause?.paused === true ? true : undefined), 'paused');
+    const before = budgetB() ?? 0;
+    shift(t.matchId, 5 * MIN);
+    await settle();
+    t.a.room.send('seat', { type: 'presence', state: 'foreground' });
+    await until(() => (room.lonePause?.paused === false ? true : undefined), 'resumed');
+    await settle();
+    expect(budgetB()).toBeLessThan(before + 5_000);
+    await t.a.room.leave();
   });
 });

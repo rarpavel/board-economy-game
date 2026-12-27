@@ -2730,6 +2730,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const hidden = connected.length > 0 && connected.every((seat) => this.tabHidden.has(seat));
     const a = pause.set('disconnected', dropped, now);
     const b = pause.set('background', hidden, now);
+    // No disconnect budget is spent while the room stands (a hidden tab counts as connected there).
+    presence.hold(now, pause.paused);
     this.soloChanged(a ?? b);
   }
 

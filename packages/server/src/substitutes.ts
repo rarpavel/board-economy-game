@@ -62,6 +62,8 @@ export class SeatPresence {
   private multiHuman: boolean;
   private graceUntil: number;
   private last: number;
+  /** З405: the room stands; see `hold`. */
+  private held = false;
   private turn: TurnSeen | null = null;
   /** Statuses of the last observed state: only active seats count as humans in play. */
   private active = new Set<SeatId>();
@@ -249,8 +251,24 @@ export class SeatPresence {
     return `${this.control(seat)}:${this.frozen(seat)}`;
   }
 
+  /**
+   * Scenario audit r7 group 3 (spec §25 З405): while the room stands (a pause of the people at the table) no budget is
+   * spent, also when one of them is connected with the tab hidden: the time up to the pause is charged, the paused span
+   * is skipped.
+   */
+  hold(now: number, held: boolean): void {
+    if (held === this.held) return;
+    if (held) this.advance(now);
+    this.held = held;
+    this.last = Math.max(this.last, now);
+  }
+
   /** Spends the budget of disconnected seats for the time since the last call. */
   private advance(now: number): void {
+    if (this.held) {
+      this.last = Math.max(this.last, now);
+      return;
+    }
     const from = Math.max(this.last, this.graceUntil);
     if (now > from && this.multiHuman) {
       for (const [seat, s] of this.seats) {
@@ -271,7 +289,7 @@ export class SeatPresence {
    * Scenario audit r6 g3 C-1 (spec §25 З401, D661, refines D157): in a room with people, the one person still at the
    * table when every other active human is away for good (dropped with the budget spent, or left with «Вийти»). That
    * person gets the solo rules: the room pauses the match up to 30 min (D223) instead of the 2 min all-gone end of
-   * noHumansDue. Null when two or more are still at the table (two who dropped together: D157 stands), or nobody is.
+   * noHumansDue. Null when two or more are still at the table (З401; since З405 the room pauses by its own rule and only tests read this), or nobody is.
    */
   loneHuman(): SeatId | null {
     if (!this.multiHuman) return null;
