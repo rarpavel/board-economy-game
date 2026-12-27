@@ -799,10 +799,14 @@
     }
     html[data-text-large]
       .screen.match.side-grid
-      > .match-area--panel:has(> .panel-body [data-testid='trade-incoming'])
+      > .match-area--panel:has(
+        > .panel-body > [role='tabpanel']:not([hidden]) [data-testid='trade-incoming']
+      )
       > .action-bar
       > button {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+      /* Under that zoom the button stays a 44 px target. */
+      min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
     }
   }
 }
