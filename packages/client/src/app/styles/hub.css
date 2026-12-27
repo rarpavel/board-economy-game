@@ -279,10 +279,10 @@
      in the middle («друзя/ми», «Створит/и»). With large text on a screen under 600 px wide they stand one under the
      other, and a word breaks only when it alone is wider than its tile. */
   @media (max-width: 599.98px) {
-    html[data-text-large] .hub-tiles {
+    html[data-text-large] .hub-home:not(.landscape) .hub-tiles {
       grid-template-columns: minmax(0, 1fr);
     }
-    html[data-text-large] .hub-tile {
+    html[data-text-large] .hub-home:not(.landscape) .hub-tile {
       overflow-wrap: break-word;
     }
   }

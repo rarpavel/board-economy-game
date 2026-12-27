@@ -1109,7 +1109,7 @@
      row and a half, and with the round's event line the empty foot covered the first «+». Up to 700 px high the empty
      foot scrolls with the rows at any text size. */
   @media (max-height: 700px) {
-    .screen.match.frame .basket-foot[data-empty] {
+    .screen.match.frame:not(.phoneLandscape, .tablet) .basket-foot[data-empty] {
       position: static;
     }
   }
