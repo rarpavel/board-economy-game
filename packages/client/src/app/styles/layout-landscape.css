@@ -527,5 +527,8 @@
       font: var(--text-caption-strong);
       white-space: nowrap;
     }
+    .screen.match.frame.phoneLandscape .players .cash[data-long] {
+      letter-spacing: -0.04em;
+    }
   }
 }
