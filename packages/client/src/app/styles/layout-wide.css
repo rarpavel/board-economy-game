@@ -764,19 +764,45 @@
     padding-inline: var(--space-1);
     white-space: nowrap;
   }
-  /* The choice card's text, in a 300 px panel at 200 %, pushed its ring past the card's edge: the ring stays beside
-     the picture and the text takes the row under them. */
-  html[data-text-large] .screen.match.side-grid .match-area--panel .event-card.choice .choice-top {
-    flex-wrap: wrap;
-  }
+  /* The choice card's text, in a 300 px panel at 200 %, pushed its ring past the card's edge. With the art aside
+     (A09, below) the text takes the row beside the ring, and the ring keeps its size. */
   html[data-text-large]
     .screen.match.side-grid
     .match-area--panel
     .event-card.choice
     .choice-top
     > p {
-    flex-basis: 100%;
+    flex: 1 1 0;
     min-width: 0;
-    order: 1;
+  }
+  html[data-text-large]
+    .screen.match.side-grid
+    .match-area--panel
+    .event-card.choice
+    .choice-top
+    > .timer {
+    flex: none;
+  }
+  /* Backlog A09 (UI re-audit r7 L5, spec §25 З419): in the side panel each option's note stood under its button, so
+     one read «Пропустити хід» before what it does; it goes above the button, as in the phone frame, and the two
+     buttons keep one line at the bottom. In the 125 px column «Пропустити» broke mid-word even at 100 %
+     («Пропустит/и»): a word breaks only if it cannot fit a line on its own. */
+  .screen.match.side-grid .panel-body .event-card.choice .choice-option > .hint {
+    order: -1;
+  }
+  /* With large text the card's art steps aside in the panel too, as in the phone frame (З121): at 1366×650 and 200 %
+     the sticky options otherwise lay over the card's own text. */
+  html[data-text-large] .screen.match.side-grid .match-area--panel .event-card.choice .choice-top > .card-art {
+    display: none;
+  }
+  /* Which option the time takes is one line across both columns, not four in one, under the sticky buttons. */
+  .screen.match.side-grid .panel-body .event-card.choice .choice-options > [data-testid='choice-default'] {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .screen.match.side-grid .panel-body .event-card.choice .choice-option > button {
+    margin-top: auto;
+    padding-inline: var(--space-2);
+    overflow-wrap: break-word;
   }
 }
