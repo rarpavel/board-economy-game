@@ -206,10 +206,46 @@ async function ageStepSignIn(
     await dropCookieSession(endpoint, fetchFn);
     return signIn(endpoint, store, fetchFn, options, false);
   }
-  const back = await cookieSession(endpoint, fetchFn);
-  if (back === null) return signIn(endpoint, store, fetchFn, options);
+  const found = await cookieSession(endpoint, fetchFn);
+  if (found === null) {
+    const made = await signIn(endpoint, store, fetchFn, options);
+    if (made.restored === null) return made;
+    // A refusal took a cookie session back after all (another tab made it meanwhile): the answer holds for it too.
+    try {
+      return {
+        ...made,
+        restored: await keepYounger(endpoint, fetchFn, made.restored, options.minorUntil),
+      };
+    } catch (e) {
+      await store.clear();
+      throw e;
+    }
+  }
+  const back = await keepYounger(endpoint, fetchFn, found, options.minorUntil);
   await store.set(back.token);
   return { token: back.token, nick: back.nick, restored: back };
+}
+
+/**
+ * Scenario audit r5 group 5 M-2 (З370): the player who came back by cookie answered 13–17 (a shared computer: a teen
+ * after an adult). The answer is taken: the server keeps the later month (`POST /api/me/minor`), and an older answer
+ * never lifts a stored 13–17 record. Throws the server's refusal before the session is kept, so the step asks again.
+ */
+async function keepYounger(
+  endpoint: string,
+  fetchFn: typeof fetch,
+  back: CookieSession,
+  minorUntil: string | null | undefined,
+): Promise<CookieSession> {
+  if (minorUntil == null || (back.minorUntil !== null && back.minorUntil >= minorUntil))
+    return back;
+  const res = await fetchFn(`${endpoint}/api/me/minor`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${back.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ minorUntil }),
+  });
+  if (!res.ok) throw new AuthError(res.status);
+  return { ...back, minorUntil };
 }
 
 /**
