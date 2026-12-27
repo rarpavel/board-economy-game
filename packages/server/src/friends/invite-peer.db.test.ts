@@ -14,7 +14,7 @@ import type { GameAuth } from '../auth/auth.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { createMatch } from '../db/matches-repo.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { friendships, users } from '../db/schema.ts';
+import { blocks, friendships, users } from '../db/schema.ts';
 import { FORWARDED_HEADER } from '../deploy/routing.ts';
 import { handleFriends } from './http.ts';
 import { peerWaitingCodes } from './room-invites.ts';
@@ -36,7 +36,7 @@ const auth = {
   },
 } as unknown as GameAuth;
 /** The waiting room of the old slot: id → code and members. */
-const oldRooms = new Map<string, { code: string; members: Set<string> }>();
+const oldRooms = new Map<string, { code: string; members: Set<string>; seats?: string[] }>();
 
 async function listen(s: Server): Promise<string> {
   await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
@@ -57,7 +57,11 @@ beforeAll(async () => {
             const r = oldRooms.get(id);
             return r === undefined
               ? null
-              : { waitingRoom: { code: r.code }, holdsSeat: (u: string) => r.members.has(u) };
+              : {
+                  waitingRoom: { code: r.code },
+                  holdsSeat: (u: string) => r.members.has(u),
+                  userOfSlot: (slot: number) => r.seats?.[slot] ?? null,
+                };
           },
         },
       },
@@ -156,6 +160,18 @@ describe('friend invites into a waiting room on the other slot', () => {
     const taken = await call(friend, 'POST', `/api/inbox/invites/${id}/accept`);
     expect(taken.status).toBe(200);
     expect(await taken.json()).toEqual({ code });
+  });
+
+  it('a block by room seat is answered by the slot that holds the room', async () => {
+    const me = await user();
+    const other = await user();
+    const roomId = randomUUID();
+    oldRooms.set(roomId, { code: 'ZZZZZZ', members: new Set([me, other]), seats: [me, other] });
+    const res = await call(me, 'POST', '/api/blocks', { roomId, slot: 1 });
+    expect(res.status).toBe(200);
+    expect(relayed).toContain('/api/blocks');
+    const [row] = await h.db.select().from(blocks).where(eq(blocks.blocker, me));
+    expect(row?.blocked).toBe(other);
   });
 
   it('a room no slot holds is still refused here', async () => {

@@ -171,17 +171,15 @@ function userInRoom(
 }
 
 /**
- * Network audit r3 M3: invited-to waiting rooms in the other server container. A failed lookup is logged and reads as
- * none, as before. With `only`, the lookup is skipped when no such room is asked about (no peers configured).
+ * Network audit r3 M3: invited-to waiting rooms in the other server container (none without peers). A failed lookup
+ * is logged and reads as none, as before.
  */
 async function peerCodesOf(
   deps: FriendsDeps,
   me: string,
   now: Date,
-  only?: string,
 ): Promise<ReadonlyMap<string, string>> {
   if (deps.peerCodes === undefined) return new Map();
-  if (only !== undefined && deps.rooms?.byId(only) != null) return new Map();
   try {
     return await deps.peerCodes(me, now);
   } catch (e) {
@@ -363,13 +361,20 @@ export async function handleFriends(
       return send(res, 200, { id: result.id });
     }
     if (path === '/api/inbox' && method === 'GET') {
-      const peer = await peerCodesOf(deps, me, now);
-      const codeOfRoom = (roomId: string): string | null =>
-        deps.rooms?.byId(roomId)?.waitingRoom?.code ?? peer.get(roomId) ?? null;
-      return send(res, 200, {
-        requests: await incomingOf(db, me, now),
-        invites: await invitesTo(db, me, now, codeOfRoom),
-      });
+      let missed = false;
+      const local = (roomId: string): string | null => {
+        const room = deps.rooms?.byId(roomId) ?? null;
+        if (room === null) missed = true;
+        return room?.waitingRoom?.code ?? null;
+      };
+      let listed = await invitesTo(db, me, now, local);
+      // Network audit r3 M3: asked again only when an invite's room is not in this process (a rollout).
+      if (missed && deps.peerCodes !== undefined) {
+        const peer = await peerCodesOf(deps, me, now);
+        if (peer.size > 0)
+          listed = await invitesTo(db, me, now, (id) => local(id) ?? peer.get(id) ?? null);
+      }
+      return send(res, 200, { requests: await incomingOf(db, me, now), invites: listed });
     }
     const answer = /^\/api\/inbox\/invites\/([^/]+)\/(accept|dismiss)$/.exec(path);
     if (answer !== null && method === 'POST') {
@@ -380,7 +385,7 @@ export async function handleFriends(
       if (answer[2] === 'dismiss') return send(res, 200);
       const code =
         deps.rooms?.byId(used.roomId)?.waitingRoom?.code ??
-        (await peerCodesOf(deps, me, now, used.roomId)).get(used.roomId) ??
+        (await peerCodesOf(deps, me, now)).get(used.roomId) ??
         null;
       return code === null ? send(res, 404) : send(res, 200, { code });
     }

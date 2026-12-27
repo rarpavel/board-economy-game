@@ -162,7 +162,8 @@ export async function answerInvite(
 
 /**
  * Network audit r3 M3: codes of the waiting rooms on another live machine (a rollout drains the old slot while the
- * new one answers the API) that unused friend invites to `userId` lead to, by room id.
+ * new one answers the API) that live friend invites to `userId` lead to, by room id. Used ones count too: «Прийняти»
+ * marks the invite used before it asks for the code.
  */
 export async function peerWaitingCodes(
   db: Db,
