@@ -549,7 +549,7 @@
   }
   .screen.match.frame.phoneLandscape:has(.card-slot .trade-card.incoming:not([data-queued]))
     .match-dock
-    > .action-bar:has(> p.status:only-child) {
+    > .action-bar:has(> p.status:not(.auto-end, .end-why):only-child) {
     display: none;
   }
 }

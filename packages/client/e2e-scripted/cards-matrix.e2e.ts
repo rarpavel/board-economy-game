@@ -20,7 +20,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
-import { expectInView } from './inView.ts';
+import { blocked, eventLine, expectInView } from './inView.ts';
 import { SETTLED } from './settled.ts';
 
 interface Size {
@@ -156,7 +156,17 @@ for (const size of SIZES) {
               if (!seen.end) {
                 await expect(end.filter({ visible: true }).first()).toBeVisible(SETTLED);
                 await mark(end, 'end');
-                await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
+                // The room's own end line lasts about 2 s (D114): one read, with the event line, the tighter case.
+                if (await host.getByTestId('auto-end').isVisible()) {
+                  await eventLine(host, true);
+                  expect(
+                    await blocked(host, ['[data-e2e=end]']),
+                    `${label} end of the turn`,
+                  ).toEqual([]);
+                  await eventLine(host, false);
+                } else {
+                  await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
+                }
                 seen.end = true;
               }
               continue;

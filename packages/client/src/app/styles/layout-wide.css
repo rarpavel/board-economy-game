@@ -608,7 +608,7 @@
         > .panel-body > [data-testid='panel-turn']:not([hidden]) .auction-card,
         > .panel-body [data-testid='trade-incoming']
       )
-      > .action-bar:has(> p.status:only-child) {
+      > .action-bar:has(> p.status:not(.auto-end, .end-why):only-child) {
       display: none;
     }
     /* The bids with «Пас» (their row), and the buttons of the card in the foot (buy, goal, first role,
