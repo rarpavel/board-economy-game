@@ -560,4 +560,16 @@
     > .action-bar:has(> p.status:not(.auto-end, .end-why):only-child) {
     display: none;
   }
+  /* UI re-audit r7 L2: on 640×360 the labels ran out of their buttons («Бракує 240 · Заставити або продати»,
+     «Завершити хід») or broke inside a word in the choice card's halves («Роздоріж/жя», «Лишитис/я»). A label in the
+     card column wraps between words and breaks a word only when it alone is wider than its button. */
+  .screen.match.frame.phoneLandscape
+    .match-area--panel
+    :is(.rl-cta, .rl-btn2, .action-bar > button) {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .screen.match.frame.phoneLandscape .choice-option button {
+    overflow-wrap: break-word;
+  }
 }

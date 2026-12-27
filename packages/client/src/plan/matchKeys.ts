@@ -118,11 +118,15 @@ export function focusMainOnTurn(doc: Document): boolean {
  * Moves focus to `el` when the player's focus is free (on the page body or in the action bar), as at «Твій хід»
  * (F8). Also used by a timed decision that is not the main button, the role pick (scenario audit r1 group 7 H3).
  */
-export function focusIfFree(doc: Document, el: HTMLElement | null | undefined): boolean {
+export function focusIfFree(
+  doc: Document,
+  el: HTMLElement | null | undefined,
+  options?: FocusOptions,
+): boolean {
   const at = doc.activeElement;
   const free = at === null || at === doc.body || at.closest('.action-bar') !== null;
   if (!free || el === null || el === undefined) return false;
-  el.focus();
+  el.focus(options);
   return true;
 }
 

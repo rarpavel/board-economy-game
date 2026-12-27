@@ -264,6 +264,19 @@
     z-index: var(--z-raise);
     margin-top: var(--space-2);
   }
+  /* Scenario audit r4 group 7 M-2 (spec §25 З280): from 150 % the two buttons no larger than at 125 %, so «Тягнути ще
+     картку» or «Виставити власність» keep their words whole in a half-width column and leave the text room above
+     them (20 px at 200 %); each stays a 44 px target, and a word breaks only if it cannot fit a line on its own. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    > .event-card.choice
+    .choice-option
+    > button {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    overflow-wrap: break-word;
+  }
   /* Each option in its own column, by line: the strip below takes the buttons' row first. */
   .screen.match.frame:not(.tablet)
     .card-slot

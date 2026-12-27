@@ -34,7 +34,14 @@ test('a person’s card names them on a 360×640 phone', async ({ browser }) => 
     }
     await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(3);
     await host.getByRole('button', { name: 'Старт' }).click();
-    for (const p of people) await p.locator('.role-card').first().click({ timeout: 20_000 });
+    // Nightly 26.12: under load the role timer ran out before the third pick; the room then picks and the cards go
+    // away under the click. Any role does here, but the offer must be over (as in auction.e2e.ts).
+    for (const p of people)
+      await p
+        .locator('.role-card')
+        .first()
+        .click({ timeout: 20_000 })
+        .catch(() => expect(p.locator('.role-card')).toHaveCount(0));
     const match = host.getByTestId('match');
     await expect(match).toHaveAttribute('data-seat', /^\d+$/, { timeout: 20_000 });
     const mine = Number(await match.getAttribute('data-seat'));

@@ -267,6 +267,27 @@ export class SeatPresence {
     return false;
   }
 
+  /**
+   * Scenario audit r6 g3 C-1 (spec §25 З401, D661, refines D157): in a room with people, the one person still at the
+   * table when every other active human is away for good (dropped with the budget spent, or left with «Вийти»). That
+   * person gets the solo rules: the room pauses the match up to 30 min (D223) instead of the 2 min all-gone end of
+   * noHumansDue. Null when two or more are still at the table (two who dropped together: D157 stands), or nobody is.
+   */
+  loneHuman(): SeatId | null {
+    if (!this.multiHuman) return null;
+    let lone: SeatId | null = null;
+    for (const [k, s] of this.seats) {
+      if (!this.active.has(k) || this.awayForGood(s)) continue;
+      if (lone !== null) return null;
+      lone = k;
+    }
+    return lone;
+  }
+
+  private awayForGood(s: Seat): boolean {
+    return !s.connected && s.budgetMs >= DISCONNECT_BUDGET_MS;
+  }
+
   /** D157, D223: SYS_NO_HUMANS is due (no active human, or all of a multi-human room gone for 2 min). */
   noHumansDue(now: number): boolean {
     const humans = [...this.seats.entries()].filter(([k]) => this.active.has(k));
