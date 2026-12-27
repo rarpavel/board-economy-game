@@ -99,7 +99,13 @@ import { Banner } from '../ui/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
 
 type View =
-  | { readonly kind: 'home'; readonly notice: RoomEnd | null; readonly busy: boolean }
+  | {
+      readonly kind: 'home';
+      readonly notice: RoomEnd | null;
+      readonly busy: boolean;
+      /** Backlog D09 (З454): a match whose server stopped answering; the hub asks for it again for a while. */
+      readonly matchLost?: true;
+    }
   /** «Реванш разом» (D19): the friend's link is accepted; waiting for that match to end. */
   | { readonly kind: 'rematchWait'; readonly invite: string }
   | {
@@ -487,7 +493,9 @@ export function App({
           : lobby
             ? lobbyGoneNotice(serverSideSeen)
             : null;
-        setView({ kind: 'home', notice, busy: false });
+        // Backlog D09 (З454): the match's server may come back (a slot down for half a minute): the card asks again.
+        const matchLost = e instanceof RoomGoneError && !lobby;
+        setView({ kind: 'home', notice, busy: false, ...(matchLost ? { matchLost: true } : {}) });
       }
     },
   );
@@ -714,7 +722,7 @@ export function App({
           token == null
             ? null
             : await Promise.race([
-                askMyReturn(ENDPOINT, token),
+                askMyReturn(ENDPOINT, token, fetch, code),
                 new Promise<typeof UNREACHABLE>((r) =>
                   setTimeout(() => r(UNREACHABLE), MY_MATCH_WAIT_MS),
                 ),
@@ -722,7 +730,13 @@ export function App({
         // The player went somewhere meanwhile (the hub's «Повернутися в партію»): that choice stands.
         if (generation.current !== gen || conn.current !== null) return;
         if (mine !== null && mine !== UNREACHABLE && !mine.waiting) {
-          setView({ kind: 'home', notice: 'linkAfterMatch', busy: false });
+          // Scenario audit r7 group 3 L-2 (spec §25 З446): a link into the very match this player is in is no other
+          // friend's link to wait with; the hub says so beside «Повернутися в партію».
+          setView({
+            kind: 'home',
+            notice: mine.sameRoom === true ? 'linkSameMatch' : 'linkAfterMatch',
+            busy: false,
+          });
           return;
         }
         followLink(code, call);
@@ -1001,6 +1015,7 @@ export function App({
       <Home
         notice={view.notice}
         busy={view.busy}
+        matchLost={view.matchLost === true}
         onCreate={(seats, limitMin) => {
           pendingSolo.current = null;
           void enter(() =>

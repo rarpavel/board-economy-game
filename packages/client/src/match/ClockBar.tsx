@@ -4,6 +4,7 @@
  * stays over the clock (D220), and a chip counts the doubles in a row of the running turn.
  */
 import { useContext, useEffect, useRef, useState } from 'react';
+import { tabStorage } from '../app/storage.ts';
 import type { State } from '../board/model.ts';
 import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -61,6 +62,32 @@ export function shownClock(
  * the bar mounted again in another layout dropped it, and the clock stepped back (1:04 → 0:55).
  */
 let lastShown: { readonly matchId: string; readonly ms: number } | null = null;
+
+/**
+ * Backlog D07 (spec §25 З453): a reload dropped the value kept in memory, and the clock stepped back from what the
+ * tab had shown (0:31 → 0:23) to the room's last value. The tab keeps it over a reload too.
+ */
+const CLOCK_SHOWN_KEY = 'rollisle.clockShown';
+
+function shownBefore(matchId: string): number | null {
+  if (lastShown?.matchId === matchId) return lastShown.ms;
+  try {
+    const kept = JSON.parse(tabStorage().getItem(CLOCK_SHOWN_KEY) ?? 'null') as unknown;
+    if (typeof kept !== 'object' || kept === null) return null;
+    const { matchId: id, ms } = kept as { matchId?: unknown; ms?: unknown };
+    return id === matchId && typeof ms === 'number' && Number.isSafeInteger(ms) && ms >= 0
+      ? ms
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepShown(matchId: string, ms: number): void {
+  if (lastShown?.matchId === matchId && lastShown.ms === ms) return;
+  lastShown = { matchId, ms };
+  tabStorage().setItem(CLOCK_SHOWN_KEY, JSON.stringify({ matchId, ms: Math.floor(ms) }));
+}
 
 export interface ClockBarProps {
   readonly session: RoomSession;
@@ -141,9 +168,9 @@ export function ClockBar({
     );
   }
   if (timers === null) return chip === false ? null : chip;
-  const prev = lastShown?.matchId === session.matchId ? lastShown.ms : null;
+  const prev = shownBefore(session.matchId);
   const clock = shownClock(timers.clockMs, now - receivedAt, timers.limitMs, prev);
-  lastShown = { matchId: session.matchId, ms: clock };
+  keepShown(session.matchId, clock);
   const clockLine = t('ui.match.clock', {
     clock: clockText(clock),
     limit: String(Math.round(timers.limitMs / 60000)),

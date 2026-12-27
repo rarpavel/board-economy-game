@@ -380,6 +380,25 @@ function seatUserOf(client: Client): SeatUser | null {
 /** #112: how long a join waits for the wardrobe before it goes on without it. */
 const WARDROBE_WAIT_MS = 500;
 
+/** Backlog C06 (З452): the user's tag, drawn on first use (friends.ts tagOf); null without a DB or on a failure. */
+async function tagOf(userId: string): Promise<number | null> {
+  const draw = MatchRoom.drawTag;
+  if (draw === null) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // A slow DB does not hold the join, as for the wardrobe: past the wait the name goes without a tag this time.
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), WARDROBE_WAIT_MS);
+    });
+    return await Promise.race([draw(userId), late]);
+  } catch (e) {
+    console.error('tag draw failed', (e as Error).message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** #112: what the user wears; a cosmetic never keeps anyone out, so a storage error = unknown (logged). */
 async function wardrobeOf(userId: string): Promise<Appearance | null> {
   const read = MatchRoom.appearance;
@@ -649,6 +668,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static skins: RoomSkins = roomSkins(null, catalogueOf(SHOP_ITEMS));
   /** #112 decision 5: what a user wears (shop/appearance.ts appearanceOf); null = off (no DB): nobody shows any. */
   static appearance: ((userId: string) => Promise<Appearance>) | null = null;
+  /** Backlog C06 (З452): draws the tag of a user who has none (friends.ts tagOf); null without a DB. */
+  static drawTag: ((userId: string) => Promise<number>) | null = null;
   /** Group 3 L2: nicks of a restored match's seat users (room-people.ts); null without a DB. */
   static people:
     ((userIds: readonly string[], matchId: string) => Promise<Map<string, Person>>) | null = null;
@@ -714,15 +735,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const appearance = SpectateOptions.safeParse(options).success
         ? null
         : await wardrobeOf(user.id);
+      // Backlog C06 (spec §25 З452): the tag next to the nick is drawn here if the player has none yet, so the room
+      // shows the name the friends list will show and it does not change mid-match (it used to appear only after a
+      // rejoin, once the friends list had drawn it). A failure keeps the name without a tag.
+      const tag = user.tag ?? (await tagOf(user.id));
       const seatUser: SeatUser = {
         userId: user.id,
         finishedMatches: counted ? user.finishedMatches : null,
         botLevel: user.botLevel,
         // D191, D431: a 13–17 player's nick and tag stay hidden; the room shows an alias (`notePerson`).
         nick: user.minor ? null : user.nick,
-        tag: user.minor ? null : user.tag,
+        tag: user.minor ? null : tag,
         ...(user.minor ? { alias: aliasLocale(user.nick) } : {}),
-        ...(user.minor && user.tag !== null ? { aliasTag: true as const } : {}),
+        ...(user.minor && tag !== null ? { aliasTag: true as const } : {}),
         deviceHash: deviceHash(MatchRoom.deviceKey, context?.headers?.get('user-agent'), ip),
         ...(appearance === null ? {} : { appearance }),
         ...(user.suspended ? { suspended: true as const } : {}),
@@ -785,6 +810,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** A code join found no waiting room: did a match of this process start from a room with this code? */
   static startedWithCode(code: string): boolean {
     return [...MatchRoom.live].some((r) => r.startedCode === code);
+  }
+
+  /**
+   * Scenario audit r7 group 3 L-2 (spec §25 З446): the room code the match `roomId` of this process started from;
+   * null for none (a preset, a restored match, another process), so the caller keeps its general answer.
+   */
+  static startedCodeOf(roomId: string): string | null {
+    for (const r of MatchRoom.live) if (r.roomId === roomId) return r.startedCode;
+    return null;
   }
 
   /** Scenario audit r3 g1 M-4: may a friend still call someone into that match (a bot seat, under half the clock)? */
@@ -1596,11 +1630,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     // Scenario audit r3 g1 M-3: below five seats the host can add one (З111), so the refused person is told whom to ask.
-    if (seat === null)
+    if (seat === null) {
+      // Scenario audit r5 group 1 L-1 (spec §25 З446): the host hears that someone could not get in (D148 notice).
+      this.notifyHostCannotJoin();
       throw new ServerError(
         403,
         this.lobby.seats < MAX_ROOM_SEATS ? 'room is full, host can add a seat' : 'room is full',
       );
+    }
     if (req.kind === 'code') this.viaCode.add(seat.slot);
     else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);
@@ -3734,6 +3771,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (outcome.kind === 'start') {
         this.rematchStarting = this.startRematch(vote, outcome.ready);
       }
+      // Backlog C05 (З451): the others learn that the vote lapsed, so nobody reads that it started without them.
+      if (vote.lapsed) this.broadcastRematch();
     }
     this.rematchWake?.clear();
     this.rematchWake = null;
@@ -3770,7 +3809,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const connected = this.rematchSeats();
     return {
       type: 'rematch',
-      ready: vote.readyOf(connected),
+      // Backlog C05 (З451): a vote that lapsed (nobody who voted was there at the deadline) started nothing.
+      ready: vote.lapsed ? [] : vote.readyOf(connected),
       of: vote.of(connected),
       msLeft: Math.max(0, Math.floor(vote.deadlineAt - MatchRoom.now())),
     };

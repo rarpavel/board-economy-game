@@ -71,7 +71,9 @@ describe('results: why no league points', () => {
     expect(render(null, 'device')).toBe(
       'У лігу не пішло: один пристрій або одна мережа, а ви ще не друзі',
     );
-    expect(render(null, 'guest', 'en')).toBe('Not counted for the league: link a sign-in');
+    expect(render(null, 'guest', 'en')).toBe(
+      'Not counted for the league: link a sign-in in Profile',
+    );
     expect(render(2, 'short')).toBeNull();
   });
 });
