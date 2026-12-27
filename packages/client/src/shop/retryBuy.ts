@@ -5,6 +5,27 @@
 import { deviceStorage } from '../app/storage.ts';
 
 export const RETRY_BUY_KEY = 'rl.retryBuy';
+/** Scenario audit r5 g6 L-3: a payment cancelled on the payment page; «Скіни» says once that no money was taken. */
+export const BUY_CANCELLED_KEY = 'rl.buyCancelled';
+
+export function markBuyCancelled(): void {
+  try {
+    deviceStorage().setItem(BUY_CANCELLED_KEY, '1');
+  } catch {
+    // Storage off: «Скіни» opens as before.
+  }
+}
+
+/** True once after a cancelled payment: reading the mark removes it. */
+export function takeBuyCancelled(): boolean {
+  try {
+    const v = deviceStorage().getItem(BUY_CANCELLED_KEY);
+    deviceStorage().removeItem(BUY_CANCELLED_KEY);
+    return v === '1';
+  } catch {
+    return false;
+  }
+}
 
 export function markRetryBuy(itemId: string): void {
   try {
