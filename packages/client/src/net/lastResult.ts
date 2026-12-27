@@ -45,23 +45,30 @@ export function parseLastResult(body: unknown): LastResult | null {
   };
 }
 
-/** Backlog C09 (З456): the id of the player's match an update stopped, newer than the result; an older server: null. */
-export function parseCancelled(body: unknown): string | null {
+/** Backlog C09, C18 (З456, З458): why a match was closed without a result: an update stopped it, or nobody played. */
+export type ClosedWhy = 'update' | 'idle';
+
+/**
+ * Backlog C09, C18 (З456, З458): the player's match closed without a result, newer than the result; an older server:
+ * null. A server before З458 sends no reason: it told only matches an update stopped.
+ */
+export function parseCancelled(body: unknown): { matchId: string; why: ClosedWhy } | null {
   const c = ((body ?? null) as { cancelled?: unknown } | null)?.cancelled;
   if (typeof c !== 'object' || c === null) return null;
-  const id = (c as { matchId?: unknown }).matchId;
-  return typeof id === 'string' && UUID.test(id) ? id : null;
+  const { matchId, why } = c as { matchId?: unknown; why?: unknown };
+  if (typeof matchId !== 'string' || !UUID.test(matchId)) return null;
+  return { matchId, why: why === 'idle' ? 'idle' : 'update' };
 }
 
 /**
- * The latest result. Backlog C09 (З456): `onCancelled` hears of a later match an update stopped (an older server never
- * says). Any failure reads as neither.
+ * The latest result. Backlog C09, C18 (З456, З458): `onCancelled` hears of a later match closed without a result (an
+ * older server never says). Any failure reads as neither.
  */
 export async function loadLastResult(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
-  onCancelled?: (matchId: string) => void,
+  onCancelled?: (matchId: string, why: ClosedWhy) => void,
 ): Promise<LastResult | null> {
   try {
     const res = await fetchFn(`${endpoint}/api/profile/last-result`, {
@@ -70,7 +77,7 @@ export async function loadLastResult(
     if (!res.ok) return null;
     const body: unknown = await res.json().catch(() => null);
     const cancelled = parseCancelled(body);
-    if (cancelled !== null) onCancelled?.(cancelled);
+    if (cancelled !== null) onCancelled?.(cancelled.matchId, cancelled.why);
     return parseLastResult(body);
   } catch {
     return null;

@@ -1,7 +1,7 @@
 /**
  * Backlog D09 and C09 on Postgres (spec §25 З457, З456): `heldElsewhere` tells that a live match another machine owns
- * still holds the user's seat (the hub asks again a while); `cancelledByUpdateOf` tells the user's match that an
- * update stopped (abandoned with another rules version), only when newer than the last result and within a day.
+ * still holds the user's seat (the hub asks again a while); `cancelledByUpdateOf` tells the user's match closed without
+ * a result (C09 stopped by an update, C18 nobody played, З458), only when newer than the last result and within a day.
  */
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@rollisle/engine';
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { createMatch, finishMatch, heldElsewhere, startMatch } from '../db/matches-repo.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { journal, users } from '../db/schema.ts';
+import { snapshots, users } from '../db/schema.ts';
 import { CANCELLED_MAX_AGE_MS, cancelledByUpdateOf } from './last-result.ts';
 
 const OLD = 'm-away-old';
@@ -83,7 +83,10 @@ describe('a match an update stopped (C09)', () => {
     expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toBeNull();
     const other = await started(u, OLD, `${ENGINE_VERSION}-other`);
     await finishMatch(h.db, other, OLD, 'abandoned', new Date());
-    expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toEqual({ matchId: other });
+    expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toEqual({
+      matchId: other,
+      why: 'update',
+    });
     // Not for a stranger.
     expect(await cancelledByUpdateOf(h.db, await account(), new Date(), null)).toBeNull();
   });
@@ -96,18 +99,36 @@ describe('a match an update stopped (C09)', () => {
     expect(await cancelledByUpdateOf(h.db, u, new Date(), new Date(at.getTime() + 1))).toBeNull();
     expect(await cancelledByUpdateOf(h.db, u, new Date(), new Date(at.getTime() - 1000))).toEqual({
       matchId: other,
+      why: 'update',
     });
     const later = new Date(at.getTime() + CANCELLED_MAX_AGE_MS + 60_000);
     expect(await cancelledByUpdateOf(h.db, u, later, null)).toBeNull();
   });
 
-  it('not for a match that ended because nobody played (D157), whatever its rules version', async () => {
+  it('a match the room ended with no person playing is told as idle (C18), whatever its rules version', async () => {
+    for (const engine of [ENGINE_VERSION, `${ENGINE_VERSION}-other`]) {
+      const u = await account();
+      const idle = await started(u, OLD, engine);
+      await h.db
+        .insert(snapshots)
+        .values({ matchId: idle, seq: 9, state: { status: 'finished' }, room: { v: 1 } });
+      await finishMatch(h.db, idle, OLD, 'abandoned', new Date());
+      expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toEqual({
+        matchId: idle,
+        why: 'idle',
+      });
+    }
+  });
+
+  it('a seat left with «Вийти» is no news', async () => {
     const u = await account();
-    const idle = await started(u, OLD, `${ENGINE_VERSION}-other`);
+    const idle = await started(u, OLD, ENGINE_VERSION);
     await h.db
-      .insert(journal)
-      .values({ matchId: idle, seq: 1, actor: null, action: { type: 'SYS_NO_HUMANS' } });
-    await finishMatch(h.db, idle, OLD, 'abandoned', new Date());
+      .insert(snapshots)
+      .values({ matchId: idle, seq: 9, state: { status: 'finished' }, room: { v: 1 } });
+    await finishMatch(h.db, idle, OLD, 'abandoned', new Date(), [
+      { seat: 0, total: 0, substituted: 0, leftSeq: 3 },
+    ]);
     expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toBeNull();
   });
 });

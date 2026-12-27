@@ -10,6 +10,7 @@ import {
   isAwayResult,
   loadLastResult,
   markResultSeen,
+  type ClosedWhy,
   type LastResult,
 } from '../net/lastResult.ts';
 import { ContextButton } from '../ui/index.ts';
@@ -39,7 +40,7 @@ export function AwayResult({
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
   /** Backlog C09 (З456): a match of this device that an update stopped, told once instead of a result. */
-  const [cancelled, setCancelled] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState<{ matchId: string; why: ClosedWhy } | null>(null);
   const [asks, setAsks] = useState(0);
 
   // The network or the page came back: ask again (scenario audit r2 group 3 H-2).
@@ -60,14 +61,15 @@ export function AwayResult({
     void TOKENS.get()
       .then(async (token) => {
         if (token === null) return;
-        let stopped: string | null = null;
-        const r = await loadLastResult(ENDPOINT, token, fetchFn, (id) => {
-          stopped = id;
+        let stopped: { matchId: string; why: ClosedWhy } | null = null;
+        const r = await loadLastResult(ENDPOINT, token, fetchFn, (matchId, why) => {
+          stopped = { matchId, why };
         });
         if (!live) return;
-        // The server tells a stopped match only when it is newer than the result.
-        if (stopped !== null && isAwayResult(stopped)) {
-          setCancelled(stopped);
+        // The server tells a match closed without a result only when it is newer than the result.
+        const closed = stopped as { matchId: string; why: ClosedWhy } | null;
+        if (closed !== null && isAwayResult(closed.matchId)) {
+          setCancelled(closed);
           return;
         }
         // A match left on purpose gives no XP and is no news. Retention audit r3 M1 (З269): a match a bot played for
@@ -89,10 +91,10 @@ export function AwayResult({
         data-testid="away-cancelled"
       >
         <h2 id="away-result-h">{t('ui.hub.away.title')}</h2>
-        <p>{t('ui.hub.away.cancelled')}</p>
+        <p>{t(cancelled.why === 'idle' ? 'ui.hub.away.idle' : 'ui.hub.away.cancelled')}</p>
         <ContextButton
           onClick={() => {
-            markResultSeen(cancelled);
+            markResultSeen(cancelled.matchId);
             setCancelled(null);
           }}
         >

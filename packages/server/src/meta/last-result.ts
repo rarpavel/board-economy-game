@@ -4,9 +4,9 @@
  * it once (up to 30 days, r2 M4), only for a match it joined on this device and whose results it did not show (net/lastResult.ts).
  */
 import { ENGINE_VERSION } from '@rollisle/engine';
-import { and, desc, eq, gt, isNotNull, ne, notExists, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { journal, matchResults, matchSeats, matches } from '../db/schema.ts';
+import { matchResults, matchSeats, matches, snapshots } from '../db/schema.ts';
 
 /** A result older than this is no news on the hub (retention audit r2 M4, З261: a week away still hears of it). */
 export const LAST_RESULT_MAX_AGE_MS = 30 * 86_400_000;
@@ -68,49 +68,50 @@ export async function lastResultOf(
   };
 }
 
-/** Backlog C09 (spec §25 З456): a match stopped by an update is news on the hub this long. */
+/** Backlog C09, C18 (spec §25 З456, З458): a match closed without a result is news on the hub this long. */
 export const CANCELLED_MAX_AGE_MS = 86_400_000;
 
 /**
- * Backlog C09 (spec §25 З456): the player's latest match that an update stopped (a rollback to another rules version
- * leaves a match nobody can play on: it is abandoned, D164), if it ended after `after` and within a day. Other
- * abandoned matches (nobody played, D157: SYS_NO_HUMANS in the journal) are not told here. Known limit: a match whose
- * restore failed for another reason and whose rules version differs from this server's reads the same.
+ * Why a match of the player was closed without a result: `update` = an update stopped it (a rollback to another rules
+ * version leaves a match nobody can play on: abandoned at the restore, D164, З456); `idle` = the room ended it, but no
+ * person made a turn in it, so it does not count (pg-store `finish`, scenario audit r2 g5 M3; backlog C18, З458).
+ */
+export type ClosedWhy = 'update' | 'idle';
+
+/**
+ * Backlog C09, C18 (spec §25 З456, З458): the player's latest match closed without a result, if it ended after `after`
+ * and within a day. The room's last snapshot tells the two apart: a match the room ended is `finished` there, a
+ * stopped one is still in play. A seat left with «Вийти» is no news. Known limit: a stopped match of these rules
+ * (a restore that failed for another reason) is not told.
  */
 export async function cancelledByUpdateOf(
   db: Pick<Db, 'select'>,
   userId: string,
   now: Date,
   after: Date | null,
-): Promise<{ readonly matchId: string } | null> {
+): Promise<{ readonly matchId: string; readonly why: ClosedWhy } | null> {
   const since = new Date(now.getTime() - CANCELLED_MAX_AGE_MS);
   const [row] = await db
-    .select({ matchId: matches.id, finishedAt: matches.finishedAt })
+    .select({
+      matchId: matches.id,
+      engineVersion: matches.engineVersion,
+      state: sql<string | null>`${snapshots.state}->>'status'`,
+    })
     .from(matches)
     .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+    .leftJoin(snapshots, eq(snapshots.matchId, matches.id))
     .where(
       and(
         eq(matchSeats.userId, userId),
+        isNull(matchSeats.leftSeq),
         eq(matches.status, 'abandoned'),
-        ne(matches.engineVersion, ENGINE_VERSION),
-        // A match that ended because nobody played (D157, SYS_NO_HUMANS) was not stopped by an update, even when the
-        // rules version changed since (a forward deploy).
-        notExists(
-          db
-            .select({ one: sql`1` })
-            .from(journal)
-            .where(
-              and(
-                eq(journal.matchId, matches.id),
-                sql`${journal.action}->>'type' = 'SYS_NO_HUMANS'`,
-              ),
-            ),
-        ),
         isNotNull(matches.finishedAt),
         gt(matches.finishedAt, after !== null && after > since ? after : since),
       ),
     )
     .orderBy(desc(matches.finishedAt))
     .limit(1);
-  return row === undefined ? null : { matchId: row.matchId };
+  if (row === undefined) return null;
+  if (row.state === 'finished') return { matchId: row.matchId, why: 'idle' };
+  return row.engineVersion !== ENGINE_VERSION ? { matchId: row.matchId, why: 'update' } : null;
 }

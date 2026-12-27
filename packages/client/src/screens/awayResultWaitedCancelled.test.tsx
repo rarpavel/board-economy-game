@@ -2,7 +2,8 @@
 /**
  * Backlog C15 (spec §25 З455): a friend who sat in the waiting room and was gone before «Старт» hears on the hub how
  * that match ended, as one whose match screen opened here. Backlog C09 (З456): a match an update stopped is told once
- * with `ui.hub.away.cancelled` instead of a place and XP.
+ * with `ui.hub.away.cancelled` instead of a place and XP. Backlog C18 (З458): a match closed because nobody played says
+ * `ui.hub.away.idle` the same way.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -66,7 +67,14 @@ describe('AwayResult for a waiting room and a stopped match', () => {
   });
 
   it('parses `cancelled`; an older server or a bad id reads as none', () => {
-    expect(parseCancelled({ result: null, cancelled: { matchId: STOPPED } })).toBe(STOPPED);
+    expect(parseCancelled({ result: null, cancelled: { matchId: STOPPED } })).toEqual({
+      matchId: STOPPED,
+      why: 'update',
+    });
+    expect(parseCancelled({ cancelled: { matchId: STOPPED, why: 'idle' } })).toEqual({
+      matchId: STOPPED,
+      why: 'idle',
+    });
     expect(parseCancelled({ result: null })).toBeNull();
     expect(parseCancelled({ cancelled: { matchId: 'x' } })).toBeNull();
   });
@@ -96,5 +104,17 @@ describe('AwayResult for a waiting room and a stopped match', () => {
         .mockResolvedValue(answer({ result: null, cancelled: { matchId: STOPPED } })),
     );
     expect(host.querySelector('[data-testid="away-cancelled"]')).toBeNull();
+  });
+
+  it('a match closed because nobody played says so (C18)', async () => {
+    markWaited(STOPPED);
+    await render(
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(answer({ result, cancelled: { matchId: STOPPED, why: 'idle' } })),
+    );
+    expect(host.querySelector('[data-testid="away-cancelled"]')?.textContent).toContain(
+      'У цій партії ніхто не ходив, тому її закрито. Вона не рахується',
+    );
   });
 });
