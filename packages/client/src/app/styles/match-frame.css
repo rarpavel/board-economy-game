@@ -884,6 +884,18 @@
     z-index: var(--z-toast);
   }
 
+  /* Scenario audit r4 group 3 L-4: on the desktop page too the connection banner lies over the top instead of pushing
+     the page down (the bottom row with «Кинути» went off the screen while offline). Below the clock row, over the
+     board's top edge, so the clock stays readable. */
+  .banner:not(.still-there):has(~ .screen.match:not(.frame)) {
+    position: fixed;
+    top: calc(var(--space-2) + var(--control) + var(--space-3));
+    left: 50%;
+    width: min(30rem, calc(100vw - 2 * var(--space-3)));
+    transform: translateX(-50%);
+    z-index: var(--z-toast);
+  }
+
   /* Scenario audit r2 group 5 M5: «Продовжити?» with its reason stands over the middle of the board, not the HUD. */
   .banner.still-there:has(~ .screen.match.frame) {
     top: 50%;
