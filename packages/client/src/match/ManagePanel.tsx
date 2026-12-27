@@ -350,7 +350,8 @@ export function ManagePanel({
             <details className="debt-more" data-testid="debt-more">
               <summary>{t('ui.debt.more')}</summary>
               <p id="debt-hint" className="hint">
-                {t('ui.debt.how')}
+                {/* Scenario audit r3 group 2 M-2 (D449): in the last round trades are closed, so no «міняйся». */}
+                {t(state.lastRound ? 'ui.debt.howLast' : 'ui.debt.how')}
               </p>
               {debtDeadline !== undefined && (
                 <p className="meta" data-testid="debt-timeout">
