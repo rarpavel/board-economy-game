@@ -337,6 +337,12 @@
     h3 {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
+  /* Scenario audit r3 group 7 M-7: the buy card on its side the same way; at 200 % «Шоколадна кам'яниця» took four
+     lines and left only the top edge of «Не купувати» in view. */
+  html[data-text-large] .screen.match.frame.phoneLandscape .buy-card > .rib h3 {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    overflow-wrap: normal;
+  }
   @media (max-height: 700px) {
     html[data-text-large]
       .screen.match.frame:not(.tablet)

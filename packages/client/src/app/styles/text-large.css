@@ -11,6 +11,19 @@
     line-height: 1.2;
     overflow-wrap: anywhere;
   }
+  /* Scenario audit r3 group 7 M-1, M-2 (З123): from 120 % a label wraps at its word breaks as well, so «Купити за 180»,
+   «Завершити хід» or the league's guest call no longer spill out of their button at 130–140 %; a pair of card buttons
+   that no longer fits on one line takes two. */
+  html[data-text-grown] button:not(.avatar-menu, .rl-handle, .link, .rl-ov-close),
+  html[data-text-grown] .rl-cta,
+  html[data-text-grown] .rl-btn2 {
+    white-space: normal;
+    height: auto;
+    line-height: 1.2;
+  }
+  html[data-text-grown] .card-actions {
+    flex-wrap: wrap;
+  }
   html[data-text-large] .card-actions,
   html[data-text-large] .action-bar .card-actions,
   html[data-text-large] .actions,
@@ -34,6 +47,16 @@
   }
   html[data-text-large] .stepper {
     flex-wrap: wrap;
+  }
+  /* Scenario audit r3 group 7 M-8: a long label («Годинник партії») and its − value + no longer fit one row on a
+     360 px phone from 180 %, and «+» went past the screen; the stepper takes the next row instead. */
+  html[data-text-large] .rl-numstep-row {
+    flex-wrap: wrap;
+  }
+  /* The same audit: an 8-letter friend code at 200 % is wider than the phone and was cut («Q3XNC…»); it stays the
+     size it has at 150 %, where it fits. */
+  html[data-text-large] .fr-code-value {
+    zoom: min(1, calc(1.5 / var(--text-scale)));
   }
   html[data-text-large] h1,
   html[data-text-large] h2,
@@ -121,8 +144,13 @@
     scroll-margin-bottom: 8rem;
   }
 
-  /* A dock slot is 64 px wide: from 150 % text its caption would break mid-word («Майн о»). The icon stays, the
-     caption is left to the screen reader (the button's name). */
+  /* A dock slot is 64 px wide (scenario r3 group 7 L-12): its caption stays the size it has at 120 %, where
+     «Будувати» still fits the slot; at 130–140 % it touched the next one. */
+  html[data-text-grown] .rl2-slot > .label {
+    zoom: min(1, calc(1.2 / var(--text-scale)));
+  }
+  /* From 150 % text its caption would break mid-word («Майн о»). The icon stays, the caption is left to the screen
+     reader (the button's name). */
   html[data-text-large] .rl2-slot > .label,
   /* Scenario r1 g7 M2: the hub's tab bar, five tabs on a phone, the same way («Друз і», «Профі ль»). */
   html[data-text-large] .rl-tabbar-item > .rl-nav-label {
