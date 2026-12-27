@@ -276,7 +276,7 @@ export function TradePanel({
           busy={busy}
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
           name={name}
-          repeat={isRepeat(session.closedOffers, state, editing.draft)}
+          repeat={isRepeat(session.closedOffers, state, editing.draft, config)}
           waitSec={
             // D161: «Змінити» is not asked to wait; D48: nor is a debtor in its own debt phase.
             editing.counter !== null || ownDebt
