@@ -69,7 +69,7 @@ export function shownCard(cards: readonly SlotCard[], chosen: number | null): nu
 
 /** A card's name for the queue row: its heading. */
 export function cardName(card: Element): string | null {
-  // UI re-audit r6 H1: the sideways roll is a bare button; its label names it («Далі: Кинути»).
+  // UI re-audit r6 H1: the sideways roll is a bare button; its label names it («Назад: Кинути»).
   const text =
     (card instanceof HTMLButtonElement
       ? card.textContent
