@@ -35,9 +35,11 @@ async function expectClear(page: Page, above: string): Promise<void> {
   const card = page.getByTestId('auction');
   const pass = card.getByRole('button', { name: 'Пас', exact: true });
   await expect(pass).toBeInViewport({ ratio: 1 });
-  for (const bid of await page.locator('.auction-bids button').all()) {
-    await expect(bid).toBeInViewport({ ratio: 1 });
-  }
+  // By position, found again on each check: a bot's bid replaces the buttons (they are keyed by amount), and a list
+  // taken before it would wait on buttons that are gone.
+  const bids = page.locator('.auction-bids button');
+  const count = await bids.count();
+  for (let i = 0; i < count; i++) await expect(bids.nth(i)).toBeInViewport({ ratio: 1 });
   const top = await card.locator(above).boundingBox();
   const foot = await card.locator('.foot').boundingBox();
   const rib = await card.locator('.rib').boundingBox();

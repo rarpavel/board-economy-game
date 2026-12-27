@@ -121,8 +121,13 @@ describe('match room lifecycle (D86, D87, D122)', () => {
     const b = await joinCode(code);
     expect(b.room.roomId).toBe(a.room.roomId);
     await until(() => (last(a, 'lobby')?.members.length === 2 ? true : undefined), 'lobby of 2');
-    expect(last(b, 'lobby')?.host).toBe(0);
-    expect(last(b, 'lobby')?.you).toBe(1);
+    // B's own lobby may still be on its way when A already shows both.
+    const lobbyB = await until(
+      () => (last(b, 'lobby')?.members.length === 2 ? last(b, 'lobby') : undefined),
+      'lobby of 2 at B',
+    );
+    expect(lobbyB.host).toBe(0);
+    expect(lobbyB.you).toBe(1);
 
     // Only the host starts.
     b.room.send('host', { type: 'start' });
