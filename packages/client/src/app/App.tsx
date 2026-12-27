@@ -243,7 +243,10 @@ export function App({
         rematchUntil.current =
           me !== null && msg.ready.some((s) => s === me) ? Date.now() + msg.msLeft : null;
         // Network audit r4 H1: a running vote keeps the results room open until its countdown ends.
-        resultsOpenUntil.current = Math.max(resultsOpenUntil.current ?? 0, Date.now() + msg.msLeft);
+        resultsOpenUntil.current = Math.max(
+          resultsOpenUntil.current ?? Date.now() + RESULTS_WINDOW_MS,
+          Date.now() + msg.msLeft,
+        );
       }
       // A vote belongs to one results screen: a new room's welcome (the rematch, a solo match) starts without it.
       if (msg.type === 'welcome' || (msg.type === 'notice' && msg.notice.kind === 'rematchFailed'))
@@ -393,6 +396,8 @@ export function App({
           return;
         }
         conn.current = c;
+        // A results drop cleared the stored seat; back in the room, a reload or a second drop needs it again.
+        if (results !== undefined) saveSeat(tabStorage(), seat);
         // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
         const messages = early.current;
         early.current = [];

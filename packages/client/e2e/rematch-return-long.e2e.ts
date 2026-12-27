@@ -51,6 +51,8 @@ test('voted, offline for 24 s, the other votes after: both in the rematch', asyn
     await expect(host.page.getByTestId('rematch-count')).toContainText('1 з 2 готові');
     await guestContext.setOffline(true);
     await guest.waitForTimeout(24_000);
+    // Past the room's reconnect window the guest's vote is no longer counted.
+    await expect(host.page.getByTestId('rematch-count')).toContainText('0 з 1 готові');
     await guestContext.setOffline(false);
     // Back in the results room: the host sees the guest's vote again.
     await expect(host.page.getByTestId('rematch-count')).toContainText('1 з 2 готові', {
