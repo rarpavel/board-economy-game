@@ -7,3 +7,4 @@
   - engine: no Math.random, Date, timers or I/O; integer arithmetic only.
   - server/protocol: hidden state (deck order, RNG, auction passes, others' trade offers) never reaches clients or spectators.
   - every new room message has a Zod schema and is covered by the frame/rate limits.
+  - protocol: an existing room message never gains, loses or changes a key at the same PROTOCOL_VERSION (strict schemas: an old tab drops the message whole, an old server rejects it). Add a new message instead, or bump the version. test/wire/v<PROTOCOL_VERSION>.json entries never change; flag any diff to an existing entry there. The snapshot does not see `.refine`/`.superRefine`: a stricter check inside an existing message is the same break.

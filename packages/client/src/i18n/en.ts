@@ -262,6 +262,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.seats': 'Seats',
   'ui.room.limit': 'Game clock',
   'ui.room.clockMoved': 'The game clock is now {limit} min',
+  'ui.room.linkAsk': "Go to your friend's room?",
+  'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
+  'ui.room.linkGo': 'Go',
+  'ui.room.linkStay': 'Stay',
+  'ui.room.linkAfterMatch': "Your game is still on. Open your friend's link once it ends",
   'ui.room.limitValue': '{limit} min',
   'ui.room.settings': 'Room settings',
   'ui.room.step': 'Time per turn',
@@ -480,6 +485,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.push.ask.later': 'Not now',
   'ui.push.ask.done': 'Notifications are on. You can change them in Settings',
   'ui.push.ask.install': 'To get notifications on iPhone, add Rollisle to your Home Screen',
+  'ui.push.ask.installGuest':
+    'To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends',
   'ui.push.ask.step1': '1. Tap Share at the bottom of the screen',
   'ui.push.ask.step2': '2. Choose Add to Home Screen',
   'ui.push.ask.ok': 'Got it',
@@ -884,6 +891,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.hopelessLast':
     'Even with all your property you get {total} of {amount}. Bankruptcy is left',
   'ui.debt.dockShort': '{short} short',
+  'ui.debt.back': 'Back to the debt',
   'ui.debt.dockReady': 'Enough to pay',
   'ui.debt.bankruptConfirm': 'Yes, go bankrupt',
   'ui.match.surrender': 'Surrender',
@@ -980,6 +988,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.crash.title': 'Something broke',
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
   'ui.crash.reload': 'Reload',
+  /** Boot splash in index.html, which keeps its own copy (compat r3 M2, З332). */
+  'ui.boot.slow': 'Slow network: the game is still loading',
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
@@ -1207,6 +1217,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
+  'ui.results.xpZero.byBot': 'No XP: a bot played over half of your turns',
   'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',

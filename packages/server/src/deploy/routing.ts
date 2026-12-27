@@ -13,6 +13,7 @@ import type { Duplex } from 'node:stream';
 import { matchMaker, ServerError, type Server } from '@colyseus/core';
 import { JoinByCodeOptions } from '@rollisle/protocol';
 import type { MatchStatus } from '../db/schema.ts';
+import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS } from '../rematch.ts';
 import { httpServerOf, interceptHttp, pathOf } from './http-server.ts';
 
 /** Who owns a match or a waiting room code, from `matches`. */
@@ -47,6 +48,12 @@ export interface RouteContext {
   readonly now: number;
 }
 
+/**
+ * Network audit r5 M1: how long after the owner's last lease a finished match is still sent there: the results window
+ * and the rematch window (rematch.ts) and the time to make the rematch room, with a margin for the lease itself.
+ */
+export const FINISHED_ROUTE_MS = RESULTS_WINDOW_MS + REMATCH_WINDOW_MS + 30_000;
+
 const SERVE: RouteDecision = { kind: 'serve' };
 const ELSEWHERE: RouteDecision = { kind: 'replay', target: 'elsewhere' };
 
@@ -57,6 +64,10 @@ export function decideRoute(req: RouteRequest, ctx: RouteContext): RouteDecision
   if (row === null || row.ownerMachine === ctx.self) return SERVE;
   const leaseLive = row.leaseUntil > ctx.now;
   if (leaseLive) return { kind: 'replay', target: { instance: row.ownerMachine } };
+  // Network audit r5 M1: a finished match keeps its results room (rematch vote) on its owner, whose lease is not
+  // renewed after the end; the owner is trusted for as long as that room can be open (spec §25 З347).
+  if (row.status === 'finished' && ctx.now < row.leaseUntil + FINISHED_ROUTE_MS)
+    return { kind: 'replay', target: { instance: row.ownerMachine } };
   // The owner is gone. A waiting room dies with its machine (the room answers 404); a live match is claimed (#64).
   if (req.kind === 'code' || row.status === 'waiting') return SERVE;
   if (row.status !== 'playing' && row.status !== 'paused') return SERVE;

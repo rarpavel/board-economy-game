@@ -819,7 +819,11 @@ export interface RecentPlayer {
 /** Decision 8: humans of the user's last 10 finished matches, without friends and blocks, newest first. */
 export async function recentPlayers(db: Db, userId: string, now: Date): Promise<RecentPlayer[]> {
   const mine = await db
-    .select({ matchId: matches.id, finishedAt: matches.finishedAt })
+    .select({
+      matchId: matches.id,
+      finishedAt: matches.finishedAt,
+      aliasScope: matches.aliasScope,
+    })
     .from(matchSeats)
     .innerJoin(matches, eq(matches.id, matchSeats.matchId))
     .where(and(eq(matchSeats.userId, userId), eq(matches.status, 'finished')))
@@ -856,6 +860,8 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
   ]);
   const order = new Map(mine.map((m, i) => [m.matchId, i]));
   const finished = new Map(mine.map((m) => [m.matchId, m.finishedAt]));
+  // D438: a rematch's alias comes from the match it followed, as the room showed it.
+  const scopes = new Map(mine.map((m) => [m.matchId, m.aliasScope ?? m.matchId]));
   const seen = new Set<string>();
   const out: RecentPlayer[] = [];
   for (const o of [...others].sort(
@@ -866,7 +872,8 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
     const end = finished.get(o.matchId) ?? null;
     const minor = isMinor(o, now);
     // D431: the alias this player had in that match, not an empty nick that would tell 13–17 apart.
-    const alias = minor ? minorAlias(o.userId, o.matchId, aliasLocale(o.nick)) : null;
+    const scope = scopes.get(o.matchId) ?? o.matchId;
+    const alias = minor ? minorAlias(o.userId, scope, aliasLocale(o.nick)) : null;
     out.push({
       userId: o.userId,
       nick: alias === null ? o.nick : alias.nick,

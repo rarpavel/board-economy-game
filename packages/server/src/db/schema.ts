@@ -57,6 +57,11 @@ export const matches = pgTable(
     finishedAt: at('finished_at'),
     /** #99 «Покликати друга» (D19, M4): a friend took a bot seat; no counted win, no league (meta/xp.ts). */
     callFriend: boolean('call_friend').notNull().default(false),
+    /**
+     * Scenario audit r4 g5 H-1 (D438): what scopes a 13–17 player's alias here (accounts/minor-alias.ts). A rematch
+     * keeps the scope of the match it follows, so the same people see the same alias; null = this match's own id.
+     */
+    aliasScope: uuid('alias_scope'),
   },
   (t) => [
     uniqueIndex('matches_waiting_code')

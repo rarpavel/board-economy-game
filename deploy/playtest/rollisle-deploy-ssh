@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The only command the GitHub deploy key can run (forced command in authorized_keys of rollisle-deploy).
 set -euo pipefail
-if [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
-  exec sudo -n /usr/local/sbin/rollisle-deploy deploy "${BASH_REMATCH[1]}"
+# `--now`: an urgent rollback or fix does not wait for the matches of an older slot (docs/ops/playtest.md, «Rollback»).
+if [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^deploy\ ([0-9a-f]{40})(\ --now)?$ ]]; then
+  # shellcheck disable=SC2086 # at most the one flag, checked above
+  exec sudo -n /usr/local/sbin/rollisle-deploy deploy "${BASH_REMATCH[1]}" ${BASH_REMATCH[2]}
 fi
 if [ "${SSH_ORIGINAL_COMMAND:-}" = env ]; then
   exec sudo -n /usr/local/sbin/rollisle-deploy env
@@ -13,5 +15,5 @@ if [[ "${SSH_ORIGINAL_COMMAND:-}" =~ ^loadtest\ (up\ [1-9](\.[0-9])?|roll|restar
   # shellcheck disable=SC2086 # one verb and at most one number, checked above
   exec sudo -n /usr/local/sbin/rollisle-loadtest ${BASH_REMATCH[1]}
 fi
-echo 'only "deploy <commit sha>", "env" and "loadtest <verb>" are allowed' >&2
+echo 'only "deploy <commit sha> [--now]", "env" and "loadtest <verb>" are allowed' >&2
 exit 2

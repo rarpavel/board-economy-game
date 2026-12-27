@@ -18,6 +18,7 @@ import { botLevelView } from '../profile.ts';
 import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
 import { previousSecret } from './previous-secret.ts';
+import { sameHost } from './session-cookie.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import type { EmailSender, SocialLogins } from './logins.ts';
 import { isMinor } from '../accounts/minor.ts';
@@ -340,6 +341,28 @@ export function createAuth(options: AuthOptions) {
           }
         }
       }),
+      // З331: the room and the server's own checks renew the session in the database, so Better Auth's own cookie
+      // refresh (on a `/get-session` past `updateAge`) rarely runs and the cookie died 180 days after the sign-in. The
+      // page's own `/get-session` now renews the cookie each time, for the session it asked with.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.request === undefined || ctx.path !== '/get-session') return;
+        // Only the page on this address: a same-origin GET carries no Origin; another site's fetch always does.
+        const origin = ctx.request.headers.get('origin');
+        if (origin !== null && !sameHost(origin, ctx.request.headers.get('host'))) return;
+        const session = (
+          ctx.context.returned as { session?: { token?: unknown; expiresAt?: unknown } } | null
+        )?.session;
+        const token = session?.token;
+        if (typeof token !== 'string' || token === '') return;
+        const expires = new Date(String(session?.expiresAt)).getTime();
+        const left = Math.floor((expires - Date.now()) / 1000);
+        if (!(left > 0)) return;
+        const c = ctx.context.authCookies.sessionToken;
+        await ctx.setSignedCookie(c.name, token, ctx.context.secret, {
+          ...c.attributes,
+          maxAge: left,
+        });
+      }),
     },
     databaseHooks: {
       account: {
@@ -388,6 +411,10 @@ export function createAuth(options: AuthOptions) {
         // the guest. Only guest → account; an account is never merged (merge.ts refuses).
         onLinkAccount: async ({ anonymousUser, newUser }) => {
           if (db === null) return;
+          // З331: on one address the guest's session cookie reaches the provider's callback, so the plugin merges here,
+          // before `done` (accounts/social.ts) can refuse a guest in a room. The same rule holds here: no merge; `done`
+          // then answers `inMatch` and ends the new session.
+          if (options.holdsSeat?.(anonymousUser.user.id) === true) return;
           const result = await mergeGuestInto(db, anonymousUser.user.id, newUser.user.id);
           if (result !== 'merged' && result !== 'same') {
             console.warn('guest merge refused', result);

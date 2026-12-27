@@ -82,6 +82,8 @@ export interface RoomSession {
   readonly leagueSkip: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave this seat (XP, a new level, achievements); null until the room says. */
   readonly matchRewards: MatchRewardsMsg | null;
+  /** Retention audit r3 M1 (З269): why the finished match gave this seat no XP; null = it gave some, or not known. */
+  readonly xpZero: Extract<ServerMessage, { type: 'xpZero' }>['why'] | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -92,6 +94,8 @@ export interface RoomSession {
   readonly lobbyAppearance: Msg<'lobbyAppearance'>['members'];
   /** Round-3 audit u4 M3: the waiting-room members' nicks by slot (null = a 13–17 player, D191). */
   readonly lobbyNicks: Msg<'lobbyNicks'>['members'];
+  /** Scenario audit r4 g5 H-1 (D438): the alias the others see this 13–17 player by (`selfAlias`); null = none. */
+  readonly selfAlias: string | null;
   /** Issue 97 decision 5: the level of this room's bots (`lobbyBotLevel`); null until the room says. */
   readonly lobbyBotLevel: Msg<'lobbyBotLevel'>['level'] | null;
   /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
@@ -136,11 +140,13 @@ export function emptySession(matchId: string): RoomSession {
     leaguePoints: null,
     leagueSkip: null,
     matchRewards: null,
+    xpZero: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
     lobbyAppearance: [],
     lobbyNicks: [],
+    selfAlias: null,
     lobbyBotLevel: null,
     appearance: [],
   };
@@ -290,7 +296,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points, leagueSkip: null };
     case 'matchRewards':
-      return { ...s, matchRewards: msg };
+      return { ...s, matchRewards: msg, xpZero: null };
+    case 'xpZero':
+      return { ...s, xpZero: msg.why };
     case 'leagueSkip':
       // З7: the results say why the match did not count for the league.
       return { ...s, leagueSkip: msg.why };
@@ -303,6 +311,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, lobbyAppearance: msg.members };
     case 'lobbyNicks':
       return { ...s, lobbyNicks: msg.members };
+    case 'selfAlias':
+      return { ...s, selfAlias: msg.nick };
     case 'lobbyBotLevel':
       return { ...s, lobbyBotLevel: msg.level };
     case 'appearance':

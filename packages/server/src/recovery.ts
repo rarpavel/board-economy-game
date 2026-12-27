@@ -14,12 +14,14 @@ import {
   listRecoverable,
   loadForRecovery,
   ownerOfVersion,
+  releaseFinished,
   releaseLeases,
   renewLeases,
 } from './db/matches-repo.ts';
 import { MatchRoom, pendingRestores, SHUTDOWN_FLUSH_MS } from './match-room.ts';
 import { MATCH_ROOM } from './server.ts';
 import { LEASE_MS } from './db/pg-store.ts';
+import { FINISHED_ROUTE_MS } from './deploy/routing.ts';
 
 /** D81: a lease lasts 10 s (LEASE_MS, the store's) and is renewed every 3 s. */
 export { LEASE_MS };
@@ -178,6 +180,14 @@ export function shutdown(
     if (opts.db !== null) {
       await releaseLeases(opts.db, opts.machineId, new Date()).catch((e: unknown) =>
         console.error('releasing leases failed', (e as Error).message),
+      );
+      // Network audit r5 M1 review: results rooms close with this machine, so the new one answers for them at once.
+      await releaseFinished(
+        opts.db,
+        opts.machineId,
+        new Date(Date.now() - FINISHED_ROUTE_MS),
+      ).catch((e: unknown) =>
+        console.error('releasing finished matches failed', (e as Error).message),
       );
     }
     console.log(`shutdown: matches handed over in ${Math.round(performance.now() - t0)} ms`);

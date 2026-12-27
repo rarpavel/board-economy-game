@@ -34,6 +34,8 @@ export interface NewMatch {
   readonly botsVersion?: string;
   readonly serverBuild: string;
   readonly protocolVersion: number;
+  /** D438: a rematch's alias scope (the match it follows); omitted = this match's own id. */
+  readonly aliasScope?: string | null;
 }
 
 export interface SeatRow {
@@ -65,6 +67,8 @@ export interface MatchRow {
   readonly seats: number;
   readonly settings: unknown;
   readonly startedAt: Date | null;
+  /** D438: null or absent = the match's own id scopes a 13–17 player's alias. */
+  readonly aliasScope?: string | null;
 }
 
 export interface Recovery {
@@ -95,6 +99,7 @@ export async function createMatch(db: Db, m: NewMatch): Promise<void> {
     protocolVersion: m.protocolVersion,
     seats: m.seats,
     settings: m.settings,
+    aliasScope: m.aliasScope ?? null,
   });
 }
 
@@ -283,6 +288,7 @@ export async function loadForRecovery(db: Db, matchId: string): Promise<Recovery
       seats: m.seats,
       settings: m.settings,
       startedAt: m.startedAt,
+      aliasScope: m.aliasScope,
     },
     seats,
     journal: rows.map(toJournalEntry),
@@ -500,6 +506,29 @@ export async function releaseLeases(db: Db, machineId: string, now: Date): Promi
     .update(matches)
     .set({ leaseUntil: now })
     .where(and(eq(matches.ownerMachine, machineId), inArray(matches.status, LIVE)))
+    .returning({ id: matches.id });
+  return r.length;
+}
+
+/**
+ * Network audit r5 M1 review: on exit this machine's finished matches stop being routed here (their results rooms
+ * close with it): `routedUntil` is the lease past which the routing no longer trusts the owner of a finished match.
+ */
+export async function releaseFinished(
+  db: Db,
+  machineId: string,
+  routedUntil: Date,
+): Promise<number> {
+  const r = await db
+    .update(matches)
+    .set({ leaseUntil: routedUntil })
+    .where(
+      and(
+        eq(matches.ownerMachine, machineId),
+        eq(matches.status, 'finished'),
+        gt(matches.leaseUntil, routedUntil),
+      ),
+    )
     .returning({ id: matches.id });
   return r.length;
 }

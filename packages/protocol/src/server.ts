@@ -437,6 +437,13 @@ export const ServerMessage = z.discriminatedUnion('type', [
     why: LeagueSkipWhy,
   }),
   /**
+   * Retention audit r3 M1 (spec §25 З269): this seat's finished match gave no XP, and why, for the results line in
+   * place of «+N XP»: `byBot` a bot played over half of its turns (it left the tab, its phone died). Sent like
+   * `matchRewards`, never with it; a match left with «Вийти» or an early surrender sends nothing. Additive message
+   * (protocol 8): older clients ignore it.
+   */
+  z.strictObject({ type: z.literal('xpZero'), why: z.enum(['byBot']) }),
+  /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
    * stays in it for the rest of the match. Additive message (protocol 8): older clients ignore it.
@@ -483,6 +490,14 @@ export const ServerMessage = z.discriminatedUnion('type', [
         }),
       )
       .max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * Scenario audit r4 group 5 H-1 (D438): the alias the others see a 13–17 player by in this room (D431), sent only
+   * to that player with `lobbyNicks`, for «Інші бачать тебе як…». Additive message: older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('selfAlias'),
+    nick: z.string().min(1).max(MAX_PLAYER_NICK),
   }),
   /**
    * #112 decision 5 (D182): what the human seats wear, for the frame ring on the avatar and the title on the player

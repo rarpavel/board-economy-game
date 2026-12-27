@@ -79,6 +79,8 @@ const CreateBody = z.discriminatedUnion('kind', [
 export interface InviteRoom {
   /** The room's id (= the match's); scopes a 13–17 host's alias (D431). */
   readonly roomId?: string;
+  /** D438: what scopes that alias when it is not the room's id (a rematch keeps the one of the match it follows). */
+  readonly aliasScope?: string;
   readonly waitingRoom: {
     readonly code: string;
     readonly hostUserId: string | null;
@@ -210,7 +212,7 @@ async function callFriendPreview(
   if (t === null || invite.seat === null || room?.canCallFriend?.(invite.seat) !== true)
     return null;
   const createdBy = invite.createdBy;
-  const nick = await previewNick(db, createdBy, invite.roomId, now);
+  const nick = await previewNick(db, createdBy, room?.aliasScope ?? invite.roomId, now);
   return { nick, skin: room?.roomSkin ?? ROOM_SKIN, taken: t.taken, seats: t.seats };
 }
 
@@ -322,7 +324,13 @@ export async function handleInvites(
             : invite.kind === 'call_friend'
               ? await callFriendPreview(deps.db, room, invite, now)
               : invite.kind === 'rematch'
-                ? await rematchPreview(deps.db, room, invite.createdBy, invite.roomId, now)
+                ? await rematchPreview(
+                    deps.db,
+                    room,
+                    invite.createdBy,
+                    room?.aliasScope ?? invite.roomId,
+                    now,
+                  )
                 : await preview(deps.db, room, invite.roomId, now);
         return p === null ? send(res, 404) : send(res, 200, p);
       }

@@ -44,6 +44,7 @@ import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
 import { useReceivedAt } from './useReceivedAt.ts';
+import { focusFreeWhenShown } from '../plan/matchKeys.ts';
 
 type Seat = State['seats'][number]['seat'];
 
@@ -146,6 +147,41 @@ export function ManagePanel({
     io.observe(el);
     return () => io.disconnect();
   }, [debtOpen]);
+  /**
+   * Scenario audit r3 group 7 M-4 → r4 M-4 (spec §25 З125): the own debt takes free focus to its sum once, as a decision
+   * card does; after each step (a mortgage, a sale) whose button went away, focus that fell to the page comes back to
+   * it, so the next step is one Tab away rather than at the top of the page.
+   */
+  const debtHeading = useRef<HTMLSpanElement | null>(null);
+  /** The card can come a moment after the debt (the board still plays the move): focus waits for it, once a debt. */
+  const debtFocused = useRef(false);
+  // A new debt (another sum or creditor) takes the focus once again, even straight after the last one.
+  const debtKey = useRef<string | null>(null);
+  const debtNow = session.state === null ? null : activeDebt(session.state);
+  const debtId = debtNow === null ? null : JSON.stringify(debtNow);
+  if (debtId !== debtKey.current) {
+    debtKey.current = debtId;
+    debtFocused.current = false;
+  }
+  const onDebtHeading = (el: HTMLSpanElement | null): void => {
+    debtHeading.current = el;
+    if (el === null || debtFocused.current) return;
+    debtFocused.current = true;
+    focusFreeWhenShown(document, el);
+  };
+  // Only after the player's own step (its button went away), without scrolling the list they are working through.
+  const sentNow = useRef(sent);
+  sentNow.current = sent;
+  const debtSeq = debtOpen ? (session.state?.seq ?? null) : null;
+  useEffect(() => {
+    const el = debtHeading.current;
+    if (debtSeq === null || el === null || sentNow.current === null) return;
+    const id = requestAnimationFrame(() => {
+      if (el.isConnected && document.activeElement === document.body)
+        el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [debtSeq]);
   /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
   const [highlight, setHighlight] = useState<number | null>(null);
   // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
@@ -286,6 +322,21 @@ export function ManagePanel({
         : quickHolding.sell;
   const quick =
     quickStep === null || quickAmount === null ? null : { ...quickStep, amount: quickAmount };
+  const quickLabel =
+    quick === null
+      ? null
+      : t(quick.kind === 'mortgage' ? 'ui.debt.stepMortgage' : 'ui.debt.stepSell', {
+          name: skinCellName(skin, quick.cell, locale) ?? cellName(t, quick.cell),
+          amount: amount(quick.amount),
+        });
+  const quickAct = (): void => {
+    if (quick === null) return;
+    act(
+      quick.kind === 'mortgage'
+        ? { type: 'MORTGAGE', cell: quick.cell }
+        : { type: 'SELL_UPGRADE', cell: quick.cell },
+    );
+  };
   // Clarity audit r4 M2 (D491): when even everything sold and mortgaged falls short, the card says so and the
   // mortgage is no longer the main button.
   const hopeless = ownDebt !== null && canBankrupt && mine.cash < ownDebt.amount;
@@ -334,7 +385,11 @@ export function ManagePanel({
           tone="clay"
           icon={<Icon name="coin" />}
           label={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
-          title={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
+          title={
+            <span ref={onDebtHeading} tabIndex={-1}>
+              {t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
+            </span>
+          }
           foot={canBankrupt ? bankruptButton : undefined}
           footNote={canBankrupt ? bankruptNote : undefined}
         >
@@ -378,18 +433,9 @@ export function ManagePanel({
                 className="debt-step"
                 data-testid="debt-step"
                 aria-disabled={busy}
-                onClick={() =>
-                  act(
-                    quick.kind === 'mortgage'
-                      ? { type: 'MORTGAGE', cell: quick.cell }
-                      : { type: 'SELL_UPGRADE', cell: quick.cell },
-                  )
-                }
+                onClick={quickAct}
               >
-                {t(quick.kind === 'mortgage' ? 'ui.debt.stepMortgage' : 'ui.debt.stepSell', {
-                  name: skinCellName(skin, quick.cell, locale) ?? cellName(t, quick.cell),
-                  amount: amount(quick.amount),
-                })}
+                {quickLabel}
               </Button>
             )}
             <Button
@@ -729,6 +775,19 @@ export function ManagePanel({
           >
             {t('ui.debt.pay')}
           </Button>
+          {/* Scenario audit r4 group 7 H-1 (spec §25 З125): while the sum is short the row also offers the card's next
+              step, so the grey «Сплатити» is not the only button in view with the way to the money scrolled under it. */}
+          {mine.cash < ownDebt.amount && quickLabel !== null && (
+            <Button
+              variant={hopeless ? 'secondary' : 'primary'}
+              className="debt-dock-step"
+              data-testid="debt-dock-step"
+              aria-disabled={busy}
+              onClick={quickAct}
+            >
+              {quickLabel}
+            </Button>
+          )}
         </div>
       )}
     </section>

@@ -129,9 +129,10 @@ export const RECONNECT_WINDOW_SEC = 20;
 /**
  * Before the start a dropped member keeps its seat (and an empty room its code) much longer: the host who went to a
  * messenger to send the code, or a phone that slept, comes back into the same room (scenario audit r1 C-1, H-2).
- * The waiting room's own 30 minutes still bound it.
+ * As long as the waiting room itself lives (З210, D470: 10 min lost the room of a host whose link was already in
+ * the chat, scenario audit r3 g1 H-1); the room's own 30 minutes end it.
  */
-export const LOBBY_RECONNECT_WINDOW_SEC = 10 * 60;
+export const LOBBY_RECONNECT_WINDOW_SEC = WAITING_ROOM_TTL_MS / 1000;
 
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
@@ -157,6 +158,11 @@ export interface PendingRematch {
   readonly skin?: string;
   /** D12: the user of each seat of the finished match in turn order (null = a bot); the rematch moves it by 1. */
   readonly order?: readonly (string | null)[];
+  /**
+   * Scenario audit r4 g5 H-1 (D438): the alias scope of 13–17 players, so the same people keep the same aliases.
+   * Absent = `from` (the finished match's id); set only when that match was itself a rematch.
+   */
+  readonly aliasScope?: string;
   readonly members: readonly {
     readonly userId: string;
     readonly finishedMatches: number | null;
@@ -180,6 +186,8 @@ const rematchGuestRooms = new Map<
   { readonly roomId: string; readonly guests: ReadonlySet<string>; readonly at: number }
 >();
 const REMATCH_GUEST_KEEP_MS = 5 * 60_000;
+/** Network audit r5 H2: time a draining machine gives a decided rematch to get its room on the other slot. */
+export const REMATCH_CREATE_ALLOWANCE_MS = 15_000;
 
 /** A friend who accepted a «Реванш разом» invite: what the rematch room seats them with. */
 export interface RematchGuest {
@@ -235,6 +243,8 @@ export type LeaguePointsOf = (matchId: string) => Promise<ReadonlyArray<{
     readonly level: number | null;
     readonly unlocked: readonly string[];
   };
+  /** Retention audit r3 M1 (З269): no XP because a bot played over half of the seat's turns. */
+  readonly byBot?: true;
 }> | null>;
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
@@ -824,6 +834,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.aliasedSet ??= new Set();
     return this.aliasedSet;
   }
+  /** D438: a rematch's scope of 13–17 aliases (the match it follows); unset = this room's id. */
+  private aliasScopeSet: string | undefined;
+  /** D431, D438: what scopes the 13–17 aliases of this room (invite previews name a host by it too). */
+  get aliasScope(): string {
+    return this.aliasScopeSet ?? this.roomId;
+  }
   /** #112 decision 5: what the users who joined this room wear, for `lobbyAppearance` and `appearance`. */
   private readonly looks = new Map<string, Appearance>();
   /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
@@ -863,10 +879,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /**
    * Network audit r1 H3: this user's seat here is still theirs to come back to: the match is in play, the seat is
-   * active (not surrendered or bankrupt) and was not left on purpose (D243). The room rejoins it by session.
-   * Before the start, a waiting-room seat left by a closed tab (network audit r2 N10).
+   * active and was not left on purpose (D243). The room rejoins it by session. Before the start, a waiting-room seat
+   * left by a closed tab (network audit r2 N10). `outOfGame`: also a surrendered or bankrupt seat, to watch.
    */
-  canReturn(userId: string): boolean {
+  canReturn(userId: string, outOfGame = true): boolean {
     const match = this.match;
     if (this.shuttingDown) return false;
     if (match === null) return this.heldWaitingSeat(userId);
@@ -874,7 +890,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.lobby.slotOfUser(userId);
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
-    return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+    if (match.state.seats.find((x) => x.seat === seat)?.status === 'active') return true;
+    // Scenario audit r4 group 2 M-2: a surrendered or bankrupt seat whose tab closed comes back to watch its own
+    // match to the end, as a reload would keep it (the same seat view, nothing more); not after «На головну».
+    return outOfGame && !this.wentHome.has(seat);
   }
 
   /** D356: reservations of a rejoin by key (`rejoinKey`), as times; a join of that key frees one. */
@@ -934,13 +953,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // A waiting room (network audit r2 N10) is not a match in play.
     return (
       this.match !== null &&
-      this.canReturn(userId) &&
+      this.canReturn(userId, false) &&
       (this.restoredMatch || this.joinedUsers.has(userId))
     );
   }
 
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
-  static returnMatchOf(userId: string): string | null {
+  static returnMatchOf(userId: string, suspended = false): string | null {
+    // Scenario audit r4 group 2 M-2: a seat still in play (or a waiting room) first; one only to watch after it, and
+    // never for a suspended account (its rejoin is refused there).
+    for (const room of MatchRoom.live) if (room.canReturn(userId, false)) return room.roomId;
+    if (suspended) return null;
     for (const room of MatchRoom.live) if (room.canReturn(userId)) return room.roomId;
     return null;
   }
@@ -1171,6 +1194,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     SeatId,
     { readonly xp: number; readonly level: number | null; readonly unlocked: readonly string[] }
   > = new Map();
+  /** Retention audit r3 M1 (З269): seats whose match gave no XP because a bot played over half of their turns. */
+  private xpByBot: ReadonlySet<SeatId> = new Set();
   /** D9: «Роль: +N» of the results, by seat; null until the match ends. */
   private roleGain: readonly number[] | null = null;
   private leagueWake: Delayed | null = null;
@@ -1198,6 +1223,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * «Реванш» and dropped still counts for the vote for one reconnect window.
    */
   private readonly seatDroppedAt = new Map<SeatId, number>();
+  /** Network audit r5 H1: seats that left the results screen on purpose (to the hub): their vote no longer counts. */
+  private readonly rematchQuit = new Set<SeatId>();
+  /** Network audit r5 H2: when the results screen opened (the first vote's window, before any failed rematch). */
+  private resultsOpenedAt: number | null = null;
   /** Network audit r2 N6: the rematch room and the slots that go there; a member who comes back later is told. */
   private rematchRoomFor: { readonly roomId: string; readonly slots: ReadonlySet<number> } | null =
     null;
@@ -1206,6 +1235,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** Scenario audit r4 group 2 M-2: seats out of the game (surrendered, bankrupt) whose member went to the hub. */
+  private readonly wentHome = new Set<SeatId>();
   /** D158, scenario audit r2 group 2 M-3: the last journal seq before each leave, for the meta step. */
   private readonly leftAt = new Map<SeatId, number>();
   /** Group 3 H1: the seat's substituted-turn count when its last socket dropped, for «бот зіграв за тебе». */
@@ -1341,6 +1372,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       throw new ServerError(503, 'storage unavailable');
     }
     this.roomId = randomUUID();
+    this.aliasScopeSet = pending.aliasScope ?? pending.from;
     this.maxClients = roomPlaces(pending.seats);
     this.lobby = new Lobby(pending.seats);
     const { learningPace, noTimers, ...rest } = pending.settings;
@@ -1379,6 +1411,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           code: null,
           seats: pending.seats,
           settings: { seats: pending.seats, ...pending.settings },
+          ...(this.aliasScopeSet === undefined ? {} : { aliasScope: this.aliasScopeSet }),
         });
       } catch (e) {
         console.error('storing the rematch room failed', (e as Error).message);
@@ -1744,11 +1777,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.leftSeats.add(seat);
       if (state !== undefined) this.leftAt.set(seat, state.seq);
     }
+    if (code === CloseCode.CONSENTED && seat !== null && !inGame) this.wentHome.add(seat);
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
     // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
     if (code === CloseCode.CONSENTED && seat !== null) {
       this.seatDroppedAt.delete(seat);
+      // Network audit r5 H1: «На головну» withdraws a vote that was given; a drop or a closed tab does not.
+      if (state?.status === 'finished') this.rematchQuit.add(seat);
       if (this.rematch !== null && !this.rematch.done) {
         this.broadcastRematch();
         this.rematchStep();
@@ -2133,7 +2169,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (ids.length === 0) return;
     let found: Map<string, Person>;
     try {
-      found = await read(ids, this.roomId);
+      found = await read(ids, this.aliasScope);
     } catch (e) {
       console.error('restored names read failed', (e as Error).message);
       reportError('restored names read', e);
@@ -2161,7 +2197,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.devices.set(user.userId, user.deviceHash ?? null);
     if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
     if (user.alias !== undefined) {
-      const alias = minorAlias(user.userId, this.roomId, user.alias);
+      const alias = minorAlias(user.userId, this.aliasScope, user.alias);
       this.people.set(user.userId, { nick: alias.nick, tag: user.aliasTag ? alias.tag : null });
       this.aliased.add(user.userId);
       return;
@@ -3048,6 +3084,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
+    this.aliasScopeSet = rec.match.aliasScope ?? undefined;
     this.preset = settings.preset === 'firstGame';
     this.newcomerBots = settings.newcomerBots === true;
     this.maxClients = roomPlaces(settings.seats);
@@ -3221,8 +3258,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   deadlineAt(): number | null {
     const match = this.match;
     if (match === null) return null;
-    // A finished match only waits for its results screen: it must not hold a draining machine.
-    if (match.state.status === 'finished') return 0;
+    // Network audit r5 H2: a finished match holds a draining machine for its results room and rematch vote only,
+    // never past the longest window from the end (60 s + 45 s) and the time to make the rematch room elsewhere.
+    if (match.state.status === 'finished') {
+      const vote = this.rematch;
+      if (vote === null || this.resultsOpenedAt === null) return 0;
+      if (vote.done && !this.rematchCreating) return 0;
+      const longest = this.resultsOpenedAt + MatchRoom.resultsWindowMs + MatchRoom.rematchWindowMs;
+      return Math.min(vote.closeAt, longest) + REMATCH_CREATE_ALLOWANCE_MS;
+    }
     return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
   }
 
@@ -3244,10 +3288,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Network audit r2 N6: the seats the rematch vote counts: the connected ones, and those that already voted and lost
-   * their socket less than a reconnect window ago (a 4 s blip must not leave them out of the rematch).
+   * Network audit r2 N6, r5 H1: the seats present for the rematch vote: the connected ones, and those that already
+   * voted and lost their socket less than a reconnect window ago. A start needs a ready seat among them.
    */
-  private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
+  private rematchPresent(now: number = MatchRoom.now()): Set<SeatId> {
     const out = this.connectedSeats();
     const vote = this.rematch;
     if (vote === null) return out;
@@ -3259,7 +3303,21 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
-  /** Network audit r2 N6: when the next counted voter's grace ends (the vote is decided again then); null = none. */
+  /**
+   * Network audit r5 H1 (spec §25 З345): the seats the rematch vote counts: the present ones and every seat that voted
+   * and did not leave for the hub on purpose, however long it is away. Its seat in the rematch waits for it (a
+   * substitute plays meanwhile, as after any drop), so friends who agree while it is away do not start without it.
+   */
+  private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
+    const out = this.rematchPresent(now);
+    const vote = this.rematch;
+    if (vote === null) return out;
+    for (const seat of vote.readyOf(new Set(this.humanSeats())))
+      if (!this.rematchQuit.has(seat)) out.add(seat);
+    return out;
+  }
+
+  /** Network audit r2 N6: when the next ready voter's grace ends (whether one is present may change); null = none. */
   private rematchGraceEnd(now: number): number | null {
     const vote = this.rematch;
     if (vote === null) return null;
@@ -3371,9 +3429,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
   private openResults(): void {
     if (this.rematch !== null) return;
+    this.resultsOpenedAt = MatchRoom.now();
     this.rematch = new RematchVote(
       this.humanSeats(),
-      MatchRoom.now(),
+      this.resultsOpenedAt,
       MatchRoom.resultsWindowMs,
       MatchRoom.rematchWindowMs,
     );
@@ -3416,12 +3475,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
             SeatId,
             { xp: number; level: number | null; unlocked: readonly string[] }
           >();
+          const byBot = new Set<SeatId>();
           for (const r of rows) {
+            if (r.byBot === true) byBot.add(r.seat as SeatId);
             if (r.rewards !== undefined) rewards.set(r.seat as SeatId, r.rewards);
             if (r.points !== null) league.set(r.seat as SeatId, r.points);
             else if (r.skip != null) skips.set(r.seat as SeatId, r.skip);
           }
           this.leagueSkips = skips;
+          this.xpByBot = byBot;
           this.rewards = rewards;
           this.league = league;
           for (const c of this.clients) this.sendLeague(c);
@@ -3449,6 +3511,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         level: got.level !== null && got.level >= 2 ? got.level : null,
         unlocked: got.unlocked.slice(0, 60),
       });
+    else if (this.xpByBot.has(viewer.seat)) send(client, { type: 'xpZero', why: 'byBot' });
   }
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
@@ -3458,7 +3521,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const now = MatchRoom.now();
     if (!vote.done) {
       const connected = this.rematchSeats(now);
-      const outcome = vote.decide(now, connected);
+      const outcome = vote.decide(now, connected, this.rematchPresent(now));
       // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
       if (outcome.kind === 'none' && vote.of(connected) > 0) {
         try {
@@ -3533,6 +3596,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const vote = this.rematch;
       if (vote === null || seat === null || this.shuttingDown) return reject('WRONG_PHASE');
       if (!vote.vote(seat, MatchRoom.now())) return reject('WRONG_PHASE');
+      // Back after «На головну» and voting again: the new vote counts as any other (network audit r5 H1).
+      this.rematchQuit.delete(seat);
       this.broadcastRematch();
       this.rematchStep();
     } catch (e) {
@@ -3647,6 +3712,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.notifyPeople(this.lastRematchFailed);
     if (!again) return;
     this.rematchVotes += 1;
+    this.rematchQuit.clear();
     this.rematch = new RematchVote(
       this.humanSeats(),
       MatchRoom.now(),
@@ -3688,6 +3754,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const pending: PendingRematch = {
       seats: this.lobby.seats,
       from: this.roomId,
+      ...(this.aliasScopeSet === undefined ? {} : { aliasScope: this.aliasScopeSet }),
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
       order: (this.lobby.startedTable?.participants ?? []).map((p) =>
@@ -3876,6 +3943,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (seat !== null) {
       this.leftSeats.delete(seat);
       this.leftAt.delete(seat);
+      this.wentHome.delete(seat);
     }
     this.setConnected(slot, true);
   }
@@ -4081,7 +4149,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private sendLobbyDetails(client: Client): void {
     if (this.lobby.host === null || this.code === null) return;
     send(client, this.lobbyAppearanceMessage());
-    send(client, this.lobbyNicksMessage(seatUserOf(client)?.userId ?? null));
+    const viewer = seatUserOf(client)?.userId ?? null;
+    send(client, this.lobbyNicksMessage(viewer));
+    // D438: a 13–17 member learns the alias the others see, not a «Гравець N» of their own making.
+    const own = viewer !== null && this.aliased.has(viewer) ? this.people.get(viewer)?.nick : null;
+    if (own !== null && own !== undefined) send(client, { type: 'selfAlias', nick: own });
     send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
   }
 

@@ -18,6 +18,7 @@ import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
 import { CLIENT_IP_HEADER, isLoopback, type RateLimitStore } from '../rate-limit.ts';
 import type { GameAuth } from './auth.ts';
+import { keepSessionCookie } from './session-cookie.ts';
 
 export const SESSION_TRANSFER_PATH = '/api/session/transfer';
 export const SESSION_CLAIM_PATH = '/api/session/claim';
@@ -180,6 +181,8 @@ export async function handleSessionClaim(
     await ctx.internalAdapter.updateSession(session.token, { createdAt: old.session.createdAt });
     // D87: one device per guest; the old device's token stops working.
     await ctx.internalAdapter.deleteSession(stored.data.token);
+    // З331: the new browser keeps the cookie too, so a later wipe of its localStorage does not lose the player.
+    await keepSessionCookie(auth, req, res, session.token);
     return send(res, 200, { token: session.token });
   } catch (e) {
     console.error('session claim failed', (e as Error).message);
