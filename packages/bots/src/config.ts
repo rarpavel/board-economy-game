@@ -8,7 +8,7 @@ import type { EasyParams } from './easy.ts';
 import type { MediumParams } from './medium.ts';
 import type { BotLevel } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.5.0';
+export const BOTS_CONFIG_VERSION = '1.6.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -49,6 +49,10 @@ export const BOTS_CONFIG: BotsConfig = Object.freeze({
     newcomerSalePct: 55,
     // Spec §25 З190 (D450): at a table with two or more people it trades by the intermediate bot's rules.
     peopleSale: 'medium',
+    // Spec §25 З195 (D455): it builds the first level and buys the last piece of a group from a bot at 1.45×, so a
+    // table with easy bots is no longer left without buildings (code audit r4 M2: 41.5% of solo matches).
+    buildUpTo: 1,
+    botBuyBp: 14500,
   }),
   intermediate: Object.freeze({
     ...MEDIUM,

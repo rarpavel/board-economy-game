@@ -39,6 +39,12 @@
       flex: 1 0 auto;
     }
   }
+  /* UI re-audit r6 personas M1: «Поділля: після купівлі 3 з 3» is the reason to buy or bid, not a footnote. */
+  .rl2-card .group-after {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 700;
+  }
   /* Clarity audit r4 M6: short of money, «Купити» keeps its width and the way to the money takes a row of its own. */
   .action-bar .buy-card .card-actions:has(> .buy-short) {
     flex-wrap: wrap;

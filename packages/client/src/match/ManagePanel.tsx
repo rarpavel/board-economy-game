@@ -4,6 +4,7 @@
  * level sale, the own debt card with progress, «Сплатити» and a guarded «Оголосити банкрутство», the line for
  * someone else's debt, and «Здатися» / «Вийти» as text buttons behind a consequence card with «Скасувати».
  */
+import { surrenderInfoKey } from './surrenderInfo.ts';
 import { onHintAction } from './hintAction.ts';
 import { useEffect, useRef, useState } from 'react';
 import { onCellAction, type CellAction } from './cellAction.ts';
@@ -720,7 +721,9 @@ export function ManagePanel({
         <div className="match-menu">
           {open === 'surrender' || open === 'leave' ? (
             <div className="rl-card consequence" role="group">
-              <p>{open === 'surrender' ? t('ui.match.surrenderInfo') : t('ui.match.leaveInfo')}</p>
+              <p>
+                {open === 'surrender' ? t(surrenderInfoKey(state.round)) : t('ui.match.leaveInfo')}
+              </p>
               <button type="button" onClick={() => setOpen('none')}>
                 {t('ui.match.cancel')}
               </button>

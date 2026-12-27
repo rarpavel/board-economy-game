@@ -144,6 +144,8 @@ export function Home({
   const [calmPace, setCalmPace] = useState(false);
   const [seats, setSeats] = useState(4);
   const [limit, setLimit] = useState<number | null>(null);
+  /** Retention audit r2 M6 (З264): the solo clock after the first match; null = the room default. */
+  const [soloLimitChoice, setSoloLimitChoice] = useState<number | null>(null);
   const [code, setCode] = useState('');
   const codeInput = useRef<HTMLInputElement>(null);
   const friendsMode = useRef<HTMLElement>(null);
@@ -216,7 +218,13 @@ export function Home({
   const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
   const newcomer = useNewcomer();
-  const soloLimit = soloLimitMin(bots + 1, newcomer);
+  // Retention audit r2 M6 (З264): after the first match the solo clock is the player's to pick, like a friends room;
+  // a newcomer's room keeps its own 20 min with «Навчальний темп» (D143).
+  const soloPick = newcomer === false;
+  const soloLimit =
+    soloPick && !noTimers && soloLimitChoice !== null
+      ? soloLimitChoice
+      : soloLimitMin(bots + 1, newcomer);
   // Menus clarity audit r1 H1: the sheet promises what the room will say. A newcomer's room turns «Навчальний темп»
   // on by itself (D143), so its clock is 20 min, not the host default of 40; the length line is the room's headline.
   const learning = newcomer === true;
@@ -387,7 +395,11 @@ export function Home({
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
     setFieldJoin(false);
-    onSolo(bots + 1, { noTimers, calmPace: calmPace && !noTimers });
+    onSolo(bots + 1, {
+      noTimers,
+      calmPace: calmPace && !noTimers,
+      ...(soloPick && !noTimers && soloLimitChoice !== null ? { limitMin: soloLimitChoice } : {}),
+    });
   };
   // The ways to play (UX v2 §3 «Шторка Грати»): «Проти ботів» first, then «З друзями» with the room and the code.
   // A phone opens them in the «Грати» sheet; from 768 px they are the panel on the right of the hub.
@@ -419,6 +431,20 @@ export function Home({
             onChange={setBots}
             valueTestId="bots"
           />
+          {soloPick && !noTimers && (
+            <Stepper
+              label={t('ui.room.limit')}
+              downLabel={`${t('ui.room.limit')} −`}
+              upLabel={`${t('ui.room.limit')} +`}
+              value={soloLimit}
+              min={MIN_LIMIT_MIN}
+              max={MAX_LIMIT_MIN}
+              step={LIMIT_STEP_MIN}
+              onChange={setSoloLimitChoice}
+              format={(v) => t('ui.room.limitValue', { limit: v })}
+              valueTestId="solo-limit-value"
+            />
+          )}
           <Switch
             testId="solo-notimers"
             checked={noTimers}

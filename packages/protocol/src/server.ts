@@ -485,6 +485,14 @@ export const ServerMessage = z.discriminatedUnion('type', [
       .max(MAX_ROOM_SEATS),
   }),
   /**
+   * Scenario audit r4 group 5 H-1 (D438): the alias the others see a 13–17 player by in this room (D431), sent only
+   * to that player with `lobbyNicks`, for «Інші бачать тебе як…». Additive message: older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('selfAlias'),
+    nick: z.string().min(1).max(MAX_PLAYER_NICK),
+  }),
+  /**
    * #112 decision 5 (D182): what the human seats wear, for the frame ring on the avatar and the title on the player
    * card and the results (never in the match HUD). Sent to everyone, spectators too, at the start, on join and when a
    * member comes back; a seat the room has no appearance for is absent. Additive message (protocol 8).

@@ -76,6 +76,22 @@
   .screen.match.side-grid .players .reaction-bubble {
     grid-column: auto;
   }
+  /* Scenarios r4 group 2 M-1: in the column the row above is a neighbour's card, so a bubble lifted over the row
+     read as the neighbour's words. Here it stays inside its own card, from the avatar's lower edge: at 1024 px the
+     column is too narrow to keep the nick or the cash clear anywhere on the right. */
+  .screen.match.side-grid .players li .reaction-bubble {
+    top: auto;
+    bottom: var(--space-1);
+    left: var(--space-1);
+    transform: none;
+    animation-name: reaction-pop-inside;
+  }
+  @keyframes reaction-pop-inside {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-1));
+    }
+  }
   /* Round 3 (u1 M6): the nick and the role each take a whole line, the cash and «Запас» share the third; at 240 px
      beside the cash the nick was «Компа…» and the role «Буді…». */
   .screen.match.side-grid .players .nick {

@@ -1601,6 +1601,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.yourCapital` | Твій капітал | Your net worth ✎ v1.11 |
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
+| `ui.results.xpShort` | Повний XP дає партія від 40 хвилин | Full XP comes from matches of 40 minutes or more |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
 
 ### 4.73 Хаб, панель вкладок і профіль ✎ v1.6
@@ -1985,6 +1986,14 @@ UI-аудит р6 (M1, 27.12). Кнопка черги вміщала 45–52 % 
 | --- | --- | --- |
 | `ui.cardQueue.nextShort` | Далі: {card} | Next: {card} |
 | `ui.cardQueue.backShort` | Назад: {card} | Back: {card} |
+
+### 4.133 Здача: XP після 5-го раунду, журнал ✎ v1.12
+
+Аудит сценаріїв р4, група 2 (L-1, L-2, 27.12). Від 5-го раунду здача дає XP за зіграні раунди (D150), тож підтвердження каже `ui.match.surrenderInfoLate`, а не «XP 0 до 5-го раунду». У журналі після «Здача: …» більше не стоїть «Банкрутство: …» про ту саму людину. Правил не змінено (spec §25 З244, D504). Рекомендоване, прийнято за дорученням Pasha (27.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.match.surrenderInfoLate` | Останнє місце, майно піде на аукціон; XP лише за зіграні раунди | Last place, your properties go to auction; XP only for rounds played |
 
 ### 4.117 Кімната й друзі: хто вже тут, поле коду, «Старт», вихід, блок ✎ v1.12
 

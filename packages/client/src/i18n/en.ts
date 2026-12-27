@@ -890,6 +890,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.match.pauseNote':
     'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
+  'ui.match.surrenderInfoLate':
+    'Last place, your properties go to auction; XP only for rounds played',
   'ui.match.leave': 'Leave',
   'ui.match.leaveAway':
     "Need a short break? Just close the game: a bot moves while you're away and the seat stays yours",
@@ -1204,6 +1206,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
+  'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',
   'ui.results.achievements': 'Achievements this game: {names}',

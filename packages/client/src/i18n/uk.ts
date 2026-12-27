@@ -875,6 +875,7 @@ export const uk = {
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
   'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
+  'ui.match.surrenderInfoLate': 'Останнє місце, майно піде на аукціон; XP лише за зіграні раунди',
   'ui.match.leave': 'Вийти',
   'ui.match.leaveAway':
     'Треба відійти ненадовго? Просто закрий гру: поки тебе нема, ходить бот, а місце лишається твоїм',
@@ -1219,6 +1220,7 @@ export const uk = {
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',
   'ui.results.achievements': 'Досягнення за партію: {names}',

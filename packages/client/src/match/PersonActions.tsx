@@ -4,7 +4,7 @@
  * «Поскаржитися на нік» behind one too (scenario audit r1 group 4 M5: one tap sent it, by mistake, with no way back),
  * «Розблокувати» once blocked here (M6), and the answer of the last action as a status line.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Button } from '../ui/index.ts';
 import type { PeopleView, Person } from './usePeople.ts';
@@ -33,6 +33,17 @@ export function PersonActions({
    * menu of a match is a menu already and shows them at once.
    */
   const [more, setMore] = useState(!showName);
+  /**
+   * UI re-audit r6 architect M3 (D503): on 360×640 and 844×390 the confirm buttons fell below the card's fold with no
+   * sign of a scroll; an opened confirmation brings its buttons into view.
+   */
+  const confirmRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (confirm !== 'block' && confirm !== 'report') return;
+    const last = confirmRef.current?.lastElementChild;
+    if (last instanceof HTMLElement && typeof last.scrollIntoView === 'function')
+      last.scrollIntoView({ block: 'nearest' });
+  }, [confirm]);
   const id = person.userId;
   const note = people.note(id);
   const blocked = people.blocked(id);
@@ -96,7 +107,7 @@ export function PersonActions({
         </button>
       )}
       {confirm === 'report' && (
-        <span className="person-menu" role="group" data-testid="report-confirm">
+        <span className="person-menu" role="group" data-testid="report-confirm" ref={confirmRef}>
           <span>{t('ui.friends.reportConfirm', { nick: name })}</span>
           <Button
             data-testid="report-send"
@@ -137,7 +148,7 @@ export function PersonActions({
         />
       )}
       {confirm === 'block' && (
-        <span className="person-menu" role="group" data-testid="block-confirm">
+        <span className="person-menu" role="group" data-testid="block-confirm" ref={confirmRef}>
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
           {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
           <span className="block-note">{t('ui.friends.blockNote')}</span>

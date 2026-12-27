@@ -246,6 +246,13 @@
       "when": 1798330625265,
       "tag": "0034_build_share_views",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798346392056,
+      "tag": "0035_alias_scope",
+      "breakpoints": true
     }
   ]
 }

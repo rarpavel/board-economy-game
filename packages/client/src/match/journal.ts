@@ -24,6 +24,11 @@ export interface JournalContext {
   readonly tradeGot?: (seat: number, from: number) => readonly number[];
   /** Scenario audit r1 group 2 H3: the substitute bot plays this seat now, so its purchase is marked as the bot's. */
   readonly substitute?: (seat: number) => boolean;
+  /**
+   * Scenarios r4 group 2 L-2: the seat surrendered earlier. A surrender ends in its own BANKRUPT (engine forfeit),
+   * so that line would say «Банкрутство» right after «Здача» for the same player.
+   */
+  readonly surrendered?: (seat: number) => boolean;
 }
 
 /** A card's title; a card without copy (never in a valid pack) gives no line rather than a broken screen. */
@@ -102,7 +107,9 @@ export function journalLine(e: WireEvent, c: JournalContext): string | null {
     case 'TURN_SKIPPED':
       return c.t('ui.log.skipped', { nick: nick(p['seat']) });
     case 'BANKRUPT':
-      return c.t('ui.log.bankrupt', { nick: nick(p['seat']) });
+      return c.surrendered?.(Number(p['seat'])) === true
+        ? null
+        : c.t('ui.log.bankrupt', { nick: nick(p['seat']) });
     case 'SURRENDERED':
       return c.t('ui.log.surrendered', { nick: nick(p['seat']) });
     default:

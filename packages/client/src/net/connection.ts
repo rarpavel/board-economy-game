@@ -70,6 +70,7 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   slow: true,
   lobbyAppearance: true,
   lobbyNicks: true,
+  selfAlias: true,
   lobbyBotLevel: true,
   appearance: true,
   accepted: true,

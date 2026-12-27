@@ -20,6 +20,8 @@ const Id = z.string().min(1).max(200);
 export const PendingRematchBody = z.strictObject({
   seats: z.int().min(2).max(MAX_ROOM_SEATS),
   from: Id.optional(),
+  /** D438: sent only when the finished match was itself a rematch (older peers never see the key otherwise). */
+  aliasScope: z.uuid().optional(),
   // Host settings as the room keeps them (validated when the first match was made); unknown keys are dropped.
   settings: z.object({
     limitMin: z.int().min(1).max(600).optional(),
@@ -99,10 +101,11 @@ export function onceForResultsRoom(
 export function parseRematchBody(body: unknown): PendingRematch | null {
   const parsed = PendingRematchBody.safeParse(body);
   if (!parsed.success) return null;
-  const { skin, order, members, from, ...rest } = parsed.data;
+  const { skin, order, members, from, aliasScope, ...rest } = parsed.data;
   return {
     ...rest,
     ...(from === undefined ? {} : { from }),
+    ...(aliasScope === undefined ? {} : { aliasScope }),
     ...(skin === undefined ? {} : { skin }),
     ...(order === undefined ? {} : { order }),
     members: members.map(({ deviceHash, ...m }) => ({
