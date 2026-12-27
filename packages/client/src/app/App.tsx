@@ -967,9 +967,17 @@ export function App({
           const seat = { matchId, seatToken: null };
           void enter(
             async () => {
-              const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
-                RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
-              );
+              let conn: RoomConnection;
+              try {
+                conn = await withGuest(ENDPOINT, TOKENS, (token) =>
+                  RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
+                );
+              } catch (e) {
+                // Scenario audit r5 g3 H-1 (З386): the match ended while the hub was up; it is not «попроси новий код».
+                // The card asks the server again and the hub tells the result (ReturnBanner, AwayResult).
+                if ((e as { code?: unknown } | null)?.code === 522) throw MATCH_ENDED;
+                throw e;
+              }
               saveSeat(tabStorage(), seat);
               return conn;
             },
