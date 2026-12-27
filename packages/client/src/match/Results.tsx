@@ -457,7 +457,11 @@ export function Results({
               </p>
             )}
             {matchRewards !== null && matchRewards.level !== null && (
-              <p className="results-xp-row" role="status" data-testid="results-level-up">
+              <p
+                className="results-xp-row results-level-up"
+                role="status"
+                data-testid="results-level-up"
+              >
                 <Icon name="star" size={18} />
                 <span className="what">{t('ui.results.levelUp', { n: matchRewards.level })}</span>
               </p>

@@ -36,6 +36,7 @@ import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel, skinCellName } from './buyCard.ts';
 import { rowTone, sheetRows, sheetSummary, type SheetRow } from './propertySheet.ts';
 import { cellName } from './CardPanel.tsx';
+import { offerFor } from './ActionBar.tsx';
 import { useArmed } from './useArmed.ts';
 import { SellLevel } from './SellLevel.tsx';
 import { cellRent, rentAtLevel } from './why.ts';
@@ -228,6 +229,15 @@ export function ManagePanel({
     return () => cancelAnimationFrame(id);
   }, [basket]);
   useEffect(() => setSent(null), [state?.seq]);
+  /** Backlog A15 (З467): the turn whose buy card was short of cash, so the line can say when there is enough. */
+  const [shortTurn, setShortTurn] = useState<number | null>(null);
+  const buying =
+    state === null || config === null || me === null || state.interrupts.length > 0
+      ? null
+      : offerFor(state, config, me);
+  const buy = buying?.kind === 'buy' ? buying : null;
+  const buyTurn = buy === null ? null : (state?.turn?.turnId ?? null);
+  if (buy !== null && buy.short > 0 && buyTurn !== shortTurn) setShortTurn(buyTurn);
   /**
    * Re-audit r4 i2 M1: the own levels when «Збудувати» was sent; the screen hears of the build once the room has built
    * it (a rejected basket keeps the sheet and its «Кошик змінився» hint).
@@ -548,6 +558,15 @@ export function ManagePanel({
             {t('ui.fair.fullSetsOnly', { 'term.fair': t('term.fair') })}
           </p>
         ))}
+      {buy !== null && buyTurn === shortTurn && (
+        // Backlog A15 (З467): on a phone this sheet covers the buy card, so it says itself what is still short.
+        <p className="buy-gap" role="status" data-testid="buy-gap">
+          {t(buy.short > 0 ? 'ui.buy.gap' : 'ui.buy.gapDone', {
+            amount: amount(buy.short),
+            cell: skinCellName(skin, buy.cell, locale) ?? cellName(t, buy.cell),
+          })}
+        </p>
+      )}
       <div className="manage-buttons">
         <button
           type="button"

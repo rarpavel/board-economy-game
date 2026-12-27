@@ -750,6 +750,8 @@ export const uk = {
   'ui.turn.buy': 'Купити за {amount}',
   'ui.turn.toAuction': 'Не купувати',
   'ui.turn.toAuctionWhy': 'Тоді клітинка піде на аукціон',
+  'ui.buy.gap': 'До покупки бракує {amount} · {cell}',
+  'ui.buy.gapDone': 'Суми досить, можна купити · {cell}',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',

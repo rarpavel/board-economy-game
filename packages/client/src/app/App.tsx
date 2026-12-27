@@ -947,12 +947,15 @@ export function App({
           roomId: room,
           users: new Set([...(prev?.roomId === room ? prev.users : []), friend]),
         }));
-      // Clarity audit r2 menus L7: from the hub the line names the friend invited.
+      // Clarity audit r2 menus L7: from the hub the line names the friend invited. Backlog C21 (З469): from the waiting
+      // room the friend's own row says it in the button's place, so no second line far from it.
       setInviteLine(
         'ok' in r
-          ? nick === undefined || nick === null
-            ? { key: 'ui.friends.invited' }
-            : { key: 'ui.friends.invitedTo', nick }
+          ? nick === undefined
+            ? null
+            : nick === null
+              ? { key: 'ui.friends.invited' }
+              : { key: 'ui.friends.invitedTo', nick }
           : {
               key:
                 r.refused === 'inMatch'
@@ -1236,7 +1239,7 @@ export function App({
         </div>
       )}
       {phase === 'lobby' && (
-        <p className="toast" role="status" data-testid="cannot-join">
+        <p className="toast lobby-line" role="status" data-testid="cannot-join">
           {cannotJoin
             ? t('ui.room.cannotJoin')
             : inviteLine !== null

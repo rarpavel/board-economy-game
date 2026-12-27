@@ -494,11 +494,15 @@ export function WaitingRoom({
             {friends.map((f) => (
               <li key={f.userId} data-friend={f.userId}>
                 <span className="wr-friend-nick">{f.nick}</span>
-                {f.invited ? (
-                  <span className="wr-friend-sent" data-testid="room-friend-invited">
-                    {t('ui.friends.invited')}
-                  </span>
-                ) : (
+                {/* Always there, so a screen reader hears the answer when it takes the button's place (З469). */}
+                <span role="status">
+                  {f.invited && (
+                    <span className="wr-friend-sent" data-testid="room-friend-invited">
+                      {t('ui.friends.invited')}
+                    </span>
+                  )}
+                </span>
+                {!f.invited && (
                   <Button
                     onClick={() => onInviteFriend(f.userId)}
                     data-testid="room-friend-invite"

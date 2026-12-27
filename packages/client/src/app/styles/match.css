@@ -354,6 +354,14 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
   }
+  /* Backlog C21 (З469): over the waiting room's cards, not a bar across the page with its text in the corner. */
+  .toast.lobby-line {
+    align-self: center;
+    justify-self: center;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
   .trade-panel {
     display: flex;
     flex-direction: column;
@@ -920,10 +928,23 @@
     color: var(--honey-ink);
     font-weight: 700;
   }
+  /* Backlog A15 (З467): what the buy card under this sheet is short of stays in view over the list. */
+  .buy-gap {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-raise);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    font: var(--text-label);
+  }
   /* The sum and «Збудувати» stay at the bottom edge of the sheet while the rows scroll under them. */
   .basket-foot {
     position: sticky;
-    bottom: 0;
+    /* Backlog A12 (З467): sticky stops at the scroll box's padding, and a strip of the next row showed under it. */
+    bottom: calc(-1 * var(--foot-drop, 0px));
     z-index: var(--z-raise);
     display: flex;
     flex-direction: column;

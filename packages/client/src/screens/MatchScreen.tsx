@@ -1237,6 +1237,11 @@ export function MatchScreen({
   }, [frame]);
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
+  /** Backlog A13 (З467): «Будувати» opened the sheet, so its slot is lit, not «Майно»'s. */
+  const [building, setBuilding] = useState(false);
+  useEffect(() => {
+    if (sheetTab !== 'property') setBuilding(false);
+  }, [sheetTab]);
   useEffect(() => {
     if (!buildAsked || sheetTab !== 'property') return;
     setBuildAsked(false);
@@ -1908,11 +1913,21 @@ export function MatchScreen({
                 data-testid="dock-slots"
               >
                 <MatchDock
-                  sheet={sheetTab}
+                  // Own debt holds «Моє майно» open by itself: its slot is lit then too (backlog A13).
+                  sheet={ownDebt && !debtAside ? 'property' : sheetTab}
+                  building={building && !ownDebt}
                   onTrade={() => setDebtFront(false)}
                   onSheet={(tab) => {
                     if (tab === 'property') setDebtFront(true);
                     setReactionsOpen(false);
+                    if (tab === 'property' && sheetTab === tab && building) {
+                      // From the basket to the holdings under it, in the same sheet.
+                      setBuilding(false);
+                      document
+                        .querySelector('.match-sheet [data-testid="holdings"]')
+                        ?.scrollIntoView?.({ block: 'start' });
+                      return;
+                    }
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
                   onBuild={() => {
@@ -1929,7 +1944,12 @@ export function MatchScreen({
                       pushToast(t('ui.build.maxed'));
                       return;
                     }
+                    if (sheetTab === 'property' && building) {
+                      setSheetTab(null);
+                      return;
+                    }
                     setSheetTab('property');
+                    setBuilding(true);
                     setBuildAsked(true);
                   }}
                   buildUnavailable={outOfMatch || noGroup || maxedBuild}
