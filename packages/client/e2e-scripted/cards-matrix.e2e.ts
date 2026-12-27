@@ -1,0 +1,236 @@
+/**
+ * UI re-audit r7 (spec §25 З337): at six screen sizes, every card that asks a player to act keeps its title and its
+ * main buttons on the screen and reachable, without the round's event line and with it. The audit found the low
+ * laptop window (H2, M3) and the phone with its own debt (H1) only by hand: this matrix asks the same of each size.
+ *
+ * One room of two people per size (as action-cards-phone): the host's buy card, the auction in both turns, «Завершити
+ * хід», the host's trade draft, the friend's incoming offer and, on round 6, the friend's event card with a choice
+ * (every roll is 1 + 2, so the second seat draws card 2 on cell 18) with the host seeing it as the friend's card.
+ * The debt card is not here: the scripted dice never leave a player short. debtAsideR7.test.tsx and
+ * cards-tall-hud.e2e.ts cover the debt rows.
+ *
+ * The PR gate (job e2e-scripted) runs 1366×650, the size without `@matrix`; the nightly e2e runs all six.
+ */
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+import { expectInView } from './inView.ts';
+import { SETTLED } from './settled.ts';
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+  /** A phone or a tablet held in the hand: touch, and the mobile viewport. */
+  readonly touch: boolean;
+  /** In the PR gate; the rest run nightly. */
+  readonly gate: boolean;
+}
+
+const SIZES: readonly Size[] = [
+  { width: 360, height: 640, touch: true, gate: false },
+  { width: 390, height: 844, touch: true, gate: false },
+  { width: 640, height: 360, touch: true, gate: false },
+  { width: 844, height: 390, touch: true, gate: false },
+  { width: 1024, height: 640, touch: false, gate: false },
+  { width: 1366, height: 650, touch: false, gate: true },
+];
+
+const TITLE = (card: string): string => `${card} .rib h3`;
+
+async function player(browser: Browser, size: Size, contexts: BrowserContext[]): Promise<Page> {
+  const context = await browser.newContext({
+    viewport: { width: size.width, height: size.height },
+    isMobile: size.touch,
+    hasTouch: size.touch,
+  });
+  contexts.push(context);
+  return context.newPage();
+}
+
+/** Names the first shown match of `l` for `expectInView`, which reads selectors in the page. */
+async function mark(l: Locator, key: string): Promise<void> {
+  await l
+    .filter({ visible: true })
+    .first()
+    .evaluate((e, k) => e.setAttribute('data-e2e', k), key);
+}
+
+/**
+ * Opens the host's trade draft to the friend: the dock's «Обмін» on a phone or tablet; on a desktop the «Обмін» tab,
+ * whose list offers a draft to each opponent (seat 1, the friend, comes first).
+ */
+async function openDraft(page: Page): Promise<boolean> {
+  const dock = page.getByRole('button', { name: 'Обмін', exact: true });
+  if (await dock.isVisible()) {
+    await dock.click();
+    return true;
+  }
+  const tab = page.getByRole('tab', { name: 'Обмін' });
+  if (!(await tab.isVisible())) return false;
+  await tab.click();
+  const partners = page.getByRole('group', { name: 'З ким' }).getByRole('button');
+  if ((await partners.count()) > 0) await partners.first().click();
+  return true;
+}
+
+const tap = (l: Locator): Promise<void> =>
+  l
+    .first()
+    .click({ timeout: 1000 })
+    .catch(() => undefined);
+
+for (const size of SIZES) {
+  const label = `${size.width}×${size.height}`;
+  test(
+    `${label}: every action card keeps its title and buttons in view, with and without the event line`,
+    { tag: size.gate ? [] : ['@matrix'] },
+    async ({ browser }) => {
+      test.setTimeout(360_000);
+      const contexts: BrowserContext[] = [];
+      try {
+        const host = await player(browser, size, contexts);
+        await host.goto('/');
+        await openPlay(host);
+        await host.getByRole('button', { name: 'Створити кімнату' }).click();
+        const code = (await host.getByTestId('room-code').textContent())?.trim() ?? '';
+        const friend = await player(browser, size, contexts);
+        await friend.goto('/');
+        await openPlay(friend);
+        await friend.getByRole('textbox', { name: 'Код кімнати' }).fill(code);
+        await friend.getByRole('button', { name: 'Зайти' }).click();
+        await expect(friend.getByTestId('room-code')).toHaveText(code);
+        await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
+        await host.getByRole('button', { name: 'Старт' }).click();
+        for (const p of [host, friend])
+          await p.locator('.role-card').first().click({ timeout: 20_000 });
+        await expect(host.getByTestId('match')).toHaveAttribute('data-seat', '0', SETTLED);
+        await expect(friend.getByTestId('match')).toHaveAttribute('data-seat', '1', SETTLED);
+
+        // Round 1, the host's turn: the buy card, then the auction in the host's and in the friend's eyes.
+        await host.getByRole('button', { name: 'Кинути', exact: true }).click(SETTLED);
+        await expect(host.locator('.buy-card')).toBeVisible(SETTLED);
+        await expect(host.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
+        await expectInView(host, `${label} buy`, [
+          TITLE('.buy-card'),
+          '.buy-card .card-actions button',
+        ]);
+        await host.getByRole('button', { name: 'Не купувати' }).click(SETTLED);
+        for (const [p, who] of [
+          [host, 'own turn'],
+          [friend, 'host’s turn'],
+        ] as const) {
+          await expect(p.getByTestId('auction')).toBeVisible(SETTLED);
+          await expectInView(p, `${label} auction (${who})`, [
+            TITLE('[data-testid=auction]'),
+            ':is([data-testid=auction] .auction-bids, .dock-bids) button',
+          ]);
+        }
+        for (const p of [host, friend])
+          await tap(p.getByTestId('auction').getByRole('button', { name: 'Пас', exact: true }));
+
+        // The rest plays itself until the friend's event card, with «Завершити хід», the draft and the offer on the way.
+        const choice = friend.getByTestId('choice-card');
+        const seen = { end: false, draft: false, offer: false };
+        let bought = false;
+        const deadline = Date.now() + 300_000;
+        while (Date.now() < deadline && !(await choice.isVisible())) {
+          for (const p of [host, friend]) {
+            const buyNow = p.getByRole('button', { name: /^Купити за / });
+            if (
+              (await buyNow.isVisible()) &&
+              (await buyNow.getAttribute('aria-disabled').catch(() => 'true')) !== 'true'
+            ) {
+              await tap(buyNow);
+              if (p !== host) continue;
+              bought = true;
+              // The end of the turn: «Завершити хід», or the line that the room ends it by itself (D114, 2 s).
+              const end = host
+                .getByRole('button', { name: 'Завершити хід', exact: true })
+                .or(host.getByTestId('auto-end'));
+              if (!seen.end) {
+                await expect(end.filter({ visible: true }).first()).toBeVisible(SETTLED);
+                await mark(end, 'end');
+                await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
+                seen.end = true;
+              }
+              continue;
+            }
+            const pass = p.getByTestId('auction').getByRole('button', { name: 'Пас', exact: true });
+            if (await pass.isVisible()) {
+              await tap(pass);
+              continue;
+            }
+            // The host's first holding goes to the friend before the host's next roll.
+            if (
+              p === host &&
+              bought &&
+              !seen.offer &&
+              (await host.getByRole('button', { name: 'Кинути', exact: true }).isVisible()) &&
+              (await openDraft(host))
+            ) {
+              const draft = host.getByTestId('trade-draft');
+              await expect(draft).toBeVisible(SETTLED);
+              const holdings = draft.getByRole('group', { name: 'Даєш' }).locator('[data-cell]');
+              if ((await holdings.count()) > 0) {
+                await holdings.first().click();
+                const price = (await holdings.first().textContent()) ?? '';
+                await draft
+                  .getByTestId('trade-get-cash')
+                  .fill(String(Number(price.split('·')[1]?.replace(/\D/g, ''))));
+                await mark(draft.getByRole('button', { name: 'Надіслати' }), 'send');
+                // The draft's gist is the line that names what goes each way (З290): its title may scroll away in
+                // the desktop tab, under «З ким».
+                await expectInView(host, `${label} trade draft`, [
+                  '[data-testid=trade-picked]',
+                  '[data-e2e=send]',
+                ]);
+                seen.draft = true;
+                await draft.getByRole('button', { name: 'Надіслати' }).click();
+                const incoming = friend.getByTestId('trade-incoming');
+                await expect(incoming).toBeVisible(SETTLED);
+                await expectInView(friend, `${label} incoming offer`, [
+                  TITLE('[data-testid=trade-incoming]'),
+                  '[data-testid=trade-incoming] .trade-actions button',
+                ]);
+                seen.offer = true;
+                await incoming.getByRole('button', { name: 'Відхилити' }).click();
+                await expect(incoming).toHaveCount(0, SETTLED);
+              } else {
+                await draft.getByRole('button', { name: 'Скасувати' }).click();
+              }
+            }
+            await tap(
+              p.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід|Сплатити.*)$/ }),
+            );
+          }
+          await host.waitForTimeout(200);
+        }
+        expect(seen, `${label}: cards met on the way`).toEqual({
+          end: true,
+          draft: true,
+          offer: true,
+        });
+        await expect(choice).toBeVisible();
+        await expectInView(friend, `${label} event card with a choice (own turn)`, [
+          TITLE('[data-testid=choice-card]'),
+          '[data-testid=choice-card] .choice-options button',
+        ]);
+        // On a desktop the host may still be in the «Обмін» tab since the offer; the friend's card is in «Хід».
+        const turnTab = host.getByRole('tab', { name: 'Хід' });
+        if (await turnTab.isVisible()) await turnTab.click();
+        await expect(host.getByTestId('choice-card')).toBeVisible();
+        await expectInView(host, `${label} event card with a choice (friend’s turn)`, [
+          TITLE('[data-testid=choice-card]'),
+        ]);
+      } finally {
+        for (const c of contexts) await c.close();
+      }
+    },
+  );
+}

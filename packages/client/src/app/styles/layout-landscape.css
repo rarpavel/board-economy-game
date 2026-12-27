@@ -531,4 +531,25 @@
       letter-spacing: -0.04em;
     }
   }
+  /* UI re-audit r7 M2: held sideways an offer to the player opened scrolled to its end, for the answers: on 640×360 who
+     offers and what goes each way were out of view, on 844×390 the title. The card now stays at its top and the
+     answers keep the bottom edge of the slot; the foot that only names whose turn it is gives the slot its room. */
+  .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .body
+    > .trade-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    margin-top: auto;
+    padding-bottom: var(--space-2);
+    background: var(--surface-0);
+  }
+  .screen.match.frame.phoneLandscape:has(.card-slot .trade-card.incoming:not([data-queued]))
+    .match-dock
+    > .action-bar:has(> p.status:only-child) {
+    display: none;
+  }
 }
