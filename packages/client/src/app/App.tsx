@@ -84,6 +84,7 @@ import {
   noteServerBuild,
   onBuildCopy,
   reloadBuild,
+  reloadOnce,
   RELOADED_FOR_BUILD_KEY,
   serverBuildSeen,
   type Resume,
@@ -210,11 +211,11 @@ export function App({
       : null;
   useEffect(() => {
     if (reloadFor === null) return;
-    // Once per pair of builds: a page that comes back the same does not loop, and a later rollback still reloads.
-    const mark = `${CLIENT_BUILD}>${reloadFor}`;
-    if (tabStorage().getItem(RELOADED_FOR_BUILD_KEY) === mark) return;
-    // Without a storage that outlives the reload the page could reload for ever: then it stays as it is.
-    if (keepInTabOverReload(RELOADED_FOR_BUILD_KEY, mark)) location.reload();
+    // Once per pair of builds: two slots of a rollout or a page from the cache do not loop, a later rollback still
+    // reloads. Already tried (or no storage that outlives the reload): the hub says «Гру оновлено» instead.
+    const once = reloadOnce(tabStorage().getItem(RELOADED_FOR_BUILD_KEY), CLIENT_BUILD, reloadFor);
+    if (once.reload && keepInTabOverReload(RELOADED_FOR_BUILD_KEY, once.next)) location.reload();
+    else setView({ kind: 'home', notice: 'versionMismatch', busy: false });
   }, [reloadFor]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);

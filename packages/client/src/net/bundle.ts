@@ -47,7 +47,7 @@ export function serverBuildSeen(): string | null {
   return lastServerBuild;
 }
 
-/** The tab's mark (`<client build>><server build>`) that it already reloaded once for this pair (no loop). */
+/** The pairs `<client build>><server build>` this tab already reloaded for, comma-separated (no loop). */
 export const RELOADED_FOR_BUILD_KEY = 'rollisle.reloadedForBuild';
 
 /**
@@ -63,6 +63,24 @@ export function reloadBuild(
   if (seen === null || !SHA.test(seen) || !SHA.test(clientBuild) || seen === clientBuild)
     return null;
   return onBuildCopy(baseUrl) ? null : seen;
+}
+
+/** At most this many pairs are kept (two slots of a rollout, a rollback and one more). */
+const RELOADED_PAIRS_KEPT = 8;
+
+/**
+ * Network audit r7 M3: whether to reload for `server`, at most once per pair of builds in this tab, so two slots that
+ * name different builds, or a page that comes back the same from the cache, never loop. `next` is the mark to keep.
+ */
+export function reloadOnce(
+  stored: string | null,
+  client: string,
+  server: string,
+): { readonly reload: boolean; readonly next: string } {
+  const pair = `${client}>${server}`;
+  const pairs = (stored ?? '').split(',').filter((p) => p !== '');
+  if (pairs.includes(pair)) return { reload: false, next: pairs.join(',') };
+  return { reload: true, next: [...pairs, pair].slice(-RELOADED_PAIRS_KEPT).join(',') };
 }
 
 /** A page served from a per-build copy (`/b/<build>/`): it goes back to `/` once no match holds it there. */
