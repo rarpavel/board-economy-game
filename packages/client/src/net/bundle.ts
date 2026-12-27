@@ -68,14 +68,16 @@ export async function followMatchBuild(
 export interface Resume {
   readonly seat?: StoredSeat;
   readonly code?: string;
-  /** Nothing the copy could reopen (a call link): stay on this page. */
+  /** Nothing the copy could reopen: stay on this page. */
   readonly stay?: boolean;
+  /** A «Покликати друга» link: the copy opens it from `?call=` (network audit r4 M3). */
+  readonly call?: string;
 }
 
 /**
  * Network audit r3 H1: any join that the server refused with 426 follows the match's build, not only a rejoin of a
- * stored seat. The seat goes to the tab's storage first (the copy rejoins it on load), a code goes in the query
- * (the copy opens it as an invite link). Resolves true when the page is leaving.
+ * stored seat. The seat goes to the tab's storage first (the copy rejoins it on load), a code or a call link goes in
+ * the query (the copy opens it as an invite link). Resolves true when the page is leaving.
  */
 export async function followWithResume(
   e: unknown,
@@ -87,6 +89,10 @@ export async function followWithResume(
   if (resume?.stay === true) return false;
   if (resume?.seat !== undefined) saveSeat(storage, resume.seat);
   const search =
-    resume?.code === undefined ? undefined : `?room=${encodeURIComponent(resume.code)}`;
+    resume?.code !== undefined
+      ? `?room=${encodeURIComponent(resume.code)}`
+      : resume?.call !== undefined
+        ? `?call=${encodeURIComponent(resume.call)}`
+        : undefined;
   return followMatchBuild(e, fetchFn, here, search);
 }
