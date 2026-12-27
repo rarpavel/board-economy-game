@@ -40,7 +40,12 @@ import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limi
 import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
-import { ownersOfUserMatches, routeByCode, routeById } from './db/matches-repo.ts';
+import {
+  ownersOfUserMatches,
+  ownersOfWaitingRooms,
+  routeByCode,
+  routeById,
+} from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
 import {
@@ -214,7 +219,11 @@ function elsewhereMatchOf():
   return async (userId, authorization) => {
     let owners: string[];
     try {
-      owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+      const now = new Date();
+      owners = await ownersOfUserMatches(gameDb, userId, self, now);
+      // Network audit r3 M1: a waiting room of the other slot is asked about too, after the matches.
+      for (const o of await ownersOfWaitingRooms(gameDb, self, now))
+        if (!owners.includes(o)) owners.push(o);
     } catch (e) {
       // Without the database the hub answers as before: nothing to come back to here.
       console.error('looking up matches on other slots failed', (e as Error).message);

@@ -1,10 +1,10 @@
-/** Network audit r3 M1: the other machines asked about a user's room include those with a live waiting room. */
+/** Network audit r3 M1: the other machines with a live waiting room, asked about a user's room after a closed tab. */
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@rollisle/engine';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from './client.ts';
-import { createMatch, ownersOfUserMatches } from './matches-repo.ts';
+import { createMatch, ownersOfWaitingRooms } from './matches-repo.ts';
 import { migrateDb } from './migrate.ts';
 
 let h: DbHandle;
@@ -30,7 +30,7 @@ const room = (ownerMachine: string, leaseUntil: Date) => ({
   protocolVersion: PROTOCOL_VERSION,
 });
 
-describe('ownersOfUserMatches and waiting rooms', () => {
+describe('ownersOfWaitingRooms', () => {
   it('names a machine with a live waiting room, not this machine nor an expired one', async () => {
     const self = `m-${randomUUID()}`;
     const peer = `m-${randomUUID()}`;
@@ -38,7 +38,7 @@ describe('ownersOfUserMatches and waiting rooms', () => {
     await createMatch(h.db, room(peer, new Date(T0.getTime() + 60_000)));
     await createMatch(h.db, room(self, new Date(T0.getTime() + 60_000)));
     await createMatch(h.db, room(gone, new Date(T0.getTime() - 1)));
-    const owners = await ownersOfUserMatches(h.db, randomUUID(), self, T0);
+    const owners = await ownersOfWaitingRooms(h.db, self, T0);
     expect(owners).toContain(peer);
     expect(owners).not.toContain(self);
     expect(owners).not.toContain(gone);

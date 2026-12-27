@@ -364,8 +364,7 @@ export async function routeByCode(db: Db, code: string): Promise<RouteRow | null
 
 /**
  * Network audit r2 N1: the other live machines that hold a match in play with a seat of `userId` (a deploy drains the
- * old slot while the new one answers the hub), then those with a live waiting room (r3 M1). Only machines whose lease
- * is live; this machine is left out.
+ * old slot while the new one answers the hub). Only machines whose lease is live; this machine is left out.
  */
 export async function ownersOfUserMatches(
   db: Db,
@@ -385,9 +384,15 @@ export async function ownersOfUserMatches(
         eq(matchSeats.userId, userId),
       ),
     );
-  // Network audit r3 M1: a waiting room keeps no seats in the database (they are written at the start), so any other
-  // machine with a live waiting room is asked too; it answers from its own rooms (`returnMatchOf`).
-  const waiting = await db
+  return rows.map((r) => r.ownerMachine);
+}
+
+/**
+ * Network audit r3 M1: the other live machines with a waiting room. A waiting room keeps no seats in the database
+ * (they are written at the start), so such a machine is asked about the user and answers from its own rooms.
+ */
+export async function ownersOfWaitingRooms(db: Db, self: string, now: Date): Promise<string[]> {
+  const rows = await db
     .selectDistinct({ ownerMachine: matches.ownerMachine })
     .from(matches)
     .where(
@@ -397,9 +402,7 @@ export async function ownersOfUserMatches(
         gt(matches.leaseUntil, now),
       ),
     );
-  const owners = rows.map((r) => r.ownerMachine);
-  for (const w of waiting) if (!owners.includes(w.ownerMachine)) owners.push(w.ownerMachine);
-  return owners;
+  return rows.map((r) => r.ownerMachine);
 }
 
 /** Extends the lease of every waiting or live match this machine owns; returns how many. */

@@ -176,7 +176,7 @@ export async function handleMyMatch(
       matchId = peer;
     }
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
-    // match (its peer lookup reads only matches in play).
+    // match unless the peer says it is a waiting room (network audit r3 M1, above).
     return send(
       res,
       200,
