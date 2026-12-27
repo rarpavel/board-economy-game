@@ -33,6 +33,7 @@ for (const scale of [130, 100]) {
       const body = page.locator('.auction-card > .body');
       const foot = body.locator('> .foot');
       await expect(foot.getByRole('button', { name: 'Пас' })).toBeVisible(SETTLED);
+      await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       const scrolls = await body.evaluate((b) => b.scrollHeight > b.clientHeight + 1);
       // At 130 % the middle always scrolls; at 100 % it fits once the bidders' row has settled.
       if (scale === 130) expect(scrolls, 'the middle scrolls').toBe(true);
