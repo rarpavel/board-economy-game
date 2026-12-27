@@ -116,7 +116,9 @@ describe('seatSlots (scenario audit r2 group 5 H-1)', () => {
       );
     }
     // Lobby slot of each person, as the room showed them.
-    const slotOf = people.map((p) => (last(p, 'lobby') as Extract<Msg, { type: 'lobby' }>).you);
+    // Each reads its own lobby once it has one: the host seeing everyone does not mean the last joiner got its own.
+    const slotOf: (number | null)[] = [];
+    for (const p of people) slotOf.push((await until(() => last(p, 'lobby'), 'own lobby')).you);
     host.room.send('host', { type: 'start' });
     const seatOf: (number | null)[] = [];
     for (const p of people) seatOf.push((await until(() => last(p, 'welcome'), 'welcome')).seat);

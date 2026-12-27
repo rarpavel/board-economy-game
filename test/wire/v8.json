@@ -1,0 +1,6478 @@
+{
+  "action": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "clientActionId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "seatId": {
+        "type": "number",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "PICK_ROLE"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "builder",
+                  "negotiator",
+                  "auctioneer",
+                  "logist",
+                  "financier",
+                  "traveler"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "role"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ROLL"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "JAIL_PAY"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "JAIL_USE_PASS"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "BUY"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "DECLINE_BUY"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "BID"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "expectedHigh": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "amount",
+              "expectedHigh"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "AUCTION_PASS"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "BUILD"
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            },
+            "required": [
+              "type",
+              "cell"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "BUILD_BASKET"
+              },
+              "cells": {
+                "minItems": 1,
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31
+                }
+              }
+            },
+            "required": [
+              "type",
+              "cells"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "SELL_UPGRADE"
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            },
+            "required": [
+              "type",
+              "cell"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "MORTGAGE"
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            },
+            "required": [
+              "type",
+              "cell"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "REDEEM"
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            },
+            "required": [
+              "type",
+              "cell"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "END_TURN"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "TRADE_OFFER"
+              },
+              "to": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              "give": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              },
+              "get": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "to",
+              "give",
+              "get"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "TRADE_COUNTER"
+              },
+              "offerId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "give": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              },
+              "get": {
+                "type": "object",
+                "properties": {
+                  "cash": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "cells": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    }
+                  },
+                  "jailPass": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "required": [
+                  "cash",
+                  "cells",
+                  "jailPass"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "offerId",
+              "expectedVersion",
+              "give",
+              "get"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "TRADE_CANCEL"
+              },
+              "offerId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "offerId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "TRADE_ACCEPT"
+              },
+              "offerId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "offerId",
+              "expectedVersion"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "TRADE_REJECT"
+              },
+              "offerId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "offerId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "DEBT_PAY"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "DECLARE_BANKRUPTCY"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "FORFEIT"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "CARD_CHOOSE"
+              },
+              "option": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              }
+            },
+            "required": [
+              "type",
+              "option"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "clientActionId",
+      "seatId",
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "create": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "protocolVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "seats": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 5
+      },
+      "limitMin": {
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 90
+      },
+      "stepSec": {
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 90
+      },
+      "calmPace": {
+        "type": "boolean"
+      },
+      "hints": {
+        "type": "boolean"
+      },
+      "preset": {
+        "type": "string",
+        "const": "firstGame"
+      }
+    },
+    "required": [
+      "protocolVersion",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "host.kick": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "kick"
+      },
+      "slot": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+      }
+    },
+    "required": [
+      "type",
+      "slot"
+    ],
+    "additionalProperties": false
+  },
+  "host.seats": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "seats"
+      },
+      "seats": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 5
+      }
+    },
+    "required": [
+      "type",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "host.settings": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "settings"
+      },
+      "settings": {
+        "type": "object",
+        "properties": {
+          "limitMin": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 90
+          },
+          "stepSec": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 90
+          },
+          "reserveSec": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "calmPace": {
+            "type": "boolean"
+          },
+          "learningPace": {
+            "type": "boolean"
+          },
+          "noTimers": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "settings"
+    ],
+    "additionalProperties": false
+  },
+  "host.skin": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "skin"
+      },
+      "skin": {
+        "type": "string",
+        "pattern": "^skin\\.[a-z0-9_-]{1,32}$"
+      },
+      "trial": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{16,64}$"
+      }
+    },
+    "required": [
+      "type",
+      "skin"
+    ],
+    "additionalProperties": false
+  },
+  "host.start": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "start"
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "join": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "protocolVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "matchId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[\\x21-\\x7e]*$"
+      },
+      "seatToken": {
+        "type": "string",
+        "maxLength": 128,
+        "pattern": "^[\\x21-\\x7e]+$"
+      },
+      "hints": {
+        "type": "boolean"
+      },
+      "invite": {
+        "type": "string",
+        "pattern": "^[0-9A-Za-z]{10}$"
+      }
+    },
+    "required": [
+      "protocolVersion",
+      "matchId"
+    ],
+    "additionalProperties": false
+  },
+  "joinByCode": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "protocolVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "code": {
+        "type": "string",
+        "minLength": 6,
+        "maxLength": 6,
+        "pattern": "^[ABCDEFGHJKMNPQRTUWXY34679]+$"
+      },
+      "hints": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "protocolVersion",
+      "code"
+    ],
+    "additionalProperties": false
+  },
+  "react": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "react"
+      },
+      "id": {
+        "type": "string",
+        "enum": [
+          "qp.hi",
+          "qp.gg",
+          "qp.nice",
+          "qp.wow",
+          "qp.thanks",
+          "qp.sorry",
+          "qp.think",
+          "qp.deal",
+          "qp.no",
+          "qp.luck",
+          "qp.rematch",
+          "qp.brb",
+          "em.thumbsUp",
+          "em.clap",
+          "em.smile",
+          "em.wow",
+          "em.sweat",
+          "em.think",
+          "em.party",
+          "em.pray"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "id"
+    ],
+    "additionalProperties": false
+  },
+  "rematch": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "rematch"
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "seat.a11yTempo": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "a11yTempo"
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "seat.continue": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "continue"
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "seat.imBack": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "imBack"
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "seat.presence": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "presence"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "background",
+          "foreground"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "state"
+    ],
+    "additionalProperties": false
+  },
+  "server.accepted": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "accepted"
+      },
+      "clientActionId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "clientActionId",
+      "seq"
+    ],
+    "additionalProperties": false
+  },
+  "server.appearance": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "appearance"
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            },
+            "appearance": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "string",
+                  "pattern": "^frame\\.[a-z0-9-]{1,40}$"
+                },
+                "title": {
+                  "type": "string",
+                  "pattern": "^title\\.[a-z0-9-]{1,40}$"
+                },
+                "pawnColor": {
+                  "type": "string",
+                  "pattern": "^pawnColor\\.[a-z0-9-]{1,40}$"
+                },
+                "diceMaterial": {
+                  "type": "string",
+                  "pattern": "^diceMaterial\\.[a-z0-9-]{1,40}$"
+                },
+                "pawnSet": {
+                  "type": "string",
+                  "pattern": "^pawnSet\\.[a-z0-9-]{1,40}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "seat",
+            "appearance"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.build": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "build"
+      },
+      "serverBuild": {
+        "type": "string",
+        "pattern": "^(dev|[0-9a-f]{7,40})$"
+      }
+    },
+    "required": [
+      "type",
+      "serverBuild"
+    ],
+    "additionalProperties": false
+  },
+  "server.events": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "events"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "events": {
+        "maxItems": 64,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "payload": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              }
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "events"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/__schema0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "server.hint:concept=L01": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L01"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L02": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L02"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L03": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L03"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "payer",
+              "receiver"
+            ]
+          }
+        },
+        "required": [
+          "side"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L04": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L04"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "button": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "cash"
+                      },
+                      "target": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      },
+                      "cell": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "target",
+                      "cell",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "swap"
+                      },
+                      "target": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      },
+                      "cell": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      },
+                      "give": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "target",
+                      "cell",
+                      "give"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "button"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L05": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L05"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L06": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L06"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "button": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cell": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "cell"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "button"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L07": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L07"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          }
+        },
+        "required": [
+          "n"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L08": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L08"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "cell": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "cell",
+          "amount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L09": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L09"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L10": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L10"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L11": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L11"
+      },
+      "params": {
+        "type": "object",
+        "properties": {
+          "button": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cell": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "cell"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "button"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L12": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L12"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L13": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L13"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L14": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L14"
+      },
+      "params": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "builder"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "role",
+              "amount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "negotiator"
+              }
+            },
+            "required": [
+              "role"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "auctioneer"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "role",
+              "amount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "logist"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "role",
+              "amount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "financier"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "redeem": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "role",
+              "amount",
+              "redeem"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "const": "traveler"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "role",
+              "amount"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L15": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L15"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.hint:concept=L16": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "hint"
+      },
+      "concept": {
+        "type": "string",
+        "const": "L16"
+      },
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "concept",
+      "params"
+    ],
+    "additionalProperties": false
+  },
+  "server.history": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "history"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "batches": {
+        "maxItems": 64,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "events": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "payload": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "seq",
+            "events"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "batches"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/__schema0"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "server.joined": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "joined"
+      },
+      "matchId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[\\x21-\\x7e]*$"
+      },
+      "slot": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+      },
+      "seatToken": {
+        "type": "string",
+        "maxLength": 128,
+        "pattern": "^[\\x21-\\x7e]+$"
+      }
+    },
+    "required": [
+      "type",
+      "matchId",
+      "slot",
+      "seatToken"
+    ],
+    "additionalProperties": false
+  },
+  "server.league": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "league"
+      },
+      "points": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3
+      }
+    },
+    "required": [
+      "type",
+      "points"
+    ],
+    "additionalProperties": false
+  },
+  "server.leagueSkip": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "leagueSkip"
+      },
+      "why": {
+        "type": "string",
+        "enum": [
+          "guest",
+          "short",
+          "ownTurns",
+          "callFriend",
+          "people",
+          "device"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "why"
+    ],
+    "additionalProperties": false
+  },
+  "server.leftSeats": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "leftSeats"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.lobby": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "lobby"
+      },
+      "code": {
+        "type": "string",
+        "minLength": 6,
+        "maxLength": 6,
+        "pattern": "^[ABCDEFGHJKMNPQRTUWXY34679]+$"
+      },
+      "seats": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 5
+      },
+      "host": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+      },
+      "you": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+      },
+      "members": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "connected": {
+              "type": "boolean"
+            },
+            "newcomer": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "slot",
+            "connected"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "settings": {
+        "type": "object",
+        "properties": {
+          "limitMin": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 90
+          },
+          "stepSec": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 90
+          },
+          "reserveSec": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 180
+          },
+          "calmPace": {
+            "type": "boolean"
+          },
+          "learningPace": {
+            "type": "boolean"
+          },
+          "noTimers": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "limitMin",
+          "stepSec",
+          "reserveSec",
+          "calmPace",
+          "learningPace",
+          "noTimers"
+        ],
+        "additionalProperties": false
+      },
+      "learningAuto": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "type",
+      "code",
+      "seats",
+      "host",
+      "you",
+      "members"
+    ],
+    "additionalProperties": false
+  },
+  "server.lobbyAppearance": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "lobbyAppearance"
+      },
+      "members": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "appearance": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "string",
+                  "pattern": "^frame\\.[a-z0-9-]{1,40}$"
+                },
+                "title": {
+                  "type": "string",
+                  "pattern": "^title\\.[a-z0-9-]{1,40}$"
+                },
+                "pawnColor": {
+                  "type": "string",
+                  "pattern": "^pawnColor\\.[a-z0-9-]{1,40}$"
+                },
+                "diceMaterial": {
+                  "type": "string",
+                  "pattern": "^diceMaterial\\.[a-z0-9-]{1,40}$"
+                },
+                "pawnSet": {
+                  "type": "string",
+                  "pattern": "^pawnSet\\.[a-z0-9-]{1,40}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "slot",
+            "appearance"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "members"
+    ],
+    "additionalProperties": false
+  },
+  "server.lobbyBotLevel": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "lobbyBotLevel"
+      },
+      "level": {
+        "type": "string",
+        "enum": [
+          "easy",
+          "intermediate",
+          "medium"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "level"
+    ],
+    "additionalProperties": false
+  },
+  "server.lobbyNicks": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "lobbyNicks"
+      },
+      "members": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "nick": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "slot",
+            "nick"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "members"
+    ],
+    "additionalProperties": false
+  },
+  "server.matchRewards": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "matchRewards"
+      },
+      "xp": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      "level": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1000
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "unlocked": {
+        "maxItems": 60,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Z]\\d{2}$"
+        }
+      }
+    },
+    "required": [
+      "type",
+      "xp",
+      "level",
+      "unlocked"
+    ],
+    "additionalProperties": false
+  },
+  "server.notice": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "notice"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "notice": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "timeout"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "rolePick",
+                  "roll",
+                  "end",
+                  "jail",
+                  "buy",
+                  "card",
+                  "debt",
+                  "auction",
+                  "offer"
+                ]
+              },
+              "seat": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "scope",
+              "seat"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "emergency"
+              },
+              "sec": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              }
+            },
+            "required": [
+              "kind",
+              "sec"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "storagePause"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "resumed"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "serverMoving"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "stillThere"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "soloPause"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "cannotJoin"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "calledIn"
+              },
+              "turns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              }
+            },
+            "required": [
+              "kind",
+              "turns"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "botPlayed"
+              },
+              "turns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999
+              }
+            },
+            "required": [
+              "kind",
+              "turns"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "rematchFailed"
+              },
+              "again": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "again"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "notice"
+    ],
+    "additionalProperties": false
+  },
+  "server.paying": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "paying"
+      },
+      "slots": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        }
+      },
+      "startInMs": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "slots",
+      "startInMs"
+    ],
+    "additionalProperties": false
+  },
+  "server.players": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "players"
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            },
+            "userId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[\\x21-\\x7e]*$"
+            },
+            "nick": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tag": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9999
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "seat",
+            "userId",
+            "nick",
+            "tag"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.playOnOffer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "playOnOffer"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "seq"
+    ],
+    "additionalProperties": false
+  },
+  "server.presence": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "presence"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            },
+            "control": {
+              "type": "string",
+              "enum": [
+                "human",
+                "substitute",
+                "bot"
+              ]
+            },
+            "connected": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "seat",
+            "control",
+            "connected"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.reaction": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "reaction"
+      },
+      "seat": {
+        "type": "number",
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "id": {
+        "type": "string",
+        "enum": [
+          "qp.hi",
+          "qp.gg",
+          "qp.nice",
+          "qp.wow",
+          "qp.thanks",
+          "qp.sorry",
+          "qp.think",
+          "qp.deal",
+          "qp.no",
+          "qp.luck",
+          "qp.rematch",
+          "qp.brb",
+          "em.thumbsUp",
+          "em.clap",
+          "em.smile",
+          "em.wow",
+          "em.sweat",
+          "em.think",
+          "em.party",
+          "em.pray"
+        ]
+      },
+      "at": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "seat",
+      "id",
+      "at"
+    ],
+    "additionalProperties": false
+  },
+  "server.rejected": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "rejected"
+      },
+      "clientActionId": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "code": {
+        "type": "string",
+        "enum": [
+          "NOT_YOUR_TURN",
+          "WRONG_PHASE",
+          "BLOCKED_BY_INTERRUPT",
+          "INSUFFICIENT_CASH",
+          "NOT_OWNER",
+          "GROUP_INCOMPLETE",
+          "GROUP_HAS_MORTGAGE",
+          "MAX_LEVEL",
+          "LEVEL_COOLDOWN",
+          "HAS_UPGRADES",
+          "NOT_MORTGAGED",
+          "ALREADY_MORTGAGED",
+          "BID_TOO_LOW",
+          "STALE_HIGH",
+          "ALREADY_HIGH_BIDDER",
+          "PASSED",
+          "NOT_ELIGIBLE",
+          "BID_ABOVE_CAP",
+          "TRADE_LAST_ROUND",
+          "TRADE_REVERSE_BLOCKED",
+          "TRADE_LIMIT",
+          "TRADE_COOLDOWN",
+          "TRADE_STALE",
+          "TRADE_UNFAIR",
+          "TRADE_ITEM_UNAVAILABLE",
+          "TRADE_GROUP_UPGRADED",
+          "JAIL_PASS_LIMIT",
+          "DEBT_NOT_COVERED",
+          "BANKRUPTCY_NOT_ALLOWED",
+          "DEBT_ACTION_NOT_ALLOWED",
+          "DEBTOR_CASH_DECREASE",
+          "CASH_RESERVE_10PCT",
+          "OFFER_CHANGED",
+          "CHOICE_DISABLED",
+          "ROLE_TAKEN",
+          "ROLE_NOT_OFFERED",
+          "MATCH_FINISHED",
+          "INVALID_MESSAGE",
+          "FRAME_TOO_LARGE",
+          "RATE_LIMITED",
+          "NOT_YOUR_SEAT",
+          "INTERNAL_ERROR",
+          "NOT_HOST",
+          "STORAGE_PAUSED"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "clientActionId",
+      "code"
+    ],
+    "additionalProperties": false
+  },
+  "server.rematch": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "rematch"
+      },
+      "ready": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "of": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5
+      },
+      "msLeft": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "ready",
+      "of",
+      "msLeft"
+    ],
+    "additionalProperties": false
+  },
+  "server.rematchRoom": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "rematchRoom"
+      },
+      "roomId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[\\x21-\\x7e]*$"
+      }
+    },
+    "required": [
+      "type",
+      "roomId"
+    ],
+    "additionalProperties": false
+  },
+  "server.roleGain": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "roleGain"
+      },
+      "amount": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "amount"
+    ],
+    "additionalProperties": false
+  },
+  "server.roomSkin": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "roomSkin"
+      },
+      "skin": {
+        "type": "string",
+        "pattern": "^skin\\.[a-z0-9_-]{1,32}$"
+      }
+    },
+    "required": [
+      "type",
+      "skin"
+    ],
+    "additionalProperties": false
+  },
+  "server.seatSlots": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "seatSlots"
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            },
+            "slot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "seat",
+            "slot"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.selfAlias": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "selfAlias"
+      },
+      "nick": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "type",
+      "nick"
+    ],
+    "additionalProperties": false
+  },
+  "server.slow": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "slow"
+      },
+      "seats": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      }
+    },
+    "required": [
+      "type",
+      "seats"
+    ],
+    "additionalProperties": false
+  },
+  "server.state": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "state"
+      },
+      "state": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "turnTimerSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "reserveSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matchLimitMin": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "auctionSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "rolePickSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tradeTtlSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tradeCooldownSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "debtTimerSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matchClockStepCapSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "firstAuctionSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "turnTimerSec",
+              "reserveSec",
+              "matchLimitMin",
+              "auctionSec",
+              "rolePickSec",
+              "tradeTtlSec",
+              "tradeCooldownSec",
+              "debtTimerSec",
+              "matchClockStepCapSec",
+              "firstAuctionSec"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "rolePick",
+              "playing",
+              "finished"
+            ]
+          },
+          "seats": {
+            "minItems": 2,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "playerRef": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[\\x21-\\x7e]*$"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "builder",
+                        "negotiator",
+                        "auctioneer",
+                        "logist",
+                        "financier",
+                        "traveler"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cash": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "surrendered",
+                    "bankrupt"
+                  ]
+                },
+                "jail": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "turnsServed": {
+                          "type": "number",
+                          "enum": [
+                            0,
+                            1,
+                            2
+                          ]
+                        }
+                      },
+                      "required": [
+                        "turnsServed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "jailPasses": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "upgradeDiscountToken": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "fairDiscountThisTurn": {
+                  "type": "boolean"
+                },
+                "turnsTaken": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "skipTurns": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "doublesInTurn": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2
+                  ]
+                },
+                "zapasLeftMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "seat",
+                "playerRef",
+                "role",
+                "cash",
+                "position",
+                "status",
+                "jail",
+                "jailPasses",
+                "upgradeDiscountToken",
+                "fairDiscountThisTurn",
+                "turnsTaken",
+                "skipTurns",
+                "doublesInTurn",
+                "zapasLeftMs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cells": {
+            "minItems": 32,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31
+                },
+                "owner": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "level": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                "mortgage": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "principal": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "feePaid": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "principal",
+                        "feePaid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "builtAtGlobalTurn": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "owner",
+                "level",
+                "mortgage",
+                "builtAtGlobalTurn"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "seat": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "preRoll",
+                      "awaitBuy",
+                      "postRoll",
+                      "ended"
+                    ]
+                  },
+                  "rollsThisTurn": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "lastRoll": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pendingExtraRoll": {
+                    "type": "boolean"
+                  },
+                  "turnId": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seat",
+                  "phase",
+                  "rollsThisTurn",
+                  "lastRoll",
+                  "pendingExtraRoll",
+                  "turnId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interrupts": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "auction"
+                    },
+                    "cell": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 31
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "declined",
+                        "timeout",
+                        "liquidation",
+                        "cardTrade"
+                      ]
+                    },
+                    "seller": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    "nominal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "minBid": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "maxBid": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "high": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "seat": {
+                              "type": "number",
+                              "enum": [
+                                0,
+                                1,
+                                2,
+                                3,
+                                4
+                              ]
+                            },
+                            "bid": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "seat",
+                            "bid"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "passed": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      }
+                    },
+                    "eligible": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      }
+                    },
+                    "mortgaged": {
+                      "type": "boolean"
+                    },
+                    "proceedsTo": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "bank"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "liquidation"
+                            },
+                            "debtor": {
+                              "type": "number",
+                              "enum": [
+                                0,
+                                1,
+                                2,
+                                3,
+                                4
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "debtor"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "seller"
+                            },
+                            "seat": {
+                              "type": "number",
+                              "enum": [
+                                0,
+                                1,
+                                2,
+                                3,
+                                4
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "seat"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "cell",
+                    "reason",
+                    "nominal",
+                    "minBid",
+                    "maxBid",
+                    "high",
+                    "eligible",
+                    "mortgaged",
+                    "proceedsTo"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "debt"
+                    },
+                    "debtor": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    "creditor": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "bank"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "player"
+                            },
+                            "seat": {
+                              "type": "number",
+                              "enum": [
+                                0,
+                                1,
+                                2,
+                                3,
+                                4
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "seat"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rent",
+                        "tax",
+                        "card",
+                        "jailFine",
+                        "redeemFee",
+                        "globalPay"
+                      ]
+                    },
+                    "resume": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "postRoll"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "move"
+                            },
+                            "steps": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "steps"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "debtor",
+                    "creditor",
+                    "amount",
+                    "cause",
+                    "resume"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "liquidation"
+                    },
+                    "debtor": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    "creditor": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "bank"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "player"
+                            },
+                            "seat": {
+                              "type": "number",
+                              "enum": [
+                                0,
+                                1,
+                                2,
+                                3,
+                                4
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "seat"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "owedRemaining": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "queue": {
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "debtor",
+                    "creditor",
+                    "owedRemaining",
+                    "queue"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "trades": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^-?\\d+$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "openedBeforeLimit": {
+                  "type": "boolean"
+                },
+                "from": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "to": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "give": {
+                  "type": "object",
+                  "properties": {
+                    "cash": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "cells": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      }
+                    },
+                    "jailPass": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1
+                      ]
+                    }
+                  },
+                  "required": [
+                    "cash",
+                    "cells",
+                    "jailPass"
+                  ],
+                  "additionalProperties": false
+                },
+                "get": {
+                  "type": "object",
+                  "properties": {
+                    "cash": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "cells": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      }
+                    },
+                    "jailPass": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1
+                      ]
+                    }
+                  },
+                  "required": [
+                    "cash",
+                    "cells",
+                    "jailPass"
+                  ],
+                  "additionalProperties": false
+                },
+                "createdSeq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "ttlMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "pausedWhileBlocked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "openedBeforeLimit",
+                "from",
+                "to",
+                "give",
+                "get",
+                "createdSeq",
+                "ttlMs",
+                "pausedWhileBlocked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "globalEvent": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cardId": {
+                    "type": "string",
+                    "enum": [
+                      "G1",
+                      "G2",
+                      "G3",
+                      "G4",
+                      "G5",
+                      "G6"
+                    ]
+                  },
+                  "mod": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "infraRentMult"
+                          },
+                          "multBp": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "multBp"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "upgradePriceMult"
+                          },
+                          "multBp": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "multBp"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "propertyRentMult"
+                          },
+                          "multBp": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "multBp"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "drawnBy": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          0,
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expiresAtEndOfRound": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "cardId",
+                  "mod",
+                  "drawnBy",
+                  "expiresAtEndOfRound"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastRound": {
+            "type": "boolean"
+          },
+          "lastRoundEnds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roundStart": {
+            "type": "boolean"
+          },
+          "emergency": {
+            "type": "boolean"
+          },
+          "pendingSurrenders": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            }
+          },
+          "deck": {
+            "type": "object",
+            "properties": {
+              "drawPile": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "discard": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              }
+            },
+            "required": [
+              "drawPile",
+              "discard"
+            ],
+            "additionalProperties": false
+          },
+          "globalMiniDeck": {
+            "type": "object",
+            "properties": {
+              "drawPile": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "discard": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              }
+            },
+            "required": [
+              "drawPile",
+              "discard"
+            ],
+            "additionalProperties": false
+          },
+          "globalsThisRound": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "G1",
+                "G2",
+                "G3",
+                "G4",
+                "G5",
+                "G6"
+              ]
+            }
+          },
+          "cardChoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "seat": {
+                    "type": "number",
+                    "enum": [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4
+                    ]
+                  },
+                  "cardId": {
+                    "type": "string",
+                    "pattern": "^(?:[1-9]|1[0-4]|G[1-6])$"
+                  },
+                  "disabled": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "seat",
+                  "cardId",
+                  "disabled"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rolePick": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "offers": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "builder",
+                            "negotiator",
+                            "auctioneer",
+                            "logist",
+                            "financier",
+                            "traveler"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "builder",
+                            "negotiator",
+                            "auctioneer",
+                            "logist",
+                            "financier",
+                            "traveler"
+                          ]
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  },
+                  "picks": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "builder",
+                            "negotiator",
+                            "auctioneer",
+                            "logist",
+                            "financier",
+                            "traveler"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "offers",
+                  "picks"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "time",
+                      "lastStanding",
+                      "noHumans"
+                    ]
+                  },
+                  "ranking": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "reason",
+                  "ranking"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "globalTurn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pairTrades": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[0-4]-[0-4]$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "tradeMoves": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^-?\\d+$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "to": {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "round": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "round"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "eliminated": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            }
+          }
+        },
+        "required": [
+          "seq",
+          "settings",
+          "status",
+          "seats",
+          "cells",
+          "turn",
+          "interrupts",
+          "trades",
+          "globalEvent",
+          "round",
+          "lastRound",
+          "lastRoundEnds",
+          "roundStart",
+          "emergency",
+          "pendingSurrenders",
+          "deck",
+          "globalMiniDeck",
+          "globalsThisRound",
+          "cardChoice",
+          "rolePick",
+          "result",
+          "globalTurn",
+          "pairTrades",
+          "tradeMoves",
+          "eliminated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "state"
+    ],
+    "additionalProperties": false
+  },
+  "server.timers": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "timers"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "clockMs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "limitMs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "deadlines": {
+        "maxItems": 2,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "rolePick",
+                "turnStep",
+                "jailDecision",
+                "awaitBuy",
+                "debt",
+                "cardChoice",
+                "auction"
+              ]
+            },
+            "seat": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "msLeft": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "auto": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "scope",
+            "seat",
+            "msLeft"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "zapas": {
+        "maxItems": 5,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "number",
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ]
+            },
+            "msLeft": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "seat",
+            "msLeft"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "turnBudgetMs": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "turnBudgetMsLeft": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "clockMs",
+      "limitMs",
+      "deadlines"
+    ],
+    "additionalProperties": false
+  },
+  "server.welcome": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "welcome"
+      },
+      "protocolVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "matchId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[\\x21-\\x7e]*$"
+      },
+      "seat": {
+        "anyOf": [
+          {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "config": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "board": {
+            "minItems": 32,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "start"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "property"
+                    },
+                    "group": {
+                      "type": "string",
+                      "enum": [
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                        "E",
+                        "F"
+                      ]
+                    },
+                    "indexInGroup": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "group",
+                    "indexInGroup"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "infra"
+                    },
+                    "infraIndex": {
+                      "type": "number",
+                      "enum": [
+                        0,
+                        1,
+                        2,
+                        3
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "infraIndex"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "event"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "tax"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "jail"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "goToJail"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fair"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "groups": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+                "F"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "price": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "baseRent": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "levelPrice": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "price",
+                "baseRent",
+                "levelPrice"
+              ],
+              "additionalProperties": false
+            },
+            "required": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ]
+          },
+          "infra": {
+            "type": "object",
+            "properties": {
+              "price": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "rentByCount": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ],
+                "items": false,
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "price",
+              "rentByCount"
+            ],
+            "additionalProperties": false
+          },
+          "startCash": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "startCashStepPerSeat": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limitMin": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "passStartBonus": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "fairUpgradeDiscountBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "globalMiniDeckEveryRounds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "levelCooldownTurns": {
+            "type": "string",
+            "const": "activeSeats"
+          },
+          "mortgagedTakeFeeBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "jailFine": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "jailMaxTurns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "tax": {
+            "type": "object",
+            "properties": {
+              "flat": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pctOfCashBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "flat",
+              "pctOfCashBp"
+            ],
+            "additionalProperties": false
+          },
+          "groupRentMultiplier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "levelRentMultipliers": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "mortgageBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "redeemFeeBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "upgradeSaleBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "upgradePriceFloorBp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "auction": {
+            "type": "object",
+            "properties": {
+              "minBidBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "stepsBp": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "minBidBp",
+              "stepsBp"
+            ],
+            "additionalProperties": false
+          },
+          "trade": {
+            "type": "object",
+            "properties": {
+              "minReceiveBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maxTradesPerPair": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "reverseTradeLockRounds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tradesClosedInLastRound": {
+                "type": "boolean",
+                "const": true
+              },
+              "maxCellsPerSide": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "maxOutgoingPerPlayer": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "maxOutgoingDebtor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "debtorOfferTtlSec": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "minReceiveBp",
+              "maxTradesPerPair",
+              "reverseTradeLockRounds",
+              "tradesClosedInLastRound",
+              "maxCellsPerSide",
+              "maxOutgoingPerPlayer",
+              "maxOutgoingDebtor",
+              "debtorOfferTtlSec"
+            ],
+            "additionalProperties": false
+          },
+          "roles": {
+            "type": "object",
+            "properties": {
+              "builder": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "negotiator": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "auctioneer": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "logist": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "financier": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "traveler": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "builder"
+                      },
+                      "upgradeDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "upgradeDiscountBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "negotiator"
+                      },
+                      "tradeCooldown": {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      "offerTtlSec": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "maxTradesPerPair": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tradeCooldown",
+                      "offerTtlSec",
+                      "maxTradesPerPair"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "auctioneer"
+                      },
+                      "auctionPayDiscountBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "seesPassed": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "auctionPayDiscountBp",
+                      "seesPassed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "logist"
+                      },
+                      "infraRentBonusBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "infraRentBonusBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "financier"
+                      },
+                      "mortgageBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "redeemFeeBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "mortgageBp",
+                      "redeemFeeBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "const": "traveler"
+                      },
+                      "passStartExtra": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "passStartExtra"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "builder",
+              "negotiator",
+              "auctioneer",
+              "logist",
+              "financier",
+              "traveler"
+            ],
+            "additionalProperties": false
+          },
+          "deck": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^(?:[1-9]|1[0-4]|G[1-6])$"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "global"
+                  ]
+                },
+                "effect": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "required": [
+                "id",
+                "scope",
+                "effect"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "globalMiniDeck": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "G1",
+                "G2",
+                "G3",
+                "G4",
+                "G5",
+                "G6"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "board",
+          "groups",
+          "infra",
+          "startCash",
+          "startCashStepPerSeat",
+          "limitMin",
+          "passStartBonus",
+          "fairUpgradeDiscountBp",
+          "globalMiniDeckEveryRounds",
+          "levelCooldownTurns",
+          "mortgagedTakeFeeBp",
+          "jailFine",
+          "jailMaxTurns",
+          "tax",
+          "groupRentMultiplier",
+          "levelRentMultipliers",
+          "mortgageBp",
+          "redeemFeeBp",
+          "upgradeSaleBp",
+          "upgradePriceFloorBp",
+          "auction",
+          "trade",
+          "roles",
+          "deck",
+          "globalMiniDeck"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "type",
+      "protocolVersion",
+      "matchId",
+      "seat",
+      "config"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "bankPays"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "scaleByRound": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "amount",
+              "scaleByRound"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "payBank"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "scaleByRound": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "amount",
+              "scaleByRound"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "nextUpgradeDiscount"
+              },
+              "discountBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "discountBp"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "shift"
+              },
+              "steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "steps"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "moveTo"
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
+              },
+              "passStartBonus": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "cell",
+              "passStartBonus"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "skipNextTurn"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "extraDie"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "jailPass"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "drawAnother"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "auctionOwnWithBonus"
+              },
+              "bonusBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maxBidBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "bonusBp",
+              "maxBidBp"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "nothing"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "globalInstant"
+              },
+              "op": {
+                "type": "string",
+                "const": "eachPaysPctCash"
+              },
+              "pctBp": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cap": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "op",
+              "pctBp",
+              "cap"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "globalInstant"
+              },
+              "op": {
+                "type": "string",
+                "const": "eachReceives"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "type",
+              "op",
+              "amount"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "globalLasting"
+              },
+              "mod": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "infraRentMult"
+                      },
+                      "multBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "multBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "upgradePriceMult"
+                      },
+                      "multBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "multBp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "propertyRentMult"
+                      },
+                      "multBp": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "multBp"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "mod"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "choice"
+              },
+              "options": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/__schema0"
+                  },
+                  {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "timeoutPick": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "options",
+              "timeoutPick"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "server.xpZero": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "xpZero"
+      },
+      "why": {
+        "type": "string",
+        "enum": [
+          "byBot"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "why"
+    ],
+    "additionalProperties": false
+  },
+  "server.zapasRun": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "zapasRun"
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "seat": {
+        "anyOf": [
+          {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "inMs": {
+        "type": "integer",
+        "minimum": -86400000,
+        "maximum": 86400000
+      }
+    },
+    "required": [
+      "type",
+      "seq",
+      "seat",
+      "inMs"
+    ],
+    "additionalProperties": false
+  },
+  "spectate": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "protocolVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "matchId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[\\x21-\\x7e]+$"
+      },
+      "spectate": {
+        "type": "boolean",
+        "const": true
+      }
+    },
+    "required": [
+      "protocolVersion",
+      "matchId",
+      "spectate"
+    ],
+    "additionalProperties": false
+  }
+}

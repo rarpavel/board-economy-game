@@ -17,6 +17,11 @@ import { deviceStorage, tabStorage } from './storage.ts';
 export const SEEN_KEY = 'rollisle.sessionSeen';
 /** The note for the first-launch steps after a reload: this device was signed out elsewhere. */
 export const SIGNED_OUT_KEY = 'rollisle.signedOut';
+/**
+ * З330: this device chose to start over (signed out, deleted the account, its session went elsewhere). The next age
+ * step ends a session the browser's cookie may still hold instead of taking it back; cleared once a sign-in passes.
+ */
+export const LEFT_KEY = 'rollisle.leftSession';
 /** A page shown again asks at most this often. */
 export const CHECK_EVERY_MS = 30_000;
 
@@ -44,6 +49,7 @@ export async function startOver(
   await TOKENS.clear();
   try {
     deviceStorage().removeItem(SEEN_KEY);
+    deviceStorage().setItem(LEFT_KEY, '1');
   } catch {
     // Nothing kept.
   }
@@ -56,6 +62,24 @@ export async function startOver(
     }
   }
   reload();
+}
+
+/** Whether this device started over since its last sign-in (З330). */
+export function leftSession(storage: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return storage.getItem(LEFT_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** A sign-in passed: a cookie session is this player's again. */
+export function forgetLeft(storage: Pick<Storage, 'removeItem'>): void {
+  try {
+    storage.removeItem(LEFT_KEY);
+  } catch {
+    // Nothing kept.
+  }
 }
 
 /** Whether `startOver('signedOut')` left its note before the reload. */

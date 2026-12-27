@@ -1322,6 +1322,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.push.ask.later` | Не зараз | Not now |
 | `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
 | `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
+| `ui.push.ask.installGuest` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends |
 | `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
 | `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
 | `ui.push.ask.ok` | Зрозуміло | Got it |
@@ -1602,6 +1603,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
 | `ui.results.xpShort` | Повний XP дає партія від 40 хвилин | Full XP comes from matches of 40 minutes or more |
+| `ui.results.xpZero.byBot` | XP не нараховано: понад половину твоїх ходів зіграв бот | No XP: a bot played over half of your turns |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
 
 ### 4.73 Хаб, панель вкладок і профіль ✎ v1.6
@@ -1639,6 +1641,9 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.crash.title` | Щось зламалось | Something broke |
 | `ui.crash.text` | Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї. | Your match is safe on the server. Reload the page to get back to it. |
 | `ui.crash.reload` | Перезавантажити | Reload |
+| `ui.boot.slow` | Повільна мережа: гра ще завантажується | Slow network: the game is still loading |
+
+Заставка до старту гри (аудит сумісності р3 M2, З332, 27.12): після 20 с показує `ui.boot.slow` без кнопки, а `ui.crash.title` і `ui.crash.reload` лише після 90 с або коли файл гри не завантажився. Чернетка, прийнято за дорученням Pasha.
 
 ### 4.74 Дії на полі і майно ✎ v1.7
 
@@ -1986,6 +1991,14 @@ UI-аудит р6 (M1, 27.12). Кнопка черги вміщала 45–52 % 
 | --- | --- | --- |
 | `ui.cardQueue.nextShort` | Далі: {card} | Next: {card} |
 | `ui.cardQueue.backShort` | Назад: {card} | Back: {card} |
+
+### 4.134 Свій борг і обмін на телефоні ✎ v1.12
+
+UI-аудит р7 (H1, 27.12). На телефоні й планшеті шторка свого боргу лежала над слотом картки, тож чернетка обміну й вхідна пропозиція були під нею, хоч картка боргу сама радить обмін. Поки відкрита чернетка або є вхідна пропозиція, шторка згортається до рядка «Бракує …» з таймером і кнопкою `ui.debt.back`, яка повертає картку боргу. «Обмін» у доку чи нова пропозиція знову відкривають обмін, «Майно» відкриває борг. Правил не змінено (spec §25 З335, D595). Рекомендоване, прийнято за дорученням Pasha (27.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.back` | До боргу | Back to the debt |
 
 ### 4.133 Здача: XP після 5-го раунду, журнал ✎ v1.12
 

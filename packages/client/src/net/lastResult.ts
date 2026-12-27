@@ -12,6 +12,8 @@ export interface LastResult {
   readonly levelTo: number | null;
   /** The match ended too early for the win, goals and achievements to count (D243; r2 M4). */
   readonly short: boolean;
+  /** No XP because a bot played over half of the player's turns (r3 M1, З269): still news on the hub. */
+  readonly byBot: boolean;
 }
 
 const JOINED_KEY = 'rollisle.matches.joined';
@@ -22,7 +24,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseLastResult(body: unknown): LastResult | null {
   const r = ((body ?? null) as { result?: unknown } | null)?.result;
   if (typeof r !== 'object' || r === null) return null;
-  const { matchId, place, xp, levelTo, short } = r as Record<string, unknown>;
+  const { matchId, place, xp, levelTo, short, byBot } = r as Record<string, unknown>;
   if (typeof matchId !== 'string' || !UUID.test(matchId)) return null;
   if (!Number.isInteger(place) || (place as number) < 1) return null;
   if (!Number.isInteger(xp) || (xp as number) < 0) return null;
@@ -33,6 +35,7 @@ export function parseLastResult(body: unknown): LastResult | null {
     xp: xp as number,
     levelTo: levelTo as number | null,
     short: short === true,
+    byBot: byBot === true && xp === 0,
   };
 }
 

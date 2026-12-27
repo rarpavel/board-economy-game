@@ -382,6 +382,8 @@ export const uk = {
   'ui.push.ask.later': 'Не зараз',
   'ui.push.ask.done': 'Сповіщення увімкнено. Змінити можна в Налаштуваннях',
   'ui.push.ask.install': 'Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран',
+  'ui.push.ask.installGuest':
+    "Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів",
   'ui.push.ask.step1': '1. Натисни «Поширити» внизу екрана',
   'ui.push.ask.step2': '2. Обери «На початковий екран»',
   'ui.push.ask.ok': 'Зрозуміло',
@@ -876,6 +878,7 @@ export const uk = {
   'ui.debt.hopelessLast': 'Навіть з усім майном вийде {total} з {amount}. Лишається банкрутство',
   'ui.debt.dockShort': 'Бракує {short}',
   'ui.debt.dockReady': 'Суми досить',
+  'ui.debt.back': 'До боргу',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
@@ -986,6 +989,8 @@ export const uk = {
   'ui.crash.title': 'Щось зламалось',
   'ui.crash.text': 'Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї.',
   'ui.crash.reload': 'Перезавантажити',
+  /** Заставка в index.html, яка тримає власну копію (сумісність р3 M2, З332). */
+  'ui.boot.slow': 'Повільна мережа: гра ще завантажується',
   'ui.settings.transfer.rate': 'Забагато кодів, спробуй за 10 хв',
   'onb.claim.open': 'Переношу гру зі старого пристрою',
   'onb.claim.title': 'Код переносу зі старого пристрою',
@@ -1225,6 +1230,7 @@ export const uk = {
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xpZero.byBot': 'XP не нараховано: понад половину твоїх ходів зіграв бот',
   'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',
