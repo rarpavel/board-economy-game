@@ -484,6 +484,7 @@ export function MatchScreen({
       threeDoubles: three !== null,
       tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
       substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
+      surrendered: (seat) => surrenderedSeats.current.has(seat),
       name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
@@ -563,11 +564,15 @@ export function MatchScreen({
     } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
-    } else if (e.type === 'SURRENDERED' && e.payload.seat !== seatRef.current) {
+    } else if (e.type === 'SURRENDERED') {
+      // The own seat too: the journal then drops the BANKRUPT line that ends a surrender (scenarios r4 group 2 L-2).
       surrenderedSeats.current.add(e.payload.seat);
       // Scenario audit r2 group 2 M-2: on a phone the journal is closed, so the others are told here too. The line
       // is already in the journal: only the toast.
-      pushToast(text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }));
+      if (e.payload.seat !== seatRef.current)
+        pushToast(
+          text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }),
+        );
     } else if (
       e.type === 'BANKRUPT' &&
       e.payload.seat !== seatRef.current &&
@@ -1410,6 +1415,7 @@ export function MatchScreen({
       playing={stillPlaying}
       running={state?.status === 'playing'}
       out={outOfMatch}
+      round={state?.round}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
       soloPause={(session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1}
@@ -1504,7 +1510,7 @@ export function MatchScreen({
   const screen = (
     <main
       ref={frameRef}
-      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${frame && ownDebt ? ' debt-sheet' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
       <SkipToActions />

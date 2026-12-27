@@ -49,8 +49,11 @@ export function historyJournal(
 ): JournalLine[] {
   const lines: Omit<JournalLine, 'id'>[] = [];
   let dice: readonly [number, number] | null = null;
+  const surrendered = new Set<number>();
+  const jc: JournalContext = { ...c, surrendered: (seat) => surrendered.has(seat) };
   for (const b of batches)
     for (const e of b.events) {
+      if (e.type === 'SURRENDERED') surrendered.add(Number(e.payload?.['seat']));
       if (e.type === 'DICE_ROLLED')
         dice = (e.payload as { readonly dice: readonly [number, number] }).dice;
       // Already in the journal; a roll before `after` still gives its dice to a move after it.
@@ -71,7 +74,7 @@ export function historyJournal(
       // A bid is said at most once per 2 s live; here each would be a line, so the history keeps none of them.
       if (say !== null && say.journal !== null && say.bid !== true)
         lines.push({ text: say.journal ?? say.text, seat: announcementSeat(e) ?? null });
-      const line = journalLine(e, c);
+      const line = journalLine(e, jc);
       if (line !== null)
         lines.push({ text: line, seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
     }

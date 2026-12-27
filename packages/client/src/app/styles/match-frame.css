@@ -949,4 +949,9 @@
     width: min(100%, 36rem);
     margin-inline: auto;
   }
+  /* Scenarios r4 group 2 L-5: own debt puts «Моє майно» over the turn's cards; a trade draft left open showed its
+     «Надіслати» below the sheet. It stays mounted (the draft is kept) but is not seen until the debt is settled. */
+  .screen.match.debt-sheet .trade-draft {
+    visibility: hidden;
+  }
 }
