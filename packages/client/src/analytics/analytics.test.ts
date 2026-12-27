@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * #100 decisions 4–6 (D244): events wait on the device until consent, leave in order after it, and stop at once on
+ * #100 decisions 4–6 (D244, D767): nothing is recorded before consent, events leave in order after it, and stop at once on
  * withdrawal; under 13 nothing of analytics stays on the device.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,19 +70,29 @@ describe('before consent', () => {
     expect(calls).toEqual([]);
   });
 
-  it('onboarding buffers on the device and sends nothing', async () => {
+  it('onboarding records nothing on the device and sends nothing (D767)', async () => {
     const { a, calls } = setup();
     a.beginOnboarding();
+    a.appOpen('direct');
     a.track('onboarding_step', step('lang'));
     a.track('onboarding_step', step('age'));
     await a.flush();
     expect(calls).toEqual([]);
-    expect(JSON.parse(localStorage.getItem(BUFFER_KEY) ?? '[]')).toHaveLength(2);
+    expect(Object.keys(localStorage)).toEqual([CONSENT_KEY]);
+  });
+
+  it('what an earlier version kept while the card waited goes on launch (D767)', () => {
+    localStorage.setItem(CONSENT_KEY, 'pending');
+    localStorage.setItem(BUFFER_KEY, '[{}]');
+    localStorage.setItem(OPEN_KEY, '[1,1]');
+    const { a } = setup();
+    expect(a.consent()).toBe('pending');
+    expect(Object.keys(localStorage)).toEqual([CONSENT_KEY]);
   });
 
   it('keeps at most 200 events of the last 24 hours', () => {
-    const { a, tick } = setup();
-    a.beginOnboarding();
+    const { a, tick } = setup({ '/api/events': 503 });
+    localStorage.setItem(CONSENT_KEY, 'granted');
     a.track('onboarding_step', step('lang'));
     tick(25 * HOUR);
     for (let i = 0; i < BUFFER_MAX + 5; i += 1) a.track('onboarding_step', step('age'));
@@ -112,7 +122,7 @@ describe('before consent', () => {
     ]);
   });
 
-  it('without a pending or given consent not even visit times are kept', () => {
+  it('without a given consent not even visit times are kept', () => {
     const { a } = setup();
     a.appOpen('direct');
     expect(localStorage.getItem(OPEN_KEY)).toBeNull();
@@ -120,21 +130,24 @@ describe('before consent', () => {
 
   it('server-only events are never buffered', () => {
     const { a } = setup();
-    a.beginOnboarding();
+    localStorage.setItem(CONSENT_KEY, 'granted');
     a.track('game_end' as 'app_open', { is_new: true, days_since_last: null, entry: 'direct' });
     expect(localStorage.getItem(BUFFER_KEY)).toBeNull();
   });
 });
 
 describe('the consent card', () => {
-  it('«Погодитися»: consent first, then the buffer in order with the common fields; the counter has only the platform', async () => {
+  it('«Погодитися»: consent first, then only later events, in order with the common fields; the counter has only the platform', async () => {
     const { a, calls, tick } = setup();
     a.beginOnboarding();
+    a.track('onboarding_step', step('nick'));
+    expect(await a.agree(true)).toBe(true);
+    expect(a.consent()).toBe('granted');
+    expect(calls.some((c) => c.url === '/api/events')).toBe(false);
     a.track('onboarding_step', step('lang'));
     tick(1000);
     a.track('onboarding_step', step('age'));
-    expect(await a.agree(true)).toBe(true);
-    expect(a.consent()).toBe('granted');
+    await a.flush();
     const put = calls.find((c) => c.url === '/api/profile/analytics-consent');
     expect(put).toMatchObject({ method: 'PUT', body: { consent: true }, auth: 'Bearer tok' });
     const counter = calls.find((c) => c.url === '/api/counters/consent-granted');
@@ -165,7 +178,7 @@ describe('the consent card', () => {
     expect(calls.map((c) => c.url)).toEqual(['/api/profile/analytics-consent']);
   });
 
-  it('«Не зараз»: the buffer is wiped, only the anonymous counter goes', () => {
+  it('«Не зараз»: nothing is kept, only the anonymous counter goes', () => {
     const { a, calls } = setup();
     a.beginOnboarding();
     a.track('onboarding_step', step('lang'));
@@ -228,9 +241,10 @@ describe('sync with the server', () => {
     const yes = { '/api/profile/analytics-consent': { consent: true } };
     const s1 = setup(yes);
     s1.a.beginOnboarding();
-    s1.a.track('onboarding_step', step('lang'));
     await s1.a.sync();
     expect(s1.a.consent()).toBe('granted');
+    s1.a.track('onboarding_step', step('lang'));
+    await s1.a.flush();
     expect(s1.calls.some((c) => c.url === '/api/events')).toBe(true);
 
     localStorage.clear();
@@ -288,8 +302,9 @@ describe('app_open', () => {
       .map((e) => e.props);
 
   it('first launch, a reload, a return after 30 min, a return days later', () => {
-    const { a, tick } = setup();
-    a.beginOnboarding();
+    // The server does not answer, so the events stay where the test can read them.
+    const { a, tick } = setup({ '/api/events': 503 });
+    localStorage.setItem(CONSENT_KEY, 'granted');
     a.appOpen('invite');
     a.appOpen('direct');
     tick(5 * 60_000);

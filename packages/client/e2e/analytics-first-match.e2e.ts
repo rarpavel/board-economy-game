@@ -1,6 +1,6 @@
 /**
- * Issue 100 (spec §25 З491): from the first launch through the first match nothing reaches `/api/events`; back on the
- * hub «Не зараз» wipes what waited, and the next match sends nothing either. The server's analytics routes are mocked
+ * Issue 100 (spec §25 З491, D767): from the first launch through the first match nothing is recorded or sent; back on
+ * the hub «Не зараз» keeps it so for the next match. The server's analytics routes are mocked
  * (they need the DB).
  */
 import { expect, test } from '@playwright/test';
@@ -43,8 +43,8 @@ test('no event in the first match, nor in the next one after «Не зараз»
     await expect(goal).toBeVisible({ timeout: 60_000 });
     await goal.getByRole('button', { name: 'Кинути' }).click();
     await expect(goal).toHaveCount(0);
-    // The events of the match are there, on the device only.
-    expect(await waiting()).toContain('rules_card_view');
+    // Not even on the device.
+    expect(await waiting()).toBeNull();
     expect(events).toEqual([]);
 
     await confirmExit(page, 'Вийти');
