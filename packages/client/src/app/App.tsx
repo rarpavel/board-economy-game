@@ -641,7 +641,7 @@ export function App({
     pendingFriend.current = null;
     inviteToRoom(friend.userId, roomId, friend.nick);
   }, [lobbyCode, roomId, inviteToRoom]);
-  // Scenario audit r2 group 4 M-1: the viewer's friends, read once per waiting room (not for a solo room).
+  // Scenario audit r2 group 4 M-1: the viewer's friends, read per waiting room (not for a solo room).
   const [roomFriends, setRoomFriends] = useState<{
     readonly roomId: string;
     readonly friends: readonly Friend[];
