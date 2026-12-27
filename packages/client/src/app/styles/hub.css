@@ -275,6 +275,17 @@
       height: 32px;
     }
   }
+  /* Spec §25 З475 (UI re-audit r8 L6, postponed Low A21): at 200 % on a phone the two tiles side by side broke words
+     in the middle («друзя/ми», «Створит/и»). With large text on a screen under 600 px wide they stand one under the
+     other, and a word breaks only when it alone is wider than its tile. */
+  @media (max-width: 599.98px) {
+    html[data-text-large] .hub-tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    html[data-text-large] .hub-tile {
+      overflow-wrap: break-word;
+    }
+  }
   /* A phone on its side (round 2, H12): the island on the left, «Як граємо?», «Грати» and the tiles on the right, so
      the whole hub fits above the tab bar without a scroll. A card above them (the fork, a banner) still pushes them
      down. */

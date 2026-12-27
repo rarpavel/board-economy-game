@@ -1105,6 +1105,14 @@
   html[data-text-grown] .basket-foot[data-empty] {
     position: static;
   }
+  /* Spec §25 З476 (scenario audit r5 group 5 L-2, postponed Low C22): on a 360×640 phone at 100 % the sheet showed a
+     row and a half, and with the round's event line the empty foot covered the first «+». Up to 700 px high the empty
+     foot scrolls with the rows at any text size. */
+  @media (max-height: 700px) {
+    .screen.match.frame .basket-foot[data-empty] {
+      position: static;
+    }
+  }
   /* A row's name and price wrap into five lines in a narrow sheet: its «+» stands by the name, not halfway down. */
   html[data-text-grown] .basket-group li {
     align-items: flex-start;
