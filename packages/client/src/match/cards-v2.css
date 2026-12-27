@@ -111,22 +111,22 @@
   /* Round 2 C5: on a phone held upright up to 700 px high the buy card is compact, so the island keeps a strip above it: no building
      preview and no rent tiles (the picked cell's card shows the rents). */
   @media (max-height: 700px) {
-    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art {
+    .screen.match.frame:not(.phoneLandscape, .tablet) .buy-card.has-art {
       margin-top: 0;
     }
-    .screen.match.frame:not(.phoneLandscape) .buy-card.has-art > .rl2-thumb,
-    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles,
-    .screen.match.frame:not(.phoneLandscape) .buy-card .rl2-tiles-cap {
+    .screen.match.frame:not(.phoneLandscape, .tablet) .buy-card.has-art > .rl2-thumb,
+    .screen.match.frame:not(.phoneLandscape, .tablet) .buy-card .rl2-tiles,
+    .screen.match.frame:not(.phoneLandscape, .tablet) .buy-card .rl2-tiles-cap {
       display: none;
     }
-    .screen.match.frame:not(.phoneLandscape)
+    .screen.match.frame:not(.phoneLandscape, .tablet)
       .match-dock
       .action-bar:has(> .buy-card)
       > .buy-card
       > .rib {
       padding-right: calc(16px + var(--control));
     }
-    .screen.match.frame:not(.phoneLandscape)
+    .screen.match.frame:not(.phoneLandscape, .tablet)
       .match-dock
       .action-bar:has(> .buy-card.has-art)
       > .timer {
@@ -161,18 +161,21 @@
      making it scroll: the ribbon (the object's name) stays on top, «Пас» at the foot, and the middle (leader, cap, hint,
      bidders) scrolls inside the card when a hint, a global event's banner or large text leaves the slot short. Once only
      up to 700 px high; a 390×844 phone at 150 % text pushed «Пас» under the dock the same way, and so did the phone on
-     its side. Scenario audit r3 group 7 H-2 (spec §25 З121): the event card with a choice does the same, its options
-     at the foot; it opened scrolled to its end, with neither its title nor its buttons on the screen. */
-  .screen.match.frame .card-slot > .rl2-card:is(.auction-card, .event-card.choice) {
+     its side. Scenario audit r3 group 7 H-2 (spec §25 З121): on a phone the event card with a choice does the same, its
+     options at the foot; it opened scrolled to its end, with neither its title nor its buttons on the screen. */
+  .screen.match.frame .card-slot > .rl2-card.auction-card,
+  .screen.match.frame:not(.tablet) .card-slot > .rl2-card.event-card.choice {
     display: flex;
     flex-direction: column;
     flex-shrink: 1;
     min-height: 0;
   }
-  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .rib {
+  .screen.match.frame .card-slot > .auction-card > .rib,
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .rib {
     flex: none;
   }
-  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .body {
+  .screen.match.frame .card-slot > .auction-card > .body,
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
@@ -180,7 +183,8 @@
     padding-bottom: 0;
   }
   /* The middle scrolls; its rows keep their height (a flex column would squeeze the high bid under its own label). */
-  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .body > * {
+  .screen.match.frame .card-slot > .auction-card > .body > *,
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body > * {
     flex-shrink: 0;
   }
   .screen.match.frame .card-slot > .auction-card > .body > .foot {
@@ -193,23 +197,23 @@
   /* The choice card's foot is its two buttons alone: what each one does (and which one the time takes) sits above them
      in its column and scrolls with the card's text, so at 150 % text the foot stays one row of buttons. The options'
      wrappers lay out as cells of the body's grid; a strip behind the row hides the text that scrolls under it. */
-  .screen.match.frame .card-slot > .event-card.choice > .body:has(> .choice-options) {
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body:has(> .choice-options) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-3);
     align-content: start;
   }
-  .screen.match.frame .card-slot > .event-card.choice > .body > :not(.choice-options) {
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body > :not(.choice-options) {
     grid-column: 1 / -1;
   }
-  .screen.match.frame .card-slot > .event-card.choice > .body > .choice-options,
-  .screen.match.frame .card-slot > .event-card.choice .choice-option {
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body > .choice-options,
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice .choice-option {
     display: contents;
   }
-  .screen.match.frame .card-slot > .event-card.choice .choice-option > .hint {
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice .choice-option > .hint {
     grid-row: 2;
   }
-  .screen.match.frame
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .event-card.choice
     .choice-options
@@ -217,7 +221,7 @@
     grid-row: 3;
     grid-column: 1 / -1;
   }
-  .screen.match.frame .card-slot > .event-card.choice .choice-option > button {
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice .choice-option > button {
     grid-row: 4;
     /* Not stretched: a stretched button kept its 48 px minimum and spilled a wrapped label below it. */
     align-self: end;
@@ -227,21 +231,24 @@
     margin-top: var(--space-2);
   }
   /* Each option in its own column, by line: the strip below takes the buttons' row first. */
-  .screen.match.frame
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .event-card.choice
     .choice-option:nth-child(1)
     > :is(button, .hint) {
     grid-column: 1;
   }
-  .screen.match.frame
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .event-card.choice
     .choice-option:nth-child(2)
     > :is(button, .hint) {
     grid-column: 2;
   }
-  .screen.match.frame .card-slot > .event-card.choice > .body:has(> .choice-options)::after {
+  .screen.match.frame:not(.tablet)
+    .card-slot
+    > .event-card.choice
+    > .body:has(> .choice-options)::after {
     content: '';
     grid-row: 4;
     grid-column: 1 / -1;
@@ -403,18 +410,19 @@
   }
   /* Re-audit r5 u2 L2: an incoming offer fits the slot the same way: its title («… пропонує обмін») stays on top, the
      answer buttons at the foot, and the terms scroll inside the card. Once only up to 700 px high; spec §25 З121 makes
-     it every upright phone, as for the auction (a 390×844 phone at 150 % pushed the buttons under the dock too). */
-  .screen.match.frame:not(.phoneLandscape)
+     it every upright phone (not the tablet), as for the auction (a 390×844 phone at 150 % pushed the buttons under the
+     dock too). */
+  .screen.match.frame:not(.phoneLandscape, .tablet)
     .card-slot
     > .trade-panel:has(> .trade-card.incoming:not([data-queued])),
-  .screen.match.frame:not(.phoneLandscape)
+  .screen.match.frame:not(.phoneLandscape, .tablet)
     .card-slot
     > .trade-panel
     > .trade-card.incoming:not([data-queued]) {
     flex-shrink: 1;
     min-height: 0;
   }
-  .screen.match.frame:not(.phoneLandscape)
+  .screen.match.frame:not(.phoneLandscape, .tablet)
     .card-slot
     > .trade-panel
     > .trade-card.incoming:not([data-queued])
@@ -424,20 +432,33 @@
     flex: 0 1 auto;
     min-height: 0;
   }
-  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .rib {
+  .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .rib {
     flex: none;
   }
-  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body {
+  .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .body {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: 0;
   }
-  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body > * {
+  .screen.match.frame:not(.phoneLandscape, .tablet)
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .body
+    > * {
     flex-shrink: 0;
   }
-  .screen.match.frame:not(.phoneLandscape)
+  .screen.match.frame:not(.phoneLandscape, .tablet)
     .card-slot
     .trade-card.incoming
     > .rl2-card

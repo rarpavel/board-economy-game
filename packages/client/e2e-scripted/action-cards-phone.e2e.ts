@@ -299,7 +299,7 @@ test('a room of two on 360×640 phones: the friend’s auction, an offer, an eve
                 'incoming offer (host’s turn)',
                 incoming,
                 '[data-testid=trade-incoming] button',
-                incoming.locator('.rl2-card > .body'),
+                incoming.locator('.trade-terms'),
               );
               await incoming.getByRole('button', { name: 'Відхилити' }).click();
               await expect(incoming).toHaveCount(0, SETTLED);

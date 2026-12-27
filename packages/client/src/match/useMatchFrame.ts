@@ -271,13 +271,15 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
       const arrived = (r: MutationRecord): boolean =>
         Array.from(r.addedNodes).some(
           (n) =>
-            n instanceof Element && (n.matches(NEW_CARD) || n.querySelector(NEW_CARD) !== null),
+            n instanceof Element &&
+            !n.matches('[data-queued], [data-queued] *') &&
+            (n.matches(NEW_CARD) || n.querySelector(NEW_CARD) !== null),
         );
       for (const e of els.flatMap(scrollers)) {
         const own = records.filter((r) => e.contains(r.target));
         const keep = own.length > 0 && own.every(kept);
         const h = e.scrollHeight;
-        const grew = h > (heights.get(e) ?? 0) || own.some(arrived);
+        const grew = h > (heights.get(e) ?? 0) || own.some((r) => !kept(r) && arrived(r));
         if (!keep && grew && h > e.clientHeight) {
           const top = stickyCardTop(e);
           e.scrollTop = top ?? h;
@@ -297,8 +299,14 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
  * Cards in the slot that fit it with their buttons at their own foot (cards-v2.css, spec §25 З121): the middle scrolls
  * inside the card, so the slot shows the card from its title.
  */
-const FITTED_CARD_SELECTOR =
-  ':is(.auction-card, .event-card.choice, .trade-card.incoming):not([data-queued], [data-queued] *)';
+const FITTED_CARD_SELECTOR = [
+  '.auction-card',
+  '.frame:not(.tablet) .event-card.choice',
+  // The offer fits the slot upright only; sideways its buttons are reached at the slot's bottom, as before.
+  '.frame:not(.phoneLandscape, .tablet) .trade-card.incoming',
+]
+  .map((c) => `${c}:not([data-queued], [data-queued] *)`)
+  .join(', ');
 /** A card whose arrival shows it as the slot or the bar grows would (useShowNewest). */
 const NEW_CARD = '.rl-card, .auction-card, .event-card.choice, .trade-card.incoming';
 
