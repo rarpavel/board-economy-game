@@ -26,7 +26,12 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
 
 1. **New VPS.** In the provider's console: Ubuntu 24.04 LTS, at least the size of the old one, your SSH key, a
    firewall that allows 22, 80 and 443. Note its IPv4. Make the admin user as on the old machine (`ops`, sudo, your
-   key) and check `ssh <admin>@<ip>` works.
+   key) and check `ssh <admin>@<ip>` works. Then allow that user by name, because step 5 limits SSH to the users
+   named in `AllowUsers` and refuses to run while only the deploy user would be left. **VPS:**
+   ```bash
+   echo 'AllowUsers ops' | sudo tee /etc/ssh/sshd_config.d/20-admin.conf && sudo sshd -t && sudo systemctl reload ssh
+   ```
+   Check in a second terminal that `ssh <admin>@<ip>` still works before you close the first.
 2. **DNS.** In Vercel (domain `rollisle.com`), point `play`, `stats` and the apex/`www` records at the new IP, TTL
    60 s. They take minutes to an hour; go on meanwhile.
 3. **Newest dump and its secrets from R2. Mac:**

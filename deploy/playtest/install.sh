@@ -15,6 +15,8 @@ restore_env=${RESTORE_ENV:-} rotate=${ROTATE_AUTH_SECRET:-}
 [[ -z "$restore_env" || -z "$rotate" ]] || { echo 'RESTORE_ENV and ROTATE_AUTH_SECRET do not go together' >&2; exit 2; }
 if [ -n "$restore_env" ]; then
   [ -s "$restore_env" ] || { echo "RESTORE_ENV: no file at $restore_env" >&2; exit 2; }
+  # An absolute path, because the script changes directory below.
+  restore_env=$(cd "$(dirname "$restore_env")" && pwd)/$(basename "$restore_env")
   # Only the names rollisle-backup copies, as plain lines; anything else means a wrong file.
   if grep -qvE '^(AUTH_SECRET|AUTH_SECRET_PREVIOUS|KEYS_SECRET|ANALYTICS_SECRET|SITE_ADDRESS|SITE_ALIASES)=[0-9A-Za-z._:, -]*$' "$restore_env"; then
     echo 'RESTORE_ENV: not a decrypted rollisle-<utc>.env.age' >&2
