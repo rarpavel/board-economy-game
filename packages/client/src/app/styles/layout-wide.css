@@ -267,6 +267,7 @@
     overflow-y: auto;
     /* Room for the focus ring and the cards' shadow inside the scroll box (WCAG 2.4.7). */
     padding: 4px;
+    --foot-drop: 4px;
     margin: -4px;
   }
   .screen.match.side-grid .panel-body > [role='tabpanel'] {
@@ -397,6 +398,7 @@
   }
   .screen.match.side-grid > .match-area--panel > .panel-body {
     padding: var(--space-3);
+    --foot-drop: var(--space-3);
     margin: 0;
   }
   .screen.match.side-grid > .match-area--panel > .action-bar {
@@ -813,5 +815,35 @@
     margin-top: auto;
     padding-inline: var(--space-2);
     overflow-wrap: break-word;
+  }
+
+  /* Spec §25 З471 (UI re-audit r9 L2, postponed Low I03): on a low window (1024×640 from 140 %, 1366×650 at 200 %)
+     the offer's answers kept the panel's bottom edge over what the player gets. On a window up to 800 px high, from
+     120 % the offer's title is no larger than at 100 % and its terms no larger than at 120 %, and from 150 % the hero
+     row under it no larger than at 125 %, as held sideways on a phone (З411). */
+  @media (max-height: 800px) {
+    html[data-text-grown]
+      .screen.match.side-grid
+      .panel-body
+      .trade-card.incoming
+      > .rl2-card
+      > .rib
+      h3 {
+      zoom: min(1, calc(1 / var(--text-scale, 1)));
+    }
+    html[data-text-grown] .screen.match.side-grid .panel-body .trade-card.incoming .trade-columns {
+      zoom: min(1, calc(1.2 / var(--text-scale, 1)));
+    }
+    html[data-text-large]
+      .screen.match.side-grid
+      > .match-area--panel:has(
+        > .panel-body > [role='tabpanel']:not([hidden]) [data-testid='trade-incoming']
+      )
+      > .action-bar
+      > button {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+      /* Under that zoom the button stays a 44 px target. */
+      min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    }
   }
 }

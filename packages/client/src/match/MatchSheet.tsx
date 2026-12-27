@@ -119,7 +119,10 @@ export function MatchSheet({
     if (!shown) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented || hasModal()) return;
-      const slot = document.querySelector<HTMLElement>(`[data-testid="dock-${tab}"]`);
+      // The lit slot opened it: «Будувати» opens the same tab as «Майно» (З467).
+      const slot =
+        document.querySelector<HTMLElement>('[data-testid^="dock-"][aria-pressed="true"]') ??
+        document.querySelector<HTMLElement>(`[data-testid="dock-${tab}"]`);
       const from = document.activeElement;
       const inside = box.current?.contains(from) === true;
       if (!inside && (slot === null || from !== slot)) return;

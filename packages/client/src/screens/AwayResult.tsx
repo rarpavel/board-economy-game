@@ -10,6 +10,7 @@ import {
   isAwayResult,
   loadLastResult,
   markResultSeen,
+  type ClosedWhy,
   type LastResult,
 } from '../net/lastResult.ts';
 import { LevelReward } from '../match/LevelReward.tsx';
@@ -39,6 +40,8 @@ export function AwayResult({
 }: AwayResultProps) {
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
+  /** Backlog C09 (З456): a match of this device that an update stopped, told once instead of a result. */
+  const [cancelled, setCancelled] = useState<{ matchId: string; why: ClosedWhy } | null>(null);
   const [asks, setAsks] = useState(0);
 
   // The network or the page came back: ask again (scenario audit r2 group 3 H-2).
@@ -59,10 +62,20 @@ export function AwayResult({
     void TOKENS.get()
       .then(async (token) => {
         if (token === null) return;
-        const r = await loadLastResult(ENDPOINT, token, fetchFn);
+        let stopped: { matchId: string; why: ClosedWhy } | null = null;
+        const r = await loadLastResult(ENDPOINT, token, fetchFn, (matchId, why) => {
+          stopped = { matchId, why };
+        });
+        if (!live) return;
+        // The server tells a match closed without a result only when it is newer than the result.
+        const closed = stopped as { matchId: string; why: ClosedWhy } | null;
+        if (closed !== null && isAwayResult(closed.matchId)) {
+          setCancelled(closed);
+          return;
+        }
         // A match left on purpose gives no XP and is no news. Retention audit r3 M1 (З269): a match a bot played for
         // the player (a closed tab looks like a dead phone) is news, with the reason.
-        if (live && r !== null && (r.xp > 0 || r.byBot) && isAwayResult(r.matchId)) setResult(r);
+        if (r !== null && (r.xp > 0 || r.byBot) && isAwayResult(r.matchId)) setResult(r);
       })
       .catch(() => undefined);
     return () => {
@@ -70,7 +83,27 @@ export function AwayResult({
     };
   }, [fetchFn, recheck, asks, again, hidden]);
 
-  if (result === null || hidden) return null;
+  if (hidden) return null;
+  if (cancelled !== null)
+    return (
+      <section
+        className="rl-card play-option"
+        aria-labelledby="away-result-h"
+        data-testid="away-cancelled"
+      >
+        <h2 id="away-result-h">{t('ui.hub.away.title')}</h2>
+        <p>{t(cancelled.why === 'idle' ? 'ui.hub.away.idle' : 'ui.hub.away.cancelled')}</p>
+        <ContextButton
+          onClick={() => {
+            markResultSeen(cancelled.matchId);
+            setCancelled(null);
+          }}
+        >
+          {t('ui.hub.away.ok')}
+        </ContextButton>
+      </section>
+    );
+  if (result === null) return null;
   return (
     <section
       className="rl-card play-option"

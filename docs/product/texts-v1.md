@@ -860,8 +860,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
-| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
-| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
+| `hint.L04.offer` (✎ v9, ✎ v1.12) | {nick}: запропонувати {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
+| `hint.L04.swap` (✎ v9, ✎ v1.12) | {nick}: запропонувати обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
@@ -1756,13 +1756,15 @@ Desktop і планшет горизонтально (каркас партії 
 
 ### 4.81.1 Партія завершилась без тебе ✎ v1.11
 
-Аудит утримання r1 H3 (23.12): гравець закрив вкладку, партія чекала 30 хв і завершилась без нього (UX v2 §4.3 «підсумок, партія завершена»). Наступного разу на хабі один раз картка: заголовок, місце (`ui.results.won` або `ui.results.placeTitle`) і XP (`ui.results.xp`), за новим рівнем ще `ui.results.levelUp`. Лише для партії, у яку грали з цього пристрою і чиїх підсумків тут не бачили, не старшої за 3 дні; партія, з якої вийшли кнопкою, XP не дає і картки не має. Чернетка, прийнято за дорученням Pasha (23.12). ✎ 27.12 (З261, аудит утримання r2 M4): картка живе до 30 днів, а коли годинник партії не дійшов порогу D243, під XP рядок `ui.hub.away.short`.
+Аудит утримання r1 H3 (23.12): гравець закрив вкладку, партія чекала 30 хв і завершилась без нього (UX v2 §4.3 «підсумок, партія завершена»). Наступного разу на хабі один раз картка: заголовок, місце (`ui.results.won` або `ui.results.placeTitle`) і XP (`ui.results.xp`), за новим рівнем ще `ui.results.levelUp`. Лише для партії, у яку грали з цього пристрою і чиїх підсумків тут не бачили, не старшої за 3 дні; партія, з якої вийшли кнопкою, XP не дає і картки не має. Чернетка, прийнято за дорученням Pasha (23.12). ✎ 27.12 (З261, аудит утримання r2 M4): картка живе до 30 днів, а коли годинник партії не дійшов порогу D243, під XP рядок `ui.hub.away.short`. ✎ v1.13 27.12 (З456, відкладений Low C09): партія, яку зупинило оновлення гри (відкат на іншу версію правил), на тому ж місці каже `ui.hub.away.cancelled` замість місця й XP, один раз і лише для партії цього пристрою. Рекомендоване, прийнято за дорученням Pasha. ✎ v1.13 27.12 (З458, відкладений Low C18): партія, яку кімната закрила, бо в ній не ходила жодна людина (не рахується, D118), так само каже `ui.hub.away.idle`; місце, з якого вийшли кнопкою, нічого не каже.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.hub.away.title` | Поки тебе не було, партію завершено | Your match ended while you were away |
 | `ui.hub.away.ok` | Зрозуміло | Got it |
 | `ui.hub.away.short` | Партія закінчилась зарано, тому цілі й досягнення не зараховано | The match ended too early, so goals and achievements didn't count |
+| `ui.hub.away.cancelled` | Гру оновили, і цю партію не вдалося продовжити. Вона не рахується | The game was updated and this match couldn't continue. It doesn't count |
+| `ui.hub.away.idle` | У цій партії ніхто не ходив, тому її закрито. Вона не рахується | Nobody made a move in this match, so it was closed. It doesn't count |
 
 ### 4.81.2 Партію з ботами можна відкласти ✎ v1.11
 
@@ -2323,6 +2325,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
 
+### 4.180 Підказка обміну без відмінка імені ✎ v1.12
+
+Повторний аудит UI р9 L3, відкладений Low I04, 27.12. У підказці «Запропонувати Оля: 70 за …» ім'я стояло в називному відмінку після дієслова, а відмінювати довільні ніки гра не може. Тепер ім'я стоїть першим: `hint.L04.offer` «{nick}: запропонувати {amount} за «{cell}»» і `hint.L04.swap` «{nick}: запропонувати обмін на «{cell}»» (у таблиці §4 вище). EN без змін. Рекомендоване, прийнято за дорученням Pasha (spec §25 З474).
+
 ### 4.157 Причини, чому не пускає в кімнату ✎ v1.12
 
 Сценарні аудити р7 гр. 3, р5 гр. 1–2, р6 гр. 3, аудит мережі р7, 27.12. Посилання друга в ту саму партію, де ти вже граєш, казало «Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться». Тепер сервер на `GET /api/me/match?code=` каже, що код веде в цю саму партію, і головна показує `ui.room.linkSameMatch`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З446).
@@ -2356,6 +2362,60 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.hud.out` (без роду гравця; `ui.hud.left` лишається для «Вийти») | поза грою | out |
 | `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
 | `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
+
+### 4.170 Реванш: ти вже в ньому, скільки лишилось, обрив на старті ✎ v1.12
+
+Відкладені Medium і Low, B04 і C07 (27.12). Після натискання «Реванш» кнопка сіріла й читалась як вимкнена; тепер вона каже `ui.results.rematchJoined`. До першого голосу під кнопкою йде відлік `ui.results.rematchOpen` (без відомого часу кінця лишається `ui.results.rematchHow`). На підсумках кнопка запрошення називається `ui.rematchTogether.add`, щоб не плутати її з «Реванш» (у меню партії й на картці бота лишається `ui.rematchTogether.button`). Якщо зв'язок зник, коли реванш почався, екран `ui.results.rematchHold` сам повертає в нього. Рекомендоване, прийнято за дорученням Pasha (spec §25 З461, З463).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.rematchJoined` | Ти в реванші | You're in the rematch |
+| `ui.results.rematchOpen` | Реванш можна обрати ще {time} | Rematch is open for {time} more |
+| `ui.rematchTogether.add` | Додати ще друга | Add another friend |
+| `ui.results.rematchHold` | Реванш уже почався, твоє місце збережено. Повернемо тебе, щойно з'явиться зв'язок | The rematch has started and your seat is kept. You'll be back in as soon as there's a connection |
+
+### 4.171 Борг за часом: що продано й заставлено ✎ v1.12
+
+Відкладені Medium і Low, B05 (27.12). «Борг закрито автоматично» не казало, що саме пішло. Тепер тост називає до двох полів кожного виду. Без продажу чи застави лишаються рядки `ui.toast.timeout.debt` з §4.12. Рекомендоване, прийнято за дорученням Pasha (spec §25 З462).
+
+| Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
+| --- | --- | --- | --- | --- | --- |
+| `ui.toast.timeout.debtRaised` | Тайм-аут боргу, гра продала рівні чи заставила майно | Борг закрито: {what} | Debt settled: {what} | Борг закрито за {nick}: {what} | Debt settled for {nick}: {what} |
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.raised.sold` | продано рівні: {cells} | levels sold: {cells} |
+| `ui.debt.raised.pledged` | заставлено: {cells} | mortgaged: {cells} |
+| `ui.debt.raised.more` | {cells} і ще {count} | {cells} and {count} more |
+
+### 4.172 Кімната: менше часів на виду ✎ v1.12
+
+Відкладені Medium і Low, C25 (27.12). У налаштуваннях кімнати на виду лишаються тривалість гри, «Годинник партії» і «Без таймерів»; «Час на хід», «Запас» і темпи згорнуто під `ui.room.more`, поруч названо увімкнений темп. Рекомендоване, погоджено Pasha (spec §25 З465).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.more` | Додатково | More settings |
+
+### 4.173 Реванш разом: друг і стіл бачать одне одного ✎ v1.12
+
+Відкладені Medium і Low, C03 (27.12). Друг, якого покликали в реванш, бачив «Партія друга ще йде», хоча вона вже скінчилась, і жодного імені; решта столу не знала, що він прийде. Тепер він бачить, хто за столом, а після кінця партії `ui.rematchTogether.ended` і скільки лишилось; стіл бачить на підсумках `ui.results.rematchGuests` (`ui.rematchTogether.friend`, коли імені не знаємо). Рекомендоване, прийнято за дорученням Pasha (spec §25 З466).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.rematchTogether.ended` | Партія скінчилась. Чекаємо, хто обере реванш | The game is over. Waiting for players to pick the rematch |
+| `ui.rematchTogether.table` | За столом: {names} | At the table: {names} |
+| `ui.rematchTogether.left` | Лишилось {time} | {time} left |
+| `ui.rematchTogether.friend` | друг за посиланням | a friend with the link |
+| `ui.results.rematchGuests` | До реваншу долучиться: {names} | Joining the rematch: {names} |
+
+### 4.174 Картка купівлі під «Моїм майном» ✎ v1.12
+
+Відкладені Medium і Low, A15 (27.12). На телефоні «Бракує … · Заставити або продати» відкриває «Моє майно» поверх картки купівлі, і скільки бракує, вже не видно. Тепер над списком стоїть `ui.buy.gap`, а коли суми досить, `ui.buy.gapDone`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З467).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.buy.gap` | До покупки бракує {amount} · {cell} | {amount} short to buy · {cell} |
+| `ui.buy.gapDone` | Суми досить, можна купити · {cell} | Enough to buy now · {cell} |
 
 ### 4.147 Що бот зробив за тебе ✎ v1.12
 

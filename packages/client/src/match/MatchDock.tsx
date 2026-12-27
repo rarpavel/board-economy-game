@@ -23,6 +23,8 @@ export interface MatchDockProps {
   /** The sheet tab that is open, or null. */
   readonly sheet: SheetTabId | null;
   readonly onSheet: (tab: SheetTabId) => void;
+  /** Backlog A13 (З467): the sheet was opened with «Будувати», so that slot is lit instead of «Майно». */
+  readonly building?: boolean;
   readonly onBuild: () => void;
   /** No full group to build on (round 2 u2 M5): the slot is grey; a tap still says why. */
   readonly buildUnavailable?: boolean;
@@ -39,6 +41,7 @@ export interface MatchDockProps {
 export function MatchDock({
   sheet,
   onSheet,
+  building = false,
   onBuild,
   buildUnavailable = false,
   tradeClosed,
@@ -52,7 +55,7 @@ export function MatchDock({
       <DockSlot
         icon={<Icon name="home" />}
         label={t('ui.dock.property')}
-        pressed={sheet === 'property'}
+        pressed={sheet === 'property' && !building}
         onClick={() => onSheet('property')}
         testId="dock-property"
       />
@@ -60,6 +63,7 @@ export function MatchDock({
         icon={<Icon name="build" />}
         label={t('ui.build.open')}
         unavailable={buildUnavailable}
+        pressed={sheet === 'property' && building}
         onClick={onBuild}
         testId="dock-build"
       />

@@ -235,6 +235,33 @@
   .screen.match.frame .players li[data-open] > .player-more > * {
     flex-shrink: 0;
   }
+  /* Spec §25 З473 (scenario audit r5 group 4 L-1, postponed Low G16): on 360×640 «Інша скарга» lay under the card's
+     edge, and that the card scrolls was not seen at once. Its person part (befriend, block, report) takes two buttons
+     a row; a label wraps inside its button. */
+  .screen.match.frame .players li[data-open] > .player-more > .person-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .screen.match.frame
+    .players
+    li[data-open]
+    > .player-more
+    > .person-actions
+    > :is(button, .rl-btn2) {
+    min-width: 0;
+    padding-inline: var(--space-2);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .screen.match.frame
+    .players
+    li[data-open]
+    > .player-more
+    > .person-actions
+    > :not(button, .rl-btn2) {
+    grid-column: 1 / -1;
+  }
   .screen.match.frame
     .players
     li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
@@ -416,6 +443,17 @@
   }
   .screen.match.frame .match-dock .action-bar:has(.rl-card, .role-pick, [data-testid='jail-card']) {
     flex-wrap: wrap;
+  }
+  /* Backlog A11 (UI re-audit r7 L7, spec §25 З420): on 360×640 with the round's event and the last round's banner, a buy
+     card short of cash («Бракує … Заставити або продати») is taller than the room above the slots. The bar kept the
+     smaller height and the card ran over the slots' icons; now the bar keeps the card's height and the dock scrolls
+     (it is the scroll box, above), the slots below the card. Not with large text (the bar is the scroll box there and
+     the slots step aside) nor sideways (the bar shrinks in the column and keeps its buttons sticky). */
+  html:not([data-text-large])
+    .screen.match.frame:not(.phoneLandscape)
+    .match-dock
+    > .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
+    flex-shrink: 0;
   }
   /* With a card in the bar (buy, jail) its timer ring sits in the card's top corner, not over the island. */
   .screen.match.frame .match-dock .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
@@ -860,6 +898,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: var(--space-3) var(--space-4) var(--space-3);
+    --foot-drop: var(--space-3);
     border-radius: var(--r-xl);
     margin: 0 var(--space-2);
   }

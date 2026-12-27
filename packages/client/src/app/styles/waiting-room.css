@@ -208,8 +208,13 @@
   .wr-friends .rl-btn2 {
     flex: 0 0 auto;
   }
-  .wr-friend-sent {
+  .wr-friend-status {
     flex: 0 0 auto;
+  }
+  .wr-friend-status:empty {
+    margin-inline-end: calc(-1 * var(--space-3));
+  }
+  .wr-friend-sent {
     color: var(--on-espresso);
     font: var(--text-caption-soft);
     opacity: 0.85;
@@ -310,6 +315,24 @@
     color: var(--ink);
     font: var(--text-title);
   }
+  /* З465: the finer times under «Додатково». */
+  .room-more > summary {
+    cursor: pointer;
+    /* About 44 px to tap; the text stays level with the triangle. */
+    padding-block: var(--space-3);
+    color: var(--ink-muted);
+    font: var(--text-label);
+  }
+  .room-more-on {
+    color: var(--ink);
+  }
+  .room-more > :not(:first-child):not(:last-child) {
+    margin-block: 0 var(--space-2);
+  }
+  .room-more > p {
+    color: var(--ink-muted);
+    font: var(--text-label-soft);
+  }
   /* A guest reads the host's choices: the text stays at full contrast, only the switch looks inactive. */
   .room-settings .rl-form-row[data-disabled] {
     color: var(--ink);
@@ -404,6 +427,13 @@
     .waiting-room > .wr-seats {
       grid-row: 2 / span 3;
     }
+    /* З464: a guest's column starts with the seats, as on a phone. */
+    .waiting-room.guest > .wr-seats {
+      grid-row: 1;
+    }
+    .waiting-room.guest > .wr-code {
+      grid-row: 2;
+    }
     .waiting-room > .room-settings {
       grid-row: 1 / span 4;
     }
@@ -413,6 +443,18 @@
     }
     .waiting-room:has(> .rule-card) > .room-settings {
       grid-row: 2 / span 3;
+    }
+    /* Spec §25 З472 (UI re-audit r9 L4, postponed Low I05): at 200 % on a 768 px tablet the code's last letter and
+       «Поділитися» and «Копіювати посилання» ran under the rule card on the right. Up to 1024 px, large text keeps the
+       code no larger than at 125 % and the buttons' labels wrap inside them. */
+    @media (max-width: 1023.98px) {
+      html[data-text-large] .wr-code .room-code {
+        zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+      }
+      html[data-text-large] .wr-code .room-code-actions .rl-btn2 {
+        min-width: 0;
+        white-space: normal;
+      }
     }
     /* Round-3 audit u1 M9: the bar stays under the left column, so it never lies over the settings on the right. */
     .waiting-room > .room-actions {

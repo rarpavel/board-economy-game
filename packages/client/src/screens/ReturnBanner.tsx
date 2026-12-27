@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import { askMyReturn, type MyReturn, UNREACHABLE } from '../net/myMatch.ts';
+import { askMyReturnPending, type MyReturn, UNREACHABLE } from '../net/myMatch.ts';
 import { Button } from '../ui/index.ts';
 
 export interface ReturnBannerProps {
@@ -33,6 +33,11 @@ export interface ReturnBannerProps {
    * `retryMs`, for `FOLLOW_UP_MS` after the hub opened.
    */
   readonly followUp?: boolean;
+  /**
+   * Backlog C09 (spec §25 З456): the match the server said was still held elsewhere is gone (an update stopped it, or
+   * it ended): the hub asks for the away news again.
+   */
+  readonly onGone?: () => void;
 }
 
 /** Network audit r2 N4: how often the hub asks again while the server gives no answer. */
@@ -44,6 +49,12 @@ export const POLL_MS = 30_000;
 /** Backlog D09 (З454): how long a hub opened by a lost match keeps asking for it (a slot back within ~2 min). */
 export const FOLLOW_UP_MS = 180_000;
 
+/**
+ * Backlog D09, C09 (З457, З456): how long «still held elsewhere» answers are asked again: past the server's 5 minutes
+ * for a match of another rules version (FOREIGN_VERSION_GRACE_MS), so the hub also hears when an update stopped it.
+ */
+export const PENDING_MS = 8 * 60_000;
+
 export function ReturnBanner({
   onReturn,
   busy,
@@ -54,6 +65,7 @@ export function ReturnBanner({
   onReturnFailed,
   pollMs = POLL_MS,
   followUp = false,
+  onGone,
 }: ReturnBannerProps) {
   const { t } = useI18n();
   const [target, setTarget] = useState<MyReturn | null>(null);
@@ -64,6 +76,10 @@ export function ReturnBanner({
   const mounted = useRef(true);
   /** D09: until when a «no match» answer is asked again (0 = not at all). */
   const followUntil = useRef(followUp ? Date.now() + FOLLOW_UP_MS : 0);
+  /** D09 (З457): until when a «still held elsewhere» answer is asked again (0 = none came yet). */
+  const pendingUntil = useRef(0);
+  const gone = useRef(onGone);
+  gone.current = onGone;
 
   const load = useCallback(async (): Promise<void> => {
     const schedule = (): void => {
@@ -82,7 +98,7 @@ export function ReturnBanner({
       setTarget(null);
       return;
     }
-    const r = await askMyReturn(ENDPOINT, token, fetchFn);
+    const { answer: r, pending } = await askMyReturnPending(ENDPOINT, token, fetchFn);
     if (!mounted.current) return;
     if (r === UNREACHABLE) {
       schedule();
@@ -92,8 +108,20 @@ export function ReturnBanner({
     retry.current = null;
     setTarget(r);
     reachable.current?.();
-    if (r === null && Date.now() < followUntil.current) schedule();
-    else if (r !== null) followUntil.current = 0;
+    // Backlog D09 (З457): the server says a live match on another machine still holds the seat (a hub opened from
+    // scratch while its slot is down): ask again too, for PENDING_MS from the first such answer.
+    if (r === null && pending && pendingUntil.current === 0)
+      pendingUntil.current = Date.now() + PENDING_MS;
+    if (r === null && !pending && pendingUntil.current !== 0) {
+      pendingUntil.current = 0;
+      gone.current?.();
+    }
+    const until = Math.max(followUntil.current, pending ? pendingUntil.current : 0);
+    if (r === null && Date.now() < until) schedule();
+    else if (r !== null) {
+      followUntil.current = 0;
+      pendingUntil.current = 0;
+    }
   }, [fetchFn, retryMs]);
 
   // Network audit r2 L4: a notice that came while the hub was up (a failed create) is checked again a bit later, so it

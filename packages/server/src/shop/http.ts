@@ -32,7 +32,7 @@ import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
 import { historyOf } from '../meta/history.ts';
-import { lastResultOf } from '../meta/last-result.ts';
+import { cancelledByUpdateOf, lastResultOf } from '../meta/last-result.ts';
 import { appearanceOf, equip, equipEvent } from './appearance.ts';
 import type { Analytics } from '../analytics/analytics.ts';
 import {
@@ -401,7 +401,10 @@ export async function handleShop(
       return send(res, 200, await goalsOf(db, me, now));
     }
     if (path === LAST_RESULT_PATH && method === 'GET') {
-      return send(res, 200, { result: await lastResultOf(db, me, now) });
+      const result = await lastResultOf(db, me, now);
+      // Backlog C09 (З456): additive; older clients read only `result`.
+      const after = result === null ? null : new Date(result.finishedAt);
+      return send(res, 200, { result, cancelled: await cancelledByUpdateOf(db, me, now, after) });
     }
     if (path === HISTORY_PATH && method === 'GET') {
       return send(res, 200, { matches: await historyOf(db, me) });

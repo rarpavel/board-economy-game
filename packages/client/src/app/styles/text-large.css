@@ -218,6 +218,18 @@
     -webkit-line-clamp: 1;
     line-clamp: 1;
   }
+  /* З476: up to 700 px high the event keeps one line while that sheet is open at any text size: at 100 % on 360×640
+     its second line left the basket one row. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape, .tablet):has(
+        .match-sheet.framed:not([hidden], [data-must-open], [data-debt-aside])
+      )
+      > .match-hud
+      > .hud-global {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+  }
   /* G2's «думає…» pill would cover the grown cash: it sits at the chip's top right, beside the avatar. */
   html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players .thinking {
     top: var(--space-1);
