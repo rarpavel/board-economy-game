@@ -56,7 +56,7 @@ import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
 import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
 import type { PushPayload } from './push/push.ts';
-import { hashToken, isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match, recentEvents } from './match.ts';
@@ -755,10 +755,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return true;
     }
     if (slot === null)
-      return (
-        this.releasedRefusal(userId, req.seatToken) ??
-        new ServerError(403, userId === null ? 'unknown seat token' : 'no seat')
-      );
+      return new ServerError(403, userId === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
     if (userId !== null && owner !== null && owner !== userId)
       return new ServerError(403, 'seat of another user');
@@ -1214,11 +1211,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private payingWake: Delayed | null = null;
   /** D275: users the host removed from this waiting room; their code joins are refused (scenario audit r1 M-7). */
   private readonly kickedUsers = new Set<string>();
-  /**
-   * Scenario audit r5 g1 C-1: members whose seats went to bots at the start (away from the waiting room). Coming back,
-   * they hear that the match runs (409), not that the room is gone.
-   */
-  private readonly releasedAtStart = { users: new Set<string>(), tokens: new Set<string>() };
   /** Before the start: a dropped member turns away after the match window (its seat stays held for the lobby window). */
   private readonly awayWakes = new Map<number, Delayed>();
   private payingOff: (() => void) | null = null;
@@ -2813,7 +2805,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.resolveHeldStart();
       return;
     }
-    if (by === this.lobby.host) this.releaseAway();
     const table = this.lobby.start(by, MatchRoom.rng);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
@@ -2902,7 +2893,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const host = this.lobby.host;
       this.cancelHeldStart();
       if (host === null) return;
-      this.releaseAway();
       const table = this.lobby.start(host, MatchRoom.rng);
       if (typeof table === 'string') {
         this.broadcastPaying();
@@ -3016,7 +3006,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #68: a match with one person pauses in the background; «Без таймерів» asks «Продовжити?».
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers) : null;
     this.timers.setPeople(humans);
-    // A member in its reconnection window at the start is disconnected from the first second.
+    // A member in its reconnection window at the start is disconnected from the first second. So is one away from the
+    // waiting room (scenario audit r5 g1 C-1, З366): its seat is kept, a substitute bot plays it, and it comes back to
+    // its own seat as after a drop in the match (the seat token or its account).
     table.participants.forEach((x, seat) => {
       if (x.kind === 'human' && this.lobby.member(x.slot)?.connected === false)
         this.seatPresence?.setConnected(seat as SeatId, false, MatchRoom.now());
@@ -3924,19 +3916,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     });
   }
 
-  /** A member whose seat went to a bot at the start (away): the match runs, as for its room code (409). */
-  private releasedRefusal(userId: string | null, seatToken: string | null): ServerError | null {
-    const { users, tokens } = this.releasedAtStart;
-    const released =
-      (userId !== null && users.has(userId)) ||
-      (seatToken !== null && tokens.size > 0 && tokens.has(hashToken(seatToken)));
-    if (!released) return null;
-    return new ServerError(
-      409,
-      this.callFriendOpen() ? 'match started' : 'match started, rematch only',
-    );
-  }
-
   /**
    * The seat a rejoin takes: the session's own seat, else the seat token's (the fallback for tests and «Покликати
    * друга», D19). A seat that belongs to another user is 403, so is a session with no seat here.
@@ -3947,10 +3926,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (own !== null) return own;
     }
     const slot = seatToken === null ? null : this.lobby.slotOfToken(seatToken);
-    if (slot === null) {
-      const released = this.releasedRefusal(user?.userId ?? null, seatToken);
-      if (released !== null) throw released;
-    }
     if (slot === null) throw new ServerError(403, user === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
     if (user !== null && owner !== null && owner !== user.userId) {
@@ -3994,22 +3969,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     m.away = true;
     this.broadcastLobby();
     if (this.heldStart) this.resolveHeldStart();
-  }
-
-  /**
-   * At the start, members away from the waiting room lose their seats (bots take them, as when they left): a seat of
-   * someone gone for minutes would start as a dropped human.
-   */
-  private releaseAway(): void {
-    for (const slot of this.lobby.awaySlots) {
-      const m = this.lobby.member(slot);
-      if (m !== undefined) {
-        this.releasedAtStart.tokens.add(m.tokenHash);
-        if (m.userId !== null) this.releasedAtStart.users.add(m.userId);
-      }
-      this.lobby.leave(slot);
-      this.unbindSlot(slot, null, REPLACED_CLOSE_CODE);
-    }
   }
 
   private setConnected(slot: number, connected: boolean): void {

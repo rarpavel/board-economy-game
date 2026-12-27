@@ -133,11 +133,6 @@ export class Lobby {
     return (this.members.find((m) => m.away !== true) ?? this.members[0])?.slot ?? null;
   }
 
-  /** Members away before the start (their seats are freed when the match starts). */
-  get awaySlots(): number[] {
-    return this.members.flatMap((m) => (m.away === true ? [m.slot] : []));
-  }
-
   list(): readonly Readonly<Member>[] {
     return this.members;
   }

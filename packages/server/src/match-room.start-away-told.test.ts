@@ -1,6 +1,6 @@
 /**
- * Scenario audit r5 g1 C-1: a member away from the waiting room when the match starts has its seat given to a bot.
- * Coming back with its seat token, it hears that the match runs (409 «match started»), not that the room is gone.
+ * Scenario audit r5 g1 C-1 (З366): a member away from the waiting room when the match starts keeps its seat. A
+ * substitute bot plays it, and the member comes back to that seat with its seat token, as after a drop in the match.
  * Over a real Colyseus server.
  */
 import { type Server } from '@colyseus/core';
@@ -92,8 +92,8 @@ async function rejoin(roomId: string, seatToken: string): Promise<Player> {
   );
 }
 
-describe('a seat released at the start says the match runs (scenario audit r5 g1 C-1)', () => {
-  it('the away member coming back reads «match started», others keep the plain refusal', async () => {
+describe('a seat away at the start is kept for its member (scenario audit r5 g1 C-1)', () => {
+  it('the away member starts as dropped and comes back to its own seat', async () => {
     const a = await create(4);
     const code = (await until(() => last(a, 'lobby'), 'lobby')).code;
     const b = await joinCode(code);
@@ -104,19 +104,29 @@ describe('a seat released at the start says the match runs (scenario audit r5 g1
     // Past the match window (0.3 s): B is away, inside the waiting-room hold (1.5 s).
     await sleep(600);
     a.room.send('host', { type: 'start' });
-    await until(() => last(a, 'welcome'), 'welcome');
-    const back = await rejoin(roomId, bToken).then(
-      () => null,
-      (e: unknown) => e as { code?: unknown; message?: unknown },
+    const welcome = await until(() => last(a, 'welcome'), 'welcome');
+    const presence = await until(() => last(a, 'presence'), 'presence');
+    // A and B are people, the two free seats are bots; B is not connected.
+    expect(presence.seats.filter((s) => s.control === 'bot')).toHaveLength(2);
+    const away = presence.seats.find((s) => s.seat !== welcome.seat && s.control !== 'bot');
+    expect(away?.connected).toBe(false);
+
+    const back = await rejoin(roomId, bToken);
+    const bWelcome = await until(() => last(back, 'welcome'), 'welcome B');
+    expect(bWelcome.seat).toBe(away?.seat);
+    await until(
+      () =>
+        last(a, 'presence')?.seats.find((s) => s.seat === away?.seat)?.connected === true
+          ? true
+          : undefined,
+      'B connected',
     );
-    expect(back?.code).toBe(409);
-    expect(String(back?.message)).toContain('match started');
     // A token that never held a seat here still reads as no seat.
     const stranger = await rejoin(roomId, 'x'.repeat(43)).then(
       () => null,
       (e: unknown) => e as { code?: unknown },
     );
     expect(stranger?.code).toBe(403);
-    await a.room.leave();
+    for (const p of [a, back]) await p.room.leave();
   });
 });
