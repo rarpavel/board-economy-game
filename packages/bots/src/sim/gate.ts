@@ -229,6 +229,40 @@ export const EXPLOIT_CELLS: readonly GateCell[] = ([3, 4, 5] as const).map((play
   band: EXPLOIT_BANDS[players],
 }));
 
+/**
+ * Spec §25 З195 (D455, code audit r4 M2): matches with no level built at tables of easy bots, a person after the first
+ * game alone (C4) or two of them (D4, D5). Before З195: 41.5 / 15.2 / 26.8%.
+ */
+export const EASY_TABLE_CELLS: readonly GateCell[] = [
+  {
+    id: 'C4',
+    what: 'after the first game vs 3 easy, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'easy',
+    newcomer: false,
+    measure: 'noBuild',
+    people: true,
+    band: [0, 15],
+  },
+  ...([4, 5] as const).map((players): GateCell => ({
+    id: `D${players}`,
+    what: `two people after the first game vs ${players - 2} easy, ${players} players, 40 min`,
+    players,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    friend: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'easy',
+    newcomer: false,
+    measure: 'noBuild',
+    people: true,
+    band: [0, 15],
+  })),
+];
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
