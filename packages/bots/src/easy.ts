@@ -5,6 +5,8 @@
  * cell only with a 55% chance, drawn once per cell (calibrated to D133 with `sim/newbie.ts`: newcomer wins ≈40%).
  * In «Перша гра» (spec §25 З5) it leaves the cheapest group to the newcomer: it does not buy those cells, passes
  * their auctions and takes none of them in a trade, so the newcomer completes the group and builds.
+ * At a table with two or more people outside «Перша гра» it trades by the intermediate bot's rules (spec §25 З190):
+ * with the 1.2× rule one person who knew it bought a group from the bots and won 82–89% of friends' matches.
  */
 import {
   bundleNominal,
@@ -20,7 +22,13 @@ import {
 import type { CellIndex, TradeOffer } from '@rollisle/engine';
 import { cheapestGroup, groupOf } from './board.ts';
 import { BOTS_CONFIG } from './config.ts';
+import { tradeIsProfitable } from './medium.ts';
 import type { Bot, BotInput, ClientIntent } from './types.ts';
+
+/** З190: a table with two or more people, outside «Перша гра». */
+export function peopleTable(input: BotInput): boolean {
+  return input.table.firstGame !== true && input.table.humans.length >= 2;
+}
 
 export interface EasyParams {
   /** Cash kept after a purchase, a bid or the jail fine. */
@@ -32,6 +40,13 @@ export interface EasyParams {
    * does not win it by asking again (D133 target: the newcomer wins 35–45% of «Перша гра»).
    */
   readonly newcomerSalePct: number;
+  /**
+   * Spec §25 З190 (D450): at a table with two or more people (a friends' room, D120) the easy bot is no market for the
+   * one who knows its price rule. 'medium' = it trades by the intermediate bot's rules (D96, D242, D270, З100);
+   * 'nominal' = by `acceptTradeBp` as everywhere else. Alone with one person it stays a market (the ladder moves a
+   * winner up, D120), and «Перша гра» is untouched (З5).
+   */
+  readonly peopleSale: 'nominal' | 'medium';
 }
 
 /** Frozen in config.ts (#98). */
@@ -111,9 +126,13 @@ export function leftToNewcomer(input: BotInput, c: CellIndex): boolean {
 
 /**
  * The easy bot's price rule: it gets at least `acceptTradeBp` of what it hands over, at nominal (#96 quotes it for
- * the L04 button). The newcomer draw (D133) is separate: `sellsToNewcomer` in the bot's own memory.
+ * the L04 button); at a table with two or more people the intermediate bot's rules instead (З190). `o` must be in
+ * `input.view.trades` under its id. The newcomer draw (D133) is separate: `sellsToNewcomer` in the bot's own memory.
  */
 export function easyAccepts(input: BotInput, o: TradeOffer, p: EasyParams): boolean {
+  // З190 (D450): at a table with two or more people, by the intermediate bot's rules.
+  if (p.peopleSale === 'medium' && peopleTable(input))
+    return tradeIsProfitable(input, o.id, BOTS_CONFIG.intermediate);
   const give = bundleNominal(input, o.get, false);
   const get = bundleNominal(input, o.give, true);
   return get > 0 && 10000 * get >= p.acceptTradeBp * give;
