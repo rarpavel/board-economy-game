@@ -152,15 +152,21 @@
     padding-block-end: 6px;
   }
   /* Scenario audit r3 group 2 H-1: someone else's debt, with its countdown beside the two lines. */
+  /* UI re-audit r6 art M2: in the narrow 1024×640 column the text column may shrink and wrap, so the line keeps its
+     start and the timer ring stays inside. */
   .action-bar > .debt-watch {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
   }
   .debt-watch > p {
     grid-column: 1;
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   /* The caption takes the line's own colour: on the espresso dock and foot `--ink-muted` read about 2:1. */
   .action-bar .debt-watch > .hint {

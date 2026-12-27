@@ -19,6 +19,7 @@ import { CardHint } from './CardHint.tsx';
 import { Button } from '../ui/index.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
+import { groupAfter } from './groupAfter.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { activeDebt, endTurnReason } from './manage.ts';
@@ -176,6 +177,7 @@ export function ActionBar({
   const offer = offerFor(state, config, me);
   const own = firstGameCard(state, offer, firstGame);
   const busy = held || (sentAt !== null && sentAt === state.seq);
+  const buyGroup = offer.kind === 'buy' ? groupAfter(state, config, offer.cell, me) : null;
   const act = (action: ClientIntent): void => {
     if (busy) return;
     setSentAt(state.seq);
@@ -412,7 +414,22 @@ export function ActionBar({
               ? null
               : (state.seats.find((s) => s.seat === me)?.cash ?? offer.price) - offer.price
           }
-          note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
+          note={
+            <>
+              {/* UI re-audit r6 personas M1 (D501): how much of the group the purchase makes. */}
+              {buyGroup !== null && (
+                <p className="hint group-after" data-testid="buy-group-after">
+                  {t('ui.buy.groupAfter', {
+                    'group.name':
+                      buyCardModel(config, offer.cell, skin, locale)?.groupName ?? buyGroup.group,
+                    n: String(buyGroup.n),
+                    total: String(buyGroup.total),
+                  })}
+                </p>
+              )}
+              <CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />
+            </>
+          }
         >
           <Button
             variant="primary"
