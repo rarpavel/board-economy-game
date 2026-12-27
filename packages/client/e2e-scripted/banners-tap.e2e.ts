@@ -18,6 +18,8 @@ const SCREENS = [
   { width: 640, height: 360 },
 ] as const;
 const SCALES = [100, 150, 200] as const;
+/** The e2e server's hook port: its game port (playwright.config.ts SCRIPTED_SERVER_PORT) + 1000. */
+const HOOK = 'http://127.0.0.1:3578/e2e/debt';
 
 /** The match's banners, as MatchScreen and App render them, without the handlers. */
 async function putBanners(page: Page, room: 'friends' | 'solo'): Promise<void> {
@@ -63,26 +65,30 @@ async function putBanners(page: Page, room: 'friends' | 'solo'): Promise<void> {
   }, room);
 }
 
-/** Of a 3×3 grid inside each element (12 % in from its edges), the points whose hit is not that element. */
+/** Of a 3×3 grid inside each shown element (12 % in from its edges), the points whose hit is not that element. */
 async function missed(page: Page, selectors: readonly string[]): Promise<string[]> {
   return page.evaluate((sels) => {
     const out: string[] = [];
     for (const sel of sels) {
-      const e = document.querySelector<HTMLElement>(sel);
-      if (e === null) {
-        out.push(`${sel}: none`);
-        continue;
+      const els = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(
+        (el) => el.offsetParent !== null,
+      );
+      if (els.length === 0) out.push(`${sel}: none`);
+      for (const e of els) {
+        const r = e.getBoundingClientRect();
+        let hit = 0;
+        const over = new Set<string>();
+        for (const fx of [0.12, 0.5, 0.88])
+          for (const fy of [0.12, 0.5, 0.88]) {
+            const at = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+            if (at !== null && (at === e || e.contains(at))) hit++;
+            else over.add(at === null ? 'nothing' : `${at.tagName.toLowerCase()}.${at.className}`);
+          }
+        if (hit < 9)
+          out.push(
+            `${sel} «${(e.textContent ?? '').trim().slice(0, 20)}»: ${hit}/9, over it ${[...over].join(', ')}`,
+          );
       }
-      const r = e.getBoundingClientRect();
-      let hit = 0;
-      const over = new Set<string>();
-      for (const fx of [0.12, 0.5, 0.88])
-        for (const fy of [0.12, 0.5, 0.88]) {
-          const at = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
-          if (at !== null && (at === e || e.contains(at))) hit++;
-          else over.add(at === null ? 'nothing' : `${at.tagName.toLowerCase()}.${at.className}`);
-        }
-      if (hit < 9) out.push(`${sel}: ${hit}/9, over it ${[...over].join(', ')}`);
     }
     return out;
   }, selectors);
@@ -132,6 +138,46 @@ for (const viewport of SCREENS) {
             })
             .toEqual([]);
         }
+      // An open player card stays over the column: its buttons keep the taps (from 150 % held sideways the card itself
+      // runs past the screen's edge, banners or not).
+      await putBanners(page, 'friends');
+      for (const scale of [100] as const) {
+        await page.evaluate((v) => {
+          localStorage.setItem('rl.textScale', String(v));
+          window.dispatchEvent(new StorageEvent('storage', { key: 'rl.textScale' }));
+        }, scale);
+        await page.locator('.players li:not(.you)').first().click();
+        await expect(page.locator('.players li[data-open]')).toHaveCount(1);
+        await expect
+          .poll(() => missed(page, ['[data-testid=player-more] button']), {
+            message: `player card at ${scale} %`,
+          })
+          .toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.players li[data-open]')).toHaveCount(0);
+      }
+      // The sheet that own debt holds open (the e2e server sets up a debt, POST /e2e/debt): «Я тут» stays over it.
+      const matchId = await page.evaluate(
+        () =>
+          sessionStorage.getItem('rl.firstGameMatch') ?? localStorage.getItem('rl.firstGameMatch'),
+      );
+      const res = await page.request.post(HOOK, { data: matchId ?? '' });
+      expect(await res.text()).toBe('ok');
+      await page.evaluate(() => document.querySelector('.match-banners')?.replaceChildren());
+      await page.getByRole('button', { name: 'Кинути', exact: true }).first().click();
+      await expect(page.locator('.debt-card')).toBeVisible(SETTLED);
+      await putBanners(page, 'friends');
+      for (const scale of [100, 200] as const) {
+        await page.evaluate((v) => {
+          localStorage.setItem('rl.textScale', String(v));
+          window.dispatchEvent(new StorageEvent('storage', { key: 'rl.textScale' }));
+        }, scale);
+        await expect
+          .poll(() => missed(page, ['[data-testid=im-back]']), {
+            message: `debt sheet at ${scale} %`,
+          })
+          .toEqual([]);
+      }
     } finally {
       await context.close();
     }

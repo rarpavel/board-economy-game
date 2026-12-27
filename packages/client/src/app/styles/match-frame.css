@@ -1014,14 +1014,16 @@
   }
   /* Scenario audit r6 group 7 C-1 (spec §25 З406): the banners stand in one column under the HUD, the first one on top
      («Бот грає за тебе · Я тут»), instead of each at the same spot over the one before. The column lies over the card
-     slot and the dock (MatchScreen renders it after them, outside the board's layer): a banner with a button is never
-     under a card; a banner that only tells lets taps through to what is under it, as the toasts do. */
+     slot and the dock (MatchScreen renders it after them, outside the board's layer, on the panel's level): a banner with
+     a button is never under a card; a banner that only tells lets taps through to what is under it, as the toasts do.
+     An open player card (the HUD rises over the column) and a sheet the player opened stay over it; the sheet that
+     own debt holds open does not, since «Я тут» must stay reachable while the bot pays. */
   .screen.match.frame > .match-banners {
     position: absolute;
     top: calc(var(--rl-hud-h, 0px) + var(--space-2));
     left: var(--space-3);
     right: var(--space-3);
-    z-index: calc(var(--z-hud) + 1);
+    z-index: var(--z-hud);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -1029,6 +1031,9 @@
   }
   .screen.match.frame > .match-banners > :has(button) {
     pointer-events: auto;
+  }
+  .screen.match.frame:has(.match-sheet.framed:not([hidden], [data-must-open])) > .match-banners {
+    z-index: calc(var(--z-hud) - 1);
   }
 
   /* Round 3 (u1 M7, u2 L3): on a phone held upright the toasts start at the HUD's bottom, where «Центрувати», «+» and
@@ -1055,6 +1060,12 @@
     --rl-zoom-col: calc(-1 * var(--space-2));
   }
   html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape, .tablet)) .rl-toastx {
+    pointer-events: none;
+  }
+  /* Scenario audit r6 group 7 C-1 (spec §25 З406): at any text size, upright or sideways, a toast that only tells lets
+     taps through: sideways it lay over «Бот грає за тебе · Я тут» (0 of 9 points). One with a button of its own keeps
+     its taps. */
+  body:has(.screen.match.frame) .rl-toastx:not(:has(button, a)) {
     pointer-events: none;
   }
   html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
