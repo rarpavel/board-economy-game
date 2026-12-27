@@ -380,19 +380,26 @@ function seatUserOf(client: Client): SeatUser | null {
 /** #112: how long a join waits for the wardrobe before it goes on without it. */
 const WARDROBE_WAIT_MS = 500;
 
-/** #112: what the user wears; a cosmetic never keeps anyone out, so a storage error = unknown (logged). */
 /** Backlog C06 (З452): the user's tag, drawn on first use (friends.ts tagOf); null without a DB or on a failure. */
 async function tagOf(userId: string): Promise<number | null> {
   const draw = MatchRoom.drawTag;
   if (draw === null) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await draw(userId);
+    // A slow DB does not hold the join, as for the wardrobe: past the wait the name goes without a tag this time.
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), WARDROBE_WAIT_MS);
+    });
+    return await Promise.race([draw(userId), late]);
   } catch (e) {
     console.error('tag draw failed', (e as Error).message);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
+/** #112: what the user wears; a cosmetic never keeps anyone out, so a storage error = unknown (logged). */
 async function wardrobeOf(userId: string): Promise<Appearance | null> {
   const read = MatchRoom.appearance;
   if (read === null) return null;

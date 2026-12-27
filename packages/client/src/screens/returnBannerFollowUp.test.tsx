@@ -92,4 +92,14 @@ describe('ReturnBanner after a lost match (backlog D09)', () => {
     await wait(80);
     expect(fetchFn.mock.calls.length).toBe(after);
   });
+
+  it('a hub already up that learns of the lost match later (a reload, a tap) starts asking', async () => {
+    const fetchFn = comesBack(3);
+    await render(fetchFn as unknown as typeof fetch, false);
+    await wait(60);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await render(fetchFn as unknown as typeof fetch, true);
+    await wait(150);
+    expect(card()).not.toBeNull();
+  });
 });

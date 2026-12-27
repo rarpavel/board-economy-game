@@ -120,6 +120,13 @@ export function ReturnBanner({
     };
   }, [load]);
 
+  // D09: a hub already on screen (a reload, a tap on the card) learns later that the match's server stopped answering.
+  useEffect(() => {
+    if (!followUp) return;
+    followUntil.current = Date.now() + FOLLOW_UP_MS;
+    void load();
+  }, [followUp, load]);
+
   const shown = target !== null;
 
   // З386: while the card shows, the match may end without this player (friends finished, the results closed).
