@@ -9,7 +9,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.banner.lastRoundMore': 'Extra round, and it is the final one',
   'ui.banner.reconnecting': 'Reconnecting…',
   'ui.banner.serverRestore': 'Server updating, clock paused',
-  'ui.match.botPlayed': 'While you were away, the bot played turns for you: {n}',
+  'ui.match.botPlayed':
+    'While you were away, the bot played turns for you: {n}. The journal shows what it did',
   'ui.banner.botPlays': "A bot is playing for you · I'm back",
   'ui.banner.out': "You're out: watch to the end or leave",
   'ui.banner.outBankrupt': "You're out; property went to auction",
@@ -362,6 +363,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.title': 'Weekly league',
   'ui.league.rule':
     'Per game with friends: 1st place 3 points, 2nd 2, the rest 1. Last place always 1.',
+  'ui.league.more': 'When a game counts for the league',
   'ui.league.counts':
     'A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week.',
   'ui.league.summary.title': 'Week summary',
@@ -605,7 +607,7 @@ export const en: Partial<Record<MessageKey, string>> = {
     'Your friends will appear here. Add one by friend code below or after a game together',
   'ui.friends.add': 'Add',
   'ui.friends.myCode': 'My code for friends',
-  'ui.friends.myCodeHint': 'For adding you as a friend. To join a game, use a room code',
+  'ui.friends.myCodeHint': 'For adding you as a friend. This is not a room code for a game',
   'ui.friends.copy': 'Copy',
   'ui.friends.copied': 'Copied',
   'ui.friends.share': 'Share',
@@ -874,6 +876,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.why.tip.trade':
     'Next time, try a trade: it saves games while you still have something to swap.',
   'ui.why.tip.buy': 'Buy free cells in the first laps: no property, no rent.',
+  'ui.why.tip.build': 'The set is yours: build on it and the rent goes up.',
   'ui.debt.hint': 'Raise the sum: mortgage, sell levels or trade',
   'ui.debt.why': '{why} → {to}',
   'ui.debt.bank': 'bank',
@@ -997,6 +1000,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.transfer.why':
     "We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over.",
   'ui.settings.transfer.code': 'Code: {code}. Valid for 10 minutes, until {time}, once.',
+  'ui.settings.transfer.where':
+    'On the new device, open the game, tap «Moving from another device» and enter the code',
   'ui.oldBrowser.text':
     'This browser is out of date, so some things may not work. Update it or open the game in another one.',
   'ui.oldBrowser.dismiss': 'Got it',

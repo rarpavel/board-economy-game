@@ -26,6 +26,17 @@
   .rl-transfer-code {
     scroll-margin-bottom: calc(var(--hub-bar-h, 0px) + var(--space-3));
   }
+  /* Clarity audit r4 M16 (З442): the transfer code large, beside «Копіювати», as the friend code is. */
+  .rl-transfer-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border: 2px dashed var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
   .hub-tabbar {
     position: sticky;
     bottom: 0;

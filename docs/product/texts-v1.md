@@ -811,6 +811,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.settings.transfer` | Перейти на інший пристрій | Move to another device |
 | `ui.settings.transfer.why` | Покажемо код переносу. Введи його на новому пристрої чи в іншому браузері: тоді тут ти вийдеш, а прогрес переїде. | We'll show a transfer code. Enter it on the new device or browser: you'll be signed out here and your progress moves over. |
 | `ui.settings.transfer.code` ✎ v1.12 | Код: {code}. Діє 10 хвилин, до {time}, один раз. | Code: {code}. Valid for 10 minutes, until {time}, once. |
+| `ui.settings.transfer.where` ✎ v1.12 (§4.148) | На новому пристрої відкрий гру, натисни «Переношу гру зі старого пристрою» і введи код | On the new device, open the game, tap «Moving from another device» and enter the code |
 | `ui.settings.transfer.rate` | Забагато кодів, спробуй за 10 хв | Too many codes, try again in 10 min |
 | `onb.claim.open` | Переношу гру зі старого пристрою | Moving from another device |
 | `onb.claim.title` | Код переносу зі старого пристрою | Transfer code from your old device |
@@ -915,6 +916,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.why.tip.cash` | Тримай готівку на одну велику ренту. | Keep enough cash for one big rent. |
 | `ui.why.tip.trade` ✎ v1.12 | Наступного разу спробуй обмін: він рятує, поки є що міняти. | Next time, try a trade: it saves games while you still have something to swap. |
 | `ui.why.tip.buy` ✎ v1.11 | Купуй вільні клітинки в перших колах: без майна нема ренти. | Buy free cells in the first laps: no property, no rent. |
+| `ui.why.tip.build` ✎ v1.12 (§4.148) | Група вже твоя: будуй на ній, і рента виросте. | The set is yours: build on it and the rent goes up. |
 
 ### 4.36а Борг: кому, за що і що далі ✎ v1.10
 
@@ -1773,7 +1775,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.match.botPlayed` | Поки тебе не було, бот зіграв за тебе ходів: {n} | While you were away, the bot played turns for you: {n} |
+| `ui.match.botPlayed` ✎ v1.12 (§4.147) | Поки тебе не було, бот зіграв за тебе ходів: {n}. Що він зробив, видно в журналі | While you were away, the bot played turns for you: {n}. The journal shows what it did |
 
 ### 4.83 Сесію перенесено на інший пристрій ✎ v1.10
 
@@ -1816,6 +1818,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 | Ключ | UK | EN |
 | --- | --- | --- |
+| `ui.league.more` ✎ v1.12 (§4.148) | Коли партія йде в лігу | When a game counts for the league |
 | `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
 | `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
 | `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
@@ -1846,7 +1849,7 @@ Desktop і планшет горизонтально (каркас партії 
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.friends.myCodeHint` | Щоб додати тебе в друзі. У гру кличуть кодом кімнати | For adding you as a friend. To join a game, use a room code |
+| `ui.friends.myCodeHint` ✎ v1.12 (§4.148) | Щоб додати тебе в друзі. Це не код кімнати для гри | For adding you as a friend. This is not a room code for a game |
 
 ### 4.88 Підсумки, роль, перші кроки, заміна цілі ✎ v1.10
 
@@ -2299,6 +2302,9 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.shop.cancelledBack` | Оплату не завершено. Гроші не списано | The payment wasn't completed. You weren't charged |
 
+### 4.148 Код переносу, код друга, ліга і порада в підсумках ✎ v1.12
+
+Аудит зрозумілості р4 M16 (р3 M19), 27.12. Код переносу стояв дрібно в рядку, без «Копіювати», і не казав, де його вводити (3 з 3). Тепер код великим поруч із «Копіювати» (`ui.friends.copy` / `ui.friends.copied`), під ним рядок `ui.settings.transfer.code` як був і новий `ui.settings.transfer.where` у таблиці налаштувань вище. Там же код друга (р4 M17, 2 з 2): біля «Запросити» підказка казала «У гру кличуть кодом кімнати», і її читали як «цим кодом кличуть у гру». Тепер `ui.friends.myCodeHint` каже прямо, що це не код кімнати. І підсумки (утримання р3 L1): гравець без жодного рівня бачив «Наступного разу збери групу», навіть коли група вже його і поруч щойно було досягнення «Перша група». Тепер у такому разі порада `ui.why.tip.build`. Ліга (р4 M14, 3 з 3): правила стояли стіною. Тепер видно одне речення `ui.league.rule`, а `ui.league.counts` згорнуто під `ui.league.more`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З442).
 ### 4.149 Чому XP ×0,6 після партії з ботами ✎ v1.12
 
 Утримання р3 L7, 27.12. Четверта за день партія лише з ботами давала 60 % XP, а підсумки не казали чому (meta-game §2.2, ×0,6). Тепер, коли саме цей множник зменшив XP, під XP стоїть `ui.results.xpBotsDay` замість `ui.results.xpShort`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З443).
@@ -2321,6 +2327,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.hud.out` (без роду гравця; `ui.hud.left` лишається для «Вийти») | поза грою | out |
 | `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
 | `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
+
+### 4.147 Що бот зробив за тебе ✎ v1.12
+
+Сценарний аудит р5 групи 3 (L-5), 27.12. Після обриву тост казав лише «бот зіграв за тебе ходів: 1», не кажучи, що саме. Рядок `ui.match.botPlayed` вище тепер показує, де це видно: у журналі, який після повернення дописано з історії кімнати. Рекомендоване, прийнято за дорученням Pasha (spec §25 З441).
 
 ## 5. Дані укр-скіна «Україна»
 
