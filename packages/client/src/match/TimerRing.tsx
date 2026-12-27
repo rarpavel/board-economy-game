@@ -26,6 +26,8 @@ export function TimerRing({
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (stopped) return;
+    // Back from a stop: count from now, or the stop's length would show up for a tick.
+    setNow(performance.now());
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
   }, [stopped]);
