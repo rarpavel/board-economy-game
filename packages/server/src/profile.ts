@@ -11,8 +11,10 @@ import { minorPolicy } from './accounts/minor.ts';
 import { nickReplacedAt } from './friends/moderation.ts';
 import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { isSuspended, type GameAuth } from './auth/auth.ts';
+import { users } from './db/schema.ts';
+import { isSuspended, minorUntilOf, type GameAuth } from './auth/auth.ts';
 import { FORWARDED_HEADER } from './deploy/routing.ts';
 
 export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
@@ -139,6 +141,75 @@ export async function handleMe(
     });
   } catch (e) {
     console.error('me request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
+/**
+ * Scenario audit r5 group 5 M-2 (З370, D630): the age step answered 13–17 for a guest who came back by the browser's
+ * cookie. The answer is taken (a guest only: an account answers 403 `account`, D631): `POST /api/me/minor` with `{ minorUntil: 'YYYY-MM-01' }` keeps the later of the stored
+ * and the given month, and hides the online status (D191). It never makes a player older, so a stored 13–17 record
+ * stays whatever the device answers. Answers `{ policy }`.
+ */
+export const ME_MINOR_PATH = '/api/me/minor';
+
+export const MinorBody = z.object({ minorUntil: z.string() }).strict();
+
+/** Handles one request to ME_MINOR_PATH. Never throws: errors become 4xx/5xx answers. */
+export async function handleMeMinor(
+  auth: GameAuth,
+  req: IncomingMessage,
+  res: ServerResponse,
+  db: Db | null = null,
+): Promise<void> {
+  try {
+    if (req.method !== 'POST') return send(res, 405);
+    const headers = new Headers();
+    const authorization = req.headers.authorization;
+    if (authorization !== undefined) headers.set('authorization', authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    // D631: an account with a login is never changed by an answer on a shared device; the client starts a guest.
+    if (session.user['isAnonymous'] !== true) return send(res, 403, { error: 'account' });
+    const raw = await readBody(req);
+    if (raw === null) return send(res, 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return send(res, 400);
+    }
+    const body = MinorBody.safeParse(json);
+    if (!body.success) return send(res, 400);
+    const now = new Date();
+    const given = minorUntilOf(body.data, now);
+    if (!(given instanceof Date)) return send(res, 400);
+    const stored = session.user.minorUntil == null ? null : new Date(session.user.minorUntil);
+    if (stored !== null && stored.getTime() >= given.getTime()) {
+      return send(res, 200, { policy: minorPolicy(session.user, now) });
+    }
+    if (db !== null) {
+      const month = given.toISOString().slice(0, 10);
+      // greatest() skips a null. One statement, so two answers at once still keep the later month (as merge.ts does).
+      await db
+        .update(users)
+        .set({
+          minorUntil: sql`greatest(${users.minorUntil}, ${month}::date)`,
+          showOnline: false,
+        })
+        .where(eq(users.id, session.user.id));
+    } else {
+      const ctx = await auth.$context;
+      await ctx.internalAdapter.updateUser(session.user.id, {
+        minorUntil: given,
+        showOnline: false,
+      });
+    }
+    return send(res, 200, { policy: minorPolicy({ minorUntil: given }, now) });
+  } catch (e) {
+    console.error('me minor request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
     else res.end();
   }
