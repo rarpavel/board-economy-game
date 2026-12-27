@@ -1605,11 +1605,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     // Scenario audit r3 g1 M-3: below five seats the host can add one (З111), so the refused person is told whom to ask.
-    if (seat === null)
+    if (seat === null) {
+      // Scenario audit r5 group 1 L-1 (spec §25 З446): the host hears that someone could not get in (D148 notice).
+      this.notifyHostCannotJoin();
       throw new ServerError(
         403,
         this.lobby.seats < MAX_ROOM_SEATS ? 'room is full, host can add a seat' : 'room is full',
       );
+    }
     if (req.kind === 'code') this.viaCode.add(seat.slot);
     else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);
