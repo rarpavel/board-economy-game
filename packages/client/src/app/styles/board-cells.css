@@ -193,6 +193,13 @@
     list-style: none;
     font: var(--text-caption);
   }
+  /* Clarity audit r3 M8: «Нове зверху» over the list. */
+  .journal-order {
+    margin: 0;
+    padding: 0 var(--space-3);
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
   /* Round-2 audit (u1 M9): the seat's flag before its lines, own lines bold, rounds as dividers. */
   .match-journal .journal-flag {
     display: inline-block;

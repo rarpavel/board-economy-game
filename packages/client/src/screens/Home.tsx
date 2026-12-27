@@ -83,7 +83,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
   matchStarted: 'ui.room.started',
-  versionMismatch: 'ui.hub.noConnection',
+  // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
+  versionMismatch: 'ui.hub.updated',
   // #70: the code stays in the field to retry later.
   rateLimited: 'ui.room.tooManyAttempts',
   guestLimited: 'ui.room.tooManyGuests',
@@ -708,11 +709,14 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && !fieldJoin && !(notice === 'matchStarted' && returnShown) && (
-              <Banner tone="hint" role="alert" testId="notice">
-                {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
-              </Banner>
-            )}
+            {notice !== null &&
+              !fieldJoin &&
+              // Network audit r3 M2: beside the return card, its own code's «started» or «gone» says nothing new.
+              !((notice === 'matchStarted' || notice === 'roomGone') && returnShown) && (
+                <Banner tone="hint" role="alert" testId="notice">
+                  {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
+                </Banner>
+              )}
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}

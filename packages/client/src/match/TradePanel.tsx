@@ -23,6 +23,7 @@ import { bpPercent } from './roleText.ts';
 import { skinCellName } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { isRepeat } from './tradeRepeat.ts';
+import { waitEnds } from './tradeWait.ts';
 import { focusIfFree } from '../plan/matchKeys.ts';
 import {
   EMPTY_BUNDLE,
@@ -55,6 +56,11 @@ export interface TradePanelProps {
    * rejected at once and not shown (the sender sees an ordinary rejection).
    */
   readonly blockedSeat?: (seat: number) => boolean;
+  /**
+   * Clarity audit r3 M2: an offer was sent; `maxed` when its cash was already the most the rules (or the purse) allow,
+   * so a refusal must not advise offering more.
+   */
+  readonly onOffer?: (to: number, maxed: boolean) => void;
 }
 
 interface Editing {
@@ -72,6 +78,7 @@ export function TradePanel({
   skin = null,
   beside = null,
   blockedSeat,
+  onOffer,
 }: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -81,6 +88,36 @@ export function TradePanel({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  // Code audit r3 rules M1 (З191): a sent draft stays open until the room takes it, so a refusal keeps what was set.
+  const [sending, setSending] = useState<{ readonly to: Seat; readonly seq: number } | null>(null);
+  // When each wait before a new offer to that seat ends, on this device's clock (tradeWait.ts). The ends live in the
+  // session, so a remount (a layout change) does not start an old wait over.
+  const clock = session.waitClock;
+  const [waitEndsAt, setWaitEndsAt] = useState(() => clock.ends);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    clock.ends = waitEnds(session.tradeWaits, clock.ends, Date.now());
+    setWaitEndsAt(clock.ends);
+  }, [session.tradeWaits, clock]);
+  const lastEnd = Math.max(0, ...[...waitEndsAt.values()].map((e) => e.at));
+  useEffect(() => {
+    if (lastEnd <= Date.now()) return;
+    setNow(Date.now());
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= lastEnd) clearInterval(id);
+    }, 250);
+    return () => clearInterval(id);
+  }, [lastEnd]);
+  useEffect(() => setSending(null), [session.lastRejection]);
+  // The room took the sent draft: its offer or counter opened in a batch after the send.
+  const takenSeq = sending === null ? undefined : session.sentOffers[sending.to];
+  useEffect(() => {
+    if (sending === null || takenSeq === undefined || takenSeq <= sending.seq) return;
+    setSending(null);
+    setEditing(null);
+  }, [sending, takenSeq]);
   // #96: L04 «Запропонувати» opens a draft to that player asking for the missing property.
   useEffect(
     () =>
@@ -121,6 +158,8 @@ export function TradePanel({
     return beside === null ? null : <div className="trade-open">{beside}</div>;
   }
 
+  const top = state.interrupts.at(-1);
+  const ownDebt = top?.kind === 'debt' && top.debtor === me;
   const busy = sentAt !== null && sentAt === state.seq;
   const act = (action: ClientIntent): void => {
     if (busy) return;
@@ -227,13 +266,22 @@ export function TradePanel({
           recipients={editing.counter === null ? others.map((s) => s.seat) : [editing.draft.to]}
           name={name}
           repeat={isRepeat(session.closedOffers, state, editing.draft)}
+          waitSec={
+            // D161: «Змінити» is not asked to wait; D48: nor is a debtor in its own debt phase.
+            editing.counter !== null || ownDebt
+              ? 0
+              : Math.max(0, Math.ceil(((waitEndsAt.get(editing.draft.to)?.at ?? 0) - now) / 1000))
+          }
           onChange={(draft) => setEditing({ ...editing, draft })}
           onClose={() => setEditing(null)}
           onSend={() => {
             const { draft, counter } = editing;
             const give = { ...draft.give, cells: [...draft.give.cells] };
             const get = { ...draft.get, cells: [...draft.get.cells] };
-            setEditing(null);
+            setSending({ to: draft.to, seq: state.seq });
+            // A counter is not checked against the range: it never counts as maxed.
+            const range = counter === null ? cashRange(state, config, draft) : null;
+            onOffer?.(draft.to, range !== null && range.field === 'give' && give.cash >= range.max);
             act(
               counter === null
                 ? { type: 'TRADE_OFFER', to: draft.to, give, get }
@@ -453,6 +501,8 @@ interface DraftProps {
   readonly name: CellNamer;
   /** Scenario audit r1 group 2 H1: the room would refuse this draft as the same offer again. */
   readonly repeat: boolean;
+  /** З191: seconds before the room takes a new offer to this seat; 0 = now. */
+  readonly waitSec: number;
 }
 
 /** Steps of the money stepper; a typed amount can be anything. */
@@ -469,6 +519,7 @@ function DraftCard({
   onSend,
   name,
   repeat,
+  waitSec,
 }: DraftProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -681,12 +732,18 @@ function DraftCard({
                 {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
               </div>
             )}
+            {/* Clarity audit r3 M4: after «Змінити» the way back to the offer (and «Прийняти») is a word, not just ✕. */}
+            {editing.counter !== null && (
+              <Button variant="text" data-testid="trade-back" onClick={onClose}>
+                {t('ui.trade.backToOffer')}
+              </Button>
+            )}
             <ContextButton
               className="trade-send"
-              aria-disabled={busy || blocked}
-              onClick={() => !blocked && !busy && onSend()}
+              aria-disabled={busy || blocked || waitSec > 0}
+              onClick={() => !blocked && !busy && waitSec === 0 && onSend()}
             >
-              {t('ui.trade.send')}
+              {waitSec > 0 ? t('ui.trade.sendIn', { n: String(waitSec) }) : t('ui.trade.send')}
             </ContextButton>
           </>
         }
@@ -706,6 +763,33 @@ function DraftCard({
             }
             testId="trade-to"
           />
+        )}
+        {/* Clarity audit r3 M3: the picked holdings, named at the top, so a long list or the foot cannot hide them. */}
+        {draft.give.cells.length + draft.get.cells.length > 0 && (
+          <p className="trade-picked" data-testid="trade-picked">
+            {draft.give.cells.map((c) => (
+              <span key={`give-${c}`}>
+                {t('ui.trade.pickedGive', {
+                  name: name(c),
+                  amount: formatAmount(
+                    locale,
+                    bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [c] }),
+                  ),
+                })}
+              </span>
+            ))}
+            {draft.get.cells.map((c) => (
+              <span key={`get-${c}`}>
+                {t('ui.trade.pickedGet', {
+                  name: name(c),
+                  amount: formatAmount(
+                    locale,
+                    bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [c] }),
+                  ),
+                })}
+              </span>
+            ))}
+          </p>
         )}
         <div className="trade-sides">
           {side('give', draft.from, draft.to)}

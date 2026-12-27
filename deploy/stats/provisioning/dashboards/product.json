@@ -492,6 +492,39 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Партії без жодної будівлі і угоди, за типом столу (усі гравці)",
+      "description": "Аудит р3 M2 (З194): частка завершених партій, де ніхто не збудував жодного рівня. Якщо за столами лише з людей вона понад ~15 %, повертаємося до правил продажу між людьми.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT kind, sum(finished)::int AS finished, sum(no_building)::int AS no_building, round(100.0 * sum(no_building) / nullif(sum(finished), 0), 1) AS no_building_pct, round(sum(seat_trades) / 2.0 / nullif(sum(finished), 0), 2) AS trades_per_match FROM v_build_share_daily WHERE $__timeFilter(day::timestamptz) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     }
   ],
   "templating": {

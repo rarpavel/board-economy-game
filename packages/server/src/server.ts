@@ -1,4 +1,5 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
+import type { PeerReturn } from './deploy/forward.ts';
 import { DEV_LEVEL_PATH, handleDevLevel } from './meta/dev-level.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
@@ -37,6 +38,7 @@ import {
   INBOX_PATH,
   REPORTS_PATH,
   SHOW_ONLINE_PATH,
+  type FriendsDeps,
 } from './friends/http.ts';
 import {
   ACHIEVEMENTS_PATH,
@@ -154,9 +156,16 @@ export interface GameServerOptions {
    * session can come back to; null = only the rooms of this process count.
    */
   readonly elsewhereMatchOf?:
-    ((userId: string, authorization: string) => Promise<string | null>) | null;
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null;
+  /**
+   * Network audit r3 M2: a code whose match plays on another server container (a deploy drains the old slot), so a
+   * code join answers «Партія вже йде», not «Цієї кімнати вже немає».
+   */
+  readonly startedElsewhere?: ((code: string) => Promise<boolean>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
+  /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
+  readonly peerInviteCodes?: NonNullable<FriendsDeps['peerCodes']> | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -179,7 +188,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   guardMatchmaking(
     options.limits ?? null,
     Date.now,
-    (code) => MatchRoom.startedWithCode(code),
+    async (code) =>
+      MatchRoom.startedWithCode(code) || ((await options.startedElsewhere?.(code)) ?? false),
     (code) => roomCodes.wasRecent(code),
   );
   MatchRoom.limits = options.limits ?? null;
@@ -193,7 +203,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
   // Scenario audit r1 group 3 L2: a restored match names its seats before their users come back.
   MatchRoom.people =
-    wardrobeDb === null ? null : (ids) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()));
+    wardrobeDb === null
+      ? null
+      : (ids, matchId) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()), matchId);
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,
@@ -217,6 +229,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.devProgress ?? false,
             options.elsewhereMatchOf ?? null,
             options.relayInvite ?? null,
+            options.peerInviteCodes ?? null,
           ),
         }),
   });
@@ -241,8 +254,10 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
-  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
+  elsewhereMatchOf:
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null,
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
+  peerInviteCodes: NonNullable<FriendsDeps['peerCodes']> | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -266,7 +281,7 @@ function mountAuth(
     });
     // #121: the 13–17 policy flags (D191) for the client; no age or date.
     app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
-      void handleMe(auth, req, res);
+      void handleMe(auth, req, res, db);
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
@@ -323,6 +338,8 @@ function mountAuth(
             rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
             ...(analytics === null ? {} : { analytics }),
             ...(push === undefined ? {} : { push }),
+            ...(relayInvite === null ? {} : { relay: relayInvite }),
+            ...(peerInviteCodes === null ? {} : { peerCodes: peerInviteCodes }),
           },
           req,
           res,

@@ -14,7 +14,9 @@
  * - Safety audit r1 C2 (D310): `GET /api/friends` also carries `requestsFrom: 'all' | 'played' | 'off'`;
  *   `PUT /api/friends/requests-from` `{ requestsFrom }` sets it; `POST /api/friends/code` → `{ code }` draws a new
  *   friend code (the old one stops working), 5 a day. A refused request may answer 409 `{ refused: 'closed' }`.
- * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
+ * - Scenario audit r2 group 4 H-1: `GET /api/friends/code/{code}` → `{ own: true }` | `{ own: false, nick, tag }`
+ *   (nick and tag null unless anyone may send to the owner and the owner is 18+), 404 for an unknown code or a block.
+ * Each call counts as activity for the status. Code requests and lookups: 10 a minute per user together (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
@@ -23,6 +25,7 @@ import type { Analytics } from '../analytics/analytics.ts';
 import { isSuspended, type GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { friendRequests, users } from '../db/schema.ts';
+import { FORWARDED_HEADER } from '../deploy/routing.ts';
 import { readBody, send } from '../profile.ts';
 import { metrics } from '../metrics.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
@@ -37,6 +40,7 @@ import {
   decide,
   friendsOf,
   incomingOf,
+  ownerOfCode,
   blockedOf,
   recentPlayers,
   removeFriend,
@@ -99,7 +103,10 @@ async function userOf(auth: GameAuth, req: IncomingMessage) {
 }
 
 async function json<T>(req: IncomingMessage, schema: z.ZodType<T>): Promise<T | null> {
-  const raw = await readBody(req, 1024);
+  return parse(await readBody(req, 1024), schema);
+}
+
+function parse<T>(raw: string | null, schema: z.ZodType<T>): T | null {
   if (raw === null) return null;
   try {
     const parsed = schema.safeParse(JSON.parse(raw));
@@ -135,6 +142,19 @@ export interface FriendsDeps {
       userOfSlot?(slot: number): string | null;
     } | null;
   };
+  /**
+   * Network audit r3 M3: a room that lives in the other server container (a rollout drains the old slot while the
+   * new one answers the API): the request is answered there. True = answered; absent = no peers. A request a peer
+   * relayed here was counted against the limits there, so with `relay` set it is not counted again.
+   */
+  readonly relay?: (
+    room: { readonly id: string },
+    req: IncomingMessage,
+    res: ServerResponse,
+    body: string | null,
+  ) => Promise<boolean>;
+  /** Network audit r3 M3: codes of invited-to waiting rooms in the other server container, by room id. */
+  readonly peerCodes?: (userId: string, now: Date) => Promise<ReadonlyMap<string, string>>;
   /** #120: a push to the invited friend (fire and forget; the policy may drop it). */
   readonly push?: (userId: string, payload: PushPayload) => void;
 }
@@ -148,6 +168,24 @@ function userInRoom(
   const room = deps.rooms?.byId(at.roomId) ?? null;
   if (room === null || !room.holdsSeat(me)) return null;
   return room.userOfSlot?.(at.slot) ?? null;
+}
+
+/**
+ * Network audit r3 M3: invited-to waiting rooms in the other server container (none without peers). A failed lookup
+ * is logged and reads as none, as before.
+ */
+async function peerCodesOf(
+  deps: FriendsDeps,
+  me: string,
+  now: Date,
+): Promise<ReadonlyMap<string, string>> {
+  if (deps.peerCodes === undefined) return new Map();
+  try {
+    return await deps.peerCodes(me, now);
+  } catch (e) {
+    console.error('invite codes on other slots failed', (e as Error).message);
+    return new Map();
+  }
 }
 
 /** Routes every friends, blocks, reports and show-online request; answers 404 for an unknown path. */
@@ -164,18 +202,35 @@ export async function handleFriends(
     const me = user.id;
     const { db } = deps;
     await touch(db, me, now);
+    // Network audit r3 M3: counted once, on the slot the client reached (only where relaying is set up).
+    const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
+    /** The room is not in this process: answered by the peer that holds it, if any. */
+    const relayRoom = async (roomId: string, raw: string | null): Promise<boolean> =>
+      deps.relay !== undefined &&
+      deps.rooms?.byId(roomId) == null &&
+      (await deps.relay({ id: roomId }, req, res, raw));
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
 
     if (path === '/api/friends' && method === 'GET') {
       const { code, tag } = await codeOf(db, me);
+      const friends = await friendsOf(db, me, now, deps.connected);
+      // Clarity audit r3 M13 (D443): `?room=` names the friends already seated in a room the caller sits in, so
+      // «Покликати друга» does not offer them; any other room answers nothing extra.
+      const roomId = new URLSearchParams((req.url ?? '').split('?')[1] ?? '').get('room');
+      const room = roomId === null ? null : (deps.rooms?.byId(roomId) ?? null);
+      const seated =
+        room !== null && room.holdsSeat(me)
+          ? friends.filter((f) => room.holdsSeat(f.userId)).map((f) => f.userId)
+          : undefined;
       return send(res, 200, {
         code,
         tag,
         requestsFrom: await requestsFromFor(db, me, now),
-        friends: await friendsOf(db, me, now, deps.connected),
+        friends,
         incoming: await incomingOf(db, me, now),
         blocked: await blockedOf(db, me, now),
+        ...(seated === undefined ? {} : { seated }),
       });
     }
     if (path === '/api/friends/requests-from' && method === 'PUT') {
@@ -198,6 +253,23 @@ export async function handleFriends(
         }
       }
       return send(res, 200, { code: await changeCode(db, me) });
+    }
+    const lookup = /^\/api\/friends\/code\/([0-9A-Za-z]{1,16})$/.exec(path);
+    if (lookup !== null && method === 'GET') {
+      if (deps.limits !== null) {
+        const hit = await deps.limits.hit(
+          `friend-code:${me}`,
+          CODE_LOOKUPS.windowMs,
+          CODE_LOOKUPS.max,
+          now.getTime(),
+        );
+        if (!hit.allowed) {
+          metrics.rateLimited.inc('friendCode');
+          return send(res, 429);
+        }
+      }
+      const owner = await ownerOfCode(db, me, lookup[1] ?? '', now);
+      return owner === null ? send(res, 404) : send(res, 200, owner);
     }
     if (path === '/api/friends/recent' && method === 'GET') {
       return send(res, 200, { players: await recentPlayers(db, me, now) });
@@ -262,9 +334,10 @@ export async function handleFriends(
       } catch {
         return send(res, 400, { error: 'invalid' });
       }
-      const body = await json(req, InviteBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, InviteBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
-      if (deps.limits !== null) {
+      if (deps.limits !== null && !relayed) {
         const hit = await deps.limits.hit(
           `friend-invite:${me}`,
           FRIEND_INVITES.windowMs,
@@ -276,6 +349,7 @@ export async function handleFriends(
           return send(res, 429);
         }
       }
+      if (await relayRoom(body.roomId, raw)) return;
       const room = deps.rooms?.byId(body.roomId) ?? null;
       if (room === null || !room.holdsSeat(me)) return send(res, 403, { error: 'notMember' });
       const w = room.waitingRoom;
@@ -297,12 +371,20 @@ export async function handleFriends(
       return send(res, 200, { id: result.id });
     }
     if (path === '/api/inbox' && method === 'GET') {
-      const codeOfRoom = (roomId: string): string | null =>
-        deps.rooms?.byId(roomId)?.waitingRoom?.code ?? null;
-      return send(res, 200, {
-        requests: await incomingOf(db, me, now),
-        invites: await invitesTo(db, me, now, codeOfRoom),
-      });
+      let missed = false;
+      const local = (roomId: string): string | null => {
+        const room = deps.rooms?.byId(roomId) ?? null;
+        if (room === null) missed = true;
+        return room?.waitingRoom?.code ?? null;
+      };
+      let listed = await invitesTo(db, me, now, local);
+      // Network audit r3 M3: asked again only when an invite's room is not in this process (a rollout).
+      if (missed && deps.peerCodes !== undefined) {
+        const peer = await peerCodesOf(deps, me, now);
+        if (peer.size > 0)
+          listed = await invitesTo(db, me, now, (id) => local(id) ?? peer.get(id) ?? null);
+      }
+      return send(res, 200, { requests: await incomingOf(db, me, now), invites: listed });
     }
     const answer = /^\/api\/inbox\/invites\/([^/]+)\/(accept|dismiss)$/.exec(path);
     if (answer !== null && method === 'POST') {
@@ -311,7 +393,10 @@ export async function handleFriends(
       const used = await answerInvite(db, me, id, now);
       if (used === null) return send(res, 404);
       if (answer[2] === 'dismiss') return send(res, 200);
-      const code = deps.rooms?.byId(used.roomId)?.waitingRoom?.code ?? null;
+      const code =
+        deps.rooms?.byId(used.roomId)?.waitingRoom?.code ??
+        (await peerCodesOf(deps, me, now)).get(used.roomId) ??
+        null;
       return code === null ? send(res, 404) : send(res, 200, { code });
     }
     const friend = /^\/api\/friends\/([^/]{1,64})$/.exec(path);
@@ -328,7 +413,8 @@ export async function handleFriends(
     if (
       (path === BLOCKS_PATH || path === REPORTS_PATH) &&
       (method === 'POST' || method === 'DELETE') &&
-      deps.limits !== null
+      deps.limits !== null &&
+      !relayed
     ) {
       const hit = await deps.limits.hit(
         `safety:${me}`,
@@ -342,8 +428,10 @@ export async function handleFriends(
       }
     }
     if (path === BLOCKS_PATH && method === 'POST') {
-      const body = await json(req, BlockBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, BlockBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
       if (other === me) return send(res, 400, { error: 'invalid' });
       if (other === null) return send(res, 404);
@@ -362,8 +450,10 @@ export async function handleFriends(
       return send(res, 200);
     }
     if (path === REPORTS_PATH && method === 'POST') {
-      const body = await json(req, ReportBody);
+      const raw = await readBody(req, 1024);
+      const body = parse(raw, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
       if (other === null) return send(res, 404);
       const matchId = 'matchId' in body ? (body.matchId ?? null) : null;

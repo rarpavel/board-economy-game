@@ -44,6 +44,8 @@ export interface FriendsView {
   readonly incoming: readonly IncomingRequest[];
   /** Safety audit r1 M2 (D323): players this user blocked, latest first; empty from an older server. */
   readonly blocked: readonly BlockedPlayer[];
+  /** Clarity audit r3 M13 (D443): friends already seated in the room asked about with `load(roomId)`. */
+  readonly seated: readonly string[];
 }
 
 export interface BlockedPlayer {
@@ -52,6 +54,11 @@ export interface BlockedPlayer {
   readonly nick: string | null;
   readonly tag: number | null;
 }
+
+/** Scenario audit r2 group 4 H-1: who a shared friend link adds. */
+export type CodeOwner =
+  | { readonly own: true }
+  | { readonly own: false; readonly nick: string | null; readonly tag: number | null };
 
 export type RequestRefusal =
   | 'ownCode'
@@ -143,7 +150,12 @@ export function parseFriends(body: unknown): FriendsView | null {
   const from = b['requestsFrom'];
   const requestsFrom: RequestsFrom | null =
     from === 'all' || from === 'played' || from === 'off' ? from : null;
-  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked };
+  const seated: string[] = [];
+  for (const x of Array.isArray(b['seated']) ? (b['seated'] as unknown[]) : []) {
+    const userId = str(x);
+    if (userId !== null) seated.push(userId);
+  }
+  return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked, seated };
 }
 
 /** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */
@@ -218,8 +230,11 @@ export class FriendsApi {
     }
   }
 
-  async load(): Promise<FriendsView | null> {
-    const res = await this.call('/api/friends');
+  /** `roomId`: a room this user sits in; the answer then names the friends seated there too. */
+  async load(roomId?: string): Promise<FriendsView | null> {
+    const res = await this.call(
+      roomId === undefined ? '/api/friends' : `/api/friends?room=${encodeURIComponent(roomId)}`,
+    );
     if (res === null || !res.ok) return null;
     return parseFriends(await res.json().catch(() => null));
   }
@@ -239,6 +254,19 @@ export class FriendsApi {
     if (res?.status === 429) return 'limit';
     if (res === null || !res.ok) return null;
     return str(((await res.json().catch(() => null)) as { code?: unknown } | null)?.code, 16);
+  }
+
+  /**
+   * Scenario audit r2 group 4 H-1: who a `/f/{code}` link adds. `nick` and `tag` are null when the server keeps them
+   * (13–17, limited requests); null for an unknown code, a block, or any failure.
+   */
+  async ownerOfCode(code: string): Promise<CodeOwner | null> {
+    const res = await this.call(`/api/friends/code/${encodeURIComponent(code)}`);
+    if (res === null || !res.ok) return null;
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body?.['own'] === true) return { own: true };
+    if (body?.['own'] !== false) return null;
+    return { own: false, nick: str(body['nick']), tag: tagOf(body['tag']) };
   }
 
   async requestByCode(code: string, source: 'code' | 'link' = 'code'): Promise<RequestResult> {

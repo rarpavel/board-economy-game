@@ -40,7 +40,7 @@ import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
-import { activeDebt, buildGroups, canBuildNow } from '../match/manage.ts';
+import { activeDebt, allLevelsMax, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
@@ -231,6 +231,10 @@ export function MatchScreen({
   const state = session.state;
   /** Latest server state, read by queue callbacks. */
   const latest = useRef<State | null>(state);
+  /** Clarity audit r3 M2: seats whose open offer from this viewer went at the most cash it could hold. */
+  const maxedOffer = useRef<Set<number>>(new Set());
+  /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
+  const surrenderedSeats = useRef<Set<number>>(new Set());
   latest.current = state;
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
@@ -479,6 +483,24 @@ export function MatchScreen({
       // The line is already in the journal: only the toast.
       pushToast(line);
     }
+    // Clarity audit r3 M1: the proposer's draft just closed; say that the other side agreed and what is now theirs.
+    if (e.type === 'TRADE_ACCEPTED' && seatRef.current === e.payload.from) {
+      const got = tradeGot(latest.current, e.payload.from, e.payload.to);
+      const nick = text.current.name(e.payload.to);
+      pushToast(
+        got.length === 0
+          ? text.current.t('ui.trade.agreed', { nick })
+          : text.current.t('ui.trade.agreedGot', {
+              nick,
+              what: got
+                .map(
+                  (cell) =>
+                    `«${skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell)}»`,
+                )
+                .join(', '),
+            }),
+      );
+    }
     if (e.type === 'MOVED') landed.current.set(e.payload.seat, e.payload.to);
     // Clarity audit r1 H1: the viewer's cash moved for a tax, a round event or rent; the toast says why.
     const paid = moneyNote(e, {
@@ -518,8 +540,29 @@ export function MatchScreen({
     } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
+    } else if (e.type === 'SURRENDERED' && e.payload.seat !== seatRef.current) {
+      surrenderedSeats.current.add(e.payload.seat);
+      // Scenario audit r2 group 2 M-2: on a phone the journal is closed, so the others are told here too. The line
+      // is already in the journal: only the toast.
+      pushToast(text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }));
+    } else if (
+      e.type === 'BANKRUPT' &&
+      e.payload.seat !== seatRef.current &&
+      // A surrender ends in its own BANKRUPT (engine forfeit → bankrupt): «Здача» was already said.
+      !surrenderedSeats.current.has(e.payload.seat)
+    ) {
+      // Scenario audit r3 group 2 M-1 (D480): like a surrender, the others learn who went bankrupt before the auctions
+      // of that property start. The line is already in the journal: only the toast.
+      pushToast(text.current.t('ui.log.bankrupt', { nick: text.current.name(e.payload.seat) }));
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
-      showToast(text.current.t('ui.trade.rejected', { nick: text.current.name(e.payload.to) }));
+      // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
+      const maxed = maxedOffer.current.has(e.payload.to);
+      maxedOffer.current.delete(e.payload.to);
+      showToast(
+        text.current.t(maxed ? 'ui.trade.rejectedMax' : 'ui.trade.rejected', {
+          nick: text.current.name(e.payload.to),
+        }),
+      );
     } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
       showToast(
         text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }),
@@ -1090,6 +1133,12 @@ export function MatchScreen({
     me !== null &&
     state.status === 'playing' &&
     buildGroups(state, config, me).length === 0;
+  const maxedBuild =
+    state !== null &&
+    config !== null &&
+    me !== null &&
+    state.status === 'playing' &&
+    allLevelsMax(state, config, me);
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
@@ -1204,6 +1253,10 @@ export function MatchScreen({
       skin={skin}
       beside={sideGrid || frame ? null : reactionPicker}
       blockedSeat={blockedSeat}
+      onOffer={(to, maxed) => {
+        if (maxed) maxedOffer.current.add(to);
+        else maxedOffer.current.delete(to);
+      }}
     />
   );
   const hintCard = (
@@ -1447,6 +1500,7 @@ export function MatchScreen({
           <Results
             state={state}
             config={config}
+            left={leftSet}
             you={session.welcome?.seat ?? null}
             onLeave={onLeave}
             goalsBefore={goalsBefore}
@@ -1624,10 +1678,14 @@ export function MatchScreen({
                       pushToast(t('ui.build.needGroup'));
                       return;
                     }
+                    if (maxedBuild) {
+                      pushToast(t('ui.build.maxed'));
+                      return;
+                    }
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
-                  buildUnavailable={noGroup}
+                  buildUnavailable={noGroup || maxedBuild}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}

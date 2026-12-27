@@ -97,6 +97,36 @@ export function askPeerMatch(
   };
 }
 
+/** What the other container answers to `GET /api/me/match`: its match or waiting room (network audit r3 M1). */
+export interface PeerReturn {
+  readonly matchId: string;
+  readonly waiting: boolean;
+}
+
+/** As `askPeerMatch`, keeping whether the peer's room is a waiting room (network audit r3 M1). */
+export function askPeerReturn(
+  port: number,
+  fetchFn: typeof fetch = fetch,
+): (instance: string, authorization: string) => Promise<PeerReturn | null> {
+  return async (instance, authorization) => {
+    if (!INSTANCE_ID.test(instance)) return null;
+    try {
+      const res = await fetchFn(`http://${instance}:${port}/api/me/match`, {
+        headers: { authorization, [FORWARDED_HEADER]: '1' },
+        signal: AbortSignal.timeout(PEER_MATCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { matchId?: unknown; waiting?: unknown };
+      return typeof body.matchId === 'string'
+        ? { matchId: body.matchId, waiting: body.waiting === true }
+        : null;
+    } catch (e) {
+      console.error(`asking ${instance} for a match failed`, (e as Error).message);
+      return null;
+    }
+  };
+}
+
 /** Network audit r2 N9: how long a relayed API request may take on the peer. */
 export const RELAY_TIMEOUT_MS = 10_000;
 

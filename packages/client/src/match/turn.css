@@ -119,13 +119,13 @@
     box-shadow: var(--shadow-card);
     pointer-events: none;
   }
-  /* «думає · 6:12» is twice «думає…»: within the chip it wraps to two lines rather than cover the next avatar. */
+  /* «думає · 6:12» is twice «думає…». Network audit r3 L4: wrapped to two lines it still covered the cash (Clarity
+     audit r3 M7 had moved it to the avatar's top); one line in a smaller type on the card's top edge fits the card. */
   .screen.match.phonePortrait .players .thinking.zapas-run,
   .screen.match.phoneLandscape .players .thinking.zapas-run {
-    max-width: 100%;
-    white-space: normal;
-    text-align: center;
-    line-height: 1.1;
+    white-space: nowrap;
+    font: var(--text-micro);
+    top: -6px;
   }
   /* Re-audit r4 (u1 M4): the cash delta floats over the avatar where the pill sits; while it shows, the pill steps
      aside, so «−150» is not read over «думає…» over a face. */
@@ -151,6 +151,27 @@
     isolation: isolate;
     padding-block-end: 6px;
   }
+  /* Scenario audit r3 group 2 H-1: someone else's debt, with its countdown beside the two lines. */
+  .action-bar > .debt-watch {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+  .debt-watch > p {
+    grid-column: 1;
+    margin: 0;
+  }
+  /* The caption takes the line's own colour: on the espresso dock and foot `--ink-muted` read about 2:1. */
+  .action-bar .debt-watch > .hint {
+    color: inherit;
+    font: var(--text-caption);
+  }
+  .debt-watch > :not(p) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
   /* Re-audit r5 u2 L3: why the turn waits, a quiet caption beside «Завершити хід» (the bar keeps its height). */
   .action-bar > .status.end-why {
     margin: 0;

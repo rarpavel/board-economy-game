@@ -21,7 +21,7 @@ import { DecisionCard } from '../ui/hud/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
-import { endTurnReason } from './manage.ts';
+import { activeDebt, endTurnReason } from './manage.ts';
 import { Icon } from '../ui/icon/index.ts';
 import './turn.css';
 import { useReceivedAt } from './useReceivedAt.ts';
@@ -186,6 +186,12 @@ export function ActionBar({
    * D266: with nothing left to do after the roll the room ends the turn by itself (D114), so there is no «Завершити хід»
    * to press. Until the timers of this state arrive it is not known yet, and the button waits rather than flash.
    */
+  const debtNow = activeDebt(state);
+  const watchDebt = debtNow !== null && debtNow.debtor !== me ? debtNow : null;
+  const debtDeadline =
+    watchDebt === null
+      ? undefined
+      : session.timers?.deadlines.find((d) => d.scope === 'debt' && d.seat === watchDebt.debtor);
   const timersBehind = session.timers === null || session.timers.seq < state.seq;
   const autoNow = offer.kind === 'end' && !timersBehind && deadline?.auto === true;
   if (autoNow && autoSeq !== state.seq) setAutoSeq(state.seq);
@@ -300,8 +306,35 @@ export function ActionBar({
       {own === null && offer.kind === 'waitRoles' && (
         <p className="status">{t('ui.role.waiting')}</p>
       )}
-      {offer.kind === 'otherTurn' && (
-        <p className="status">{t('ui.turn.other', { nick: seatName(offer.seat) })}</p>
+      {watchDebt !== null ? (
+        // Scenario audit r3 group 2 H-1 (D448): while someone raises money, everyone else reads who owes whom, how
+        // much and the time left, instead of a bare «Хід: Соня» for up to a minute. All of it is public state.
+        <div className="status debt-watch" data-testid="debt-watch">
+          <p>
+            {t('ui.debt.watch', {
+              nick: seatName(watchDebt.debtor),
+              amount: formatAmount(locale, watchDebt.amount),
+              to:
+                watchDebt.creditor.kind === 'bank'
+                  ? t('ui.debt.bank')
+                  : watchDebt.creditor.seat === me
+                    ? t('ui.debt.watchYou')
+                    : seatName(watchDebt.creditor.seat),
+            })}
+          </p>
+          <p className="hint">{t('ui.debt.watchHint')}</p>
+          {debtDeadline !== undefined && (
+            <TimerRing
+              msLeft={debtDeadline.msLeft}
+              receivedAt={timersAt}
+              label={t('ui.timer.debt')}
+            />
+          )}
+        </div>
+      ) : (
+        offer.kind === 'otherTurn' && (
+          <p className="status">{t('ui.turn.other', { nick: seatName(offer.seat) })}</p>
+        )
       )}
       {own === null && offer.kind === 'roll' && (
         <Button

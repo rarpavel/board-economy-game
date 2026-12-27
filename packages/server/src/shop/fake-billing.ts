@@ -115,11 +115,11 @@ export class FakeBillingProvider implements WebBillingProvider {
   }
 }
 
-/** The dev checkout page; plain HTML forms, no script. */
+/** The dev checkout page; plain HTML forms, no script. Actions are relative, so the page also works behind the release proxy's `/game` prefix. */
 export function fakeCheckoutPage(sessionId: string): string {
   const button = (action: FakeAction, label: string): string =>
-    `<form method="post" action="/dev/fake-checkout/${sessionId}/${action}"><button type="submit" data-testid="fake-${action}">${label}</button></form>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fake checkout</title></head><body><h1>Fake checkout (test only)</h1><p>${sessionId}</p>${button('pay', 'Pay')}${button('fail', 'Fail')}${button('cancel', 'Cancel')}${button('refund', 'Refund')}<form method="post" action="/dev/fake-checkout/${sessionId}/${FAKE_RETURN}"><button type="submit" data-testid="fake-${FAKE_RETURN}">Return</button></form></body></html>`;
+    `<form method="post" action="${sessionId}/${action}"><button type="submit" data-testid="fake-${action}">${label}</button></form>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fake checkout</title></head><body><h1>Fake checkout (test only)</h1><p>${sessionId}</p>${button('pay', 'Pay')}${button('fail', 'Fail')}${button('cancel', 'Cancel')}${button('refund', 'Refund')}<form method="post" action="${sessionId}/${FAKE_RETURN}"><button type="submit" data-testid="fake-${FAKE_RETURN}">Return</button></form></body></html>`;
 }
 
 export const isFakeSessionId = (s: string): boolean => SessionId.safeParse(s).success;
