@@ -20,13 +20,15 @@ export interface GoalsView {
   readonly canReplace: boolean;
   /** ISO time of the next Monday 00:00 in the player's zone. */
   readonly resetsAt: string;
+  /** XP a completed goal adds (clarity r4 M18, spec §25 З444); absent from an older server. */
+  readonly goalXp?: number;
 }
 
 const ID = /^W\d{2}$/;
 
 export function parseGoals(body: unknown): GoalsView | null {
   if (typeof body !== 'object' || body === null) return null;
-  const { goals, canReplace, resetsAt } = body as Record<string, unknown>;
+  const { goals, canReplace, resetsAt, goalXp } = body as Record<string, unknown>;
   if (!Array.isArray(goals) || typeof canReplace !== 'boolean') return null;
   if (typeof resetsAt !== 'string' || Number.isNaN(Date.parse(resetsAt))) return null;
   const out: GoalView[] = [];
@@ -47,7 +49,12 @@ export function parseGoals(body: unknown): GoalsView | null {
       done,
     });
   }
-  return { goals: out, canReplace, resetsAt };
+  return {
+    goals: out,
+    canReplace,
+    resetsAt,
+    ...(Number.isInteger(goalXp) && (goalXp as number) > 0 ? { goalXp: goalXp as number } : {}),
+  };
 }
 
 async function call(

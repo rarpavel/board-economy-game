@@ -1086,6 +1086,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.goals.title` | Цілі тижня | Weekly goals |
 | `ui.goals.progress` | {progress} / {target} | {progress} / {target} |
 | `ui.goals.done` | Виконано | Done |
+| `ui.goals.reward` ✎ v1.12 (§4.155) | +{n} XP | +{n} XP |
+| `ui.goals.replaceFree` ✎ v1.12 (§4.155) | Одну ціль на тиждень можна замінити безплатно | You can replace one goal a week, for free |
 | `ui.goals.replace` | Замінити | Replace |
 | `ui.goals.resets` | Нові цілі {date} | New goals {date} |
 | `meta.goal.W01` | Заверши 3 партії | Finish 3 games |
@@ -2306,6 +2308,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.155 Нагорода біля цілі і безплатна заміна ✎ v1.12
+
+Аудит зрозумілості р4 M18 (р3 M21), 27.12. Біля цілі не було видно нагороди, а «Замінити» не казало, чи це безплатно. Тепер біля лічильника відкритої цілі стоїть `ui.goals.reward` (XP за ціль віддає сервер у `GET /api/goals`, поле `goalXp`), а під списком, поки заміна ще можлива, рядок `ui.goals.replaceFree`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З444).
 
 ### 4.146 Хто поза грою і чиє майно на аукціоні ✎ v1.12
 
