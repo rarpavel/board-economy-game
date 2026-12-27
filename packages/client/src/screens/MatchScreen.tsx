@@ -236,6 +236,8 @@ export function MatchScreen({
   const maxedOffer = useRef<Set<number>>(new Set());
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
+  /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» steps back to a secondary button meanwhile. */
+  const [tradeDraft, setTradeDraft] = useState(false);
   latest.current = state;
   /** Clarity audit r4 M5 (D494): what each open debt owes this viewer, and what a bankruptcy paid of it. */
   const owedToMe = useRef<Map<number, number>>(new Map());
@@ -1295,6 +1297,7 @@ export function MatchScreen({
       send={sendFromBar}
       skin={skin}
       firstGame={firstGame}
+      tradeDraft={tradeDraft}
     />
   );
   const reactionPicker =
@@ -1330,6 +1333,7 @@ export function MatchScreen({
         if (maxed) maxedOffer.current.add(to);
         else maxedOffer.current.delete(to);
       }}
+      onDraft={setTradeDraft}
     />
   );
   const hintCard = (
