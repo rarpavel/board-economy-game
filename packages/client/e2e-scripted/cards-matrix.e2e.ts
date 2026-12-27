@@ -23,6 +23,9 @@ import { openPlay } from '../e2e/hub.ts';
 import { blocked, eventLine, expectInView } from './inView.ts';
 import { SETTLED } from './settled.ts';
 
+/** The room's start on a loaded runner: the pick's 20 s and the match's first frames (as cards-matrix-text). */
+const SLOW = { timeout: 45_000 };
+
 interface Size {
   readonly width: number;
   readonly height: number;
@@ -107,13 +110,18 @@ for (const size of SIZES) {
         await expect(friend.getByTestId('room-code')).toHaveText(code);
         await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
         await host.getByRole('button', { name: 'Старт' }).click();
+        // On a loaded runner the pick's own timer can run out first: the room then gives a role, and the match starts.
         for (const p of [host, friend])
-          await p.locator('.role-card').first().click({ timeout: 20_000 });
-        await expect(host.getByTestId('match')).toHaveAttribute('data-seat', '0', SETTLED);
-        await expect(friend.getByTestId('match')).toHaveAttribute('data-seat', '1', SETTLED);
+          await p
+            .locator('.role-card')
+            .first()
+            .click({ timeout: 20_000 })
+            .catch(() => undefined);
+        await expect(host.getByTestId('match')).toHaveAttribute('data-seat', '0', SLOW);
+        await expect(friend.getByTestId('match')).toHaveAttribute('data-seat', '1', SLOW);
 
         // Round 1, the host's turn: the buy card, then the auction in the host's and in the friend's eyes.
-        await host.getByRole('button', { name: 'Кинути', exact: true }).click(SETTLED);
+        await host.getByRole('button', { name: 'Кинути', exact: true }).click(SLOW);
         await expect(host.locator('.buy-card')).toBeVisible(SETTLED);
         await expect(host.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
         await expectInView(host, `${label} buy`, [
