@@ -765,6 +765,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         return new ServerError(403, 'invite unavailable');
       return true;
     }
+    // Scenario audit r6 group 1 L-1 (spec §25 З403): removed while away, the old seat's rejoin hears the truth.
+    if (slot === null && userId !== null && this.kickedUsers.has(userId))
+      return new ServerError(403, 'kicked');
     if (slot === null)
       return new ServerError(403, userId === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
@@ -3977,6 +3980,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (own !== null) return own;
     }
     const slot = seatToken === null ? null : this.lobby.slotOfToken(seatToken);
+    // Scenario audit r6 group 1 L-1 (spec §25 З403): removed while away, the old seat's rejoin hears the truth.
+    if (slot === null && user !== null && this.kickedUsers.has(user.userId))
+      throw new ServerError(403, 'kicked');
     if (slot === null) throw new ServerError(403, user === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
     if (user !== null && owner !== null && owner !== user.userId) {
