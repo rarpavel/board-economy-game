@@ -75,7 +75,8 @@ const BRAND = 'Rollisle';
 const trackFork = (e: EventProps<'onboarding_step'>): void =>
   analytics().track('onboarding_step', e);
 
-const NOTICE: Record<RoomEnd, MessageKey> = {
+/** The line of each way a room ends or refuses; the waiting room shows it too for a friend's link that failed (З481). */
+export const NOTICE: Record<RoomEnd, MessageKey> = {
   kicked: 'ui.room.kicked',
   expired: 'ui.room.closed',
   // Network audit r1 L1: the seat went to another tab or device of the same player; the match goes on.

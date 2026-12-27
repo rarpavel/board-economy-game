@@ -44,7 +44,8 @@ import {
   phaseOf,
   type RoomSession,
 } from '../net/session.ts';
-import { Home } from '../screens/Home.tsx';
+import { Home, NOTICE } from '../screens/Home.tsx';
+import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import {
   DEFAULT_BOTS,
@@ -646,12 +647,72 @@ export function App({
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   }, [outbox]);
+  /**
+   * Postponed Low C20 (scenario audit r5 g1 L-4, spec §25 З481): a friend's code link from the player's own waiting
+   * room joins the friend's room first and leaves the own one only once in. A refusal (full, started, a wrong code)
+   * keeps the own room and says why there. The new room's messages wait until it is the room on screen.
+   */
+  const [linkFailed, setLinkFailed] = useState<RoomEnd | null>(null);
+  const goToCodeKeepingRoom = useCallback(
+    (code: string): void => {
+      const own = conn.current;
+      const ownGen = generation.current;
+      let open = false;
+      const held: ServerMessage[] = [];
+      const gated: RoomHandlers = {
+        onMessage: (msg) => {
+          if (open) stable.onMessage(msg);
+          else held.push(msg);
+        },
+        onLeave: (reason) => {
+          if (open) stable.onLeave(reason);
+        },
+        onDrop: () => {
+          if (open) stable.onDrop();
+        },
+        onReconnect: () => {
+          if (open) stable.onReconnect();
+        },
+      };
+      setLinkFailed(null);
+      void withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), gated, token),
+      ).then(
+        (next) => {
+          // The own room went on its own meanwhile (or the player left it): this room is not wanted on top.
+          if (generation.current !== ownGen || conn.current !== own) {
+            void next.leave();
+            return;
+          }
+          leaveRoom();
+          const joined = held.find((m) => m.type === 'joined');
+          if (joined?.type === 'joined')
+            saveSeat(tabStorage(), { matchId: joined.matchId, seatToken: joined.seatToken });
+          void enter(async () => {
+            early.current = held.splice(0);
+            open = true;
+            return next;
+          });
+        },
+        (e: unknown) => {
+          if (generation.current === ownGen && conn.current === own)
+            setLinkFailed(newRoomFailure(e));
+        },
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `stable` and `enter` are stable; leaveRoom changes with the outbox only
+    [leaveRoom, enter],
+  );
   const goToLink = useCallback(
     (link: { readonly code: string | null; readonly call: string | null }): void => {
+      if (link.call === null && link.code !== null && phaseRef.current === 'lobby') {
+        goToCodeKeepingRoom(link.code);
+        return;
+      }
       leaveRoom();
       followLink(link.code, link.call);
     },
-    [leaveRoom, followLink],
+    [leaveRoom, followLink, goToCodeKeepingRoom],
   );
   const linkSession = view.kind === 'room' ? view.session : null;
   useEffect(() => {
@@ -684,6 +745,7 @@ export function App({
     if (!onHub) return;
     setLinkSkipped(false);
     setLinkAsk(null);
+    setLinkFailed(null);
   }, [onHub]);
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
@@ -1225,6 +1287,11 @@ export function App({
       {phase === 'match' && linkSkipped && !finishedRef.current && (
         <Banner tone="hint" className="banner" role="status" testId="link-skipped">
           {t('ui.room.linkAfterMatch')}
+        </Banner>
+      )}
+      {phase === 'lobby' && linkFailed !== null && (
+        <Banner tone="hint" className="banner" role="alert" testId="link-failed">
+          {t(NOTICE[linkFailed], { email: OPERATOR_EMAIL })} · {t('ui.room.linkKeptRoom')}
         </Banner>
       )}
       <ConfirmModal
