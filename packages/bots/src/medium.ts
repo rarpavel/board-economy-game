@@ -213,6 +213,13 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
   const other = o.from;
   const activeSeats = view.seats.filter((x) => x.status === 'active').length;
   let required = o.get.cash + o.get.jailPass * config.jailFine;
+  // Spec §25 З192 (D452): it keeps the buy reserve after paying cash, unless a cell it gets completes its own group.
+  if (
+    o.get.cash > 0 &&
+    (view.seats[seat]?.cash ?? 0) - o.get.cash < p.buyReserve &&
+    !o.give.cells.some((x) => completesOwnGroup(input, x, null))
+  )
+    return false;
   for (const c of o.get.cells) {
     const g = groupOf(config, c);
     const v = cellValue(view, config, c);
@@ -225,6 +232,8 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
       // D96: a group piece goes only to a buyer that holds the other two; in a duel only object for object.
       // D270: a swap is a cell that completes one of our groups, at least as dear as the one we hand over, or pays
       // most of the price; not a junk cell on top of cash.
+      // A mortgaged piece goes for 1.45× its value less the redeem, near the most cash the 67% rule (К2) lets a
+      // buyer pay for it (code audit r3 L2: not a bot discount).
       const price = bpCeil(v, p.sellPriceBp);
       const cover = o.give.cells.reduce((sum, x) => sum + cellValue(view, config, x), 0);
       const swap =
@@ -249,14 +258,17 @@ export function tradeIsProfitable(input: BotInput, offerId: number, p: MediumPar
   return received > 0 && received >= required;
 }
 
-/** The cell is the last piece of one of our groups, priced at least as `given` (the group we complete for the buyer). */
-function completesOwnGroup(input: BotInput, c: CellIndex, given: GroupId): boolean {
+/**
+ * The cell is the last piece of one of our groups, priced at least as `given` (the group we complete for the buyer;
+ * null = any group).
+ */
+function completesOwnGroup(input: BotInput, c: CellIndex, given: GroupId | null): boolean {
   const { view, config, seat } = input;
   const g = groupOf(config, c);
   return (
     g !== null &&
     countInGroup(view, config, g, seat) === groupCells(config, g).length - 1 &&
-    config.groups[g].price >= config.groups[given].price
+    (given === null || config.groups[g].price >= config.groups[given].price)
   );
 }
 
