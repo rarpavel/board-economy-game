@@ -545,13 +545,9 @@ export function MatchScreen({
         ? drawnCardText(text.current.t, (e.payload as Record<string, unknown>)['card'])
         : null;
     announcer.current?.push(lineSay(e, line, own), journalSeat(e) ?? undefined);
-    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
-    if (
-      line !== null &&
-      e.type === 'TRADE_ACCEPTED' &&
-      seatRef.current !== e.payload.from &&
-      seatRef.current !== e.payload.to
-    ) {
+    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen. Clarity audit r4 L3 (З430): nor
+    // did the one who accepted; the proposer has their own toast below.
+    if (line !== null && e.type === 'TRADE_ACCEPTED' && seatRef.current !== e.payload.from) {
       // The line is already in the journal: only the toast.
       pushToast(line);
     }

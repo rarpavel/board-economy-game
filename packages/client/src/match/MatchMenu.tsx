@@ -209,13 +209,14 @@ export function MatchMenu({
           <ShortcutsSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
+        {/* Clarity audit r4 L7 (З430): the note scrolls with the menu; only the buttons stay at its bottom edge. */}
+        {running && soloPause === true && playing && (
+          <p className="match-menu-call-note" data-testid="solo-pause-note">
+            {t('ui.match.pauseNote')}
+          </p>
+        )}
         {running && (
           <div className="match-menu-exit">
-            {soloPause === true && playing && (
-              <p className="match-menu-call-note" data-testid="solo-pause-note">
-                {t('ui.match.pauseNote')}
-              </p>
-            )}
             {playing && (
               <button type="button" className="rl-btn2" onClick={() => setAsk('surrender')}>
                 <Icon name="flag" />
