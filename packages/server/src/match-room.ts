@@ -328,6 +328,11 @@ function forgetSession(token: string): void {
   KNOWN_SESSIONS.delete(tokenKey(token));
 }
 
+/** Code security r4 L4 (D640): a signed-out user's sessions are not remembered for a rejoin while storage is down. */
+export function forgetUserSessions(userId: string): void {
+  for (const [key, user] of KNOWN_SESSIONS) if (user.userId === userId) KNOWN_SESSIONS.delete(key);
+}
+
 /** The remembered user of `token` when `options` rejoin a live room here that still holds this user's seat. */
 function knownRejoin(token: string, options: unknown): SeatUser | null {
   const user = KNOWN_SESSIONS.get(tokenKey(token));
@@ -880,7 +885,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #99 «Реванш разом»: an accepted friend gets a seat in the rematch until the vote is decided.
     if (this.rematchGuests.has(userId) && this.rematch?.done !== true && !this.shuttingDown)
       return true;
+    // Code security r4 L1 (D641): a member who voted for the rematch holds its seat there too, until the rematch room
+    // is made (it seats them by user): a sign-in that merges or deletes this user would leave that seat to nobody.
+    if (this.phase === 'finished' && this.votedForRematch(userId)) return true;
     return this.phase !== 'finished' && lobby !== undefined && lobby.slotOfUser(userId) !== null;
+  }
+
+  private votedForRematch(userId: string): boolean {
+    const vote = this.rematch;
+    if (vote === null || this.shuttingDown || (vote.done && !this.rematchCreating)) return false;
+    const slot = this.lobby.slotOfUser(userId);
+    const seat = slot === null ? null : this.lobby.seatOf(slot);
+    // One who voted and then went home (or left the match) gets no rematch seat, so holds none either (З356).
+    return seat !== null && vote.hasVoted(seat) && this.rematchSeats().has(seat);
   }
 
   /**

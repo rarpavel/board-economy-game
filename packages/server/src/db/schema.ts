@@ -330,6 +330,11 @@ export const blocks = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     createdAt: at('created_at').notNull().defaultNow(),
+    /**
+     * Code security r4 L2 (D638): the alias scope of the room or match the block came from, so a 13–17 player is
+     * listed by the name the blocker saw; null = none shared (an alias of the blocker's own list).
+     */
+    aliasScope: text('alias_scope'),
   },
   (t) => [
     primaryKey({ columns: [t.blocker, t.blocked] }),

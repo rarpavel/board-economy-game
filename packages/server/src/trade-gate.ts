@@ -7,7 +7,8 @@
  *   «запропонувати, скасувати» no longer repeats a card, a sound and a vibration on the receiver without end, and
  *   the one who fixes a wrong sum waits only a moment; same exemptions;
  * - when it is the same offer again (the same items, each cash sum within ±10%) and no item of it has changed
- *   since: owner, level, mortgage of its cells, the pass cards of the two seats. The pair keeps its last
+ *   since: owner, level, mortgage of its cells, how many cells of their groups each side holds (З360, D620), the pass
+ *   cards of the two seats. The pair keeps its last
  *   `CLOSED_PER_PAIR` closed offers (З103, D363), so two sums in turn do not lift the block.
  *
  * The memory lives with the room: after a restart (#63) the cooldowns start empty, which only ever allows more.
@@ -27,10 +28,30 @@ interface Closed {
 function itemsOf(s: MatchState, from: SeatId, to: SeatId, give: Bundle, get: Bundle): string {
   const cells = [...give.cells, ...get.cells].map((c) => {
     const cell = s.cells[c];
-    return `${c}:${cell?.owner ?? '-'}:${cell?.level ?? 0}:${cell?.mortgage === null ? 0 : 1}`;
+    return `${c}:${cell?.owner ?? '-'}:${cell?.level ?? 0}:${cell?.mortgage === null ? 0 : 1}:${groupHeld(s, c, from, to)}`;
   });
   const passes = [from, to].map((seat) => s.seats.find((x) => x.seat === seat)?.jailPasses ?? 0);
   return [...cells, ...passes].join('|');
+}
+
+/**
+ * Spec §25 З360 (D620, D25 ✎): how many cells of the cell's group each side holds. A bot sells a group piece only to
+ * the one who holds the other two (spec §25 З100), so a buyer who got another piece since may ask the same again.
+ */
+function groupHeld(s: MatchState, c: number, from: SeatId, to: SeatId): string {
+  // A partial state (unit tests of the older rule) has no config; this part is then left out.
+  const board = (s as { readonly config?: MatchState['config'] }).config?.board;
+  const def = board?.[c];
+  if (board === undefined || def?.kind !== 'property') return '';
+  let a = 0;
+  let b = 0;
+  board.forEach((d, i) => {
+    if (d.kind !== 'property' || d.group !== def.group) return;
+    const owner = s.cells[i]?.owner;
+    if (owner === from) a += 1;
+    else if (owner === to) b += 1;
+  });
+  return `${a}/${b}`;
 }
 
 const sameCells = (a: readonly number[], b: readonly number[]): boolean =>
