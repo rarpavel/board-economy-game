@@ -163,6 +163,14 @@ describe('out of the game, tab closed (scenario audit r4 group 2 M-2)', () => {
     expect((await until(() => last(b2, 'welcome'), 'welcome B2')).seat).toBe(seatB);
     const st = await until(() => last(b2, 'state'), 'state B2');
     expect(st.state.seats.find((s) => s.seat === seatB)?.status).not.toBe('active');
+    // Back only to watch: an action from that seat is refused, as before the tab closed.
+    const id = randomUUID();
+    b2.room.send('action', { clientActionId: id, seatId: seatB, action: { type: 'ROLL' } });
+    const refused = await until(
+      () => b2.inbox.find((m) => m.type === 'rejected' && m.clientActionId === id),
+      'ROLL refused',
+    );
+    expect(refused.type).toBe('rejected');
 
     // «На головну» from the watching seat: not offered again.
     await b2.room.leave(true);
@@ -171,5 +179,31 @@ describe('out of the game, tab closed (scenario audit r4 group 2 M-2)', () => {
       'no match after going home',
     );
     for (const p of [players[0], players[2]]) void p?.room.leave();
+  });
+
+  it('a match still in play is named before one only to watch', async () => {
+    const first = await started();
+    const tokenB = first.tokens[1] as string;
+    const b = first.players[1] as Player;
+    await surrender(b, first.seats[1] as number);
+    void b.room.leave(false);
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect(await myMatch(tokenB)).toEqual({ status: 200, matchId: first.matchId });
+
+    // B starts another match with a friend: that one is theirs to come back to, not the one they watch.
+    const own = track(
+      await client(tokenB).create(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, seats: 2 }),
+    );
+    const code = (await until(() => last(own, 'lobby'), 'lobby')).code;
+    const friend = track(
+      await client(await guest()).join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code }),
+    );
+    await until(() => (last(own, 'lobby')?.members.length === 2 ? true : undefined), 'two in');
+    own.room.send('host', { type: 'start' });
+    await until(() => last(own, 'welcome'), 'welcome');
+    void own.room.leave(false);
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect(await myMatch(tokenB)).toEqual({ status: 200, matchId: own.room.roomId });
+    for (const p of [first.players[0], first.players[2], friend]) void p?.room.leave();
   });
 });

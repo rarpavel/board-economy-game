@@ -943,7 +943,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /** Network audit r1 H3: the match of this process that `userId` can come back to («Повернутися в партію»). */
-  static returnMatchOf(userId: string): string | null {
+  static returnMatchOf(userId: string, suspended = false): string | null {
+    // Scenario audit r4 group 2 M-2: a seat still in play (or a waiting room) first; one only to watch after it, and
+    // never for a suspended account (its rejoin is refused there).
+    for (const room of MatchRoom.live) if (room.canReturn(userId, false)) return room.roomId;
+    if (suspended) return null;
     for (const room of MatchRoom.live) if (room.canReturn(userId)) return room.roomId;
     return null;
   }
