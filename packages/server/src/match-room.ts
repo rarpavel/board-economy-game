@@ -1235,8 +1235,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** The rematch room being created: the results room waits for it before it closes. */
   private rematchStarting: Promise<void> | null = null;
   /**
-   * Network audit r2 N6: when each seat of the started match lost its socket (absent = connected). A seat that voted
-   * «Реванш» and dropped still counts for the vote for one reconnect window.
+   * Network audit r2 N6: when each seat of the started match lost its socket (absent = connected). A seat that
+   * dropped is still at the table of the rematch vote for one reconnect window (r6 H1: voted or not).
    */
   private readonly seatDroppedAt = new Map<SeatId, number>();
   /** Network audit r5 H1: seats that left the results screen on purpose (to the hub): their vote no longer counts. */
@@ -3309,17 +3309,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Network audit r2 N6, r5 H1: the seats present for the rematch vote: the connected ones, and those that already
-   * voted and lost their socket less than a reconnect window ago. A start needs a ready seat among them.
+   * Network audit r2 N6, r5 H1: the seats present for the rematch vote: the connected ones, and those (voted or not, r6
+   * H1) that lost their socket less than a reconnect window ago and did not go home. A start needs a ready seat among them.
    */
   private rematchPresent(now: number = MatchRoom.now()): Set<SeatId> {
     const out = this.connectedSeats();
     const vote = this.rematch;
     if (vote === null) return out;
     const graceMs = MatchRoom.reconnectWindowSec * 1000;
-    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+    // Network audit r6 H1 (spec §25 З348): a seat that has not voted yet gets the same grace, so a blip or a reload
+    // of a friend still reading the results does not start the rematch without them.
+    for (const seat of this.humanSeats()) {
       const at = this.seatDroppedAt.get(seat);
-      if (at !== undefined && now - at < graceMs) out.add(seat);
+      if (at !== undefined && now - at < graceMs && !this.rematchQuit.has(seat)) out.add(seat);
     }
     return out;
   }
@@ -3338,13 +3340,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
-  /** Network audit r2 N6: when the next ready voter's grace ends (whether one is present may change); null = none. */
+  /** Network audit r2 N6: when the next dropped seat's grace ends (who is present may change); null = none. */
   private rematchGraceEnd(now: number): number | null {
     const vote = this.rematch;
     if (vote === null) return null;
     const graceMs = MatchRoom.reconnectWindowSec * 1000;
     let next: number | null = null;
-    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+    for (const seat of this.humanSeats()) {
       const at = this.seatDroppedAt.get(seat);
       if (at === undefined || now - at >= graceMs) continue;
       next = next === null ? at + graceMs : Math.min(next, at + graceMs);
