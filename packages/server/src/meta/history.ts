@@ -36,7 +36,14 @@ export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise
     })
     .from(matchResults)
     .innerJoin(matches, eq(matches.id, matchResults.matchId))
-    .where(and(eq(matchResults.userId, userId), isNotNull(matches.finishedAt)))
+    .where(
+      and(
+        eq(matchResults.userId, userId),
+        isNotNull(matches.finishedAt),
+        // A match the player left with «Вийти» (or surrendered early) is not one they played to the end.
+        sql`coalesce(${matchResults.xpBreakdown}->>'zero', '') not in ('leave', 'earlySurrender')`,
+      ),
+    )
     .orderBy(desc(matches.finishedAt))
     .limit(HISTORY_LIMIT);
   return rows.flatMap((r) => {
