@@ -435,7 +435,7 @@ export function ActionBar({
               className="buy-short"
               variant="secondary"
               data-testid="buy-short"
-              onClick={() => requestHintAction({ kind: 'property', cell: null })}
+              onClick={() => requestHintAction({ kind: 'property', cell: null, from: 'card' })}
             >
               {t('ui.turn.buyShort', { amount: formatAmount(locale, offer.short) })}
             </Button>

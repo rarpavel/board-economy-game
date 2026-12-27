@@ -153,7 +153,7 @@ describe('clarity audit r4 M6: short of money for the purchase', () => {
     expect(short?.textContent).toBe('Бракує 10 · Заставити або продати');
     act(() => short?.click());
     off();
-    expect(got).toEqual([{ kind: 'property', cell: null }]);
+    expect(got).toEqual([{ kind: 'property', cell: null, from: 'card' }]);
   });
 
   it('has no such button when the money is there', () => {
@@ -211,6 +211,13 @@ describe("clarity audit r4 M8: a trade that completes someone else's group", () 
   it("adds nothing when the full group is the viewer's own", () => {
     expect(draftFor({ 1: 0, 3: 0, 4: 2 }, null, 4)?.textContent).toBe(
       'Обмін дасть: 1 · повна група',
+    );
+  });
+
+  it("adds nothing when the trade breaks the other's group", () => {
+    // Seat 2 holds all of group A; asking for one cell breaks it.
+    expect(draftFor({ 1: 2, 3: 2, 4: 2 }, null, 4)?.textContent).toBe(
+      'Обмін дасть: 3 · повна група',
     );
   });
 });

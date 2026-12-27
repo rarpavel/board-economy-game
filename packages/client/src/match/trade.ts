@@ -210,11 +210,26 @@ export function priceCap(config: Config, value: number): number {
 
 /** Seats whose group a trade completes or breaks (M06b): a group fully owned before or after by one seat. */
 export function groupChanges(state: State, config: Config, d: Draft): readonly Seat[] {
+  const { gained, lost } = groupShifts(state, config, d);
+  return [...new Set([...lost, ...gained])];
+}
+
+/** Clarity audit r4 M8: seats that hold a full group after the trade and did not before. */
+export function groupGains(state: State, config: Config, d: Draft): readonly Seat[] {
+  return groupShifts(state, config, d).gained;
+}
+
+function groupShifts(
+  state: State,
+  config: Config,
+  d: Draft,
+): { readonly gained: Seat[]; readonly lost: Seat[] } {
   const owner = new Map<number, number | null>(state.cells.map((c) => [c.index, c.owner]));
   const after = new Map(owner);
   for (const c of d.give.cells) after.set(c, d.to);
   for (const c of d.get.cells) after.set(c, d.from);
-  const seats = new Set<Seat>();
+  const gained = new Set<Seat>();
+  const lost = new Set<Seat>();
   for (const c of [...d.give.cells, ...d.get.cells]) {
     const g = groupOf(config, c);
     if (g === null) continue;
@@ -226,11 +241,11 @@ export function groupChanges(state: State, config: Config, d: Draft): readonly S
     const before = full(owner);
     const now = full(after);
     if (before !== now) {
-      if (before !== null) seats.add(before as Seat);
-      if (now !== null) seats.add(now as Seat);
+      if (before !== null) lost.add(before as Seat);
+      if (now !== null) gained.add(now as Seat);
     }
   }
-  return [...seats];
+  return { gained: [...gained], lost: [...lost] };
 }
 
 /** Why accepting has to wait (ux-spec-v2 §6.7): an auction, or another seat's debt. */

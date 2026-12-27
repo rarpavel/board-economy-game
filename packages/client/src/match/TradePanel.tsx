@@ -31,6 +31,7 @@ import {
   bundleValue,
   checkDraft,
   groupChanges,
+  groupGains,
   nominalOf,
   pairLimit,
   nearlyEven,
@@ -454,6 +455,7 @@ function Incoming({
   const check = checkDraft(state, config, offer, true);
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
+  const gains = groupGains(state, config, offer);
   const title = t('ui.trade.incoming', { nick: seatName(offer.from) });
   return (
     <div className="trade-card incoming" data-testid="trade-incoming">
@@ -469,7 +471,7 @@ function Incoming({
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
             {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
-            {s !== offer.to && (
+            {s !== offer.to && gains.includes(s) && (
               <>
                 {' '}
                 <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
@@ -675,6 +677,7 @@ function DraftCard({
   const rangeSet =
     range === null ? null : rangeCash < range.min ? range.min : Math.min(rangeCash, range.max);
   const groups = groupChanges(state, config, draft);
+  const gains = groupGains(state, config, draft);
   const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
   return (
@@ -840,7 +843,7 @@ function DraftCard({
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
             {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
-            {s !== draft.from && (
+            {s !== draft.from && gains.includes(s) && (
               <>
                 {' '}
                 <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
