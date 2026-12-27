@@ -71,6 +71,8 @@ export class Camera {
   /** Board height covered from below by a decision card (Z1), in view px; eased like the zoom. */
   private readonly ai: Axis = { value: 0, speed: 0 };
   private insetTarget = 0;
+  /** The look's y after `setInset` kept a point, and by how much it moved it (З415). */
+  private keepShift: { y: number; dy: number } | null = null;
   /** The safe area's four sides, eased like the inset. */
   private readonly safe = {
     top: { value: 0, speed: 0 },
@@ -134,10 +136,43 @@ export class Camera {
 
   /**
    * A decision card covers the bottom `px` of the board (Z1, #92): the look is centred in the part still visible
-   * above it, and the board may slide up under the card so a cell near its bottom edge stays in view.
+   * above it, and the board may slide up under the card so a cell near its bottom edge stays in view. `keep` (the
+   * picked cell) is not slid up past the top of the visible part, or `keep.top` if lower (З415).
    */
-  setInset(px: number): void {
+  setInset(px: number, keep?: { x: number; y: number; top?: number }): void {
+    // The last kept shift is undone first, if the look is still where it put it, so closing the card gives back the
+    // player's own view.
+    const shift = this.keepShift;
+    this.keepShift = null;
+    if (shift !== null && this.target.y === shift.y)
+      this.target = { ...this.target, y: shift.y + shift.dy };
+    const before = keep === undefined ? 0 : this.settledY(keep.y);
     this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
+    if (keep === undefined || this.follow !== null) return;
+    // Postponed Low E03 (island re-audit r6 i2 L2, spec §25 З415): the strip over the card is shorter, so the look
+    // centred in it slid the board up, and a picked cell near the top went under the HUD (3 of 92 taps on a zoomed
+    // board). A kept point the card moves up stops at the visible part's top, or where it was if that is higher.
+    const after = this.settledY(keep.y);
+    const top = Math.max(this.frame(this.target.zoom, true).y0, keep.top ?? 0);
+    const want = Math.max(after, Math.min(before, top));
+    if (want <= after + 0.5) return;
+    const { scale } = this.frame(this.target.zoom, true);
+    const dy = (want - after) / scale;
+    const y = this.target.y - dy;
+    this.target = { ...this.target, y };
+    this.keepShift = { y, dy };
+  }
+
+  /** Where world `y` settles in the view, for the look, zoom, safe area and inset the camera heads to. */
+  private settledY(y: number): number {
+    const { height: h } = this.view;
+    const f = this.frame(this.target.zoom, true);
+    const size = h * f.scale;
+    const ty =
+      size <= f.y1 - f.y0
+        ? f.y0 + (f.y1 - f.y0 - size) / 2
+        : Math.max(Math.min((f.y0 + f.y1) / 2 - this.target.y * f.scale, f.y0), f.y1 - size);
+    return ty + y * f.scale;
   }
 
   /**
