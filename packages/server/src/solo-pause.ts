@@ -4,8 +4,8 @@
  * SeatPresence: the room reports the player's tab, socket, actions and whether the match waits for the player, and
  * asks whether the match stands, what to tell the player and when to wake.
  *
- * - For a match with one person (solo with bots), and in a room with people for the last person at the table when
- *   the others are away for good (spec §25 З401; no idle pause there). Otherwise D157 and #67 apply.
+ * - For a match with one person (solo with bots), and in a room with people while nobody at the table is connected or
+ *   looking (spec §25 З405; no idle pause there). Otherwise D157 and #67 apply.
  * - The match stands while any reason holds: the tab is in the background, the socket is gone (D223), or the player
  *   was idle for 10 min in «Без таймерів». One pause lasts at most 30 min, all pauses together at most 60 min; past
  *   either the match ends (SYS_NO_HUMANS, results by capital).
@@ -138,6 +138,11 @@ export class SoloPause {
     }
     if (this.idleSince === null) return null;
     return Math.max(now, this.idleSince + (this.asked ? IDLE_PAUSE_MS : STILL_THERE_MS));
+  }
+
+  /** A pause saved before a restart that has not stood again yet. */
+  get carriesPause(): boolean {
+    return this.carried !== null;
   }
 
   snapshot(): SoloPauseSnapshot {

@@ -22,6 +22,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.solo.stillThere': 'Still there?',
   'ui.solo.stillThereWhy': 'No move for a while. Without an answer the game pauses soon',
   'ui.solo.pausedWhy': 'The game is paused while you are away. Tap to play on',
+  'ui.solo.pausedWaits': 'Waiting for {names}. The game is paused for up to 30 min',
 
   'ui.toast.timeout.roll': "Time's up: dice rolled",
   'ui.toast.timeout.buy': "Time's up: {cell} to auction",
@@ -265,6 +266,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.startAwayAsk': 'Not connected: {nicks}',
   'ui.room.startAwayWhy':
     'If you start now, a bot plays for them while they are away. Back, they take their own seat',
+  'ui.room.startAwayWhyOne':
+    'If you start now, a bot plays for this player while they are away. Back, they take their own seat',
   'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',

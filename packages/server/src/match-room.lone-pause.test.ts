@@ -250,7 +250,7 @@ describe('the last person at the table gets the solo rules (З401)', () => {
     await b2.room.leave();
   });
 
-  it('two who drop together: the 2 min all-gone end stands (D157); both back in time goes on', async () => {
+  it('two who drop together: paused past 2 min (З405); both back go on', async () => {
     const t = await startTwoHumans();
     const room = internals(t.matchId);
     const bothDown = (): boolean =>
@@ -261,7 +261,7 @@ describe('the last person at the table gets the solo rules (З401)', () => {
     await until(() => (bothDown() ? true : undefined), 'both down');
     shift(t.matchId, MIN);
     await settle();
-    expect(room.lonePause?.paused).toBe(false);
+    expect(room.lonePause?.paused).toBe(true);
     const a2 = await rejoin(t.matchId, t.tokenA);
     const b2 = await rejoin(t.matchId, t.tokenB);
     shift(t.matchId, 2 * MIN);
@@ -274,24 +274,26 @@ describe('the last person at the table gets the solo rules (З401)', () => {
     shift(t.matchId, 61_000);
     await settle();
     shift(t.matchId, 61_000);
-    await until(() => (room.match?.state.status === 'finished' ? true : undefined), 'finished');
-    expect(room.lonePause?.paused).toBe(false);
-    expect(room.match?.journal.some((e) => e.action.type === 'SYS_NO_HUMANS')).toBe(true);
+    await settle();
+    expect(room.lonePause?.paused).toBe(true);
+    expect(room.match?.state.status).not.toBe('finished');
+    expect(room.match?.journal.some((e) => e.action.type === 'SYS_NO_HUMANS')).toBe(false);
   });
 
-  it('the last person leaving with «Вийти» holds no pause', async () => {
+  it('one leaving with «Вийти» holds no pause; the friend away at the table does (З405)', async () => {
     const t = await startTwoHumans();
     const room = internals(t.matchId);
     await friendGone(t);
     await t.a.room.leave(true);
     shift(t.matchId, 61_000);
     await settle();
-    expect(room.lonePause?.paused).toBe(false);
+    expect(room.lonePause?.paused).toBe(true);
     shift(t.matchId, 61_000);
-    await until(() => (room.match?.state.status === 'finished' ? true : undefined), 'finished');
+    await settle();
+    expect(room.match?.state.status).not.toBe('finished');
   });
 
-  it('the last person who surrendered holds no pause', async () => {
+  it('one who surrendered holds no pause; the friend away at the table does (З405)', async () => {
     const t = await startTwoHumans();
     const room = internals(t.matchId);
     await friendGone(t);
@@ -309,9 +311,10 @@ describe('the last person at the table gets the solo rules (З401)', () => {
     await t.a.room.leave(false);
     shift(t.matchId, 61_000);
     await settle();
-    expect(room.lonePause?.paused).toBe(false);
+    expect(room.lonePause?.paused).toBe(true);
     shift(t.matchId, 61_000);
-    await until(() => (room.match?.state.status === 'finished' ? true : undefined), 'finished');
+    await settle();
+    expect(room.match?.state.status).not.toBe('finished');
   });
 
   it('a hidden tab of the last person pauses («Запас» stands); with the friend at the table it does not', async () => {

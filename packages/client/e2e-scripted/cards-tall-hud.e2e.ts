@@ -263,7 +263,13 @@ test('a room of two on 360×640 phones with a taller HUD: the friend’s auction
           (await host.getByRole('button', { name: 'Кинути', exact: true }).isVisible()) &&
           (await host.getByRole('button', { name: 'Обмін', exact: true }).isVisible())
         ) {
-          await host.getByRole('button', { name: 'Обмін', exact: true }).click();
+          // The turn can move on between the check and the tap (the room's turn clock): try again next pass.
+          const opened = await host
+            .getByRole('button', { name: 'Обмін', exact: true })
+            .click({ timeout: 5000 })
+            .then(() => true)
+            .catch(() => false);
+          if (!opened) continue;
           const draft = host.getByTestId('trade-draft');
           const holdings = draft.getByRole('group', { name: 'Даєш' }).locator('[data-cell]');
           if ((await holdings.count()) > 0) {

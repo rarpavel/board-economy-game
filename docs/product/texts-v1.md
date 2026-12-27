@@ -233,6 +233,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.solo.stillThere` | Продовжити? | Still there? |
 | `ui.solo.stillThereWhy` ✎ v1.12 | Ходу давно немає. Без відповіді партія скоро стане на паузу | No move for a while. Without an answer the game pauses soon |
 | `ui.solo.pausedWhy` ✎ v1.12 | Партія на паузі, поки тебе немає. Натисни, щоб грати далі | The game is paused while you are away. Tap to play on |
+| `ui.solo.pausedWaits` ✎ v1.12 | Чекаємо: {names}. Партія на паузі до 30 хв | Waiting for {names}. The game is paused for up to 30 min |
 
 Повний текст плашки «Останній раунд: обміни закриті, будувати вже невигідно» (D68) відкривається тапом. У «Плані» і скрінрідері читається повний текст.
 
@@ -2279,12 +2280,13 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 
 ### 4.135 Старт, коли когось немає на зв'язку ✎ v1.12
 
-Аудит сценаріїв р5, група 1 (C-1, 27.12): хост тиснув «Старт», поки гість відновлював зв'язок, і на місце гостя без попередження сідав бот. Тепер «Старт» спершу питає (З365), а місце того, кого немає, чекає на нього: поки його немає, грає бот-підміна (З366).
+Аудит сценаріїв р5, група 1 (C-1, 27.12): хост тиснув «Старт», поки гість відновлював зв'язок, і на місце гостя без попередження сідав бот. Тепер «Старт» спершу питає (З365), а місце того, кого немає, чекає на нього: поки його немає, грає бот-підміна (З366). ✎ v1.12 (сценарний аудит р6, група 1, L-3; З404): коли немає однієї людини, пояснення в однині (`ui.room.startAwayWhyOne`).
 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.room.startAwayAsk` | Не на зв'язку: {nicks} | Not connected: {nicks} |
 | `ui.room.startAwayWhy` | Якщо почати зараз, поки їх немає, за них гратиме бот. Повернувшись, вони сядуть на своє місце | If you start now, a bot plays for them while they are away. Back, they take their own seat |
+| `ui.room.startAwayWhyOne` ✎ v1.12 | Якщо почати зараз, поки людини немає, за неї гратиме бот. Повернувшись, вона сяде на своє місце | If you start now, a bot plays for this player while they are away. Back, they take their own seat |
 | `ui.room.startWait` | Зачекати | Wait |
 
 ### 4.136 Повернення з незавершеної оплати ✎ v1.12

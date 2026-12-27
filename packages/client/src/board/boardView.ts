@@ -489,8 +489,30 @@ export class BoardView {
     this.canvas = app.canvas;
     this.canvas.addEventListener?.('webglcontextlost', this.onContextLost);
     this.canvas.addEventListener?.('webglcontextrestored', this.onContextRestored);
+    this.skipUnpainted(app);
     // The app does not auto-start its ticker (pixiApp.ts): draw now, then on change or while motion plays.
     app.render();
+  }
+
+  /**
+   * A frame of the stage for a canvas the page does not paint (`visibility: hidden`, under `display: none`) is not drawn: the browser kept every such WebGL frame and drew them all later at once, which with
+   * software WebGL froze the page's next frames for seconds (tech-lead 27.12, the screenshot tests hide the canvas).
+   * The next frame on a painted canvas draws the whole stage, as every frame does.
+   */
+  private skipUnpainted(app: Application): void {
+    const renderer = app.renderer as { render: (...args: unknown[]) => void } | undefined;
+    if (renderer === undefined || typeof renderer.render !== 'function') return;
+    const draw = renderer.render.bind(renderer);
+    renderer.render = (...args: unknown[]): void => {
+      const options = args[0];
+      const onScreen =
+        typeof options === 'object' &&
+        options !== null &&
+        (options as { container?: unknown }).container === app.stage &&
+        (options as { target?: unknown }).target === undefined;
+      if (onScreen && !this.shown()) return;
+      draw(...args);
+    };
   }
 
   /** The island as one texture (it never changes between frames), sharper than the canvas: the camera zooms in. */
@@ -902,6 +924,19 @@ export class BoardView {
     this.life.setScreen(this.cssPerWorldAtOverview());
     this.life.step(dtMs, true);
     this.app.render();
+  }
+
+  /**
+   * Whether the page paints the canvas at all (not `visibility: hidden` or under `display: none`). Opacity is not
+   * asked: the match screen fades in from 0, and its first frame must be drawn.
+   * A WebGL canvas the page does not paint still has every frame drawn into it later, all at once: with software
+   * WebGL that froze the next frames of the page for seconds. The slow life clock skips such frames.
+   */
+  private shown(): boolean {
+    const el = this.canvas as Partial<HTMLCanvasElement>;
+    return (
+      typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true })
+    );
   }
 
   /** A decision card covers the bottom `px` of the board, in board px (Z1); the camera eases to keep its look above it. */

@@ -104,6 +104,9 @@ export default defineConfig({
       // Every roll is 1 + 2 and the host moves first (packages/server/src/e2e-main.ts).
       name: 'scripted',
       testDir: 'e2e-scripted',
+      // Tests are spread one by one over workers and CI shards: a file of six sizes (cards-matrix) no longer lands whole
+      // on one shard. Every test opens its own context and room, so their order inside a file does not matter.
+      fullyParallel: true,
       // On a loaded CI runner headless Chromium (software WebGL) now and then stops producing frames for a large
       // viewport: a screenshot then times out after «fonts loaded», a click waits forever for a stable element (the
       // page itself is fine, error-context shows the hub before «Місця −»). One retry on CI; a real look or rules
