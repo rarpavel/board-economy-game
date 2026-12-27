@@ -1242,6 +1242,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
   'ui.results.xpZero.byBot': 'No XP: a bot played over half of your turns',
+  'ui.results.xpBotsDay': 'From the 4th bots-only game of the day, XP is ×0.6',
   'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',
