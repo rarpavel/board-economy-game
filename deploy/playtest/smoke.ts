@@ -45,7 +45,7 @@ function apply(next: string, reconfigure = false): string {
  * `apply` that keeps this process answering: an open socket must reply to the room's pings while the update runs,
  * or the server drops it (a test artifact, not the update).
  */
-async function applyLive(next: string): Promise<string> {
+async function applyLive(next: string, env: Record<string, string> = {}): Promise<string> {
   writeFileSync(`${STATE_DIR}/pending`, `${next}\n`);
   writeFileSync(`${STATE_DIR}/pending-since`, `${Math.floor(Date.now() / 1000)}\n`);
   const { stdout } = await promisify(execFile)(
@@ -53,7 +53,7 @@ async function applyLive(next: string): Promise<string> {
     ['deploy/playtest/rollisle-deploy', 'apply'],
     {
       encoding: 'utf8',
-      env: { ...process.env, IDLE_SEC: '3' },
+      env: { ...process.env, IDLE_SEC: '3', ...env },
     },
   );
   console.log(stdout.trim());
@@ -279,6 +279,49 @@ for (let i = 0; running('server-a'); i++) {
 }
 assert.match(apply(next), /^server-a finished its matches; removing it$/m);
 assert.equal(readFileSync(`${STATE_DIR}/slot-a`, 'utf8').trim(), '');
+
+// Tech-lead audit r3 H1: while the slot before the running one still finishes a match, the next version waits and,
+// past DEFER_ALERT_SEC, alerts once. An urgent one (`deploy <sha> --now`, a rollback) stops that slot instead: its
+// match is saved and its players get back in on a running slot.
+const held = await openRoom();
+assert.equal(ownerOf(held.roomId), 'server-b');
+const second = `${tag}-second`;
+retag('server', tag, second);
+retag('web', tag, second);
+assert.match(await applyLive(second), /^running: .*-second in server-a$/m);
+const urgent = `${tag}-urgent`;
+retag('server', tag, urgent);
+retag('web', tag, urgent);
+const alerts = `${STATE_DIR}/alerts.log`;
+writeFileSync(`${STATE_DIR}/fake-alert`, `#!/bin/sh\necho "$@" >> '${alerts}'\n`, { mode: 0o755 });
+const alerting = { ALERT: `${STATE_DIR}/fake-alert`, DEFER_ALERT_SEC: '0' };
+assert.match(await applyLive(urgent, alerting), /^deferred: server-b still finishes/m);
+assert.match(await applyLive(urgent, alerting), /^deferred: server-b still finishes/m);
+assert.equal(
+  readFileSync(alerts, 'utf8').match(/^ops\.deploy .*waits for over/gm)?.length,
+  1,
+  'a held-back update alerts once',
+);
+assert(running('server-b'), 'a plain update does not stop a slot with a match');
+writeFileSync(`${STATE_DIR}/urgent`, ''); // what `deploy <sha> --now` leaves before it applies
+const forced = await applyLive(urgent);
+assert.match(forced, /^urgent: stopping server-b now/m);
+assert.match(forced, /^running: .*-urgent in server-b$/m);
+assert(!existsSync(`${STATE_DIR}/urgent`), 'only that version was urgent');
+held.ws.close();
+const resumed = await openRoom(held.roomId);
+assert.equal(resumed.roomId, held.roomId, 'the match of the stopped slot goes on');
+assert.notEqual(ownerOf(held.roomId), '');
+resumed.ws.close();
+// Only a commit sha and the one flag get through.
+for (const args of [
+  ['deploy', '0'.repeat(40), '--later'],
+  ['deploy', 'abc', '--now'],
+]) {
+  assert.throws(() =>
+    execFileSync('bash', ['deploy/playtest/rollisle-deploy', ...args], { stdio: 'ignore' }),
+  );
+}
 
 // A changed compose file waits for an empty server, then restarts everything once.
 const compose = `${APP_DIR}/compose.yml`;

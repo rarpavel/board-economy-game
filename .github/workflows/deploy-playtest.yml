@@ -10,6 +10,14 @@ on:
         description: Full commit sha of an earlier build to run again (rollback). Empty = build this ref.
         required: false
         type: string
+      now:
+        # Tech-lead audit r3 H1: otherwise a rollback can wait up to 6 h behind the matches of an older version.
+        description: >-
+          Rollback only: do not wait for the slot that still finishes older matches; stop it (its matches are saved
+          and resume on the running slot, open tabs reconnect).
+        required: false
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   build:
@@ -100,6 +108,7 @@ jobs:
       PORT: ${{ vars.PLAYTEST_SSH_PORT }}
       KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
       IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
+      NOW: ${{ inputs.image_sha && inputs.now && '--now' || '' }}
     steps:
       - name: A rollback holds the deploys of later merges
         # Without the hold the next merge would deploy main again, bad change included, minutes after the rollback.
@@ -207,6 +216,7 @@ jobs:
         env:
           SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
           REGISTRY_TOKEN: ${{ github.token }}
+          ROLLBACK: ${{ inputs.image_sha && 'yes' || '' }}
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
@@ -214,7 +224,13 @@ jobs:
           # The key can run only this command on the server; the token goes through stdin and is not stored there.
           printf '%s\n' "$REGISTRY_TOKEN" |
             ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-              "rollisle-deploy@$HOST" "deploy $IMAGE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+              "rollisle-deploy@$HOST" "deploy $IMAGE_SHA${NOW:+ $NOW}" | tee "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/deploy.log"
+          # Tech-lead audit r3 H1: a rollback that only waits has not reached the players; it must not end green.
+          if [ -n "$ROLLBACK" ] && grep -q '^deferred: ' "$RUNNER_TEMP/deploy.log"; then
+            echo "::error::The rollback to $IMAGE_SHA waits for older matches (up to 6 h). Run it again with «now» to stop them (docs/ops/playtest.md, «Rollback»)."
+            exit 1
+          fi
       - name: Check the site
         if: steps.fresh.outputs.skip != 'true'
         run: |
@@ -225,7 +241,8 @@ jobs:
     # deploy goes to the ops channel (deploy/playtest/rollisle-alert, Sentry tag `ops`).
     needs: [build, critical, deploy]
     # Also a rollback that was cancelled in the queue: it did not reach the site.
-    if: failure() || (cancelled() && inputs.image_sha)
+    # Tech-lead audit r3 M1: and a job that hit its timeout (it ends cancelled, not failed).
+    if: failure() || (cancelled() && inputs.image_sha) || contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -246,7 +263,7 @@ jobs:
           IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
         run: |
           if [ "$IMAGE_SHA" != "$MAIN_SHA" ]; then
-            what="the rollback to $IMAGE_SHA failed or was cancelled (the site keeps what it ran)"
+            what="the rollback to $IMAGE_SHA failed, waits for older matches or was cancelled (the site keeps what it ran)"
           elif [ "$CHECKS" = failure ]; then
             what="main at $MAIN_SHA failed its checks and was not deployed (the site keeps the previous build)"
           else
