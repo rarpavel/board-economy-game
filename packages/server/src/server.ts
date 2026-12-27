@@ -193,7 +193,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
   // Scenario audit r1 group 3 L2: a restored match names its seats before their users come back.
   MatchRoom.people =
-    wardrobeDb === null ? null : (ids) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()));
+    wardrobeDb === null
+      ? null
+      : (ids, matchId) => peopleOf(wardrobeDb, ids, new Date(MatchRoom.now()), matchId);
   const server = new Server({
     transport: new WebSocketTransport({ maxPayload: MAX_FRAME_BYTES, server: http }),
     gracefullyShutdown: false,

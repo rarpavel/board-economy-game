@@ -68,6 +68,7 @@ import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { pushSender } from './push/push.ts';
 import { startWeeklyPush } from './push/weekly.ts';
 import { leaguePointsOfMatch } from './meta/league-store.ts';
+import { aliasKey, deriveAliasKey } from './accounts/minor-alias.ts';
 import { deviceKey } from './device.ts';
 import { derivedGoalsKey, derivedVapid } from './derived-keys.ts';
 import { createExporter, serveMetrics } from './observability/prometheus.ts';
@@ -118,6 +119,8 @@ if (secret === null) {
 // seed (KEYS_SECRET, pinned to the old secret by install.sh) so device hashes, goals and web push stay as they were.
 const previousSecret = env('BETTER_AUTH_SECRET_PREVIOUS');
 const keysSecret = env('KEYS_SECRET') ?? secret;
+// D431: aliases of 13–17 players, the same on every slot and after a restart.
+aliasKey.key = deriveAliasKey(keysSecret);
 const sentryDsn = env('SENTRY_DSN');
 if (sentryDsn !== null) {
   initSentry({

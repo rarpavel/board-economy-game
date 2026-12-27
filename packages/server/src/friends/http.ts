@@ -14,7 +14,9 @@
  * - Safety audit r1 C2 (D310): `GET /api/friends` also carries `requestsFrom: 'all' | 'played' | 'off'`;
  *   `PUT /api/friends/requests-from` `{ requestsFrom }` sets it; `POST /api/friends/code` → `{ code }` draws a new
  *   friend code (the old one stops working), 5 a day. A refused request may answer 409 `{ refused: 'closed' }`.
- * Each call counts as activity for the status. Code requests: 10 a minute per user (#70 store).
+ * - Scenario audit r2 group 4 H-1: `GET /api/friends/code/{code}` → `{ own: true }` | `{ own: false, nick, tag }`
+ *   (nick and tag null unless anyone may send to the owner and the owner is 18+), 404 for an unknown code or a block.
+ * Each call counts as activity for the status. Code requests and lookups: 10 a minute per user together (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { eq } from 'drizzle-orm';
@@ -37,6 +39,7 @@ import {
   decide,
   friendsOf,
   incomingOf,
+  ownerOfCode,
   blockedOf,
   recentPlayers,
   removeFriend,
@@ -198,6 +201,23 @@ export async function handleFriends(
         }
       }
       return send(res, 200, { code: await changeCode(db, me) });
+    }
+    const lookup = /^\/api\/friends\/code\/([0-9A-Za-z]{1,16})$/.exec(path);
+    if (lookup !== null && method === 'GET') {
+      if (deps.limits !== null) {
+        const hit = await deps.limits.hit(
+          `friend-code:${me}`,
+          CODE_LOOKUPS.windowMs,
+          CODE_LOOKUPS.max,
+          now.getTime(),
+        );
+        if (!hit.allowed) {
+          metrics.rateLimited.inc('friendCode');
+          return send(res, 429);
+        }
+      }
+      const owner = await ownerOfCode(db, me, lookup[1] ?? '', now);
+      return owner === null ? send(res, 404) : send(res, 200, owner);
     }
     if (path === '/api/friends/recent' && method === 'GET') {
       return send(res, 200, { players: await recentPlayers(db, me, now) });

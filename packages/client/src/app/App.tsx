@@ -61,7 +61,7 @@ import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
 import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
-import { followMatchBuild, onBuildCopy } from '../net/bundle.ts';
+import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
@@ -359,34 +359,47 @@ export function App({
     },
   );
 
-  const enter = useCallback(async (connect: () => Promise<RoomConnection>): Promise<void> => {
-    setView({ kind: 'home', notice: null, busy: true });
-    outbox.clear();
-    resend.current = null;
-    // Any new room forgets the solo shape; a solo start sets it again right after calling this.
-    setLastSolo(null);
-    early.current = [];
-    skinWait.current = null;
-    inRoom.current = false;
-    try {
-      const c = await connect();
-      conn.current = c;
-      const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+  /**
+   * Opens a room. `resume` says how to come back to it after a 426: the match runs on a server of another build
+   * (network audit r3 H1), so its copy of the client takes the tab with the seat stored, or the code in the query.
+   */
+  const enter = useCallback(
+    async (connect: () => Promise<RoomConnection>, resume?: Resume): Promise<void> => {
+      setView({ kind: 'home', notice: null, busy: true });
+      outbox.clear();
+      resend.current = null;
+      // Any new room forgets the solo shape; a solo start sets it again right after calling this.
+      setLastSolo(null);
       early.current = [];
-      inRoom.current = true;
-      setView({ kind: 'room', session, dropped: false });
-    } catch (e) {
-      // A failed solo start must not start the next room the player creates (PR 242 review).
-      pendingSolo.current = null;
-      const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
-      if (typeof wait === 'string') {
-        setView({ kind: 'rematchWait', invite: wait });
-        return;
+      skinWait.current = null;
+      inRoom.current = false;
+      try {
+        const c = await connect();
+        conn.current = c;
+        const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+        early.current = [];
+        inRoom.current = true;
+        setView({ kind: 'room', session, dropped: false });
+      } catch (e) {
+        // A failed solo start must not start the next room the player creates (PR 242 review).
+        pendingSolo.current = null;
+        // The page is leaving for the match's build: the hub stays busy until it goes.
+        if (
+          joinFailure(e) === 'versionMismatch' &&
+          (await followWithResume(e, resume, tabStorage()))
+        )
+          return;
+        const wait = (e as { rematchWait?: unknown } | null)?.rematchWait;
+        if (typeof wait === 'string') {
+          setView({ kind: 'rematchWait', invite: wait });
+          return;
+        }
+        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
       }
-      setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
-    }
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
-  }, []);
+    [],
+  );
 
   // First load: rejoin the seat of this tab, else follow an invite link, else the hub.
   useEffect(() => {
@@ -397,64 +410,72 @@ export function App({
     const call = callFromUrl(location.pathname);
     clearInviteFromUrl();
     if (seat !== null) {
-      void enter(async () => {
-        try {
-          return await withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
-          );
-        } catch (e) {
-          // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
-          if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) {
-            return new Promise<never>(() => {});
-          }
-          // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
-          if (joinFailure(e) !== 'network') {
-            saveSeat(tabStorage(), null);
-            if (code !== null) {
-              return linkJoin(() =>
-                withGuest(ENDPOINT, TOKENS, (token) =>
-                  RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
-                ),
-              );
+      void enter(
+        async () => {
+          try {
+            return await withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
+            );
+          } catch (e) {
+            // #72: the match runs on another server build; `enter` moves the tab to its client copy, the seat stays
+            // stored (network audit r3 H1: one follow, with the seat).
+            if (joinFailure(e) === 'versionMismatch') throw e;
+            // A seat the room no longer knows is dropped, and an invite link opened in this tab still works.
+            if (joinFailure(e) !== 'network') {
+              saveSeat(tabStorage(), null);
+              if (code !== null) {
+                return linkJoin(() =>
+                  withGuest(ENDPOINT, TOKENS, (token) =>
+                    RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+                  ),
+                );
+              }
+              if ((e as { code?: unknown } | null)?.code === 522 && joinedHere(seat.matchId))
+                throw MATCH_ENDED;
             }
-            if ((e as { code?: unknown } | null)?.code === 522 && joinedHere(seat.matchId))
-              throw MATCH_ENDED;
+            throw e;
           }
-          throw e;
-        }
-      });
+        },
+        { seat },
+      );
     } else if (call !== null) {
       // issue 99 «Покликати друга» and «Реванш разом»: the link names the match only through the session (no crawler
       // learns it). A rematch link waits for that match to end; a call link joins the bot's seat now.
-      void enter(() =>
-        withGuest(ENDPOINT, TOKENS, async (token) => {
-          const lead = await openInvite(ENDPOINT, token, call);
-          if (lead === null) throw INVITE_GONE;
-          if (lead.kind === 'rematch') throw { rematchWait: call };
-          try {
-            return await RoomConnection.joinCalled(
-              ENDPOINT,
-              lead.matchId,
-              call,
-              tabStorage(),
-              stable,
-              token,
-            );
-          } catch (e) {
-            const why = joinFailure(e);
-            throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
-              ? e
-              : INVITE_GONE;
-          }
-        }),
+      void enter(
+        () =>
+          withGuest(ENDPOINT, TOKENS, async (token) => {
+            const lead = await openInvite(ENDPOINT, token, call);
+            if (lead === null) throw INVITE_GONE;
+            if (lead.kind === 'rematch') throw { rematchWait: call };
+            try {
+              return await RoomConnection.joinCalled(
+                ENDPOINT,
+                lead.matchId,
+                call,
+                tabStorage(),
+                stable,
+                token,
+              );
+            } catch (e) {
+              const why = joinFailure(e);
+              throw why === 'network' || why === 'rateLimited' || why === 'versionMismatch'
+                ? e
+                : INVITE_GONE;
+            }
+          }),
+        // Network audit r3 H1 review: the copy of another build cannot reopen a call link (the path is gone and
+        // `/c/` is served at the root only): stay, the hub says the game was updated.
+        { stay: true },
       );
     } else if (code !== null) {
-      void enter(() =>
-        linkJoin(() =>
-          withGuest(ENDPOINT, TOKENS, (token) =>
-            RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+      void enter(
+        () =>
+          linkJoin(() =>
+            withGuest(ENDPOINT, TOKENS, (token) =>
+              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+            ),
           ),
-        ),
+        { code },
       );
     } else {
       setView({ kind: 'home', notice: startNotice, busy: false });
@@ -472,10 +493,13 @@ export function App({
     void old?.leave();
     // A rematch of a solo match is still that solo match: its results keep «Нова гра» (round-5 ui-4 L7).
     const solo = soloShape.current;
-    void enter(() =>
-      withGuest(ENDPOINT, TOKENS, (token) =>
-        RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
-      ),
+    // The rematch's room id is its match id, which the copy of another build rejoins by session (network audit r3 H1).
+    void enter(
+      () =>
+        withGuest(ENDPOINT, TOKENS, (token) =>
+          RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
+        ),
+      { seat: { matchId: rematchTo, seatToken: null } },
     );
     if (solo !== null) setLastSolo(solo);
   }, [rematchTo, enter, stable]);
@@ -703,10 +727,12 @@ export function App({
       <RematchWait
         invite={view.invite}
         onReady={(roomId) =>
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinRematch(ENDPOINT, roomId, tabStorage(), stable, token),
-            ),
+          void enter(
+            () =>
+              withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinRematch(ENDPOINT, roomId, tabStorage(), stable, token),
+              ),
+            { seat: { matchId: roomId, seatToken: null } },
           )
         }
         onGone={() => setView({ kind: 'home', notice: 'inviteGone', busy: false })}
@@ -738,13 +764,16 @@ export function App({
         onReturn={(matchId) => {
           // Network audit r1 H3: the room knows the seat by session; keep the match for a reload of this tab.
           const seat = { matchId, seatToken: null };
-          void enter(async () => {
-            const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
-            );
-            saveSeat(tabStorage(), seat);
-            return conn;
-          });
+          void enter(
+            async () => {
+              const conn = await withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.rejoin(ENDPOINT, seat, tabStorage(), stable, token),
+              );
+              saveSeat(tabStorage(), seat);
+              return conn;
+            },
+            { seat },
+          );
         }}
         onTrySkin={(trial) => {
           // D76, D208: one solo match with bots on the trial field, the room defaults otherwise.
@@ -783,10 +812,12 @@ export function App({
         }}
         onJoin={(code) => {
           pendingSolo.current = null;
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
-            ),
+          void enter(
+            () =>
+              withGuest(ENDPOINT, TOKENS, (token) =>
+                RoomConnection.joinByCode(ENDPOINT, code, tabStorage(), stable, token),
+              ),
+            { code },
           );
         }}
       />

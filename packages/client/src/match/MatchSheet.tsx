@@ -190,7 +190,7 @@ export function MatchSheet({
       >
         {/* Kept mounted when hidden: the panels hold their own state (basket, open cards). */}
         <div hidden={tab === 'journal' && !mustOpen}>{children}</div>
-        {tab === 'journal' && !mustOpen && <JournalList journal={journal} you={me} />}
+        {tab === 'journal' && !mustOpen && <JournalList journal={journal} you={me} orderNote />}
       </InlineSheet>
     </div>
   );

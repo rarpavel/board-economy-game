@@ -150,6 +150,12 @@ export function buildGroups(state: State, config: Config, seat: Seat): BuildGrou
   return out;
 }
 
+/** Clarity audit r3 M6: the seat has full groups and every cell of them is at the top level (nothing left to build). */
+export function allLevelsMax(state: State, config: Config, seat: Seat): boolean {
+  const groups = buildGroups(state, config, seat);
+  return groups.length > 0 && groups.every((g) => g.rows.every((r) => r.block?.kind === 'max'));
+}
+
 /** Whether any cell of the seat's full groups can take a level now (re-audit r3 UI 3 M2: «Ярмарок» opens nothing else). */
 export function canBuildNow(state: State, config: Config, seat: Seat): boolean {
   return buildGroups(state, config, seat).some((g) => g.rows.some((r) => r.block === null));
