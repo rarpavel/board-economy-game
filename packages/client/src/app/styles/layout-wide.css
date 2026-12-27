@@ -662,8 +662,7 @@
   html[data-text-large]
     .screen.match.side-grid
     > .match-area--panel:has(
-      [data-testid='panel-turn']:not([hidden])
-        :is(.auction-card, .event-card.choice):not([data-queued]),
+      [data-testid='panel-turn']:not([hidden]) :is(.auction-card, .event-card):not([data-queued]),
       > .panel-body > [role='tabpanel']:not([hidden]) [data-testid='trade-incoming'],
       > .action-bar > .rl-card
     )
@@ -711,5 +710,19 @@
   }
   .screen.match.side-grid .panel-body .event-card.choice .choice-options button {
     min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  /* r8 matrix (З398), 1024×640 at 200 %: in the 300 px panel the raises wrapped to two rows over the high bid and
+     «Пас» broke («Па/с»); the kicker took two lines. The raises share one row, «Пас» keeps its word. */
+  .screen.match.side-grid .panel-body .auction-card .auction-row .auction-bids {
+    flex-wrap: nowrap;
+  }
+  .screen.match.side-grid .panel-body .auction-card .auction-row .auction-bids > .bid {
+    min-width: 0;
+  }
+  .screen.match.side-grid .panel-body .auction-card .auction-row .far {
+    white-space: nowrap;
+  }
+  .screen.match.side-grid .match-area--panel :is(.auction-card, .event-card.choice) > .rib .kicker {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
 }

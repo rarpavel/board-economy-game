@@ -506,14 +506,13 @@
     font: var(--text-label);
   }
   /* UI re-audit r7 M4: on a screen up to 700 px high (sideways phones, 360×640, low laptops) the draft scrolled to the cash under its sticky foot and
-     the line lost its place above the lists; it keeps the top edge of the area that scrolls. */
-  @media (max-height: 700px) {
-    .trade-draft .trade-picked {
-      position: sticky;
-      top: 0;
-      z-index: var(--z-raise);
-      background: var(--surface-0);
-    }
+     the line lost its place above the lists; it keeps the top edge of the area that scrolls. UI re-audit r8 matrix (З398): at any
+     height, since larger text does the same on 390×844 and 1536×730 (a sticky line moves only when it would scroll away). */
+  .trade-draft .trade-picked {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
   }
   .trade-values {
     display: flex;
