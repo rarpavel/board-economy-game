@@ -2,7 +2,7 @@
  * Code audit r3 rules M2 (spec §25 З194) on Postgres: v_build_share_daily counts finished matches with no level built,
  * and the trades, per kind of table (people only, people with bots, solo), from the game's own tables.
  */
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '@rollisle/engine';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { sql } from 'drizzle-orm';
@@ -105,7 +105,7 @@ async function byKind(day: string): Promise<Counts> {
 describe('v_build_share_daily (code audit r3 M2)', () => {
   it('finished matches without a level, and trades, per kind of table', async () => {
     // The test database keeps rows of earlier runs: a fresh day for each run.
-    const day = new Date(Date.UTC(1990 + (Date.now() % 9000) / 1000, 0, 1, 12));
+    const day = new Date(Date.UTC(1900, 0, 1, 12) + randomInt(0, 36_500) * 86_400_000);
     const iso = day.toISOString().slice(0, 10);
     expect(await byKind(iso)).toEqual({});
     await match(4, day, true, 0, 0);
@@ -116,7 +116,7 @@ describe('v_build_share_daily (code audit r3 M2)', () => {
     await match(4, day, false, 0, 0);
     expect(await byKind(iso)).toEqual({
       people_only: { finished: 2, no_building: 1, seat_trades: 4 },
-      with_friends: { finished: 1, no_building: 1, seat_trades: 4 },
+      people_with_bots: { finished: 1, no_building: 1, seat_trades: 4 },
       solo: { finished: 1, no_building: 0, seat_trades: 0 },
     });
   });

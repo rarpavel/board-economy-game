@@ -19,14 +19,17 @@ WITH s AS (
 )
 SELECT (m.finished_at AT TIME ZONE 'UTC')::date AS day,
 	CASE
-		WHEN coalesce(s.humans, 0) >= 2 AND coalesce(s.bots, 0) = 0 THEN 'people_only'
-		WHEN coalesce(s.humans, 0) >= 2 THEN 'with_friends'
+		-- A friend who took a bot seat («Покликати друга») came after bots had played: not a table of people only.
+		WHEN coalesce(s.humans, 0) >= 2 AND coalesce(s.bots, 0) = 0 AND NOT m.call_friend THEN 'people_only'
+		-- Unlike v_matches_daily's with_friends (2+ people, bots or not): people only are counted apart here.
+		WHEN coalesce(s.humans, 0) >= 2 THEN 'people_with_bots'
 		ELSE 'solo'
 	END AS kind,
 	count(*)::int AS finished,
 	count(*) FILTER (WHERE r.levels = 0)::int AS no_building,
 	coalesce(sum(r.seat_trades), 0)::int AS seat_trades
 FROM matches m
+-- A finished match counts once its meta job wrote the results.
 JOIN r ON r.match_id = m.id
 LEFT JOIN s ON s.match_id = m.id
 WHERE m.status = 'finished' AND m.finished_at IS NOT NULL
