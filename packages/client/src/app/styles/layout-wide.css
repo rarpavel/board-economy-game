@@ -377,7 +377,9 @@
     grid-column: auto;
     padding: 0 var(--space-1);
     border-radius: var(--r-pill);
-    background: var(--teal-hi);
+    /* Spec §25 З478 (scenario audit r6 group 7 L7, postponed Low A07): «Ти» on teal-hi was 4.47:1, under AA's 4.5;
+       a touch of the darker teal gives 4.59:1. */
+    background: color-mix(in srgb, var(--teal-hi) 85%, var(--teal));
     color: var(--cream-hi);
     font: 700 0.6875rem/1rem var(--font-ui);
     pointer-events: none;
