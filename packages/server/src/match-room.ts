@@ -787,6 +787,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return [...MatchRoom.live].some((r) => r.startedCode === code);
   }
 
+  /**
+   * Scenario audit r7 group 3 L-2 (spec §25 З446): the room code the match `roomId` of this process started from;
+   * null for none (a preset, a restored match, another process), so the caller keeps its general answer.
+   */
+  static startedCodeOf(roomId: string): string | null {
+    for (const r of MatchRoom.live) if (r.roomId === roomId) return r.startedCode;
+    return null;
+  }
+
   /** Scenario audit r3 g1 M-4: may a friend still call someone into that match (a bot seat, under half the clock)? */
   static startedCallable(code: string): boolean {
     // A match started on another machine (#72 drain) is not known here: keep the general «Партія вже йде».
