@@ -17,12 +17,12 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
   await page.getByRole('button', { name: 'Створити кімнату' }).click();
   await page.getByRole('button', { name: 'Старт' }).click();
   // Nightly 25–26.12: the role cards went away under the click (the offer ended with a role picked for this seat) and
-  // the click, which had no bound, waited for them for the whole test. Any role does here; the match must start.
+  // the click, which had no bound, waited for them for the whole test. Any role does here, but the offer must be over.
   await page
     .locator('.role-card')
     .first()
     .click({ timeout: 20_000 })
-    .catch(() => expect(page.getByTestId('match')).toBeVisible());
+    .catch(() => expect(page.locator('.role-card')).toHaveCount(0));
 
   const card = page.getByTestId('auction');
   const toast = page.getByTestId('toast');
