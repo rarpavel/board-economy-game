@@ -81,6 +81,7 @@ import {
   newFriendSeats,
   newLeavers,
   newTakeovers,
+  pauseWaitsFor,
   presenceBySeat,
 } from '../match/presence.ts';
 import type { RoomSession } from '../net/session.ts';
@@ -1302,6 +1303,16 @@ export function MatchScreen({
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status !== 'active');
   const outBankrupt =
     outOfMatch && state.seats.some((s) => s.seat === me && s.status === 'bankrupt');
+  // Scenario audit r7 group 3 (spec §25 З405): one who surrendered or watches is told whom the pause waits for, in the
+  // banner they already have (one slot over the board), with no «Продовжити?»: they neither hold nor lift it.
+  const pauseWaits =
+    state !== null && state.status !== 'finished' && session.soloPaused
+      ? pauseWaitsFor(state.seats, session.presence, session.leftSeats, me)
+      : null;
+  const pauseLine =
+    pauseWaits === null || pauseWaits.length === 0
+      ? null
+      : t('ui.solo.pausedWaits', { names: pauseWaits.map(name).join(', ') });
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard
       className="rl-card"
@@ -1607,12 +1618,22 @@ export function MatchScreen({
             </Banner>
           )}
         {outOfMatch && (
-          <Banner tone="hint" className="banner" testId="out-banner">
+          <Banner tone="hint" className="banner out-banner" testId="out-banner">
+            {pauseLine !== null && (
+              <span className="pause-waits" data-testid="pause-waits">
+                {pauseLine}
+              </span>
+            )}
             {/* Clarity audit r4 M4 (D493): after a bankruptcy the banner says where the property went. */}
             {t(outBankrupt ? 'ui.banner.outBankrupt' : 'ui.banner.out')}{' '}
             <Button variant="text" data-testid="out-leave" onClick={onLeave}>
               {t('ui.room.toHub')}
             </Button>
+          </Banner>
+        )}
+        {!outOfMatch && pauseLine !== null && (
+          <Banner tone="hint" className="banner" testId="pause-waits">
+            {pauseLine}
           </Banner>
         )}
         {state?.status === 'playing' && zapasLine !== null && (

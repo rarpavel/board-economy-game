@@ -76,3 +76,30 @@ export function newFriendSeats(
     .filter((s) => s.seat !== me && s.control === 'human' && before.get(s.seat)?.control === 'bot')
     .map((s) => s.seat);
 }
+
+type SeatStatus = { readonly seat: number; readonly status: 'active' | 'surrendered' | 'bankrupt' };
+
+/**
+ * Scenario audit r7 group 3 (spec §25 З405): the room's pause belongs to those still at the table (in play, not
+ * «Вийти», not a bot). Null when the viewer is one of them: their banner asks «Продовжити?». Otherwise (surrendered,
+ * bankrupt, a spectator) the seats it waits for, which the viewer neither holds nor lifts: any of them back (or back to
+ * the tab) lifts it, so all of them.
+ */
+export function pauseWaitsFor(
+  seats: readonly SeatStatus[],
+  p: Presence | null,
+  left: LeftSeats | null,
+  me: number | null,
+): number[] | null {
+  const presence = presenceBySeat(p);
+  const gone = leftSeatSet(left);
+  const table = seats
+    .filter((s) => {
+      const control = presence.get(s.seat)?.control;
+      return (
+        s.status === 'active' && !gone.has(s.seat) && control !== undefined && control !== 'bot'
+      );
+    })
+    .map((s) => s.seat);
+  return me !== null && table.includes(me) ? null : table;
+}
