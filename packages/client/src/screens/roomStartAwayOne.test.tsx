@@ -54,6 +54,8 @@ describe('«Старт» while someone is away', () => {
   });
 
   it('two people away: the plural line', () => {
-    expect(askAfterStart([1, 2])).toContain('поки їх немає, за них гратиме бот');
+    const text = askAfterStart([1, 2]);
+    expect(text).toContain('поки їх немає, за них гратиме бот');
+    expect(text).not.toContain('поки людини немає');
   });
 });
