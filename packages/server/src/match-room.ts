@@ -157,6 +157,11 @@ export interface PendingRematch {
   readonly skin?: string;
   /** D12: the user of each seat of the finished match in turn order (null = a bot); the rematch moves it by 1. */
   readonly order?: readonly (string | null)[];
+  /**
+   * Scenario audit r4 g5 H-1 (D438): the alias scope of 13–17 players, so the same people keep the same aliases.
+   * Absent = `from` (the finished match's id); set only when that match was itself a rematch.
+   */
+  readonly aliasScope?: string;
   readonly members: readonly {
     readonly userId: string;
     readonly finishedMatches: number | null;
@@ -824,6 +829,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.aliasedSet ??= new Set();
     return this.aliasedSet;
   }
+  /** D438: a rematch's scope of 13–17 aliases (the match it follows); unset = this room's id. */
+  private aliasScopeSet: string | undefined;
+  /** D431, D438: what scopes the 13–17 aliases of this room (invite previews name a host by it too). */
+  get aliasScope(): string {
+    return this.aliasScopeSet ?? this.roomId;
+  }
   /** #112 decision 5: what the users who joined this room wear, for `lobbyAppearance` and `appearance`. */
   private readonly looks = new Map<string, Appearance>();
   /** #100 `via_invite`: waiting-room slots taken by the room code or its link (not the creator, not a rematch). */
@@ -1350,6 +1361,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       throw new ServerError(503, 'storage unavailable');
     }
     this.roomId = randomUUID();
+    this.aliasScopeSet = pending.aliasScope ?? pending.from;
     this.maxClients = roomPlaces(pending.seats);
     this.lobby = new Lobby(pending.seats);
     const { learningPace, noTimers, ...rest } = pending.settings;
@@ -1388,6 +1400,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           code: null,
           seats: pending.seats,
           settings: { seats: pending.seats, ...pending.settings },
+          ...(this.aliasScopeSet === undefined ? {} : { aliasScope: this.aliasScopeSet }),
         });
       } catch (e) {
         console.error('storing the rematch room failed', (e as Error).message);
@@ -2143,7 +2156,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (ids.length === 0) return;
     let found: Map<string, Person>;
     try {
-      found = await read(ids, this.roomId);
+      found = await read(ids, this.aliasScope);
     } catch (e) {
       console.error('restored names read failed', (e as Error).message);
       reportError('restored names read', e);
@@ -2171,7 +2184,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.devices.set(user.userId, user.deviceHash ?? null);
     if (user.appearance !== undefined) this.looks.set(user.userId, user.appearance);
     if (user.alias !== undefined) {
-      const alias = minorAlias(user.userId, this.roomId, user.alias);
+      const alias = minorAlias(user.userId, this.aliasScope, user.alias);
       this.people.set(user.userId, { nick: alias.nick, tag: user.aliasTag ? alias.tag : null });
       this.aliased.add(user.userId);
       return;
@@ -3058,6 +3071,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
+    this.aliasScopeSet = rec.match.aliasScope ?? undefined;
     this.preset = settings.preset === 'firstGame';
     this.newcomerBots = settings.newcomerBots === true;
     this.maxClients = roomPlaces(settings.seats);
@@ -3698,6 +3712,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const pending: PendingRematch = {
       seats: this.lobby.seats,
       from: this.roomId,
+      ...(this.aliasScopeSet === undefined ? {} : { aliasScope: this.aliasScopeSet }),
       settings: this.startSettings,
       ...(this.skinOwner !== null && rematchHost === this.skinOwner ? { skin: this.skin } : {}),
       order: (this.lobby.startedTable?.participants ?? []).map((p) =>
@@ -4092,7 +4107,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private sendLobbyDetails(client: Client): void {
     if (this.lobby.host === null || this.code === null) return;
     send(client, this.lobbyAppearanceMessage());
-    send(client, this.lobbyNicksMessage(seatUserOf(client)?.userId ?? null));
+    const viewer = seatUserOf(client)?.userId ?? null;
+    send(client, this.lobbyNicksMessage(viewer));
+    // D438: a 13–17 member learns the alias the others see, not a «Гравець N» of their own making.
+    const own = viewer !== null && this.aliased.has(viewer) ? this.people.get(viewer)?.nick : null;
+    if (own !== null && own !== undefined) send(client, { type: 'selfAlias', nick: own });
     send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
   }
 
