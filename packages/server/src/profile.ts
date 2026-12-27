@@ -147,8 +147,8 @@ export async function handleMe(
 }
 
 /**
- * Scenario audit r5 group 5 M-2 (З370): the age step answered 13–17 for a player who came back by the browser's
- * cookie. The answer is taken: `POST /api/me/minor` with `{ minorUntil: 'YYYY-MM-01' }` keeps the later of the stored
+ * Scenario audit r5 group 5 M-2 (З370, D630): the age step answered 13–17 for a guest who came back by the browser's
+ * cookie. The answer is taken (a guest only: an account answers 403 `account`, D631): `POST /api/me/minor` with `{ minorUntil: 'YYYY-MM-01' }` keeps the later of the stored
  * and the given month, and hides the online status (D191). It never makes a player older, so a stored 13–17 record
  * stays whatever the device answers. Answers `{ policy }`.
  */
@@ -171,6 +171,8 @@ export async function handleMeMinor(
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
     if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    // D631: an account with a login is never changed by an answer on a shared device; the client starts a guest.
+    if (session.user['isAnonymous'] !== true) return send(res, 403, { error: 'account' });
     const raw = await readBody(req);
     if (raw === null) return send(res, 413);
     let json: unknown;
