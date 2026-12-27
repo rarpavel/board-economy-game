@@ -622,4 +622,94 @@
       background: var(--surface-0);
     }
   }
+
+  /* UI re-audit r8 H1 (З397): at 150–200 % text the auction opened in the side panel with neither the bids nor «Пас»
+     in view (1366×650, 1024×640, even 1920×1080 at 200 %). text-large.css gives a card over the board its own scroll
+     box; in the panel that box let the bids' row stick to the card, not to the panel's visible edge, and the row
+     itself grew to 310 px (one raise per line). Here the panel's body is the only scroll box, the row keeps its
+     bottom edge at any window height (a sticky row moves only when it would be cut, so a card that fits looks the
+     same), and the raises are no larger than at 125 %, as in the phone's dock. */
+  html[data-text-large] .screen.match.side-grid .panel-body .auction-card {
+    max-height: none;
+    overflow-y: visible;
+  }
+  .screen.match.side-grid .panel-body .auction-card .auction-row {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* Under that zoom a raise and «Пас» stay 44 px targets. */
+  .screen.match.side-grid .panel-body .auction-card .auction-row .far {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  .screen.match.side-grid .panel-body .auction-card .auction-row .auction-bids > button {
+    min-height: max(56px, calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  /* The card's name and the high bid no larger than at 150 % (as in the phone's slot): at 200 % the name took
+     three lines and broke mid-word («Цукров/а»). */
+  .screen.match.side-grid
+    .match-area--panel
+    :is(.auction-card, .event-card.choice, .trade-card.incoming > .rl2-card, .action-bar > .rl-card)
+    > .rib
+    h3,
+  .screen.match.side-grid .panel-body .auction-card .auction-bid > .rl2-money {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
+  /* With large text the round's event over a card that asks to act keeps one line, as on a phone (З127); the screen reader still
+     reads it whole. At 200 % its four lines (240 px) pushed the card's name under the bids. */
+  html[data-text-large]
+    .screen.match.side-grid
+    > .match-area--panel:has(
+      [data-testid='panel-turn']:not([hidden])
+        :is(.auction-card, .event-card.choice):not([data-queued]),
+      > .panel-body > [role='tabpanel']:not([hidden]) [data-testid='trade-incoming'],
+      > .action-bar > .rl-card
+    )
+    [data-testid='panel-turn']
+    > .global-banner {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  /* UI re-audit r8 M2 (З397): the answers to an offer lay under the fold of the side panel (1024×640 at 100 % with
+     a holding and money, at 130 % on 1366×650, 400 px down at 200 %). As on the phone, the offer has no scroll box of
+     its own, «Прийняти», «Змінити» and «Відхилити» keep the panel's bottom edge, no larger than at 125 % (their
+     heights at 100 % stay, and are made up for under the zoom). */
+  html[data-text-large] .screen.match.side-grid .panel-body .trade-card.incoming {
+    max-height: none;
+    overflow-y: visible;
+  }
+  .screen.match.side-grid .panel-body .trade-card.incoming > .rl2-card > .body > .trade-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  .screen.match.side-grid .panel-body .trade-card.incoming .trade-actions .rl-cta {
+    min-height: calc(var(--control-hero) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  .screen.match.side-grid .panel-body .trade-card.incoming .trade-actions .rl-btn2 {
+    min-height: calc(var(--control-md) * max(1, var(--text-scale, 1) / 1.25));
+  }
+  /* The same for the player's own event card with a choice (r8 matrix, 1366×650 at 200 %: «Взяти 75» and «Тягнути ще
+     картку» cut at the panel's foot): no scroll box of its own, the options keep the bottom edge. */
+  html[data-text-large] .screen.match.side-grid .panel-body .event-card.choice {
+    max-height: none;
+    overflow-y: visible;
+  }
+  .screen.match.side-grid .panel-body .event-card.choice .choice-options {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    background: var(--surface-0);
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  .screen.match.side-grid .panel-body .event-card.choice .choice-options button {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
 }
