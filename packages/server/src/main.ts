@@ -27,7 +27,6 @@ import { connect } from './db/client.ts';
 import { migrateDb } from './db/migrate.ts';
 import { PgMatchStore } from './db/pg-store.ts';
 import { blockedAmong } from './friends/friends.ts';
-import { peerWaitingCodes } from './friends/room-invites.ts';
 import { claimCallFriend } from './invites/invites.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
@@ -36,37 +35,15 @@ import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limi
 import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
-import {
-  codeStartedElsewhere,
-  ownersOfUserMatches,
-  ownersOfWaitingRooms,
-  routeByCode,
-  routeById,
-} from './db/matches-repo.ts';
+import { routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
+import { slotOptions } from './deploy/slot-options.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import {
-  FORWARDED_HEADER,
-  installRouting,
-  MATCH_ID,
-  relayTargetOf,
-  type ClaimOutcome,
-} from './deploy/routing.ts';
-import {
-  forwardRematch,
-  onceForResultsRoom,
-  parseRematchBody,
-} from './deploy/rematch-elsewhere.ts';
-import {
-  askPeerReturn,
-  type PeerReturn,
-  forwardMatchmaking,
-  INSTANCE_ID,
-  peersFromEnv,
-  relayHttp,
-} from './deploy/forward.ts';
+import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { onceForResultsRoom, parseRematchBody } from './deploy/rematch-elsewhere.ts';
+import { forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
-import { createGameServer, type GameServerOptions } from './server.ts';
+import { createGameServer } from './server.ts';
 import { vapidFromEnv, webPushTransport } from './push/transport.ts';
 import { pushSender } from './push/push.ts';
 import { startWeeklyPush } from './push/weekly.ts';
@@ -195,84 +172,14 @@ const vapid = vapidEnv
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
-/**
- * Network audit r2 N1: during a deploy the old slot keeps its matches while the hub's requests reach the new one, so a
- * player who closed the tab is looked up in the other container too (only the VPS proxy relay; Fly has no peers).
- */
-function elsewhereMatchOf():
-  ((userId: string, authorization: string) => Promise<PeerReturn | null>) | null {
-  if (db === null || vpsInstance === null) return null;
-  const peers = peersFromEnv(env('INSTANCE_PEERS'));
-  if (peers.length === 0) return null;
-  const gameDb = db.db;
-  const self = vpsInstance;
-  const ask = askPeerReturn(port);
-  return async (userId, authorization) => {
-    let owners: string[];
-    try {
-      const now = new Date();
-      owners = await ownersOfUserMatches(gameDb, userId, self, now);
-      // Network audit r3 M1: a waiting room of the other slot is asked about too, after the matches.
-      for (const o of await ownersOfWaitingRooms(gameDb, self, now))
-        if (!owners.includes(o)) owners.push(o);
-    } catch (e) {
-      // Without the database the hub answers as before: nothing to come back to here.
-      console.error('looking up matches on other slots failed', (e as Error).message);
-      return null;
-    }
-    for (const owner of owners.filter((o) => peers.includes(o))) {
-      const found = await ask(owner, authorization);
-      if (found !== null) return found;
-    }
-    return null;
-  };
-}
-/**
- * Network audit r2 N9: an invite request about a room that lives on the other slot of the VPS (a rollout drains the
- * old one) is answered there. Only a peer whose lease on that room is live; never a request a peer already relayed.
- */
-function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
-  if (db === null || vpsInstance === null) return null;
-  const peers = peersFromEnv(env('INSTANCE_PEERS')).filter((p) => p !== vpsInstance);
-  if (peers.length === 0) return null;
-  const gameDb = db.db;
-  const relay = relayHttp(port);
-  const self = vpsInstance;
-  return async (room, req, res, body) => {
-    if (req.headers[FORWARDED_HEADER] !== undefined) return false;
-    if ('id' in room && !MATCH_ID.test(room.id)) return false;
-    let row: Awaited<ReturnType<typeof routeById>>;
-    try {
-      row = 'id' in room ? await routeById(gameDb, room.id) : await routeByCode(gameDb, room.code);
-    } catch (e) {
-      console.error('invite routing lookup failed', (e as Error).message);
-      return false;
-    }
-    const target = relayTargetOf(row, self, peers, Date.now());
-    return target !== null && relay(target, req, res, body);
-  };
-}
-/** Network audit r3 M2: a code whose match plays on the other slot of the VPS during a rollout. */
-function startedElsewhere(): ((code: string) => Promise<boolean>) | null {
-  if (db === null || vpsInstance === null) return null;
-  const gameDb = db.db;
-  const self = vpsInstance;
-  return async (code) => {
-    try {
-      return await codeStartedElsewhere(gameDb, code, self, new Date());
-    } catch (e) {
-      console.error('looking up a code on other slots failed', (e as Error).message);
-      return false;
-    }
-  };
-}
-/** Network audit r3 M3: friend invites into waiting rooms of the other slot of the VPS during a rollout. */
-function peerInviteCodes(): NonNullable<GameServerOptions['peerInviteCodes']> | null {
-  if (db === null || vpsInstance === null) return null;
-  const gameDb = db.db;
-  const self = vpsInstance;
-  return (userId, now) => peerWaitingCodes(gameDb, userId, self, now);
-}
+// The VPS slot wiring (ADR 0009): lookups and relays to the other slot during a rollout (deploy/slot-options.ts).
+const slots = slotOptions({
+  db: db?.db ?? null,
+  self: vpsInstance,
+  peers: env('INSTANCE_PEERS'),
+  internalToken: env('INTERNAL_TOKEN'),
+  port,
+});
 const server = createGameServer({
   auth,
   webOrigin,
@@ -290,10 +197,10 @@ const server = createGameServer({
   authBaseURL: env('BETTER_AUTH_URL'),
   devEmailCodes,
   devProgress,
-  elsewhereMatchOf: elsewhereMatchOf(),
-  startedElsewhere: startedElsewhere(),
-  relayInvite: relayInvite(),
-  peerInviteCodes: peerInviteCodes(),
+  elsewhereMatchOf: slots.elsewhereMatchOf,
+  startedElsewhere: slots.startedElsewhere,
+  relayInvite: slots.relayInvite,
+  peerInviteCodes: slots.peerInviteCodes,
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
@@ -341,14 +248,7 @@ installOpsRoutes(server, {
   },
 });
 // Network audit r2 N5: while this slot drains, a rematch room is made on the peer that takes new rooms.
-const internalToken = env('INTERNAL_TOKEN');
-if (vpsInstance !== null && internalToken !== null) {
-  const peer = peersFromEnv(env('INSTANCE_PEERS')).find((p) => p !== vpsInstance);
-  if (peer !== undefined) {
-    const send = forwardRematch(port, internalToken);
-    MatchRoom.rematchElsewhere = (pending) => send(peer, pending);
-  }
-}
+if (slots.rematchElsewhere !== null) MatchRoom.rematchElsewhere = slots.rematchElsewhere;
 if (db !== null && instanceId !== null) {
   // Two requests for the same orphaned match must not build two rooms.
   const claiming = new Map<string, Promise<ClaimOutcome>>();
