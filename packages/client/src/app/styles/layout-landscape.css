@@ -465,7 +465,11 @@
     .rl2-card
     > .body
     > .foot {
-    padding-right: calc(14px + var(--control-sm) + var(--space-2));
+    /* r8 matrix (З398): the foot is zoomed to 125 % at larger text (cards-v2.css), the ring is not: the room for it is
+       made up, or at 200 % on 844×390 the ring lay on «Надіслати». */
+    padding-right: calc(
+      (14px + var(--control-sm) + var(--space-2)) * max(1, var(--text-scale, 1) / 1.25)
+    );
   }
   /* The draft fills the column, so its foot (and the ring beside «Надіслати») is at the column's foot. */
   .screen.match.frame.phoneLandscape .card-slot > .trade-draft:not([data-queued]) {
