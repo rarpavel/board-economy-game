@@ -329,6 +329,12 @@ export function Results({
   /** null while the answer is pending (the clock line waits for it, so it never swaps for the bots line). */
   const [botsCut, setBotsCut] = useState<boolean | null>(null);
   const rewarded = matchRewards !== null;
+  /** З468: how long the results were up when the new level came, so a late one does not wait its turn again. */
+  const [openedAt] = useState(() => performance.now());
+  const since = useMemo(
+    () => (levelUp ? Math.round(performance.now() - openedAt) : 0),
+    [levelUp, openedAt],
+  );
   useEffect(() => {
     if (!rewarded || xpCut === undefined) return;
     let live = true;
@@ -438,7 +444,12 @@ export function Results({
         {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
             the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
         {(rewards !== null || matchRewards !== null || xpZero !== null) && (
-          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
+          <section
+            className="results-xp"
+            data-testid="results-xp"
+            aria-labelledby="results-level"
+            style={{ '--since': `${since}ms` } as CSSProperties}
+          >
             <p className="results-xp-row">
               {level > 0 && (
                 <strong id="results-level">{t('ui.profile.level', { n: level })}</strong>

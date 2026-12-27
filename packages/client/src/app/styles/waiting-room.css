@@ -208,8 +208,13 @@
   .wr-friends .rl-btn2 {
     flex: 0 0 auto;
   }
-  .wr-friend-sent {
+  .wr-friend-status {
     flex: 0 0 auto;
+  }
+  .wr-friend-status:empty {
+    margin-inline-end: calc(-1 * var(--space-3));
+  }
+  .wr-friend-sent {
     color: var(--on-espresso);
     font: var(--text-caption-soft);
     opacity: 0.85;

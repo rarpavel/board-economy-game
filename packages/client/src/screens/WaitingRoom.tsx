@@ -495,7 +495,7 @@ export function WaitingRoom({
               <li key={f.userId} data-friend={f.userId}>
                 <span className="wr-friend-nick">{f.nick}</span>
                 {/* Always there, so a screen reader hears the answer when it takes the button's place (З469). */}
-                <span role="status">
+                <span role="status" className="wr-friend-status">
                   {f.invited && (
                     <span className="wr-friend-sent" data-testid="room-friend-invited">
                       {t('ui.friends.invited')}

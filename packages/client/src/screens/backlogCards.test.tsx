@@ -154,6 +154,18 @@ it('A13: the slot that opened the sheet is lit; a second tap closes it', () => {
   expect([lit('build'), lit('property')]).toEqual([false, false]);
 });
 
+it('A13: with the basket folded inside the sheet «Будувати» opens it again, not closes the sheet', () => {
+  const own = Object.fromEntries(groupA(started()).map((c) => [c, 0 as SeatId]));
+  act(() => root.render(screen(sessionOf(started(own)))));
+  act(() => slot('build')?.click());
+  act(() => host.querySelector<HTMLButtonElement>('[data-key="build"]')?.click());
+  expect(host.querySelector('[data-testid="basket"]')).toBeNull();
+  expect([lit('build'), lit('property')]).toEqual([false, true]);
+  act(() => slot('build')?.click());
+  expect(sheetOpen()).toBe(true);
+  expect(host.querySelector('[data-testid="basket"]')).not.toBeNull();
+});
+
 it('A13: the own debt lights «Майно», whose sheet it holds open', () => {
   const s = started({ 1: 0 });
   const debt = {

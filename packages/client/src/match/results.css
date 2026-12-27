@@ -453,14 +453,14 @@
   }
 
   /* Backlog A18 (З468): who did not win still gets a moment. A new level pops once the sheet is up, its reward after it;
-     like the rest it plays only while data-sequence is on. */
+     like the rest it plays only while data-sequence is on. `--since`: rewards that come late do not wait again. */
   .results[data-sequence='on'] .results-level-up {
     animation: rl-results-pop calc(360ms * var(--seq-k)) var(--ease-bounce)
-      calc(1700ms * var(--seq-k)) backwards;
+      max(0ms, calc(1700ms * var(--seq-k) - var(--since, 0ms))) backwards;
   }
   .results[data-sequence='on'] .results-level-reward {
     animation: rl-results-rise calc(260ms * var(--seq-k)) var(--ease-spring)
-      calc(2000ms * var(--seq-k)) backwards;
+      max(0ms, calc(2000ms * var(--seq-k) - var(--since, 0ms))) backwards;
   }
 
   /* Confetti: eight pieces, transform and opacity only */

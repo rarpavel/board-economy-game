@@ -931,7 +931,7 @@
   /* Backlog A15 (З467): what the buy card under this sheet is short of stays in view over the list. */
   .buy-gap {
     position: sticky;
-    top: 0;
+    top: calc(-1 * var(--foot-drop, 0px));
     z-index: var(--z-raise);
     margin: 0;
     padding: var(--space-2) var(--space-3);
@@ -939,6 +939,10 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-card);
     font: var(--text-label);
+  }
+  /* Clear of the sheet's ✕, which lies over its top corner. */
+  .match-sheet.framed .buy-gap {
+    margin-right: var(--control);
   }
   /* The sum and «Збудувати» stay at the bottom edge of the sheet while the rows scroll under them. */
   .basket-foot {
@@ -1143,5 +1147,9 @@
   html[data-text-large] .screen.match.frame .basket > [data-testid='basket-empty'],
   html[data-text-large] .screen.match.frame .basket-foot {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* The foot's zoom shrinks its offset too (З467). */
+  html[data-text-large] .screen.match.frame .basket-foot {
+    bottom: calc(-1 * var(--foot-drop, 0px) * max(1, var(--text-scale, 1) / 1.25));
   }
 }

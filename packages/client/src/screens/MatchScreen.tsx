@@ -45,7 +45,7 @@ import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt, allLevelsMax, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
-import { showBasket } from '../match/basketView.ts';
+import { showBasket, showHoldings } from '../match/basketView.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
@@ -1239,6 +1239,7 @@ export function MatchScreen({
   const [buildAsked, setBuildAsked] = useState(false);
   /** Backlog A13 (З467): «Будувати» opened the sheet, so its slot is lit, not «Майно»'s. */
   const [building, setBuilding] = useState(false);
+  const [basketOpen, setBasketOpen] = useState(false);
   useEffect(() => {
     if (sheetTab !== 'property') setBuilding(false);
   }, [sheetTab]);
@@ -1540,6 +1541,7 @@ export function MatchScreen({
       pickedCell={picked}
       onBuild={closeAfterBuild}
       closeBasketAfterBuild={frame}
+      onBasket={setBasketOpen}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -1915,17 +1917,15 @@ export function MatchScreen({
                 <MatchDock
                   // Own debt holds «Моє майно» open by itself: its slot is lit then too (backlog A13).
                   sheet={ownDebt && !debtAside ? 'property' : sheetTab}
-                  building={building && !ownDebt}
+                  building={building && basketOpen && !ownDebt}
                   onTrade={() => setDebtFront(false)}
                   onSheet={(tab) => {
                     if (tab === 'property') setDebtFront(true);
                     setReactionsOpen(false);
-                    if (tab === 'property' && sheetTab === tab && building) {
+                    if (tab === 'property' && sheetTab === tab && building && basketOpen) {
                       // From the basket to the holdings under it, in the same sheet.
                       setBuilding(false);
-                      document
-                        .querySelector('.match-sheet [data-testid="holdings"]')
-                        ?.scrollIntoView?.({ block: 'start' });
+                      showHoldings(document.querySelector('.match-sheet [data-testid="holdings"]'));
                       return;
                     }
                     setSheetTab((open) => (open === tab ? null : tab));
@@ -1944,7 +1944,7 @@ export function MatchScreen({
                       pushToast(t('ui.build.maxed'));
                       return;
                     }
-                    if (sheetTab === 'property' && building) {
+                    if (sheetTab === 'property' && building && basketOpen) {
                       setSheetTab(null);
                       return;
                     }
