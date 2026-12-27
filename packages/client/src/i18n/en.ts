@@ -222,7 +222,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.break.ok': 'Got it',
   'ui.consent.title': 'Help us make the game better?',
   'ui.consent.text':
-    'We count how matches go: how long they take, which hints help, whether players come back. No nick, email, age or IP. You can change your mind any time in Settings.',
+    "We always count overall game numbers: how many matches are played and finished, how long they take, whether players come back. These are only daily totals, with no nicks or IDs. With your consent we also count how matches go: which buttons and screens are opened, which hints help. No nick, email, age or IP. We won't ask again, and you can change your mind any time in Settings.",
   'ui.consent.agree': 'Agree',
   'ui.consent.later': 'Not now',
   'ui.settings.privacy': 'Privacy',
