@@ -1,6 +1,6 @@
 /**
  * Trades (ux-spec-v2 §6.7, #53; UI redesign S4): a draft with «Даєш» / «Отримуєш», at most one holding a side plus
- * cash, the «віддаєш · отримуєш (%)» line with «Чесно», the 67% rule, the price cap and the pair limit; one outgoing
+ * cash, the «віддаєш · отримуєш» line with «Чесно», the 67% rule, the price cap and the pair limit; one outgoing
  * offer with «Скасувати»; incoming offers with «Прийняти / Змінити / Відхилити», and a second tap when the trade
  * completes or breaks a group (M06b). Each is a decision card v2 (teal ribbon) in the card slot; holdings are tiles in
  * their group colour and money is a stepper that also takes a typed amount.
@@ -407,7 +407,6 @@ function OfferTerms({
         {t('ui.trade.values', {
           give: formatAmount(locale, gv),
           get: formatAmount(locale, tv),
-          pct: gv === 0 ? '—' : bpPercent(locale, Math.floor((10000 * tv) / gv)),
         })}
       </p>
       {/* Clarity audit r1 H5: the percent alone was read either way. */}
@@ -815,12 +814,12 @@ function DraftCard({
           {side('give', draft.from, draft.to)}
           {side('get', draft.to, draft.from)}
         </div>
+        {/* Clarity audit r4 L9 (З422): no «(116,7 %)»; the sentence under it says who gives more. */}
         <p className="trade-values">
           <span className="hint" data-testid="trade-values">
             {t('ui.trade.values', {
               give: formatAmount(locale, check.giveValue),
               get: formatAmount(locale, check.getValue),
-              pct: check.percent === null ? '—' : `${check.percent}%`,
             })}
           </span>
           {fair && <span className="trade-fair">{t('ui.trade.fair')}</span>}

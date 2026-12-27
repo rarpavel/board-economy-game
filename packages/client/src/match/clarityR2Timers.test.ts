@@ -10,11 +10,11 @@ const en = createTranslator('en');
 
 describe('clarity audit r2 match: «Карантин» and the card queue say what comes next', () => {
   it('M6: «Карантин» names what paying does and what the last try brings', () => {
-    expect(uk('ui.jail.how', { max: '3' })).toBe(
-      'Сплатиш: кидаєш одразу. Після 3-ї спроби: штраф і рух',
+    expect(uk('ui.jail.how', { max: '3', 'rules.jailFine': '40' })).toBe(
+      'Сплатиш: кидаєш одразу. Після 3-ї спроби: штраф 40 і рух',
     );
-    expect(en('ui.jail.how', { max: '3' })).toBe(
-      'Pay and you roll at once. After try 3: fine and move',
+    expect(en('ui.jail.how', { max: '3', 'rules.jailFine': '40' })).toBe(
+      'Pay and you roll at once. After try 3: 40 fine and move',
     );
   });
 

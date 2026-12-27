@@ -341,6 +341,13 @@ export function PlayerPanel({
                 {away}
               </span>
             )}
+            {/* Postponed Low (scenario audit r5 group 2 L-14, З422): a seat out of the game says so on its chip,
+                not only with a zero; it still waits for nobody, so it is not an «away» mark. */}
+            {s.seat !== you && s.status !== 'active' && (
+              <span className="thinking away" data-testid="out">
+                {t('ui.hud.out')}
+              </span>
+            )}
             {away === null && thinkingHere && (
               <span
                 className={zapasRuns ? 'thinking zapas-run' : 'thinking'}

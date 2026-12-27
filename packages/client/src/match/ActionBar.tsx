@@ -412,8 +412,12 @@ export function ActionBar({
             </span>
           ) : (
             // Clarity audit r2 match M6: what paying does and what the last try brings, before it comes.
+            // Clarity audit r3 L7 (З422): with the fine's amount.
             <span className="hint" data-testid="jail-how">
-              {t('ui.jail.how', { max: String(offer.max) })}
+              {t('ui.jail.how', {
+                max: String(offer.max),
+                'rules.jailFine': formatAmount(locale, config.jailFine),
+              })}
             </span>
           )}
         </DecisionCard>

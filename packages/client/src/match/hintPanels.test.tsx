@@ -184,7 +184,7 @@ describe('trade draft card (UI redesign S4)', () => {
     const label = draft?.querySelector('[data-cell="4"]')?.textContent ?? '';
     const nominal = label.split('·')[1]?.replace(/\D/g, '') ?? '';
     type(draft?.querySelector<HTMLInputElement>('[data-testid="trade-give-cash"]'), nominal);
-    expect(draft?.querySelector('[data-testid="trade-values"]')?.textContent).toContain('(100%)');
+    expect(draft?.querySelector('[data-testid="trade-values"]')?.textContent).not.toContain('%');
     expect(draft?.querySelector('.trade-fair')?.textContent).toBe('Чесно');
     expect(draft?.querySelector('[data-testid="trade-unfair"]')).toBeNull();
   });

@@ -1,5 +1,5 @@
 /**
- * The badge of a lasting global event on the plaza (island plan I-M7, texts-v1 hint L13 «Глянь бейдж у центрі»): the
+ * The badge of a lasting global event on the plaza (island plan I-M7, texts-v1 hint L13 «Подія діє на всіх…»): the
  * card's `badge` line from the pack («Відпустки», «Бум», «Базар») on a teal plate on the near half of the plaza, in front of the fair, while
  * `state.globalEvent` lasts. It keeps one size on screen at any zoom, like the dice. The text is the pack's; the
  * board draws it only.

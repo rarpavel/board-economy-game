@@ -91,7 +91,7 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
   const label = (await holdings.first().textContent()) ?? '';
   const nominal = Number(label.split('·')[1]?.replace(/\D/g, ''));
   await draft.getByTestId('trade-get-cash').fill(String(nominal));
-  await expect(draft.getByTestId('trade-values')).toContainText('(100%)');
+  await expect(draft.locator('.trade-fair')).toBeVisible();
   await expect(draft.getByTestId('trade-unfair')).toHaveCount(0);
   await expect(send).not.toHaveAttribute('aria-disabled', 'true');
   await send.click();
