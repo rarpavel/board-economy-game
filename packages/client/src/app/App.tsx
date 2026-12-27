@@ -62,7 +62,13 @@ import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
-import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
+import {
+  callFromLocation,
+  callFromUrl,
+  createInviteLink,
+  inviteFromUrl,
+  openInvite,
+} from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
@@ -111,6 +117,8 @@ const CANNOT_JOIN_MS = 4000;
 
 function clearInviteFromUrl(): void {
   if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+  else if (callFromLocation(location.pathname, location.search) !== null)
+    history.replaceState(null, '', location.pathname);
   else if (inviteFromUrl(location.pathname, location.search) !== null) {
     history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
@@ -443,7 +451,7 @@ export function App({
     started.current = true;
     const seat = loadSeat(tabStorage());
     const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
-    const call = callFromUrl(location.pathname);
+    const call = callFromLocation(location.pathname, location.search);
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(
@@ -499,9 +507,9 @@ export function App({
                 : INVITE_GONE;
             }
           }),
-        // Network audit r3 H1 review: the copy of another build cannot reopen a call link (the path is gone and
-        // `/c/` is served at the root only): stay, the hub says the game was updated.
-        { stay: true },
+        // Network audit r4 M3: the match runs on an older server; the copy of its build opens the link from `?call=`
+        // (`/c/` is served at the root only).
+        { call },
       );
     } else if (code !== null) {
       void enter(
