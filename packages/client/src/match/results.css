@@ -318,6 +318,25 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* Retention audit r2 M2 (З263): on a 360×640 phone the sticky block covered the whole reward. The explanation goes
+     under the buttons on one line, «Покликати друга в реванш» and «На головну» share a row, the secondary buttons are
+     shorter. */
+  .results-actions > [data-testid='rematch-how'] {
+    order: 1;
+    flex-basis: 100%;
+    margin: -4px 0 0;
+    text-align: center;
+    font: var(--text-caption-soft);
+  }
+  .results-actions > .results-rematch-together {
+    min-width: 0;
+  }
+  @media (max-height: 700px) {
+    .results-actions > :not(.rl-cta, [role='status'], .meta):not([data-testid='rematch']) {
+      min-height: 40px;
+      padding-block: 6px;
+    }
+  }
   /* Scenario audit r1 group 2 C1: who the rematch waits for, on its own line under the count. */
   .results-rematch-waiting {
     display: block;

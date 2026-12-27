@@ -1219,6 +1219,7 @@ export const uk = {
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',
   'ui.results.achievements': 'Досягнення за партію: {names}',

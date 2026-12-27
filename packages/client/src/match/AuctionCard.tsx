@@ -17,6 +17,7 @@ import { activeAuction, auctionRole, stillIn, type Auction } from './auction.ts'
 import { CardHint } from './CardHint.tsx';
 import { TimerRing } from './TimerRing.tsx';
 import { buyCardModel } from './buyCard.ts';
+import { groupAfter } from './groupAfter.ts';
 import { bpPercent } from './roleText.ts';
 import { cellName } from './CardPanel.tsx';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
@@ -290,6 +291,7 @@ function AuctionView({
   const group =
     card === null ? undefined : card.group === null ? 'infra' : card.group.toLowerCase();
   const nick = (seat: number): string => (seat === me ? t('ui.hud.you') : seatName(seat));
+  const gathered = role.kind === 'bidder' ? groupAfter(state, config, auction.cell, me) : null;
   const options = role.kind === 'bidder' ? role.bids : [];
   const bids = (
     <div
@@ -422,6 +424,16 @@ function AuctionView({
               : t('ui.auction.why.liquidation')
             : t('ui.auction.why.free')}
       </p>
+      {/* UI re-audit r6 personas M1 (D501): a newcomer did not see that the lot completes their group. */}
+      {gathered !== null && (
+        <p className="hint group-after" data-testid="auction-group-after">
+          {t('ui.buy.groupAfter', {
+            'group.name': card?.groupName ?? gathered.group,
+            n: String(gathered.n),
+            total: String(gathered.total),
+          })}
+        </p>
+      )}
       <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />
       {late && <p className="hint late">{t('ui.auction.late')}</p>}
       {bidders !== null && (

@@ -57,12 +57,23 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
-import { findRematch, REMATCH_FIND_GRACE_MS } from '../net/rematchFind.ts';
+import {
+  findRematch,
+  REMATCH_FIND_GRACE_MS,
+  RESULTS_WINDOW_MS,
+  type ResultsReturn,
+} from '../net/rematchFind.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { useOwnNick } from './ownNick.ts';
-import { callFromUrl, createInviteLink, inviteFromUrl, openInvite } from '../net/invite.ts';
+import {
+  callFromLocation,
+  callFromUrl,
+  createInviteLink,
+  inviteFromUrl,
+  openInvite,
+} from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
 import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
@@ -111,6 +122,8 @@ const CANNOT_JOIN_MS = 4000;
 
 function clearInviteFromUrl(): void {
   if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
+  else if (callFromLocation(location.pathname, location.search) !== null)
+    history.replaceState(null, '', location.pathname);
   else if (inviteFromUrl(location.pathname, location.search) !== null) {
     history.replaceState(null, '', location.pathname.startsWith('/r/') ? '/' : location.pathname);
   }
@@ -237,6 +250,11 @@ export function App({
         const me = mySeatRef.current;
         rematchUntil.current =
           me !== null && msg.ready.some((s) => s === me) ? Date.now() + msg.msLeft : null;
+        // Network audit r4 H1: a running vote keeps the results room open until its countdown ends.
+        resultsOpenUntil.current = Math.max(
+          resultsOpenUntil.current ?? Date.now() + RESULTS_WINDOW_MS,
+          Date.now() + msg.msLeft,
+        );
       }
       // A vote belongs to one results screen: a new room's welcome (the rematch, a solo match) starts without it.
       if (msg.type === 'welcome' || (msg.type === 'notice' && msg.notice.kind === 'rematchFailed'))
@@ -278,22 +296,33 @@ export function App({
         // already has a seat in the rematch; the hub's `/api/me/match` names it once it runs.
         const until = rematchUntil.current;
         rematchUntil.current = null;
-        if (reason === 'network' && until !== null) {
-          const gen = generation.current;
+        const settle = (): void => {
+          if (reason === 'network' && until !== null) {
+            const gen = generation.current;
+            setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
+            void findRematch(ENDPOINT, seat?.matchId ?? null, until + REMATCH_FIND_GRACE_MS, {
+              token: () => TOKENS.get(),
+              now: Date.now,
+              sleep: (ms) => new Promise((r) => window.setTimeout(r, ms)),
+              stopped: () => generation.current !== gen,
+            }).then((id) => {
+              if (generation.current !== gen) return;
+              if (id !== null) setRematchTo(id);
+              else setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+            });
+            return;
+          }
+          setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+        };
+        // Network audit r4 H1, M1: a drop longer than the room's reconnect window, while the results room is still
+        // open: come back into it. A vote given counts again, «Реванш» can still be pressed; a closed room settles.
+        const open = resultsOpenUntil.current;
+        if (reason === 'network' && seat !== null && open !== null && open > Date.now()) {
           setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
-          void findRematch(ENDPOINT, seat?.matchId ?? null, until + REMATCH_FIND_GRACE_MS, {
-            token: () => TOKENS.get(),
-            now: Date.now,
-            sleep: (ms) => new Promise((r) => window.setTimeout(r, ms)),
-            stopped: () => generation.current !== gen,
-          }).then((id) => {
-            if (generation.current !== gen) return;
-            if (id !== null) setRematchTo(id);
-            else setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
-          });
+          void restore.current(seat, false, false, { until: open, settle });
           return;
         }
-        setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+        settle();
         return;
       }
       // A match outlives a server restart (#64, D81): keep the screen, show the banner and rejoin. The waiting room
@@ -319,10 +348,17 @@ export function App({
   const mySeatRef = useRef<number | null>(null);
   /** Until when this seat's rematch vote runs (ms since the epoch), or null without a vote. */
   const rematchUntil = useRef<number | null>(null);
+  /** Network audit r4 H1: until when the results room on screen may still be open (ms since the epoch). */
+  const resultsOpenUntil = useRef<number | null>(null);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
   const restore = useRef(
-    async (seat: StoredSeat, lobby = false, serverSaid = false): Promise<void> => {
+    async (
+      seat: StoredSeat,
+      lobby = false,
+      serverSaid = false,
+      results?: ResultsReturn,
+    ): Promise<void> => {
       const gen = generation.current;
       early.current = [];
       resend.current = { seat: null, seq: null };
@@ -345,22 +381,31 @@ export function App({
               // A server that answers rebuilt its rooms before it listened (#64): a room it keeps saying it does not
               // have is gone (a match that ended meanwhile, a waiting room lost with a crash), not coming back.
               if (roomGone(e, Date.now())) throw new RoomGoneError();
+              // A results room is never rebuilt: one it does not have has closed.
+              if (results !== undefined && isRoomMissing(e)) throw new RoomGoneError();
               throw e;
             }
           },
           () => generation.current !== gen,
           undefined,
-          lobby ? LOBBY_REJOIN_WINDOW_MS : undefined,
+          results !== undefined
+            ? Math.max(0, results.until - Date.now())
+            : lobby
+              ? LOBBY_REJOIN_WINDOW_MS
+              : undefined,
         );
         if (generation.current !== gen) {
           void c?.leave();
           return;
         }
         if (c === null) {
-          setView({ kind: 'home', notice: 'network', busy: false });
+          if (results !== undefined) results.settle();
+          else setView({ kind: 'home', notice: 'network', busy: false });
           return;
         }
         conn.current = c;
+        // A results drop cleared the stored seat; back in the room, a reload or a second drop needs it again.
+        if (results !== undefined) saveSeat(tabStorage(), seat);
         // The welcome and state of the rejoin replace the local match (D167); the screen resets its event queue.
         const messages = early.current;
         early.current = [];
@@ -381,6 +426,11 @@ export function App({
       } catch (e) {
         // The player left on purpose meanwhile: the seat and the view belong to what they did next.
         if (generation.current !== gen) return;
+        // The results stay on screen as they were before the drop.
+        if (results !== undefined) {
+          results.settle();
+          return;
+        }
         // #72: the match runs on an older server build; its client copy takes the tab, the seat stays stored.
         if (joinFailure(e) === 'versionMismatch' && (await followMatchBuild(e))) return;
         saveSeat(tabStorage(), null);
@@ -443,7 +493,7 @@ export function App({
     started.current = true;
     const seat = loadSeat(tabStorage());
     const code = inviteFromUrl(location.pathname, location.search)?.code ?? null;
-    const call = callFromUrl(location.pathname);
+    const call = callFromLocation(location.pathname, location.search);
     clearInviteFromUrl();
     if (seat !== null) {
       void enter(
@@ -499,9 +549,9 @@ export function App({
                 : INVITE_GONE;
             }
           }),
-        // Network audit r3 H1 review: the copy of another build cannot reopen a call link (the path is gone and
-        // `/c/` is served at the root only): stay, the hub says the game was updated.
-        { stay: true },
+        // Network audit r4 M3: the match runs on an older server; the copy of its build opens the link from `?call=`
+        // (`/c/` is served at the root only).
+        { call },
       );
     } else if (code !== null) {
       void enter(
@@ -872,6 +922,9 @@ export function App({
   const phase = phaseOf(session);
   phaseRef.current = phase;
   finishedRef.current = session.state?.status === 'finished';
+  // The results room stays open RESULTS_WINDOW_MS after the end (longer while a vote runs, see the `rematch` message).
+  if (!finishedRef.current) resultsOpenUntil.current = null;
+  else resultsOpenUntil.current ??= Date.now() + RESULTS_WINDOW_MS;
   mySeatRef.current = session.welcome?.seat ?? null;
   /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
   const leaveRoom = (): void => {

@@ -12,7 +12,7 @@ import { markReminded, shouldRemind } from '../onboarding/remind.ts';
 import { forkSeen, markForkPending } from '../onboarding/Fork.tsx';
 import { Remind } from '../onboarding/Remind.tsx';
 import { App } from './App.tsx';
-import { callFromUrl, callLinkGone, inviteFromUrl } from '../net/invite.ts';
+import { callFromLocation, callLinkGone, inviteFromUrl } from '../net/invite.ts';
 import { ENDPOINT } from './endpoint.ts';
 import { deviceStorage } from './storage.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
@@ -27,7 +27,7 @@ type Phase =
 function anyInvite(): boolean {
   return (
     inviteFromUrl(location.pathname, location.search) !== null ||
-    callFromUrl(location.pathname) !== null
+    callFromLocation(location.pathname, location.search) !== null
   );
 }
 
@@ -37,7 +37,7 @@ function anyInvite(): boolean {
  * so the hub opens after the onboarding as on a plain launch.
  */
 async function checkCallLink(): Promise<boolean> {
-  const id = callFromUrl(location.pathname);
+  const id = callFromLocation(location.pathname, location.search);
   if (id === null || !(await callLinkGone(ENDPOINT, id))) return false;
   history.replaceState(null, '', '/');
   callGoneAtOnboarding = true;
@@ -115,7 +115,9 @@ export function Gate() {
   if (phase.kind === 'onboarding') {
     return (
       <Onboarding
-        {...(callFromUrl(location.pathname) === null ? {} : { checkInvite: checkCallLink })}
+        {...(callFromLocation(location.pathname, location.search) === null
+          ? {}
+          : { checkInvite: checkCallLink })}
         onDone={(returning) => {
           markOnboarded(deviceStorage());
           // Scenario audit r3 group 3 L-6: a player who brought an account from another device answered the fork there.
