@@ -83,8 +83,8 @@ describe('results: XP of a short match (r2 M3)', () => {
     const tip = host.querySelector('[data-testid="results-tip"]');
     const xp = host.querySelector('[data-testid="results-xp"]');
     const again = host.querySelector('[data-testid="play-again"]');
-    expect(tip).not.toBeNull();
-    expect(tip!.compareDocumentPosition(xp!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(tip!.compareDocumentPosition(again!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (tip === null || xp === null || again === null) throw new Error('missing results parts');
+    expect(tip.compareDocumentPosition(xp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tip.compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
