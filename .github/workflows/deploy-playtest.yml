@@ -82,9 +82,13 @@ jobs:
       inputs.image_sha)
     # Only the update itself is serialised: the checks and builds of the next merge run meanwhile, so a rollback waits
     # for one update (1-2 min), not for a whole run, before the next merge could replace it in the queue.
+    # Tech-lead re-audit r2 M1: every update waits its turn (queue: max, up to 100). With the default one pending slot
+    # a later arrival silently cancelled the waiting one, which could be the newer commit; «Not overtaken» below now
+    # makes an older one that comes after a newer one skip itself.
     concurrency:
       group: deploy-playtest
       cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -109,7 +113,8 @@ jobs:
           fi
       - name: Not overtaken by a later deploy
         # The checks of two merges run side by side; if this one finished last, the site already runs newer main.
-        # Not for a rollback: it is chosen by hand, and the held runs of later merges also end green.
+        # Not for a rollback: it is chosen by hand, and the held runs of later merges also end green. A later run
+        # counts once its `deploy` job succeeded, even while the run itself is still finishing (alert).
         if: ${{ !inputs.image_sha }}
         id: fresh
         env:
@@ -118,8 +123,13 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          newer=$(gh api "repos/$REPO/actions/workflows/deploy-playtest.yml/runs?branch=main&status=success&per_page=20" \
-            --jq "[.workflow_runs[] | select(.run_number > $RUN_NUMBER)] | length")
+          newer=0
+          for id in $(gh api "repos/$REPO/actions/workflows/deploy-playtest.yml/runs?branch=main&per_page=20" \
+            --jq ".workflow_runs[] | select(.run_number > $RUN_NUMBER) | .id"); do
+            deployed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
+            newer=$((newer + deployed))
+          done
           if [ "$newer" -gt 0 ]; then
             echo "A later deploy run already succeeded: not deploying ${IMAGE_SHA} over it." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
