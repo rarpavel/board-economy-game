@@ -5,7 +5,7 @@
  * the age answer, is the first request, and only the code is sent. A player with an account signs in from the nick
  * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees a neutral «not for you» screen (D320) and the device keeps only a «retry after» mark.
  */
-import { inviteFromUrl, reportBlocked } from '../net/invite.ts';
+import { callFromLocation, inviteFromUrl, reportBlocked } from '../net/invite.ts';
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -191,11 +191,16 @@ export function Onboarding({
   const [inviteGone, setInviteGone] = useState(false);
   /** Scenario audit r1 group 1 L-4 (r2): a room link says, on each step, that a friend waits in a room. */
   const [toRoom] = useState(() => inviteFromUrl(location.pathname, location.search) !== null);
-  const roomWaits = toRoom ? (
-    <p className="meta" data-testid="onb-room-waits">
-      {t('onb.roomWaits')}
-    </p>
-  ) : null;
+  // Scenario audit r4 group 4 L-5: a «Покликати друга» or rematch link (`/c/`) says so too.
+  const [toCall] = useState(
+    () => !toRoom && callFromLocation(location.pathname, location.search) !== null,
+  );
+  const roomWaits =
+    toRoom || toCall ? (
+      <p className="meta" data-testid="onb-room-waits">
+        {t(toRoom ? 'onb.roomWaits' : 'onb.callWaits')}
+      </p>
+    ) : null;
   const inviteAsked = useRef(false);
   useEffect(() => {
     if (step.kind !== 'nick' || checkInvite === undefined || inviteAsked.current) return;
