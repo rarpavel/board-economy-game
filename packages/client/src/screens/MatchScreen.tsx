@@ -821,6 +821,16 @@ export function MatchScreen({
     const id = window.setTimeout(() => setDrawn(null), CARD_MS);
     return () => window.clearTimeout(id);
   }, [drawn]);
+  // Re-audit r6 i3 M2: «…або до наступної дії» (D16): the viewer's roll takes down a card someone else drew (or the
+  // island's), so their own dice and move do not play under it. A card they drew themselves keeps its 5 s.
+  const sendFromBar = useCallback(
+    (action: ClientIntent): void => {
+      if (action.type === 'ROLL')
+        setDrawn((d) => (d !== null && d.seat !== seatRef.current ? null : d));
+      send(action);
+    },
+    [send, seatRef],
+  );
 
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
@@ -1282,7 +1292,7 @@ export function MatchScreen({
       session={auctionLive ? session : shownSession}
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
-      send={send}
+      send={sendFromBar}
       skin={skin}
       firstGame={firstGame}
     />
@@ -1861,6 +1871,7 @@ export function MatchScreen({
           ref={debug}
           className="debug"
           data-motion="idle"
+          data-camera="still"
           data-testid="match"
           data-seat={session.welcome?.seat ?? 'spectator'}
           data-seq={state?.seq ?? ''}

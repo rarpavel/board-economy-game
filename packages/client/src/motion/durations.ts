@@ -47,8 +47,11 @@ export function durationMs(e: GameEvent, mode: MotionMode, prev: GameEvent | nul
     case 'PROPERTY_BOUGHT':
       return t.buy;
     case 'UPGRADE_BUILT':
-    case 'UPGRADE_SOLD':
       return t.build;
+    case 'UPGRADE_SOLD':
+      // Re-audit r6 i3 L1: a run of sales (a surrender or a bankruptcy takes every level down) goes at half the slot;
+      // nine levels one by one held the results for 5.5 s.
+      return prev?.type === 'UPGRADE_SOLD' ? Math.round(t.build / 2) : t.build;
     case 'MONEY':
       return e.payload.from !== null && e.payload.to !== null ? t.rent : 0;
     case 'CARD_DRAWN':
