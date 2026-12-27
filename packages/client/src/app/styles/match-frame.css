@@ -1065,7 +1065,7 @@
   /* Scenario audit r6 group 7 C-1 (spec §25 З406): at any text size, upright or sideways, a toast that only tells lets
      taps through: sideways it lay over «Бот грає за тебе · Я тут» (0 of 9 points). One with a button of its own keeps
      its taps. */
-  body:has(.screen.match.frame) .rl-toastx:not(:has(button, a)) {
+  body:has(.screen.match.frame) .rl-toastx:not(:has(button)):not(:has(a[href])) {
     pointer-events: none;
   }
   html[data-text-large] body:has(.screen.match.frame:not(.phoneLandscape)) .rl-toasts {
