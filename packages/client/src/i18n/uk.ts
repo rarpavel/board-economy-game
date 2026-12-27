@@ -172,6 +172,7 @@ export const uk = {
   'ui.room.linkAskWhy': 'У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш',
   'ui.room.linkGo': 'Перейти',
   'ui.room.linkStay': 'Лишитися',
+  'ui.room.linkSameMatch': 'Це посилання в партію, де ти вже граєш: «Повернутися в партію»',
   'ui.room.linkAfterMatch': 'Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться',
   'ui.room.limitValue': '{limit} хв',
   'ui.room.settings': 'Налаштування кімнати',

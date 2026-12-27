@@ -274,6 +274,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
   'ui.room.linkGo': 'Go',
   'ui.room.linkStay': 'Stay',
+  'ui.room.linkSameMatch': 'This link is to the game you are already in: «Back to the match»',
   'ui.room.linkAfterMatch': "Your game is still on. Open your friend's link once it ends",
   'ui.room.limitValue': '{limit} min',
   'ui.room.settings': 'Room settings',
