@@ -12,7 +12,7 @@ import { nickReplacedAt } from './friends/moderation.ts';
 import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
-import type { GameAuth } from './auth/auth.ts';
+import { isSuspended, type GameAuth } from './auth/auth.ts';
 import { FORWARDED_HEADER } from './deploy/routing.ts';
 
 export const PROFILE_BOT_LEVEL_PATH = '/api/profile/bot-level';
@@ -155,7 +155,7 @@ export const ME_MATCH_PATH = '/api/me/match';
  */
 export async function handleMyMatch(
   auth: GameAuth,
-  returnMatchOf: (userId: string) => string | null,
+  returnMatchOf: (userId: string, suspended: boolean) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
   elsewhere:
@@ -169,7 +169,7 @@ export async function handleMyMatch(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    let matchId = returnMatchOf(session.user.id);
+    let matchId = returnMatchOf(session.user.id, isSuspended(session.user, new Date()));
     if (
       matchId === null &&
       elsewhere !== null &&

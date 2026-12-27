@@ -289,7 +289,7 @@ function mountAuth(
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
       void handleMyMatch(
         auth,
-        (id) => MatchRoom.returnMatchOf(id),
+        (id, suspended) => MatchRoom.returnMatchOf(id, suspended),
         req,
         res,
         elsewhereMatchOf,
