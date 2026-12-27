@@ -242,6 +242,8 @@ export type LeaguePointsOf = (matchId: string) => Promise<ReadonlyArray<{
     readonly level: number | null;
     readonly unlocked: readonly string[];
   };
+  /** Retention audit r3 M1 (З269): no XP because a bot played over half of the seat's turns. */
+  readonly byBot?: true;
 }> | null>;
 
 /** #99: `call_friend` invites as the room needs them (invites/invites.ts on Postgres; fakes in tests). */
@@ -1191,6 +1193,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     SeatId,
     { readonly xp: number; readonly level: number | null; readonly unlocked: readonly string[] }
   > = new Map();
+  /** Retention audit r3 M1 (З269): seats whose match gave no XP because a bot played over half of their turns. */
+  private xpByBot: ReadonlySet<SeatId> = new Set();
   /** D9: «Роль: +N» of the results, by seat; null until the match ends. */
   private roleGain: readonly number[] | null = null;
   private leagueWake: Delayed | null = null;
@@ -3470,12 +3474,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
             SeatId,
             { xp: number; level: number | null; unlocked: readonly string[] }
           >();
+          const byBot = new Set<SeatId>();
           for (const r of rows) {
+            if (r.byBot === true) byBot.add(r.seat as SeatId);
             if (r.rewards !== undefined) rewards.set(r.seat as SeatId, r.rewards);
             if (r.points !== null) league.set(r.seat as SeatId, r.points);
             else if (r.skip != null) skips.set(r.seat as SeatId, r.skip);
           }
           this.leagueSkips = skips;
+          this.xpByBot = byBot;
           this.rewards = rewards;
           this.league = league;
           for (const c of this.clients) this.sendLeague(c);
@@ -3503,6 +3510,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         level: got.level !== null && got.level >= 2 ? got.level : null,
         unlocked: got.unlocked.slice(0, 60),
       });
+    else if (this.xpByBot.has(viewer.seat)) send(client, { type: 'xpZero', why: 'byBot' });
   }
 
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
