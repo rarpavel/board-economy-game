@@ -77,7 +77,18 @@ import {
   openInvite,
 } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
-import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
+import {
+  CLIENT_BUILD,
+  followMatchBuild,
+  followWithResume,
+  noteServerBuild,
+  onBuildCopy,
+  reloadBuild,
+  reloadOnce,
+  RELOADED_FOR_BUILD_KEY,
+  serverBuildSeen,
+  type Resume,
+} from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
@@ -191,6 +202,21 @@ export function App({
   useEffect(() => {
     if (backToCurrent) location.replace(`${location.origin}/${location.search}`);
   }, [backToCurrent]);
+  // Network audit r7 M3 (spec §25 З394): after a rollback (or a rollout while the tab stayed open) the server runs
+  // another build; on the hub, never in a match, the page reloads once to get the client of that build.
+  // Not over a hub notice (it says why the player is here) and not offline (the reload would show the browser's error).
+  const reloadFor =
+    view.kind === 'home' && !view.busy && view.notice === null && online
+      ? reloadBuild(serverBuildSeen(), CLIENT_BUILD, import.meta.env.BASE_URL)
+      : null;
+  useEffect(() => {
+    if (reloadFor === null) return;
+    // Once per pair of builds: two slots of a rollout or a page from the cache do not loop, a later rollback still
+    // reloads. Already tried (or no storage that outlives the reload): the hub says «Гру оновлено» instead.
+    const once = reloadOnce(tabStorage().getItem(RELOADED_FOR_BUILD_KEY), CLIENT_BUILD, reloadFor);
+    if (once.reload && keepInTabOverReload(RELOADED_FOR_BUILD_KEY, once.next)) location.reload();
+    else setView({ kind: 'home', notice: 'versionMismatch', busy: false });
+  }, [reloadFor]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);
   const conn = useRef<RoomConnection | null>(null);
@@ -241,6 +267,7 @@ export function App({
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
       if (msg.type === 'notice' && msg.notice.kind === 'serverMoving') movingNoticed.current = true;
+      if (msg.type === 'build') noteServerBuild(msg.serverBuild);
       if ((msg.type === 'accepted' || msg.type === 'rejected') && msg.clientActionId !== null)
         outbox.settle(msg.clientActionId);
       const r = resend.current;

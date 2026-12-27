@@ -36,6 +36,53 @@ export function matchBundleUrl(
   return `${here.origin}${path}${search}`;
 }
 
+/** Network audit r7 M3 (spec §25 З394): the server build the last room named (`build`); null = none yet. */
+let lastServerBuild: string | null = null;
+
+export function noteServerBuild(build: string): void {
+  lastServerBuild = build;
+}
+
+export function serverBuildSeen(): string | null {
+  return lastServerBuild;
+}
+
+/** The pairs `<client build>><server build>` this tab already reloaded for, comma-separated (no loop). */
+export const RELOADED_FOR_BUILD_KEY = 'rollisle.reloadedForBuild';
+
+/**
+ * Network audit r7 M3: the server build to reload the page for, between matches: a release other than this client's
+ * (an emergency rollback, or a rollout while the tab stayed open). Null on a per-build copy (it goes back to `/` on
+ * its own), with a dev build on either side, or the same build.
+ */
+export function reloadBuild(
+  seen: string | null,
+  clientBuild: string,
+  baseUrl: string,
+): string | null {
+  if (seen === null || !SHA.test(seen) || !SHA.test(clientBuild) || seen === clientBuild)
+    return null;
+  return onBuildCopy(baseUrl) ? null : seen;
+}
+
+/** At most this many pairs are kept (two slots of a rollout, a rollback and one more). */
+const RELOADED_PAIRS_KEPT = 8;
+
+/**
+ * Network audit r7 M3: whether to reload for `server`, at most once per pair of builds in this tab, so two slots that
+ * name different builds, or a page that comes back the same from the cache, never loop. `next` is the mark to keep.
+ */
+export function reloadOnce(
+  stored: string | null,
+  client: string,
+  server: string,
+): { readonly reload: boolean; readonly next: string } {
+  const pair = `${client}>${server}`;
+  const pairs = (stored ?? '').split(',').filter((p) => p !== '');
+  if (pairs.includes(pair)) return { reload: false, next: pairs.join(',') };
+  return { reload: true, next: [...pairs, pair].slice(-RELOADED_PAIRS_KEPT).join(',') };
+}
+
 /** A page served from a per-build copy (`/b/<build>/`): it goes back to `/` once no match holds it there. */
 export function onBuildCopy(baseUrl: string): boolean {
   return /^\/b\/[0-9a-f]{7,40}\/$/.test(baseUrl);
