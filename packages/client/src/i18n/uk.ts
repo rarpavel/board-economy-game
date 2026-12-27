@@ -1272,6 +1272,7 @@ export const uk = {
   'ui.profile.history.title': 'Останні партії',
   'ui.profile.history.bots': 'з ботами',
   'ui.profile.history.people': 'людей: {n}',
+  'ui.profile.history.xpZeroBot': '+0 XP: здебільшого грав бот',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
