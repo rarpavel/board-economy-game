@@ -266,11 +266,21 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
       // the player where they are; the draft comes into view from its title once, when it opens (TradePanel).
       const kept = (r: MutationRecord): boolean =>
         r.target instanceof Element && r.target.closest(KEEP_SCROLL_SELECTOR) !== null;
+      // Scenario audit r3 group 7: a new card counts even when it is shorter than the one it replaces (the buy card
+      // after the goal card at 150 %), or the box stays where the last focus scrolled it, past the new card's title.
+      const arrived = (r: MutationRecord): boolean =>
+        Array.from(r.addedNodes).some(
+          (n) =>
+            n instanceof Element &&
+            !n.matches('[data-queued], [data-queued] *') &&
+            (n.matches(NEW_CARD) || n.querySelector(NEW_CARD) !== null),
+        );
       for (const e of els.flatMap(scrollers)) {
         const own = records.filter((r) => e.contains(r.target));
         const keep = own.length > 0 && own.every(kept);
         const h = e.scrollHeight;
-        if (!keep && h > (heights.get(e) ?? 0) && h > e.clientHeight) {
+        const grew = h > (heights.get(e) ?? 0) || own.some((r) => !kept(r) && arrived(r));
+        if (!keep && grew && h > e.clientHeight) {
           const top = stickyCardTop(e);
           e.scrollTop = top ?? h;
         }
@@ -286,20 +296,51 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
 }
 
 /**
+ * Cards in the slot that fit it with their buttons at their own foot (cards-v2.css, spec §25 З121): the middle scrolls
+ * inside the card, so the slot shows the card from its title.
+ */
+const FITTED_CARD_SELECTOR = [
+  '.auction-card',
+  '.frame:not(.tablet) .event-card.choice',
+  // The offer fits the slot upright only; sideways its buttons are reached at the slot's bottom, as before.
+  '.frame:not(.phoneLandscape, .tablet) .trade-card.incoming',
+]
+  .map((c) => `${c}:not([data-queued], [data-queued] *)`)
+  .join(', ');
+/** A card whose arrival shows it as the slot or the bar grows would (useShowNewest). */
+const NEW_CARD = '.rl-card, .auction-card, .event-card.choice, .trade-card.incoming';
+
+/**
  * Scenario audit r1 group 7 H1: with large text a card's buttons are sticky at the bottom of its scroll box
  * (text-large.css), so they stay in view anyway; the newest such card then opens from its top (name, price), which the
- * scroll to the bottom would hide. Null when the newest card's buttons are not sticky.
+ * scroll to the bottom would hide. Scenario audit r3 group 7 H-2: so does a card that fits the slot (the choice card
+ * opened at its end, title and options off the screen). Null when the newest card's buttons are not sticky.
  */
 function stickyCardTop(box: HTMLElement): number | null {
+  const fitted = box.querySelectorAll<HTMLElement>(FITTED_CARD_SELECTOR);
   const cards = box.querySelectorAll<HTMLElement>('.rl-card:not([data-queued], [data-queued] *)');
-  const card = cards[cards.length - 1];
-  const actions = card?.querySelector('.card-actions');
-  if (card === undefined || actions === null || actions === undefined) return null;
-  if (getComputedStyle(actions).position !== 'sticky') return null;
-  // By layout, not by the boxes on screen: the card may still be sliding in (a transform) when it arrives.
+  const last = cards[cards.length - 1];
+  const actions = last?.querySelector('.card-actions');
+  const sticky =
+    last !== undefined &&
+    actions !== null &&
+    actions !== undefined &&
+    getComputedStyle(actions).position === 'sticky';
+  const card = fitted[fitted.length - 1] ?? (sticky ? last : undefined);
+  if (card === undefined) return null;
+  // By layout, not by the boxes on screen: the card may still be sliding in (a transform) when it arrives. The action
+  // bar is not the card's offset parent, and the box on screen put the buy card's title above the bar at 150 % text.
   const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
-  if (card.offsetParent === box) return Math.max(0, card.offsetTop - pad);
-  return box.scrollTop + card.getBoundingClientRect().top - box.getBoundingClientRect().top - pad;
+  return Math.max(0, pageTop(card) - pageTop(box) - box.clientTop - pad);
+}
+
+/** An element's top in the page by layout: offsets only, so neither a transform nor a scroll moves it. */
+function pageTop(el: HTMLElement): number {
+  let top = el.offsetTop;
+  for (let p = el.offsetParent; p instanceof HTMLElement; p = p.offsetParent) {
+    top += p.offsetTop + p.clientTop;
+  }
+  return top;
 }
 
 /** Cards in the slot and the dock that ask the player to act (the buy, jail and role cards sit in the action bar). */

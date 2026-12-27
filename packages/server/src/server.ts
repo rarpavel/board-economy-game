@@ -38,6 +38,7 @@ import {
   INBOX_PATH,
   REPORTS_PATH,
   SHOW_ONLINE_PATH,
+  type FriendsDeps,
 } from './friends/http.ts';
 import {
   ACHIEVEMENTS_PATH,
@@ -163,6 +164,8 @@ export interface GameServerOptions {
   readonly startedElsewhere?: ((code: string) => Promise<boolean>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
+  /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
+  readonly peerInviteCodes?: NonNullable<FriendsDeps['peerCodes']> | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -226,6 +229,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.devProgress ?? false,
             options.elsewhereMatchOf ?? null,
             options.relayInvite ?? null,
+            options.peerInviteCodes ?? null,
           ),
         }),
   });
@@ -253,6 +257,7 @@ function mountAuth(
   elsewhereMatchOf:
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null,
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
+  peerInviteCodes: NonNullable<FriendsDeps['peerCodes']> | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -333,6 +338,8 @@ function mountAuth(
             rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
             ...(analytics === null ? {} : { analytics }),
             ...(push === undefined ? {} : { push }),
+            ...(relayInvite === null ? {} : { relay: relayInvite }),
+            ...(peerInviteCodes === null ? {} : { peerCodes: peerInviteCodes }),
           },
           req,
           res,

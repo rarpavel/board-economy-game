@@ -20,6 +20,7 @@ import {
   formatGateReport,
   GATE_CELLS,
   GATE_MATCHES,
+  FRIENDS_TABLE_CELLS,
   HUMAN_TABLE_CELLS,
   playCell,
   REPORT_PATH,
@@ -258,7 +259,7 @@ if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
     process.stdout.write(`${line}\n`);
   };
   if (values.gate) {
-    const results = [...GATE_CELLS, ...HUMAN_TABLE_CELLS].map((cell) => {
+    const results = [...GATE_CELLS, ...HUMAN_TABLE_CELLS, ...FRIENDS_TABLE_CELLS].map((cell) => {
       const r = playCell(cell, n, cryptoRng);
       out(`${cell.id}: ${r.share.toFixed(1)}% (${r.low.toFixed(1)}–${r.high.toFixed(1)}), N ${n}`);
       return r;
