@@ -13,6 +13,7 @@ import {
   isFirstGame,
   hubFailure,
   joinFailure,
+  newRoomFailure,
   restartedReason,
   loadSeat,
   saveSeat,
@@ -20,6 +21,7 @@ import {
   type RoomHandlers,
   type StoredSeat,
 } from '../net/connection.ts';
+import { ClockStopped } from '../match/clockStopped.ts';
 import { withGuest } from '../net/guest.ts';
 import { joinedHere } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
@@ -427,7 +429,8 @@ export function App({
           setView({ kind: 'rematchWait', invite: wait });
           return;
         }
-        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : hubFailure(e), busy: false });
+        const failure = resume?.seat === undefined ? newRoomFailure(e) : hubFailure(e);
+        setView({ kind: 'home', notice: e === MATCH_ENDED ? null : failure, busy: false });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
@@ -883,7 +886,10 @@ export function App({
     void c?.leave();
   };
   return (
-    <>
+    // Network audit r3 L3: under «Сервер оновлюється, годинник стоїть» the countdown rings stop too.
+    <ClockStopped.Provider
+      value={phase === 'match' && (session.storagePaused === true || (restoring && serverSide))}
+    >
       {/* Scenario audit r2 group 3 L-5: a rejoin after a drop is still offline: «Зв'язок відновлено» waits for it. */}
       <OnlineSay dropped={dropped || restoring} />
       {(dropped ||
@@ -1030,6 +1036,6 @@ export function App({
         </Suspense>
       )}
       {phase === 'connecting' && <Banner tone="hint" className="banner" />}
-    </>
+    </ClockStopped.Provider>
   );
 }
