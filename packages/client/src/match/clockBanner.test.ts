@@ -27,10 +27,10 @@ describe('banner over the clock', () => {
     expect(clockBanner(state({}), 12000, false)).toBeNull();
   });
 
-  it('the last round, and «Ще один останній раунд» in its extra round', () => {
+  it('the last round, and «Додатковий раунд, він останній» in its extra round', () => {
     expect(clockBanner(state({ lastRound: true }), null, false)?.key).toBe('ui.banner.lastRound');
     const more = clockBanner(state({ lastRound: true }), null, true);
-    expect(more === null ? null : t(more.key, more.values)).toBe('Ще один останній раунд');
+    expect(more === null ? null : t(more.key, more.values)).toBe('Додатковий раунд, він останній');
   });
 
   it('the emergency limit shows the seconds of a turn from the room', () => {

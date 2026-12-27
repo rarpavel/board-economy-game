@@ -77,8 +77,8 @@ it('names the bankrupt seat while its property is auctioned', () => {
   );
 });
 
-it('keeps the plain line for a seat that surrendered (its lots are liquidated too)', () => {
-  expect(why([auction], 'surrendered')).toBe(
-    'Майно банкрута: ставить кожен, платить лише переможець',
+it('names a seat that surrendered as a surrender (its lots are liquidated too)', () => {
+  expect(why([auction], 'surrendered')).toMatch(
+    /^Здача: .+\. Ставить кожен, платить лише переможець$/,
   );
 });

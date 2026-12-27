@@ -36,7 +36,8 @@ describe('clarity copy', () => {
   });
 
   it('M8: the card queue says what it counts', () => {
-    expect(uk('ui.cardQueue.pos', { n: 2, total: 2 })).toBe('Картка 2 з 2');
+    expect(uk('ui.cardQueue.pos', { n: 2, total: 2 })).toBe('2 / 2');
+    expect(uk('ui.cardQueue.a11y', { n: 2, total: 2 })).toBe('Картка 2 з 2');
     expect(uk('ui.cardQueue.nextNamed', { card: 'Нові тарифи' })).toBe(
       'Наступна картка: Нові тарифи',
     );

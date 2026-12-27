@@ -125,7 +125,7 @@ describe('allowed money range (clarity audit r2 H2)', () => {
     const need = Math.ceil((v * 6700) / 10000);
     const max = Math.floor((v * 10000) / 6700);
     expect(draft?.querySelector('[data-testid="trade-range"]')?.textContent).toContain(
-      `Можна дати від ${need} до ${max}.`,
+      `можна дати від ${need} до ${max}.`,
     );
     const set = draft?.querySelector<HTMLButtonElement>('[data-testid="trade-range-set"]');
     expect(set?.textContent).toBe(`Поставити ${need}`);

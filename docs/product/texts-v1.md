@@ -220,7 +220,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.banner.lastRound` | Останній раунд · обміни закриті | Final round · trades closed |
-| `ui.banner.lastRoundMore` | Ще один останній раунд | One more final round |
+| `ui.banner.lastRoundMore` (✎ v1.12, З422) | Додатковий раунд, він останній | Extra round, and it is the final one |
 | `ui.banner.reconnecting` | Відновлюємо зв'язок… | Reconnecting… |
 | `ui.banner.serverRestore` | Сервер оновлюється, годинник стоїть | Server updating, clock paused |
 | `ui.banner.botPlays` | Бот грає за тебе · Я тут | A bot is playing for you · I'm back |
@@ -646,7 +646,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.trade.open` | Обмін | Trade |
 | `ui.trade.give` | Даєш | You give |
 | `ui.trade.get` | Отримуєш | You get |
-| `ui.trade.values` | Віддаєш {give} · отримуєш {get} ({pct}) | You give {give} · you get {get} ({pct}) |
+| `ui.trade.values` (✎ v1.12, З422: без відсотка) | Віддаєш {give} · отримуєш {get} | You give {give} · you get {get} |
 | `ui.trade.oneHolding` | Лише 1 власність з кожного боку | Only 1 property each way |
 | `ui.trade.cashOneSide` | Гроші лише з одного боку | Cash goes one way only |
 | `ui.trade.repeat` | Цю пропозицію вже відхилили. Зміни майно або суму більш ніж на 10 % | This offer was turned down. Change a property or an amount by more than 10% |
@@ -869,7 +869,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L10` | Вийди дублем, штрафом {rules.jailFine} або карткою-пропуском | Leave with a double, a {rules.jailFine} fine or a pass |
 | `hint.L11` | Купи рівень −{rules.fairDiscount} до кінця ходу | Buy a level at −{rules.fairDiscount} this turn |
 | `hint.L12` | Збирай інфраструктуру: що більше, то вища рента | Collect infrastructure: more means higher rent |
-| `hint.L13` | Глянь бейдж у центрі: подія діє на всіх | Check the centre badge: it affects everyone |
+| `hint.L13` (✎ v1.12, З422) | Подія діє на всіх до кінця наступного раунду | This event affects everyone until the end of next round |
 | `hint.L14.builder` | Глянь: {role.name} · рівень дешевший на {amount} | Look: {role.name} · level {amount} cheaper |
 | `hint.L14.negotiator` | Глянь: {role.name} · пропонуй без паузи | Look: {role.name} · offer again without waiting |
 | `hint.L14.auctioneer` | Глянь: {role.name} · аукціон дешевший на {amount} | Look: {role.name} · auction {amount} cheaper |
@@ -1548,7 +1548,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.dock.badgeA11y` | {label}: {n, plural, one {# нове} few {# нові} many {# нових} other {# нового}} | {label}: {n} new |
 | `ui.dock.keyHint` | Клавіша {key} | Key {key} |
 | `ui.key.space` | Пробіл | Space |
-| `ui.cardQueue.pos` (✎ v9) | Картка {n} з {total} | Card {n} of {total} |
+| `ui.cardQueue.pos` (✎ v1.12, З422: «Картка» лишилась лише в `ui.cardQueue.a11y`) | {n} / {total} | {n} / {total} |
 | `ui.cardQueue.a11y` | Картка {n} з {total} | Card {n} of {total} |
 | `ui.cardQueue.next` | Далі в черзі | Next in queue |
 | `ui.cardQueue.nextNamed` (✎ v9) | Наступна картка: {card} | Next card: {card} |
@@ -2138,8 +2138,8 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.trade.unfairRule` | Нерівно: кожен має отримати не менше {pct} від того, що віддає | Uneven: each side must get at least {pct} of what it gives |
-| `ui.trade.rangeGive` | Можна дати від {min} до {max}. | You can give {min} to {max}. |
-| `ui.trade.rangeGet` | Можна попросити від {min} до {max}. | You can ask {min} to {max}. |
+| `ui.trade.rangeGive` (✎ v1.12, З422) | Щоб обмін був чесним, можна дати від {min} до {max}. | For a fair trade, you can give {min} to {max}. |
+| `ui.trade.rangeGet` (✎ v1.12, З422) | Щоб обмін був чесним, можна попросити від {min} до {max}. | For a fair trade, you can ask {min} to {max}. |
 | `ui.trade.setCash` | Поставити {amount} | Set {amount} |
 
 ### 4.107 Борг: чому банкрутство сіре ✎ v1.12
@@ -2254,7 +2254,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.jail.how` | Сплатиш: кидаєш одразу. Після {max}-ї спроби: штраф і рух | Pay and you roll at once. After try {max}: fine and move |
+| `ui.jail.how` (✎ v1.12, З422) | Сплатиш: кидаєш одразу. Після {max}-ї спроби: штраф {rules.jailFine} і рух | Pay and you roll at once. After try {max}: {rules.jailFine} fine and move |
 | `ui.cardQueue.backNamed` | Це остання. Назад до першої: {card} | This is the last. Back to the first: {card} |
 
 ### 4.132 Ліга і цілі без «0 д», «Прийняти» в картці гравця ✎ v1.12
@@ -2305,6 +2305,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.146 Хто поза грою і чиє майно на аукціоні ✎ v1.12
+
+Відкладені Medium/Low, група «б» (27.12): на чипі того, хто здався чи збанкрутував, був лише нуль; аукціон майна того, хто здався, підписувався «Майно банкрута». Інші правки цього кроку (черга карток, додатковий раунд, обмін, карантин, подія острова) позначено ✎ v1.12 у їхніх рядках вище. Рекомендоване, прийнято за дорученням Pasha; закомічені тести змінено за його рішенням 27.12 (spec §25 З422).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hud.out` (без роду гравця; `ui.hud.left` лишається для «Вийти») | поза грою | out |
+| `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
+| `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
 
 ## 5. Дані укр-скіна «Україна»
 

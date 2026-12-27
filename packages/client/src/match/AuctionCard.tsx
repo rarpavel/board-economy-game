@@ -199,6 +199,12 @@ function AuctionView({
     state.seats.find((s) => s.seat === proceeds.debtor)?.status === 'bankrupt'
       ? proceeds.debtor
       : null;
+  // Postponed Low (scenario audit r4 group 2 L-2, З422): a surrendered seat's lots say «Здача», not «Майно банкрута».
+  const surrenderSeat =
+    proceeds.kind === 'liquidation' &&
+    state.seats.find((s) => s.seat === proceeds.debtor)?.status === 'surrendered'
+      ? proceeds.debtor
+      : null;
   /**
    * Only the auctioneer gets `passed` in the projection, so the card remembers its own pass: a pass is final and is
    * rejected only when the seat had passed already (or the auction closed, which unmounts the card).
@@ -424,7 +430,11 @@ function AuctionView({
                 bankruptSeat === me
                 ? t('ui.auction.why.liquidationOwn')
                 : t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
-              : t('ui.auction.why.liquidation')
+              : surrenderSeat !== null
+                ? surrenderSeat === me
+                  ? t('ui.auction.why.surrenderOwn')
+                  : t('ui.auction.why.surrenderOf', { nick: nick(surrenderSeat) })
+                : t('ui.auction.why.liquidation')
             : t('ui.auction.why.free')}
       </p>
       {/* UI re-audit r6 personas M1 (D501): a newcomer did not see that the lot completes their group. */}
