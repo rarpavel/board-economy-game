@@ -644,7 +644,7 @@
   .screen.match.side-grid .panel-body .auction-card .auction-row .far {
     min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
-  .screen.match.side-grid .panel-body .auction-card .auction-row .bid {
+  .screen.match.side-grid .panel-body .auction-card .auction-row .auction-bids > button {
     min-height: max(56px, calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
   /* The card's name and the high bid no larger than at 150 % (as in the phone's slot): at 200 % the name took
@@ -657,12 +657,14 @@
   .screen.match.side-grid .panel-body .auction-card .auction-bid > .rl2-money {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
-  /* The round's event over a card that asks to act keeps one line, as on a phone (З127); the screen reader still
+  /* With large text the round's event over a card that asks to act keeps one line, as on a phone (З127); the screen reader still
      reads it whole. At 200 % its four lines (240 px) pushed the card's name under the bids. */
-  .screen.match.side-grid
+  html[data-text-large]
+    .screen.match.side-grid
     > .match-area--panel:has(
-      [data-testid='panel-turn']:not([hidden]) :is(.auction-card, .event-card.choice),
-      [data-testid='trade-incoming'],
+      [data-testid='panel-turn']:not([hidden])
+        :is(.auction-card, .event-card.choice):not([data-queued]),
+      > .panel-body > [role='tabpanel']:not([hidden]) [data-testid='trade-incoming'],
       > .action-bar > .rl-card
     )
     [data-testid='panel-turn']
