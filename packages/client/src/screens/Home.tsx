@@ -86,6 +86,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomFullAsk: 'ui.room.full',
   matchStarted: 'ui.room.started',
   matchStartedRematch: 'ui.room.startedRematch',
+  matchLeft: 'ui.room.startedLeft',
   // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
   versionMismatch: 'ui.hub.updated',
   // #70: the code stays in the field to retry later.
@@ -786,6 +787,7 @@ export function Home({
               !(
                 (notice === 'matchStarted' ||
                   notice === 'matchStartedRematch' ||
+                  notice === 'matchLeft' ||
                   notice === 'roomGone') &&
                 returnShown
               ) &&

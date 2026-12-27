@@ -106,6 +106,8 @@ export type RoomEnd =
   | 'matchStarted'
   /** Scenario audit r3 g1 M-4: started, and no bot seat a friend can call them into now: only the rematch is left. */
   | 'matchStartedRematch'
+  /** Scenario audit r5 g2 L-5 (З449): «started», for the match this device left with «Вийти» (net/leftMatch.ts). */
+  | 'matchLeft'
   /**
    * Network audit r1 L2: the server restarted and closed the waiting room (it is not saved): the room's `serverMoving`
    * notice came before its close (App, `restartedReason`).

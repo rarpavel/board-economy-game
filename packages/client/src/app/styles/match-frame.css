@@ -1057,6 +1057,17 @@
     transform: none;
     align-items: flex-start;
   }
+  /* Postponed Low B19 (scenario audit r5 g2 L-12, spec §25 З450): on a phone held upright an open auction or choice card
+     fills the screen under the HUD, so three toasts in a row lay over the lot and its timer. While such a card is up
+     only the newest toast shows; the older ones were read already (each is announced as it comes). */
+  body:has(
+      .screen.match.frame:not(.phoneLandscape)
+        .card-slot
+        > :is(.auction-card, .event-card.choice):not([data-queued])
+    )
+    .rl-toastx:nth-child(n + 2) {
+    display: none;
+  }
   /* One row of three buttons (a decision card on a short phone): the stack keeps left of the row. */
   body:has(.screen.match.frame[data-zoom-room='row']:not(.phoneLandscape)) .rl-toasts {
     --rl-zoom-col: calc(3 * var(--control-sm-text) + 2 * var(--space-2));

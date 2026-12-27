@@ -69,6 +69,7 @@ import {
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
+import { leftCodeIs, rememberLeftCode } from '../net/leftMatch.ts';
 import { useOwnNick } from './ownNick.ts';
 import {
   callFromLocation,
@@ -550,7 +551,14 @@ export function App({
           setView({ kind: 'rematchWait', invite: wait });
           return;
         }
-        const failure = resume?.seat === undefined ? newRoomFailure(e) : hubFailure(e);
+        const general = resume?.seat === undefined ? newRoomFailure(e) : hubFailure(e);
+        // Scenario audit r5 g2 L-5 (З449): the link of a match this device left with «Вийти».
+        const failure =
+          (general === 'matchStarted' || general === 'matchStartedRematch') &&
+          resume?.code !== undefined &&
+          leftCodeIs(deviceStorage(), resume.code)
+            ? 'matchLeft'
+            : general;
         setView({
           kind: 'home',
           notice: e === MATCH_ENDED || e === LINK_NEXT ? null : failure,
@@ -906,6 +914,12 @@ export function App({
   // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
   const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
   const roomId = view.kind === 'room' ? view.session.matchId : null;
+  // Scenario audit r5 g2 L-5 (З449): the code this room had before its match started (the session forgets it then).
+  const codeOfRoom = useRef<{ readonly matchId: string; readonly code: string } | null>(null);
+  useEffect(() => {
+    if (lobbyCode !== null && roomId !== null)
+      codeOfRoom.current = { matchId: roomId, code: lobbyCode };
+  }, [lobbyCode, roomId]);
   const [apiLink, setApiLink] = useState<{ readonly code: string; readonly link: string } | null>(
     null,
   );
@@ -1346,7 +1360,20 @@ export function App({
                 v.kind === 'room' ? { ...v, session: dismissedPlayOn(v.session) } : v,
               )
             }
-            onLeave={leaveRoom}
+            onLeave={() => {
+              // Scenario audit r5 g2 L-5 (З449): «Вийти» from a running match while this seat still plays.
+              const seat = session.welcome?.seat ?? null;
+              const code = codeOfRoom.current;
+              if (
+                session.state?.status === 'playing' &&
+                seat !== null &&
+                session.state.seats[seat]?.status === 'active' &&
+                code !== null &&
+                code.matchId === session.matchId
+              )
+                rememberLeftCode(deviceStorage(), code.code);
+              leaveRoom();
+            }}
             onFriends={() => {
               savePlayChoice(deviceStorage(), 'friends');
               leaveRoom();
