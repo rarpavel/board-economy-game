@@ -27,6 +27,12 @@ export interface ReturnBannerProps {
   readonly onReturnFailed?: () => void;
   /** З386: how often the card asks again while it shows, so a match that ended takes it away. Tests shorten it. */
   readonly pollMs?: number;
+  /**
+   * Backlog D09 (spec §25 З454): the hub came up because the match's server stopped answering (its slot went down).
+   * The match may come back on it a little later, so while the server says «no match» the card asks again every
+   * `retryMs`, for `FOLLOW_UP_MS` after the hub opened.
+   */
+  readonly followUp?: boolean;
 }
 
 /** Network audit r2 N4: how often the hub asks again while the server gives no answer. */
@@ -34,6 +40,9 @@ export const RETRY_MS = 10_000;
 
 /** З386: how often a shown card asks whether the match still holds the seat. */
 export const POLL_MS = 30_000;
+
+/** Backlog D09 (З454): how long a hub opened by a lost match keeps asking for it (a slot back within ~2 min). */
+export const FOLLOW_UP_MS = 180_000;
 
 export function ReturnBanner({
   onReturn,
@@ -44,6 +53,7 @@ export function ReturnBanner({
   retryMs = RETRY_MS,
   onReturnFailed,
   pollMs = POLL_MS,
+  followUp = false,
 }: ReturnBannerProps) {
   const { t } = useI18n();
   const [target, setTarget] = useState<MyReturn | null>(null);
@@ -52,6 +62,8 @@ export function ReturnBanner({
   const retry = useRef<number | null>(null);
   /** An answer that comes after unmount schedules nothing and sets nothing. */
   const mounted = useRef(true);
+  /** D09: until when a «no match» answer is asked again (0 = not at all). */
+  const followUntil = useRef(followUp ? Date.now() + FOLLOW_UP_MS : 0);
 
   const load = useCallback(async (): Promise<void> => {
     const schedule = (): void => {
@@ -80,6 +92,8 @@ export function ReturnBanner({
     retry.current = null;
     setTarget(r);
     reachable.current?.();
+    if (r === null && Date.now() < followUntil.current) schedule();
+    else if (r !== null) followUntil.current = 0;
   }, [fetchFn, retryMs]);
 
   // Network audit r2 L4: a notice that came while the hub was up (a failed create) is checked again a bit later, so it
@@ -105,6 +119,13 @@ export function ReturnBanner({
       retry.current = null;
     };
   }, [load]);
+
+  // D09: a hub already on screen (a reload, a tap on the card) learns later that the match's server stopped answering.
+  useEffect(() => {
+    if (!followUp) return;
+    followUntil.current = Date.now() + FOLLOW_UP_MS;
+    void load();
+  }, [followUp, load]);
 
   const shown = target !== null;
 

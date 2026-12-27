@@ -50,6 +50,7 @@ export class RematchVote {
   private readonly ready = new Set<SeatId>();
   private deadline: number | null = null;
   private resolved = false;
+  private nobody = false;
 
   constructor(
     humans: readonly SeatId[],
@@ -74,6 +75,14 @@ export class RematchVote {
 
   get done(): boolean {
     return this.resolved;
+  }
+
+  /**
+   * Backlog C05 (spec §25 З451): the vote was decided with no rematch although someone had voted (nobody who voted was
+   * present at the deadline). The count then names no ready seat, so the others do not read «Реванш почався без тебе».
+   */
+  get lapsed(): boolean {
+    return this.nobody;
   }
 
   /** A human's vote; false = too late (after the 60 s or after the rematch was decided) or not a human seat. */
@@ -127,6 +136,8 @@ export class RematchVote {
     }
     if (now < this.deadline && of > 0) return { kind: 'wait' };
     this.resolved = true;
-    return here ? { kind: 'start', ready } : { kind: 'none' };
+    if (here) return { kind: 'start', ready };
+    this.nobody = true;
+    return { kind: 'none' };
   }
 }
