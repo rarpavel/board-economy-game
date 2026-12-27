@@ -2,8 +2,10 @@
 # Updates the playtest containers. Installed root-owned as /usr/local/sbin/rollisle-deploy.
 #   rollisle-deploy deploy <commit sha> [--now]
 #                                         pull the images of a commit (registry token on stdin), then apply; with --now
-#                                         (an urgent rollback or fix) a slot that still finishes older matches is
-#                                         stopped instead of waited for: its matches are saved and resume on the new one
+#                                         (an urgent rollback or fix) no slot keeps matches on another version: a
+#                                         slot that still finishes older matches is stopped instead of waited for, and
+#                                         once the new version runs, the slot it replaces is stopped instead of
+#                                         drained; their matches are saved and resume on the new version
 #   rollisle-deploy apply                 roll out a pulled version, look after the slots (timer, every 2 min)
 #   rollisle-deploy env                   replace the game server's settings (server.env) with the lines on stdin
 #   rollisle-deploy restore <dump file>   put a pg_dump (custom format) in place of the database, checked (admin only)
@@ -238,9 +240,10 @@ finish() { # finish <tag>: the version is running
     "$STATE_DIR/urgent" "$STATE_DIR/defer-alerted" "$APP_DIR/compose.yml.prev"
 }
 
-# The new version in the free slot; the old slot drains (ADR 0009).
+# The new version in the free slot; the old slot drains (ADR 0009), or with `urgent` stops.
 roll() {
-  local tag=$1 slot new old_id since waited
+  local tag=$1 slot new old_id since waited urgent=''
+  [ ! -f "$STATE_DIR/urgent" ] || urgent=1 # finish() removes the file
   slot=$(read_state active-slot)
   new=$(other_slot "${slot:-b}")
   if [ -n "$(container "server-$new" running)" ]; then
@@ -285,7 +288,12 @@ roll() {
   [ -n "$slot" ] || return 0
   old_id=$(container "server-$slot" running)
   [ -n "$old_id" ] || { clean_drained; return 0; }
-  if docker exec "$old_id" node packages/server/src/deploy/drain-cli.ts; then
+  if [ -n "$urgent" ]; then
+    # Tech-lead audit r4 M3: a drained slot would keep its matches (and the ones moved to it above) on the version
+    # this rollback or fix replaces, for hours. Stopped, it saves them and they resume on $tag; tabs reconnect.
+    echo "urgent: stopping server-$slot (its matches are saved and resume on $tag)"
+    compose stop "server-$slot" > /dev/null
+  elif docker exec "$old_id" node packages/server/src/deploy/drain-cli.ts; then
     echo "server-$slot drains: it stops by itself once its matches end"
   else
     # A server without the drain route (before ADR 0009): its matches are saved and the new slot takes them.
@@ -366,6 +374,14 @@ apply() {
     # `reroll`: the same version again in the other slot, e.g. for a changed server environment.
     roll "$tag"
   else
+    # `--now` for the version that already runs (an earlier plain rollback went green): the other slot may still hold
+    # matches on the version it replaced. Stopped, they resume on this one (tech-lead audit r4 M3).
+    local other
+    other=$(other_slot "$(read_state active-slot)")
+    if [ -f "$STATE_DIR/urgent" ] && [ -n "$(container "server-$other" running)" ]; then
+      echo "urgent: $tag already runs; stopping server-$other (its matches are saved and resume on $tag)"
+      compose stop "server-$other" > /dev/null
+    fi
     finish "$tag"
   fi
 }
