@@ -651,6 +651,7 @@ export const uk = {
   'ui.room.started':
     'Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга»',
   'ui.room.startedLeft': 'Ти вже не в цій партії: твоє місце грає бот',
+  'ui.room.linkKeptRoom': 'Твоя кімната лишилась',
   'ui.room.codeBadChar': 'У кодах кімнат немає символів: {chars}. Перевір код у друга',
   'ui.room.tooManyAttempts': 'Забагато спроб. Спробуй ще раз за 10 хвилин',
   'ui.room.tooManyGuests':
