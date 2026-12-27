@@ -1603,6 +1603,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
 | `ui.results.xpShort` | Повний XP дає партія від 40 хвилин | Full XP comes from matches of 40 minutes or more |
+| `ui.results.xpZero.byBot` | XP не нараховано: понад половину твоїх ходів зіграв бот | No XP: a bot played over half of your turns |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
 
 ### 4.73 Хаб, панель вкладок і профіль ✎ v1.6

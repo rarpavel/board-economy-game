@@ -6383,6 +6383,27 @@
       }
     }
   },
+  "server.xpZero": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "xpZero"
+      },
+      "why": {
+        "type": "string",
+        "enum": [
+          "byBot"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "why"
+    ],
+    "additionalProperties": false
+  },
   "server.zapasRun": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
