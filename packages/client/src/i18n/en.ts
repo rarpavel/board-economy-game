@@ -795,6 +795,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.soldBonus': 'Sold for {amount} + bonus {bonus}',
   'ui.auction.why.free': 'Not bought on the turn: anyone bids, only the winner pays',
   'ui.auction.why.liquidationOf': 'Bankrupt: {nick}. Anyone bids, only the winner pays',
+  'ui.auction.why.liquidationOwn':
+    'Your property after bankruptcy. Anyone bids, only the winner pays',
   'ui.auction.why.liquidation': "A bankrupt's property: anyone bids, only the winner pays",
   'ui.auction.why.cardTrade': '{nick} is selling: anyone bids, only the winner pays',
   'ui.auction.passedWait': 'You passed: passing is final, waiting for the others',
@@ -867,7 +869,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.why.cash': 'You had {cash} in cash and {assets} left to mortgage.',
   'ui.why.tip.group': 'Next time, complete a set: rent ×{rules.groupRentMult}.',
   'ui.why.tip.cash': 'Keep enough cash for one big rent.',
-  'ui.why.tip.trade': 'Trading saves games: offer while you still can.',
+  'ui.why.tip.trade':
+    'Next time, try a trade: it saves games while you still have something to swap.',
   'ui.why.tip.buy': 'Buy free cells in the first laps: no property, no rent.',
   'ui.debt.hint': 'Raise the sum: mortgage, sell levels or trade',
   'ui.debt.why': '{why} → {to}',
@@ -959,6 +962,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.newGame': 'Play again',
   'ui.results.friends': 'Play with friends',
   'ui.playOn.text': 'Your opponent left: play on against a bot so the game counts',
+  'ui.playOn.textMany': 'Your opponents left: play on against bots so the game counts',
   'ui.playOn.continue': 'Play on',
   'ui.role.order':
     'Your turn: {n} of {players} · start {cash}. Later in the order starts with more cash',
