@@ -989,6 +989,8 @@ export const uk = {
   'ui.crash.title': 'Щось зламалось',
   'ui.crash.text': 'Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї.',
   'ui.crash.reload': 'Перезавантажити',
+  /** Заставка в index.html, яка тримає власну копію (сумісність р3 M2, З332). */
+  'ui.boot.slow': 'Повільна мережа: гра ще завантажується',
   'ui.settings.transfer.rate': 'Забагато кодів, спробуй за 10 хв',
   'onb.claim.open': 'Переношу гру зі старого пристрою',
   'onb.claim.title': 'Код переносу зі старого пристрою',
@@ -1228,6 +1230,7 @@ export const uk = {
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xpZero.byBot': 'XP не нараховано: понад половину твоїх ходів зіграв бот',
   'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',

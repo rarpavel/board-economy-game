@@ -987,6 +987,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.crash.title': 'Something broke',
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
   'ui.crash.reload': 'Reload',
+  /** Boot splash in index.html, which keeps its own copy (compat r3 M2, З332). */
+  'ui.boot.slow': 'Slow network: the game is still loading',
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
@@ -1214,6 +1216,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
+  'ui.results.xpZero.byBot': 'No XP: a bot played over half of your turns',
   'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',

@@ -243,6 +243,8 @@ export async function leaguePointsOfMatch(
       points: number | null;
       skip?: LeagueSkip | null;
       rewards?: MatchRewards;
+      /** Retention audit r3 M1 (З269): no XP because a bot played over half of this seat's turns. */
+      byBot?: true;
     }[]
   | null
 > {
@@ -255,6 +257,7 @@ export async function leaguePointsOfMatch(
       gained: sql<unknown>`${matchResults.xpBreakdown} -> 'gained'`,
       levelTo: sql<unknown>`${matchResults.xpBreakdown} -> 'levelTo'`,
       unlocked: sql<unknown>`${matchResults.xpBreakdown} -> 'unlocked'`,
+      zero: sql<string | null>`${matchResults.xpBreakdown} ->> 'zero'`,
     })
     .from(matchResults)
     .where(eq(matchResults.matchId, matchId));
@@ -263,12 +266,14 @@ export async function leaguePointsOfMatch(
     : rows.map((r) => {
         const skip = asSkip(r.skip);
         const rewards = asRewards(r.gained, r.levelTo, r.unlocked);
+        const byBot = r.zero === 'substituted' || r.zero === 'ownTurns';
         // Only with a reason or rewards: a seat without them keeps the shape `{ seat, points }`.
         return {
           seat: r.seat,
           points: r.points,
           ...(skip === null ? {} : { skip }),
           ...(rewards === null ? {} : { rewards }),
+          ...(byBot ? { byBot: true as const } : {}),
         };
       });
 }

@@ -1603,6 +1603,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
 | `ui.results.xpShort` | Повний XP дає партія від 40 хвилин | Full XP comes from matches of 40 minutes or more |
+| `ui.results.xpZero.byBot` | XP не нараховано: понад половину твоїх ходів зіграв бот | No XP: a bot played over half of your turns |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
 
 ### 4.73 Хаб, панель вкладок і профіль ✎ v1.6
@@ -1640,6 +1641,9 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.crash.title` | Щось зламалось | Something broke |
 | `ui.crash.text` | Партія на сервері ціла. Перезавантаж сторінку, щоб повернутися в неї. | Your match is safe on the server. Reload the page to get back to it. |
 | `ui.crash.reload` | Перезавантажити | Reload |
+| `ui.boot.slow` | Повільна мережа: гра ще завантажується | Slow network: the game is still loading |
+
+Заставка до старту гри (аудит сумісності р3 M2, З332, 27.12): після 20 с показує `ui.boot.slow` без кнопки, а `ui.crash.title` і `ui.crash.reload` лише після 90 с або коли файл гри не завантажився. Чернетка, прийнято за дорученням Pasha.
 
 ### 4.74 Дії на полі і майно ✎ v1.7
 

@@ -260,8 +260,17 @@ export const RULES: readonly RetentionRule[] = [
   {
     name: 'guestsWithoutMatches',
     count: (db, now) => countOf(db, staleGuests(now, null)),
+    // Through the delete registry like any account (D341, D430): what other rows say about the guest goes too.
     deleteBatch: (db, now, limit) =>
-      deleted(db, sql`delete from users where id in (${staleGuests(now, limit)})`),
+      db.transaction(async (tx) => {
+        const r = await tx.execute<{ id: string }>(
+          sql`${staleGuests(now, limit)} for update of u skip locked`,
+        );
+        return deleteUsersIn(
+          tx,
+          r.rows.map((row) => row.id),
+        );
+      }),
   },
   {
     name: 'inactiveGuests',

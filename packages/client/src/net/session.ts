@@ -82,6 +82,8 @@ export interface RoomSession {
   readonly leagueSkip: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave this seat (XP, a new level, achievements); null until the room says. */
   readonly matchRewards: MatchRewardsMsg | null;
+  /** Retention audit r3 M1 (З269): why the finished match gave this seat no XP; null = it gave some, or not known. */
+  readonly xpZero: Extract<ServerMessage, { type: 'xpZero' }>['why'] | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
   readonly roleGain: number | null;
   /** D209: seats with personal ×2 timers («Таймери ×2»), from the room's `slow`. */
@@ -138,6 +140,7 @@ export function emptySession(matchId: string): RoomSession {
     leaguePoints: null,
     leagueSkip: null,
     matchRewards: null,
+    xpZero: null,
     roleGain: null,
     slowSeats: [],
     roomSkin: 'skin.ua',
@@ -293,7 +296,9 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // Issue 115 decision 7: the results screen reads it (issue 116).
       return { ...s, leaguePoints: msg.points, leagueSkip: null };
     case 'matchRewards':
-      return { ...s, matchRewards: msg };
+      return { ...s, matchRewards: msg, xpZero: null };
+    case 'xpZero':
+      return { ...s, xpZero: msg.why };
     case 'leagueSkip':
       // З7: the results say why the match did not count for the league.
       return { ...s, leagueSkip: msg.why };

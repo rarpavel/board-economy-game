@@ -97,6 +97,8 @@ export interface ResultsProps {
   readonly leagueSkip?: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave, from the room (XP, a new level, achievements); null until it says. */
   readonly matchRewards?: MatchRewardsMsg | null;
+  /** Retention audit r3 M1 (З269): the room says the match gave no XP because a bot played over half of the turns. */
+  readonly xpZero?: 'byBot' | null;
   /** Retention audit H4: puts a level reward on from the results (tests pass a fake). */
   readonly wear?: Wear;
   /** D9: the money the viewer's role gave it («Роль: +N»); null or absent = no line. */
@@ -209,6 +211,7 @@ export function Results({
   aside,
   league = null,
   leagueSkip = null,
+  xpZero = null,
   matchRewards = null,
   wear,
   roleGain = null,
@@ -388,7 +391,7 @@ export function Results({
         {!levelUp && tipLine}
         {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
             the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
-        {(rewards !== null || matchRewards !== null) && (
+        {(rewards !== null || matchRewards !== null || xpZero !== null) && (
           <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
             <p className="results-xp-row">
               {level > 0 && (
@@ -401,6 +404,12 @@ export function Results({
                 </span>
               )}
             </p>
+            {/* Retention audit r3 M1 (З269): 0 XP had no word, and «прив'яжи вхід» read as the reason. */}
+            {xpZero === 'byBot' && gained === 0 && (
+              <p className="meta" role="status" data-testid="results-xp-zero">
+                {t('ui.results.xpZero.byBot')}
+              </p>
+            )}
             {matchRewards !== null && matchRewards.level !== null && (
               <p className="results-xp-row" role="status" data-testid="results-level-up">
                 <Icon name="star" size={18} />
