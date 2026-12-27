@@ -707,7 +707,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.card.squareAuction` | Стеля {amount} · бонус банку {rules.squareBonusPct} | Cap {amount} · bank bonus {rules.squareBonusPct} |
 | `ui.card.globalInfraMult` | Рента інфраструктури ×{mult} | Infrastructure rent ×{mult} |
 | `ui.card.globalPropMult` | Рента об'єктів ×{mult} | Property rent ×{mult} |
-| `ui.card.globalUpgrade` | Покращення −{pct} | Levels −{pct} |
+| `ui.card.globalUpgrade` | Покращення −{pct} | Levels cost {pct} less |
 | `ui.card.globalPay` | Кожен платить {pct} готівки, не більше {amount} | Everyone pays {pct} of cash, at most {amount} |
 | `ui.card.globalGet` | Кожен отримує {amount} | Everyone gets {amount} |
 | `ui.card.hasPass` | Пропуск уже є | You already have a pass |
@@ -854,8 +854,8 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `hint.L03.payer` | Плати ренту, коли стаєш на чужий об'єкт | Pay rent when you land on another's property |
 | `hint.L03.receiver` | Отримуй ренту, коли стають на твій об'єкт | Collect rent when others land on your property |
 | `hint.L04` | Збери групу: рента ×{rules.groupRentMult} і можна будувати | Complete the set: rent ×{rules.groupRentMult}, then build |
-| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick} {amount} for «{cell}» |
-| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick} a swap for «{cell}» |
+| `hint.L04.offer` (✎ v9) | Запропонувати {nick}: {amount} за «{cell}» | Offer {nick}: {amount} for «{cell}» |
+| `hint.L04.swap` (✎ v9) | Запропонувати {nick}: обмін на «{cell}» | Offer {nick}: a swap for «{cell}» |
 | `hint.L05` | Міняйся: до 1 власності з кожного боку плюс гроші | Trade: up to one property each way, plus cash |
 | `hint.L06` | Будуй рівні: рента зросте до ×{rules.levelRentMult3} | Build levels: rent grows up to ×{rules.levelRentMult3} |
 | `hint.build` | Будувати | Build |
@@ -1431,7 +1431,7 @@ UX v2 §4.3 «Прив'язка входу» і §5 крок 2 (issue #109 рі�
 | `ui.log.bought` | Купівля → {nick}: {cell}, {amount} | Purchase → {nick}: {cell}, {amount} |
 | `ui.log.boughtBySubstitute` ✎ 23.12 | Купівля → {nick} (бот-підміна): {cell}, {amount} | Purchase → {nick} (bot stand-in): {cell}, {amount} |
 | `ui.log.built` | {nick}: {cell}, рівень {level} | {nick}: {cell}, level {level} |
-| `ui.log.sold` | {nick}: {cell}, продано рівень {level} | {nick}: {cell}, level {level} sold |
+| `ui.log.sold` | {nick}: {cell}, продано рівень, лишилось {level} | {nick}: {cell}, level {level} sold |
 | `ui.log.mortgaged` | Застава → {nick}: {cell} | Mortgage → {nick}: {cell} |
 | `ui.log.redeemed` | Викуп → {nick}: {cell} | Redeem → {nick}: {cell} |
 | `ui.log.trade` | Обмін: {a} і {b} | Trade: {a} and {b} |
@@ -2079,6 +2079,15 @@ Desktop і планшет горизонтально (каркас партії 
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `onb.roomWaits` | Друг чекає тебе в кімнаті. Ще кілька кроків | A friend is waiting for you in a room. Just a few steps |
+
+### 4.116 Партія: максимум рівнів, журнал, смужка рівня ✎ v1.12
+
+Аудит зрозумілості р3 (M6, M8, M10, M12, 26.12). Коли все вже збудовано, «Будувати» більше не відкриває кошик без «+»: кнопка сіра й каже `ui.build.maxed`. Журнал у шторці на телефоні пише «Нове зверху», бо його читали згори вниз (колонка журналу на комп'ютері має свій заголовок і закомічені знімки). `ui.log.sold` у UK каже, скільки рівнів лишилось: подія UPGRADE_SOLD несе новий рівень, а «продано рівень 2» читали як номер проданого. EN-рядок закріплено закоміченим тестом, тож він лишився. EN `ui.card.globalUpgrade` тепер «Levels cost {pct} less», бо «Levels −25%» читали як втрату рівнів. UK «Покращення −{pct}» закріплено тестом. Під смужкою XP у підсумках стоїть видимий підпис `ui.profile.xp` («… XP до рівня N»), бо смужку над ціллю тижня читали як прогрес цілі. EN кнопка підказки L04 має двокрапку після ніку («Offer Bot 3: 132 for …»), бо «Bot 3 132» читали як одне ім'я. «Ще один останній раунд» і «лідер +N» закріплені закоміченими тестами й не мінялись. Правил не змінено (spec §25 З182, D442). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.build.maxed` | Тут уже максимум рівнів | Every level here is built |
+| `ui.log.newestFirst` | Нове зверху | Newest first |
 
 ### 4.112 Реванш на хвилину, вихід із видалення акаунта ✎ v1.12
 

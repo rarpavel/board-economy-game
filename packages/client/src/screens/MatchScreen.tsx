@@ -40,7 +40,7 @@ import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
-import { activeDebt, buildGroups, canBuildNow } from '../match/manage.ts';
+import { activeDebt, allLevelsMax, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
@@ -1090,6 +1090,12 @@ export function MatchScreen({
     me !== null &&
     state.status === 'playing' &&
     buildGroups(state, config, me).length === 0;
+  const maxedBuild =
+    state !== null &&
+    config !== null &&
+    me !== null &&
+    state.status === 'playing' &&
+    allLevelsMax(state, config, me);
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
@@ -1624,10 +1630,14 @@ export function MatchScreen({
                       pushToast(t('ui.build.needGroup'));
                       return;
                     }
+                    if (maxedBuild) {
+                      pushToast(t('ui.build.maxed'));
+                      return;
+                    }
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
-                  buildUnavailable={noGroup}
+                  buildUnavailable={noGroup || maxedBuild}
                   tradeClosed={state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}

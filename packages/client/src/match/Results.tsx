@@ -414,21 +414,31 @@ export function Results({
             {rewards !== null &&
               rewards.progress.next !== null &&
               level === rewards.progress.level && (
-                <span
-                  className="bar"
-                  role="img"
-                  aria-label={t('ui.profile.xp', {
-                    xp: rewards.progress.xp,
-                    next: rewards.progress.next,
-                    level: rewards.progress.level + 1,
-                  })}
-                >
-                  <b
-                    style={{
-                      width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
-                    }}
-                  />
-                </span>
+                <>
+                  <span
+                    className="bar"
+                    role="img"
+                    aria-label={t('ui.profile.xp', {
+                      xp: rewards.progress.xp,
+                      next: rewards.progress.next,
+                      level: rewards.progress.level + 1,
+                    })}
+                  >
+                    <b
+                      style={{
+                        width: `${Math.min(100, Math.round((100 * rewards.progress.xp) / rewards.progress.next))}%`,
+                      }}
+                    />
+                  </span>
+                  {/* Clarity audit r3 M12: the bar over the weekly goal was read as the goal's; it says it is the level's. */}
+                  <small className="bar-note" aria-hidden="true" data-testid="results-xp-note">
+                    {t('ui.profile.xp', {
+                      xp: rewards.progress.xp,
+                      next: rewards.progress.next,
+                      level: rewards.progress.level + 1,
+                    })}
+                  </small>
+                </>
               )}
             {rewards !== null && rewards.goal !== null && (
               <p className="results-xp-row results-goal" data-testid="results-goal">

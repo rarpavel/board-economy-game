@@ -24,6 +24,7 @@ import {
   liquidationValue,
   manageMode,
   recommendDebtStep,
+  allLevelsMax,
   type ActionHighlights,
   type BuildBlock,
   redeemAfterMortgage,
@@ -213,6 +214,7 @@ export function ManagePanel({
   if (mine === undefined || mine.status !== 'active') return otherDebt;
 
   const groups = buildGroups(state, config, me);
+  const maxed = allLevelsMax(state, config, me);
   const total = basketTotal(state, config, me, basket);
   const left = mine.cash - total;
   const saving = builderSaving(state, config, me, basket);
@@ -339,10 +341,12 @@ export function ManagePanel({
           type="button"
           data-key="build"
           aria-expanded={open === 'build'}
-          aria-disabled={mode !== 'all' || groups.length === 0}
-          aria-describedby={mode === 'all' && groups.length === 0 ? 'build-why' : undefined}
+          aria-disabled={mode !== 'all' || groups.length === 0 || maxed}
+          aria-describedby={
+            mode === 'all' && (groups.length === 0 || maxed) ? 'build-why' : undefined
+          }
           onClick={() => {
-            if (mode !== 'all' || groups.length === 0) return;
+            if (mode !== 'all' || groups.length === 0 || maxed) return;
             setBasket([]);
             setBasketChanged(false);
             setOpen(open === 'build' ? 'none' : 'build');
@@ -364,6 +368,12 @@ export function ManagePanel({
       {mode === 'all' && groups.length === 0 && (
         <p id="build-why" className="hint" data-testid="build-why">
           {t('ui.build.needGroup')}
+        </p>
+      )}
+      {/* Clarity audit r3 M6: every level is built; «Будувати» says so instead of opening a basket without a «+». */}
+      {mode === 'all' && maxed && (
+        <p id="build-why" className="hint" data-testid="build-why">
+          {t('ui.build.maxed')}
         </p>
       )}
 
