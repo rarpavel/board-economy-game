@@ -1,4 +1,5 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
+import type { PeerReturn } from './deploy/forward.ts';
 import { DEV_LEVEL_PATH, handleDevLevel } from './meta/dev-level.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
@@ -154,7 +155,7 @@ export interface GameServerOptions {
    * session can come back to; null = only the rooms of this process count.
    */
   readonly elsewhereMatchOf?:
-    ((userId: string, authorization: string) => Promise<string | null>) | null;
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
 }
@@ -243,7 +244,8 @@ function mountAuth(
   devEmailCodes: DevEmailCodes | null,
   authBaseURL: string | null,
   devProgress: boolean,
-  elsewhereMatchOf: ((userId: string, authorization: string) => Promise<string | null>) | null,
+  elsewhereMatchOf:
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null,
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
 ) {
   const handler = toNodeHandler(auth);

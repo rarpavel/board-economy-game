@@ -387,6 +387,24 @@ export async function ownersOfUserMatches(
   return rows.map((r) => r.ownerMachine);
 }
 
+/**
+ * Network audit r3 M1: the other live machines with a waiting room. A waiting room keeps no seats in the database
+ * (they are written at the start), so such a machine is asked about the user and answers from its own rooms.
+ */
+export async function ownersOfWaitingRooms(db: Db, self: string, now: Date): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ ownerMachine: matches.ownerMachine })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.status, 'waiting'),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
+      ),
+    );
+  return rows.map((r) => r.ownerMachine);
+}
+
 /** Extends the lease of every waiting or live match this machine owns; returns how many. */
 export async function renewLeases(db: Db, machineId: string, leaseUntil: Date): Promise<number> {
   const r = await db
