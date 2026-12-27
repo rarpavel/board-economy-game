@@ -127,6 +127,37 @@ export function askPeerReturn(
   };
 }
 
+/**
+ * Network audit r7 M2 (spec §25 З393): whether this session holds a seat in a room of another server container
+ * (`GET /api/me/seat` there): during a rollout a match plays on the old slot while new requests reach the new one.
+ */
+export type SeatElsewhere = (authorization: string) => Promise<boolean>;
+
+/**
+ * Network audit r7 M2: asks one peer `GET /api/me/seat`. False when it has none or cannot be asked (a slot that is
+ * gone holds no seat), so a refusal never hangs on a dead peer.
+ */
+export function askPeerSeat(
+  port: number,
+  fetchFn: typeof fetch = fetch,
+): (instance: string, authorization: string) => Promise<boolean> {
+  return async (instance, authorization) => {
+    if (!INSTANCE_ID.test(instance)) return false;
+    try {
+      const res = await fetchFn(`http://${instance}:${port}/api/me/seat`, {
+        headers: { authorization, [FORWARDED_HEADER]: '1' },
+        signal: AbortSignal.timeout(PEER_MATCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { holds?: unknown };
+      return body.holds === true;
+    } catch (e) {
+      console.error(`asking ${instance} for a seat failed`, (e as Error).message);
+      return false;
+    }
+  };
+}
+
 /** Network audit r2 N9: how long a relayed API request may take on the peer. */
 export const RELAY_TIMEOUT_MS = 10_000;
 

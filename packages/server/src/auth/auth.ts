@@ -106,6 +106,11 @@ export interface AuthOptions {
    */
   readonly holdsSeat?: (userId: string) => boolean;
   /**
+   * Network audit r7 M2 (spec §25 З393): the same for a seat on the other slot during a rollout, asked with the
+   * request's own authorization.
+   */
+  readonly seatElsewhere?: ((authorization: string) => Promise<boolean>) | null;
+  /**
    * Code security r4 L4 (D640): a sign-out also drops the room's memory of that user's sessions (match-room.ts
    * KNOWN_SESSIONS), so a signed-out token cannot come back to a seat while storage is down.
    */
@@ -365,6 +370,15 @@ export function createAuth(options: AuthOptions) {
               ? null
               : await ctx.context.internalAdapter.findSession(token);
           if (current?.user['isAnonymous'] === true && options.holdsSeat(current.user.id)) {
+            throw new APIError('CONFLICT', { message: 'inMatch' });
+          }
+          const authorization = ctx.headers?.get('authorization') ?? null;
+          if (
+            current?.user['isAnonymous'] === true &&
+            options.seatElsewhere != null &&
+            authorization !== null &&
+            (await options.seatElsewhere(authorization))
+          ) {
             throw new APIError('CONFLICT', { message: 'inMatch' });
           }
         }
