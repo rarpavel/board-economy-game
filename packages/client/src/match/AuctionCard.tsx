@@ -420,7 +420,10 @@ function AuctionView({
           ? t('ui.auction.why.cardTrade', { nick: nick(auction.seller) })
           : auction.reason === 'liquidation'
             ? bankruptSeat !== null
-              ? t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
+              ? // Clarity audit r4 L6 (spec §25 З421): one's own property is not «Банкрутство: Ти».
+                bankruptSeat === me
+                ? t('ui.auction.why.liquidationOwn')
+                : t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
               : t('ui.auction.why.liquidation')
             : t('ui.auction.why.free')}
       </p>

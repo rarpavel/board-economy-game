@@ -48,6 +48,23 @@ export function leftSeatSet(m: LeftSeats | null): ReadonlySet<number> {
 }
 
 /**
+ * Scenario audit r5 group 2 L-8 (spec §25 З421): how many other people left the table, with «Вийти» or by
+ * surrendering; the «Грати далі» card says «Суперники вийшли» from two on.
+ */
+export function goneOthers(
+  people: readonly { readonly seat: number }[],
+  seats: readonly { readonly seat: number; readonly status: string }[],
+  left: ReadonlySet<number>,
+  me: number | null,
+): number {
+  return people.filter(
+    (p) =>
+      p.seat !== me &&
+      (left.has(p.seat) || seats.some((s) => s.seat === p.seat && s.status === 'surrendered')),
+  ).length;
+}
+
+/**
  * Seats that left with «Вийти» since the last `leftSeats`: `ui.hud.leftToast` once each. Nothing on the first
  * message (a join shows the chips), nor for the viewer's own seat.
  */
