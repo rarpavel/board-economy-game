@@ -82,7 +82,9 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomGone: 'ui.room.gone',
   codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
+  roomFullAsk: 'ui.room.fullAsk',
   matchStarted: 'ui.room.started',
+  matchStartedRematch: 'ui.room.startedRematch',
   // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
   versionMismatch: 'ui.hub.updated',
   // #70: the code stays in the field to retry later.
@@ -160,9 +162,12 @@ export function Home({
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
+  // Scenario audit r3 g1 M-1: the line about a character no code has, too (desktop's panel scrolls as well).
+  const badCharLine = badChars.join(' ');
   useEffect(() => {
-    if (fieldNotice !== null) fieldError.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [fieldNotice]);
+    if (fieldNotice !== null || badCharLine !== '')
+      fieldError.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldNotice, badCharLine]);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
@@ -503,8 +508,8 @@ export function Home({
           </button>
         </form>
         {badChars.length > 0 ? (
-          <p className="hub-code-error" role="alert" data-testid="code-bad-char">
-            {t('ui.room.codeBadChar', { chars: badChars.join(' ') })}
+          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="code-bad-char">
+            {t('ui.room.codeBadChar', { chars: badCharLine })}
           </p>
         ) : (
           fieldNotice !== null && (
@@ -709,11 +714,13 @@ export function Home({
               {!rail && <SettingsButton onClick={() => setSettings(true)} />}
             </header>
             <HubProgress onOpen={() => select('profile')} />
-            {notice !== null && !fieldJoin && !(notice === 'matchStarted' && returnShown) && (
-              <Banner tone="hint" role="alert" testId="notice">
-                {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
-              </Banner>
-            )}
+            {notice !== null &&
+              !fieldJoin &&
+              !((notice === 'matchStarted' || notice === 'matchStartedRematch') && returnShown) && (
+                <Banner tone="hint" role="alert" testId="notice">
+                  {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
+                </Banner>
+              )}
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}

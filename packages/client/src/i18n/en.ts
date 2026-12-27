@@ -722,6 +722,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.serverRestarted':
     'The server was updated, so the room was closed. Create a new one or ask your friend for a new code.',
   'ui.room.full': 'The room is full',
+  'ui.room.fullAsk': 'The room is full. Ask the host to add a seat',
+  'ui.room.startedRematch':
+    'The game has already started. Ask your friend to invite you to the rematch',
   'ui.room.started':
     "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
   'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',

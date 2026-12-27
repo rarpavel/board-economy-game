@@ -427,9 +427,12 @@ export function WaitingRoom({
         <p className="room-code" data-testid="room-code" lang="en">
           {lobby.code}
         </p>
-        <p className="wr-invite" data-testid="room-invite">
-          {t('ui.room.invite')}
-        </p>
+        {/* Scenario audit r3 g1 L-2: no free seat, nobody to sit on one. */}
+        {free > 0 && (
+          <p className="wr-invite" data-testid="room-invite">
+            {t('ui.room.invite')}
+          </p>
+        )}
         {becameHost && (
           <p className="wr-status" data-testid="room-now-host" role="status">
             {t('ui.room.nowHost')}

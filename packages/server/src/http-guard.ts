@@ -33,9 +33,12 @@ export function roomGone(): ServerError {
   return new ServerError(410, 'room gone');
 }
 
-/** A code join to a waiting room whose match has already started (the client says «Партія вже йде»). */
-export function matchStarted(): ServerError {
-  return new ServerError(409, 'match started');
+/**
+ * A code join to a waiting room whose match has already started (the client says «Партія вже йде»). Scenario audit
+ * r3 g1 M-4: with no bot seat a friend can call them into now, the way left is the rematch.
+ */
+export function matchStarted(callable = true): ServerError {
+  return new ServerError(409, callable ? 'match started' : 'match started, rematch only');
 }
 
 /** A 429 matchmaking answer; the body names the wait in seconds. */
@@ -110,6 +113,7 @@ export function guardMatchmaking(
   now: () => number = Date.now,
   startedWithCode: (code: string) => boolean = () => false,
   recentCode: (code: string) => boolean = () => false,
+  callFriendOpen: (code: string) => boolean = () => true,
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
@@ -123,7 +127,8 @@ export function guardMatchmaking(
     } catch (e) {
       if (method === 'join' && NO_ROOM_CODES.includes((e as { code?: unknown }).code)) {
         const byCode = JoinByCodeOptions.safeParse(clientOptions);
-        if (byCode.success && startedWithCode(byCode.data.code)) throw matchStarted();
+        if (byCode.success && startedWithCode(byCode.data.code))
+          throw matchStarted(callFriendOpen(byCode.data.code));
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }

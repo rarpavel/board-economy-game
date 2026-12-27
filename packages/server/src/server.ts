@@ -181,6 +181,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     Date.now,
     (code) => MatchRoom.startedWithCode(code),
     (code) => roomCodes.wasRecent(code),
+    (code) => MatchRoom.startedCallable(code),
   );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
