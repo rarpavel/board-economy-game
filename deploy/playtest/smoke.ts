@@ -285,46 +285,6 @@ for (let i = 0; running('server-a'); i++) {
 assert.match(apply(next), /^server-a finished its matches; removing it$/m);
 assert.equal(readFileSync(`${STATE_DIR}/slot-a`, 'utf8').trim(), '');
 
-// Tech-lead audit r3 H1: while the slot before the running one still finishes a match, the next version waits and,
-// past DEFER_ALERT_SEC, alerts once. An urgent one (`deploy <sha> --now`, a rollback) stops that slot instead: its
-// matches are saved and the running slot takes them over.
-const held = await openRoom();
-assert.equal(ownerOf(held.roomId), 'server-b');
-const second = `${tag}-second`;
-retag('server', tag, second);
-retag('web', tag, second);
-assert.match(await applyLive(second), /^running: .*-second in server-a$/m);
-const urgent = `${tag}-urgent`;
-retag('server', tag, urgent);
-retag('web', tag, urgent);
-const alerts = `${STATE_DIR}/alerts.log`;
-writeFileSync(`${STATE_DIR}/fake-alert`, `#!/bin/sh\necho "$@" >> '${alerts}'\n`, { mode: 0o755 });
-const alerting = { ALERT: `${STATE_DIR}/fake-alert`, DEFER_ALERT_SEC: '0' };
-assert.match(await applyLive(urgent, alerting), /^deferred: server-b still finishes/m);
-assert.match(await applyLive(urgent, alerting, true), /^deferred: server-b still finishes/m);
-assert.equal(
-  readFileSync(alerts, 'utf8').match(/^ops\.deploy .*waits for over/gm)?.length,
-  1,
-  'a held-back update alerts once',
-);
-assert(running('server-b'), 'a plain update does not stop a slot with a match');
-writeFileSync(`${STATE_DIR}/urgent`, ''); // what `deploy <sha> --now` leaves before it applies
-const forced = await applyLive(urgent);
-assert.match(forced, /^urgent: stopping server-b now/m);
-assert.match(forced, /^running: .*-urgent in server-b$/m);
-assert(!existsSync(`${STATE_DIR}/urgent`), 'only that version was urgent');
-// The stop is the SIGTERM path: the socket closes with the shutdown code. This lobby never started, so nothing of it
-// is stored; how a started match is saved and taken over is covered by test:kill9 and the recovery tests.
-await new Promise((resolve) => {
-  if (held.ws.readyState === WebSocket.CLOSED) resolve(undefined);
-  else held.ws.addEventListener('close', resolve, { once: true });
-});
-assert.equal(readFileSync(`${STATE_DIR}/slot-b`, 'utf8').trim(), urgent);
-// The cleanup after these versions removed the images of `next`, which the sections below run again.
-retag('server', tag, next);
-retag('web', tag, next, 'RUN echo "# next" >> /etc/caddy/Caddyfile\n');
-for (let i = 0; i < 30 && running('server-a'); i++) await sleep(1000);
-assert(!running('server-a'), 'server-a drains after the urgent update');
 // Only a commit sha and the one flag get through (exit 2, before any pull); the forced command of the deploy key
 // passes the same and nothing else.
 const sha = '0'.repeat(40);
@@ -408,6 +368,43 @@ assert.equal(await pageStatus(), 200);
 // Updates and the failed ones recreated only the game containers: the database is the same container.
 assert.equal(dbContainer(), db);
 
+// Tech-lead audit r3 H1: while the slot before the running one still finishes a match, the next version waits and,
+// past DEFER_ALERT_SEC, alerts once. An urgent one (`deploy <sha> --now`, a rollback) stops that slot instead: its
+// matches are saved and the running slot takes them over.
+const held = await openRoom();
+assert.equal(ownerOf(held.roomId), 'server-a');
+const second = `${tag}-second`;
+retag('server', tag, second);
+retag('web', tag, second);
+assert.match(await applyLive(second), /^running: .*-second in server-b$/m);
+const urgent = `${tag}-urgent`;
+retag('server', tag, urgent);
+retag('web', tag, urgent);
+const alerts = `${STATE_DIR}/alerts.log`;
+writeFileSync(`${STATE_DIR}/fake-alert`, `#!/bin/sh\necho "$@" >> '${alerts}'\n`, { mode: 0o755 });
+const alerting = { ALERT: `${STATE_DIR}/fake-alert`, DEFER_ALERT_SEC: '0' };
+assert.match(await applyLive(urgent, alerting), /^deferred: server-a still finishes/m);
+assert.match(await applyLive(urgent, alerting, true), /^deferred: server-a still finishes/m);
+assert.equal(
+  readFileSync(alerts, 'utf8').match(/^ops\.deploy .*waits for over/gm)?.length,
+  1,
+  'a held-back update alerts once',
+);
+assert(running('server-a'), 'a plain update does not stop a slot with a match');
+writeFileSync(`${STATE_DIR}/urgent`, ''); // what `deploy <sha> --now` leaves before it applies
+const forced = await applyLive(urgent);
+assert.match(forced, /^urgent: stopping server-a now/m);
+assert.match(forced, /^running: .*-urgent in server-a$/m);
+assert(!existsSync(`${STATE_DIR}/urgent`), 'only that version was urgent');
+// The stop is the SIGTERM path: the socket closes with the shutdown code. This lobby never started, so nothing of it
+// is stored; how a started match is saved and taken over is covered by test:kill9 and the recovery tests.
+await new Promise((resolve) => {
+  if (held.ws.readyState === WebSocket.CLOSED) resolve(undefined);
+  else held.ws.addEventListener('close', resolve, { once: true });
+});
+assert.equal(readFileSync(`${STATE_DIR}/slot-a`, 'utf8').trim(), urgent);
+for (let i = 0; i < 30 && running('server-b'); i++) await sleep(1000);
+assert(!running('server-b'), 'server-b drains after the urgent update');
 const backups = `${STATE_DIR}/backups`;
 const saved = execFileSync('bash', ['deploy/playtest/rollisle-backup'], {
   encoding: 'utf8',
