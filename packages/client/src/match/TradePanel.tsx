@@ -56,6 +56,11 @@ export interface TradePanelProps {
    * rejected at once and not shown (the sender sees an ordinary rejection).
    */
   readonly blockedSeat?: (seat: number) => boolean;
+  /**
+   * Clarity audit r3 M2: an offer was sent; `maxed` when its cash was already the most the rules (or the purse) allow,
+   * so a refusal must not advise offering more.
+   */
+  readonly onOffer?: (to: number, maxed: boolean) => void;
 }
 
 interface Editing {
@@ -73,6 +78,7 @@ export function TradePanel({
   skin = null,
   beside = null,
   blockedSeat,
+  onOffer,
 }: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -273,6 +279,9 @@ export function TradePanel({
             const give = { ...draft.give, cells: [...draft.give.cells] };
             const get = { ...draft.get, cells: [...draft.get.cells] };
             setSending({ to: draft.to, seq: state.seq });
+            // A counter is not checked against the range: it never counts as maxed.
+            const range = counter === null ? cashRange(state, config, draft) : null;
+            onOffer?.(draft.to, range !== null && range.field === 'give' && give.cash >= range.max);
             act(
               counter === null
                 ? { type: 'TRADE_OFFER', to: draft.to, give, get }
@@ -723,6 +732,12 @@ function DraftCard({
                 {state.lastRound && <p className="hint">{t('ui.trade.closed')}</p>}
               </div>
             )}
+            {/* Clarity audit r3 M4: after «Змінити» the way back to the offer (and «Прийняти») is a word, not just ✕. */}
+            {editing.counter !== null && (
+              <Button variant="text" data-testid="trade-back" onClick={onClose}>
+                {t('ui.trade.backToOffer')}
+              </Button>
+            )}
             <ContextButton
               className="trade-send"
               aria-disabled={busy || blocked || waitSec > 0}
@@ -748,6 +763,33 @@ function DraftCard({
             }
             testId="trade-to"
           />
+        )}
+        {/* Clarity audit r3 M3: the picked holdings, named at the top, so a long list or the foot cannot hide them. */}
+        {draft.give.cells.length + draft.get.cells.length > 0 && (
+          <p className="trade-picked" data-testid="trade-picked">
+            {draft.give.cells.map((c) => (
+              <span key={`give-${c}`}>
+                {t('ui.trade.pickedGive', {
+                  name: name(c),
+                  amount: formatAmount(
+                    locale,
+                    bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [c] }),
+                  ),
+                })}
+              </span>
+            ))}
+            {draft.get.cells.map((c) => (
+              <span key={`get-${c}`}>
+                {t('ui.trade.pickedGet', {
+                  name: name(c),
+                  amount: formatAmount(
+                    locale,
+                    bundleValue(state, config, { ...EMPTY_BUNDLE, cells: [c] }),
+                  ),
+                })}
+              </span>
+            ))}
+          </p>
         )}
         <div className="trade-sides">
           {side('give', draft.from, draft.to)}

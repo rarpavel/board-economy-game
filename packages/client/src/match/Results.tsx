@@ -59,6 +59,8 @@ export interface FirstGameResults {
 }
 
 export interface ResultsProps {
+  /** D158, scenario audit r2 group 2 M-3: seats left with «Вийти»: ranked last. */
+  readonly left?: ReadonlySet<number>;
   readonly state: State;
   readonly config: Config;
   readonly you: number | null;
@@ -207,10 +209,11 @@ export function Results({
   scene,
   loadRewards = loadRewardsDefault,
   goalsBefore = null,
+  left,
 }: ResultsProps) {
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
-  const rows = resultRows(state, config);
+  const rows = resultRows(state, config, left);
   const cards = rows
     .filter((r) => r.seat !== you)
     .map((r) => ({ seat: r.seat, card: person?.(r.seat) ?? null }))

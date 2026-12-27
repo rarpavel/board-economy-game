@@ -1,12 +1,13 @@
 /**
  * Round-3 audit u4 M3 on a real server with guest sessions: `lobbyNicks` names the waiting-room members by lobby slot
- * (a 13–17 member as null, D191) for every member.
+ * (a 13–17 member by the alias of this room, D191, D431) for every member.
  */
 import { type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth, type GameAuth } from './auth/auth.ts';
+import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
 import { MatchRoom } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
@@ -79,7 +80,7 @@ function last<T extends Msg['type']>(p: Player, type: T): Extract<Msg, { type: T
 }
 
 describe('lobbyNicks', () => {
-  it('every member gets each member’s nick by slot; a minor’s is null', async () => {
+  it('every member gets each member’s nick by slot; a minor’s is an ordinary alias', async () => {
     const adult = await guest();
     const minor = await guest({ minorUntil: `${new Date().getUTCFullYear() + 3}-07-01` });
     const a = track(
@@ -91,7 +92,15 @@ describe('lobbyNicks', () => {
     const b = track(
       await client(minor.token).join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code }),
     );
+    const alias = minorAlias(minor.id, a.room.roomId, aliasLocale(minor.nick)).nick;
+    expect(alias).not.toBe(minor.nick);
+    expect(alias).toMatch(/^\S.* \d{4}$/);
     const expected = [
+      { slot: 0, nick: adult.nick },
+      { slot: 1, nick: alias },
+    ];
+    // The minor is not shown their own alias: the client names their own seat (ownNick).
+    const toMinor = [
       { slot: 0, nick: adult.nick },
       { slot: 1, nick: null },
     ];
@@ -100,7 +109,7 @@ describe('lobbyNicks', () => {
         () => (last(p, 'lobbyNicks')?.members.length === 2 ? last(p, 'lobbyNicks') : undefined),
         'both nicks',
       );
-      expect(msg.members).toEqual(expected);
+      expect(msg.members).toEqual(p === b ? toMinor : expected);
     }
     for (const p of [a, b]) await p.room.leave();
   });

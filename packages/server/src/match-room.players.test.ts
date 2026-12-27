@@ -1,12 +1,13 @@
 /**
  * #110 decision 9 on a real server with guest sessions: `players` gives the members with a seat the user id, nick and
- * tag of each human seat (a 13–17 player's nick is null, D191); spectators never get it.
+ * tag of each human seat (a 13–17 player's are the alias of this match, D191, D431); spectators never get it.
  */
 import { type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
 import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth, type GameAuth } from './auth/auth.ts';
+import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
 import { MatchRoom } from './match-room.ts';
 import { createGameServer, MATCH_ROOM } from './server.ts';
 
@@ -79,7 +80,7 @@ function last<T extends Msg['type']>(p: Player, type: T): Extract<Msg, { type: T
 }
 
 describe('players (#110 decision 9)', () => {
-  it('members get user id, nick and tag per human seat; a minor has no nick; spectators get nothing', async () => {
+  it('members get user id, nick and tag per human seat; a minor has an alias; spectators get nothing', async () => {
     const adult = await guest();
     const minor = await guest({ minorUntil: `${new Date().getUTCFullYear() + 3}-07-01` });
     const a = track(
@@ -95,16 +96,25 @@ describe('players (#110 decision 9)', () => {
 
     const seatA = (await until(() => last(a, 'welcome'), 'welcome A')).seat;
     const seatB = (await until(() => last(b, 'welcome'), 'welcome B')).seat;
+    const alias = minorAlias(minor.id, a.room.roomId, aliasLocale(minor.nick));
+    expect(alias.nick).not.toBe(minor.nick);
+    // The guest has no tag yet, so the alias has none either (D431); the minor gets no name for their own seat.
+    const bySeat = (x: { seat: number | null }, y: { seat: number | null }) =>
+      (x.seat ?? 0) - (y.seat ?? 0);
     const expected = [
       { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
+      { seat: seatB, userId: minor.id, nick: alias.nick, tag: null },
+    ].sort(bySeat);
+    const toMinor = [
+      { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
       { seat: seatB, userId: minor.id, nick: null, tag: null },
-    ].sort((x, y) => (x.seat ?? 0) - (y.seat ?? 0));
+    ].sort(bySeat);
     for (const p of [a, b]) {
       const msg = await until(
         () => (last(p, 'players')?.seats.length === 2 ? last(p, 'players') : undefined),
         'players',
       );
-      expect(msg.seats).toEqual(expected);
+      expect(msg.seats).toEqual(p === b ? toMinor : expected);
     }
 
     const spectator = track(
