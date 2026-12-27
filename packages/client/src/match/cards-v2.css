@@ -161,17 +161,18 @@
      making it scroll: the ribbon (the object's name) stays on top, «Пас» at the foot, and the middle (leader, cap, hint,
      bidders) scrolls inside the card when a hint, a global event's banner or large text leaves the slot short. Once only
      up to 700 px high; a 390×844 phone at 150 % text pushed «Пас» under the dock the same way, and so did the phone on
-     its side. */
-  .screen.match.frame .card-slot > .rl2-card.auction-card {
+     its side. Scenario audit r3 group 7 H-2 (spec §25 З121): the event card with a choice does the same, its options
+     at the foot; it opened scrolled to its end, with neither its title nor its buttons on the screen. */
+  .screen.match.frame .card-slot > .rl2-card:is(.auction-card, .event-card.choice) {
     display: flex;
     flex-direction: column;
     flex-shrink: 1;
     min-height: 0;
   }
-  .screen.match.frame .card-slot > .auction-card > .rib {
+  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .rib {
     flex: none;
   }
-  .screen.match.frame .card-slot > .auction-card > .body {
+  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .body {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
@@ -179,7 +180,7 @@
     padding-bottom: 0;
   }
   /* The middle scrolls; its rows keep their height (a flex column would squeeze the high bid under its own label). */
-  .screen.match.frame .card-slot > .auction-card > .body > * {
+  .screen.match.frame .card-slot > :is(.auction-card, .event-card.choice) > .body > * {
     flex-shrink: 0;
   }
   .screen.match.frame .card-slot > .auction-card > .body > .foot {
@@ -187,6 +188,67 @@
     bottom: 0;
     margin-top: auto;
     padding-bottom: 14px;
+    background: var(--surface-0);
+  }
+  /* The choice card's foot is its two buttons alone: what each one does (and which one the time takes) sits above them
+     in its column and scrolls with the card's text, so at 150 % text the foot stays one row of buttons. The options'
+     wrappers lay out as cells of the body's grid; a strip behind the row hides the text that scrolls under it. */
+  .screen.match.frame .card-slot > .event-card.choice > .body:has(> .choice-options) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+    align-content: start;
+  }
+  .screen.match.frame .card-slot > .event-card.choice > .body > :not(.choice-options) {
+    grid-column: 1 / -1;
+  }
+  .screen.match.frame .card-slot > .event-card.choice > .body > .choice-options,
+  .screen.match.frame .card-slot > .event-card.choice .choice-option {
+    display: contents;
+  }
+  .screen.match.frame .card-slot > .event-card.choice .choice-option > .hint {
+    grid-row: 2;
+  }
+  .screen.match.frame
+    .card-slot
+    > .event-card.choice
+    .choice-options
+    > [data-testid='choice-default'] {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .screen.match.frame .card-slot > .event-card.choice .choice-option > button {
+    grid-row: 4;
+    /* Not stretched: a stretched button kept its 48 px minimum and spilled a wrapped label below it. */
+    align-self: end;
+    position: sticky;
+    bottom: 14px;
+    z-index: var(--z-raise);
+    margin-top: var(--space-2);
+  }
+  /* Each option in its own column, by line: the strip below takes the buttons' row first. */
+  .screen.match.frame
+    .card-slot
+    > .event-card.choice
+    .choice-option:nth-child(1)
+    > :is(button, .hint) {
+    grid-column: 1;
+  }
+  .screen.match.frame
+    .card-slot
+    > .event-card.choice
+    .choice-option:nth-child(2)
+    > :is(button, .hint) {
+    grid-column: 2;
+  }
+  .screen.match.frame .card-slot > .event-card.choice > .body:has(> .choice-options)::after {
+    content: '';
+    grid-row: 4;
+    grid-column: 1 / -1;
+    position: sticky;
+    bottom: 0;
+    /* Up over the row gap and down over the card's bottom padding: the buttons ride 14 px above the edge. */
+    margin: -10px -14px -14px;
     background: var(--surface-0);
   }
   /* Clarity audit r2 H4: on a phone up to 700 px high the dock's slot row steps aside while the auction is open (as it
@@ -211,7 +273,21 @@
     > .rl2-thumb {
     display: none;
   }
-  html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .rib h3 {
+  /* З121: so does the choice card's art; its text takes the card's width instead of a column beside the picture. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    > .event-card.choice
+    .choice-top
+    > .card-art {
+    display: none;
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    :is(.auction-card, .event-card.choice, .trade-card.incoming > .rl2-card)
+    > .rib
+    h3 {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
   html[data-text-large]
@@ -222,12 +298,18 @@
     > .rl2-money {
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
-  /* The bar under the bids is empty while they are docked: it gives its row to the card. */
-  html[data-text-large]
+  /* The bar under the bids is empty while they are docked: it gives its row to the card. Scenario audit r3 group 7 H-1
+     (spec §25 З121): in another's turn it holds only «Хід: Бот 2» (the HUD's chip says the same), which took 100 px
+     from the auction at 140–150 % and hid «Пас» and the nominal; from 120 % a bar without a button steps aside for
+     any card that asks to act (an auction, a choice, an offer to this player). */
+  html[data-text-grown]
     .screen.match.frame:not(.tablet)
-    .match-area--panel:has(> .card-slot > .auction-card:not([data-queued]))
+    .match-area--panel:has(
+      > .card-slot > :is(.auction-card, .event-card.choice):not([data-queued]),
+      > .card-slot > .trade-panel > .trade-card.incoming:not([data-queued])
+    )
     .match-dock
-    > .action-bar:empty {
+    > .action-bar:not(:has(button)) {
     display: none;
   }
   /* «Ставка: Бот 2» already names the leader: the portrait gives its width to that line, so it does not wrap. */
@@ -243,13 +325,18 @@
   html[data-text-large]
     .screen.match.frame:not(.tablet).phoneLandscape
     .card-slot
-    > .auction-card
+    :is(.auction-card, .event-card.choice, .trade-card.incoming > .rl2-card)
     > .rib
     h3 {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
   @media (max-height: 700px) {
-    html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card > .rib h3 {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet)
+      .card-slot
+      :is(.auction-card, .event-card.choice, .trade-card.incoming > .rl2-card)
+      > .rib
+      h3 {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
     /* «Ставка: Бот 2» and the amount on one line, so the high bid stays over «Пас» with four players in the HUD. */
@@ -314,51 +401,53 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  /* Re-audit r5 u2 L2: an incoming offer fits the slot the same way on a phone upright up to 700 px high: its title
-     («… пропонує обмін») stays on top, the answer buttons at the foot, and the terms scroll inside the card. */
-  @media (max-height: 700px) {
-    .screen.match.frame:not(.phoneLandscape)
-      .card-slot
-      > .trade-panel:has(> .trade-card.incoming:not([data-queued])),
-    .screen.match.frame:not(.phoneLandscape)
-      .card-slot
-      > .trade-panel
-      > .trade-card.incoming:not([data-queued]) {
-      flex-shrink: 1;
-      min-height: 0;
-    }
-    .screen.match.frame:not(.phoneLandscape)
-      .card-slot
-      > .trade-panel
-      > .trade-card.incoming:not([data-queued])
-      > .rl2-card {
-      display: flex;
-      flex-direction: column;
-      flex: 0 1 auto;
-      min-height: 0;
-    }
-    .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .rib {
-      flex: none;
-    }
-    .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body {
-      flex: 0 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding-bottom: 0;
-    }
-    .screen.match.frame:not(.phoneLandscape)
-      .card-slot
-      .trade-card.incoming
-      > .rl2-card
-      > .body
-      > .trade-actions {
-      position: sticky;
-      bottom: 0;
-      margin-top: auto;
-      padding-bottom: 14px;
-      background: var(--surface-0);
-    }
+  /* Re-audit r5 u2 L2: an incoming offer fits the slot the same way: its title («… пропонує обмін») stays on top, the
+     answer buttons at the foot, and the terms scroll inside the card. Once only up to 700 px high; spec §25 З121 makes
+     it every upright phone, as for the auction (a 390×844 phone at 150 % pushed the buttons under the dock too). */
+  .screen.match.frame:not(.phoneLandscape)
+    .card-slot
+    > .trade-panel:has(> .trade-card.incoming:not([data-queued])),
+  .screen.match.frame:not(.phoneLandscape)
+    .card-slot
+    > .trade-panel
+    > .trade-card.incoming:not([data-queued]) {
+    flex-shrink: 1;
+    min-height: 0;
+  }
+  .screen.match.frame:not(.phoneLandscape)
+    .card-slot
+    > .trade-panel
+    > .trade-card.incoming:not([data-queued])
+    > .rl2-card {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .rib {
+    flex: none;
+  }
+  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 0;
+  }
+  .screen.match.frame:not(.phoneLandscape) .card-slot .trade-card.incoming > .rl2-card > .body > * {
+    flex-shrink: 0;
+  }
+  .screen.match.frame:not(.phoneLandscape)
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .body
+    > .trade-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-bottom: 14px;
+    background: var(--surface-0);
   }
   /* Auction: the leader and the high bid large, the ring beside them. */
   .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {

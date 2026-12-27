@@ -621,6 +621,9 @@
     );
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* Scenario audit r3 group 7 (spec §25 З121): the page opens the card from its top (useShowNewest); the browser's
+       scroll anchoring then followed the card that left the bar and scrolled the buy card's name away at 150 %. */
+    overflow-anchor: none;
   }
   html[data-text-large] .screen.match.frame .match-dock,
   .screen.match.frame
