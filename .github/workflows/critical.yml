@@ -103,7 +103,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
-        timeout-minutes: 9
+        timeout-minutes: 12
       # Without a database: the e2e servers keep matches in memory, as on a pull request in `e2e-scripted`.
       - run: pnpm --filter @rollisle/client e2e:critical
         env:

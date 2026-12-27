@@ -215,7 +215,7 @@ jobs:
       - run: pnpm --filter @rollisle/server test:kill9
       # #64: the grey client in two tabs across a kill -9 of the server.
       - run: bash scripts/playwright-install.sh chromium
-        timeout-minutes: 9
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:restart
         env:
           CI: 'true'
@@ -238,7 +238,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
-        timeout-minutes: 9
+        timeout-minutes: 12
       # The pixel baselines are compared here too: the scripted project renders text with the UI kit's pinned fonts
       # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
       # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
@@ -277,7 +277,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -287,7 +287,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
-        timeout-minutes: 9
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:kit
         env:
           CI: 'true'
@@ -322,9 +322,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # #128: firefox and webkit run the @release smoke (playwright.config.ts projects).
       - run: bash scripts/playwright-install.sh chromium firefox webkit
-        timeout-minutes: 15
+        timeout-minutes: 18
         env:
-          PW_INSTALL_SEC: 420
+          PW_INSTALL_SEC: 240
       - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/3
         env:
           CI: 'true'
@@ -379,7 +379,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/server db:migrate
       - run: bash scripts/playwright-install.sh chromium
-        timeout-minutes: 9
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:db
         env:
           CI: 'true'
@@ -470,7 +470,7 @@ jobs:
     # (deploy/playtest/rollisle-alert, Sentry tag `ops`), since nobody watches scheduled runs.
     # Tech-lead audit r3: e2e-scripted too (L2), and a job that hit its timeout, which ends `cancelled` (M1).
     needs: [check, db, recovery, e2e-scripted, e2e, e2e-kit, e2e-db, playtest-images, golden]
-    if: (failure() || contains(needs.*.result, 'cancelled')) && github.event_name == 'schedule'
+    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
