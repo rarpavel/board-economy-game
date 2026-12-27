@@ -120,7 +120,7 @@ import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
-import { cellName } from '../match/CardPanel.tsx';
+import { cellName, drawnCardText } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
@@ -340,11 +340,24 @@ export function MatchScreen({
     shownState?.status === 'playing' &&
     shownState.turn !== null &&
     shownState.turn.seat === (session.welcome?.seat ?? null);
+  const shownSeq = useRef<number | null>(null);
+  shownSeq.current = shownState?.seq ?? null;
   const finished = state?.status === 'finished';
   useEffect(() => setScreen(finished ? 'results' : 'match'), [finished]);
   useEffect(() => {
     if (!myTurn) return;
-    const id = window.setTimeout(() => focusMainOnTurn(document), 0);
+    // Scenario audit r3 group 7 L-1: the main button can come a moment after the turn (the board still plays the last
+    // move); a few more tries for up to 3 s, each only while focus is free (focusMainOnTurn), and only until the first
+    // step of the turn: later the main button may be «Купити», which focus never takes by itself.
+    const startSeq = shownSeq.current;
+    let tries = 0;
+    let id = 0;
+    const attempt = (): void => {
+      if (shownSeq.current !== startSeq) return;
+      if (focusMainOnTurn(document) || ++tries > 30) return;
+      id = window.setTimeout(attempt, 100);
+    };
+    id = window.setTimeout(attempt, 0);
     return () => window.clearTimeout(id);
   }, [myTurn]);
   useYourTurnNotice(myTurn, t('ui.a11y.say.yourTurnFree'));
@@ -472,7 +485,11 @@ export function MatchScreen({
         skinCellName(skinRef.current, cell, text.current.locale) ?? cellName(text.current.t, cell),
     });
     if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
-    announcer.current?.push(lineSay(e, line), journalSeat(e) ?? undefined);
+    const own =
+      e.type === 'CARD_DRAWN' && (e.payload as Record<string, unknown>)['seat'] === seatRef.current
+        ? drawnCardText(text.current.t, (e.payload as Record<string, unknown>)['card'])
+        : null;
+    announcer.current?.push(lineSay(e, line, own), journalSeat(e) ?? undefined);
     // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
     if (
       line !== null &&

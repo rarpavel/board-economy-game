@@ -3,7 +3,7 @@
  * end turn, with the server deadline as a ring. What is enabled comes from the server state only (Z23); a sent
  * action disables the bar until the state moves on or the room rejects it.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { Config, State } from '../board/model.ts';
@@ -23,6 +23,7 @@ import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { activeDebt, endTurnReason } from './manage.ts';
 import { Icon } from '../ui/icon/index.ts';
+import { focusFreeWhenShown } from '../plan/matchKeys.ts';
 import './turn.css';
 import { useReceivedAt } from './useReceivedAt.ts';
 
@@ -140,7 +141,7 @@ function BuyFrame({
       {children}
     </>
   ) : (
-    <BuyCard model={model} after={after} note={note}>
+    <BuyCard model={model} after={after} note={note} takeFocus>
       {children}
     </BuyCard>
   );
@@ -165,6 +166,8 @@ export function ActionBar({
   /** The turn whose «Завершити хід» step the player has already seen with the board at rest. */
   const [endTurn, setEndTurn] = useState<number | null>(null);
   const timersAt = useReceivedAt(session.timers);
+  /** The turn whose «Завершити хід» has already taken free focus (scenario audit r3 group 7 M-4). */
+  const endFocused = useRef<number | null>(null);
 
   // A new state or a rejection gives the bar back.
   useEffect(() => setSentAt(null), [state?.seq, session.lastRejection]);
@@ -358,7 +361,8 @@ export function ActionBar({
           icon={<Icon name="lock" />}
           label={t('ui.jail.title', { 'term.jail': t('term.jail') })}
           kicker={t('ui.jail.attempt', { n: String(offer.attempt), max: String(offer.max) })}
-          title={t('ui.jail.title', { 'term.jail': t('term.jail') })}
+          // Scenario audit r3 group 7 L-2: «Твій хід» puts free focus here (focusMainOnTurn), before «Сплатити».
+          title={<span tabIndex={-1}>{t('ui.jail.title', { 'term.jail': t('term.jail') })}</span>}
         >
           <div className="card-actions jail-actions">
             <button
@@ -449,6 +453,13 @@ export function ActionBar({
       {showEnd && (
         <button
           type="button"
+          // Scenario audit r3 group 7 M-4: once per turn the button takes the focus the vanished buy or build button
+          // left on the page, so a screen reader is not sent back to its top (focusIfFree: never from elsewhere).
+          ref={(el) => {
+            if (el === null || turnId === undefined || endFocused.current === turnId) return;
+            endFocused.current = turnId;
+            focusFreeWhenShown(document, el);
+          }}
           aria-disabled={busy}
           aria-describedby={endWhy === null ? undefined : 'end-why'}
           onClick={() => act({ type: 'END_TURN' })}
