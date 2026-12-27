@@ -1690,9 +1690,10 @@ export function MatchScreen({
                     {slotQueue.nextName === null
                       ? t('ui.cardQueue.next')
                       : // Clarity audit r2 match M9: on the last card the button goes back to the first.
+                        // UI re-audit r6 M1 (D500): short, so the card's name fits.
                         slotQueue.pos === slotQueue.total
-                        ? t('ui.cardQueue.backNamed', { card: slotQueue.nextName })
-                        : t('ui.cardQueue.nextNamed', { card: slotQueue.nextName })}
+                        ? t('ui.cardQueue.backShort', { card: slotQueue.nextName })
+                        : t('ui.cardQueue.nextShort', { card: slotQueue.nextName })}
                   </span>
                 </Button>
               </div>

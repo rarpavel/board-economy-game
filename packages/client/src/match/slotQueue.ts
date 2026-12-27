@@ -69,7 +69,12 @@ export function shownCard(cards: readonly SlotCard[], chosen: number | null): nu
 
 /** A card's name for the queue row: its heading. */
 export function cardName(card: Element): string | null {
-  const text = card.querySelector('h2, h3')?.textContent?.trim() ?? '';
+  // UI re-audit r6 H1: the sideways roll is a bare button; its label names it («Далі: Кинути»).
+  const text =
+    (card instanceof HTMLButtonElement
+      ? card.textContent
+      : card.querySelector('h2, h3')?.textContent
+    )?.trim() ?? '';
   return text === '' ? null : text;
 }
 
@@ -126,7 +131,10 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
         if (id !== null && !e.isConnected) gone.set(id, seen.get(e) ?? 0);
       }
       let fresh = false;
-      for (const e of els) {
+      // UI re-audit r6 H1: sideways, a draft opened on the own turn and the roll enter the queue in the same pass. The
+      // roll is older (it was on screen first), so the draft the player just opened is the newer card and is shown.
+      const arriving = [...els].sort((a, b) => Number(b.matches(ROLL)) - Number(a.matches(ROLL)));
+      for (const e of arriving) {
         if (seen.has(e)) continue;
         const again = gone.get(e.getAttribute('data-testid') ?? '');
         if (again !== undefined) {
