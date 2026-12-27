@@ -210,6 +210,10 @@
   .rl-onb-card .rl-btn-text {
     align-self: center;
   }
+  /* The age step's text links: in the card's column like any button, except on a phone on its side (below). */
+  .rl-onb-links {
+    display: contents;
+  }
 
   /* «Гра для 13+»: the card alone, no actions. */
   .rl-onb-blocked {
@@ -313,7 +317,8 @@
   @media (orientation: landscape) and (max-height: 499.98px) {
     .screen.rl-onb {
       display: grid;
-      grid-template-columns: max-content minmax(0, 440px);
+      /* 520, not 440: the age step's two links fit one row (below). */
+      grid-template-columns: max-content minmax(0, 520px);
       align-items: center;
       align-content: center;
       justify-content: center;
@@ -326,8 +331,17 @@
       font-size: 2rem;
     }
     .rl-onb-card {
+      max-width: 520px;
       gap: var(--space-2);
       padding: var(--space-4);
+    }
+    /* The age step's «Переношу гру…» and «Вже маєш акаунт? Увійти» side by side: one row less, so the step fits
+       844 × 390 and 640 × 360 without a scroll (it gained the second link in PR 819). */
+    .rl-onb-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: var(--space-2);
     }
   }
   /* 640 × 360 and lower: the age step carries a line on why it asks (menus clarity r1 M8), so the card packs tighter. */
@@ -337,10 +351,12 @@
       padding: var(--space-3);
     }
   }
-  /* 568 × 320: no room for the wordmark beside the card; the card takes the row. */
-  @media (orientation: landscape) and (max-height: 499.98px) and (max-width: 599.98px) {
+  /* 568 × 320, and 640 × 360 or lower: no room for the wordmark beside a card wide enough for the age step's links in
+     one row; the card takes the row. */
+  @media (orientation: landscape) and (max-height: 499.98px) and (max-width: 599.98px),
+    (orientation: landscape) and (max-height: 379.98px) {
     .screen.rl-onb {
-      grid-template-columns: minmax(0, 440px);
+      grid-template-columns: minmax(0, 520px);
     }
     .rl-onb-brand {
       display: none;

@@ -684,7 +684,9 @@ export function WaitingRoom({
       <ConfirmModal
         open={startAsk && droppedNames.length > 0}
         title={t('ui.room.startAwayAsk', { nicks: droppedNames.join(', ') })}
-        description={t('ui.room.startAwayWhy')}
+        description={t(
+          droppedNames.length === 1 ? 'ui.room.startAwayWhyOne' : 'ui.room.startAwayWhy',
+        )}
         confirmLabel={t('ui.room.start')}
         cancelLabel={t('ui.room.startWait')}
         testId="start-away"

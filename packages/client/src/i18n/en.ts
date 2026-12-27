@@ -265,6 +265,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.startAwayAsk': 'Not connected: {nicks}',
   'ui.room.startAwayWhy':
     'If you start now, a bot plays for them while they are away. Back, they take their own seat',
+  'ui.room.startAwayWhyOne':
+    'If you start now, a bot plays for this player while they are away. Back, they take their own seat',
   'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
