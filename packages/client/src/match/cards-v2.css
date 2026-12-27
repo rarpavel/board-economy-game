@@ -57,8 +57,10 @@
   .action-bar .buy-card .card-actions:has(> .no-buy-why) {
     flex-wrap: wrap;
   }
+  /* The buttons share the row but never shrink under their labels: with larger text (З123) they wrap instead. */
   .action-bar .buy-card .card-actions:has(> .no-buy-why) > .rl-cta {
     flex: 1 1 0;
+    min-width: max-content;
   }
   .action-bar .buy-card .card-actions > .no-buy-why {
     order: 2;
