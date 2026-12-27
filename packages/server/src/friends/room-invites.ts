@@ -3,7 +3,7 @@
  * 'friend'`, `to_user`), 10 minutes; the friend sees it in the hub inbox and joins by the room code (the #110 block
  * check of code joins applies). A friend in a running match cannot be invited («друг у партії»).
  */
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { blocks, invites, matchSeats, matches, users } from '../db/schema.ts';
 import { createInvite } from '../invites/invites.ts';
@@ -158,4 +158,33 @@ export async function answerInvite(
     )
     .returning({ roomId: invites.roomId });
   return row ?? null;
+}
+
+/**
+ * Network audit r3 M3: codes of the waiting rooms on another live machine (a rollout drains the old slot while the
+ * new one answers the API) that live friend invites to `userId` lead to, by room id. Used ones count too: «Прийняти»
+ * marks the invite used before it asks for the code.
+ */
+export async function peerWaitingCodes(
+  db: Db,
+  userId: string,
+  self: string,
+  now: Date,
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await db
+    .select({ roomId: invites.roomId, code: matches.code })
+    .from(invites)
+    // room_id is text (a Colyseus room id), matches.id the same id as uuid.
+    .innerJoin(matches, sql`${matches.id}::text = ${invites.roomId}`)
+    .where(
+      and(
+        eq(invites.kind, 'friend'),
+        eq(invites.toUser, userId),
+        gt(invites.expiresAt, now),
+        eq(matches.status, 'waiting'),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
+      ),
+    );
+  return new Map(rows.flatMap((r) => (r.code === null ? [] : [[r.roomId, r.code] as const])));
 }
