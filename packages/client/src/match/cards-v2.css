@@ -1188,7 +1188,8 @@
   @keyframes card-foot-edge {
     from,
     98% {
-      box-shadow: 0 -10px 10px -10px rgb(0 0 0 / 35%);
+      /* The trade draft's shade over its foot (match-frame.css). */
+      box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
     }
     to {
       box-shadow: none;

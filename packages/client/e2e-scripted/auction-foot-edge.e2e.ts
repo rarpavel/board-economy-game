@@ -7,7 +7,12 @@ import { expect, test, type Locator } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
 import { SETTLED } from './settled.ts';
 
-const edge = (foot: Locator): Promise<string> => foot.evaluate((f) => getComputedStyle(f).boxShadow);
+// An edge that is there: not «none», and not the transparent zero shadow the animation ends on.
+const edge = (foot: Locator): Promise<boolean> =>
+  foot.evaluate((f) => {
+    const s = getComputedStyle(f).boxShadow;
+    return s !== 'none' && !/0px 0px 0px 0px$/.test(s) && !/^rgba\(\d+, \d+, \d+, 0\)/.test(s);
+  });
 
 for (const scale of [130, 100]) {
   test(`360×640 at ${scale} %: the auction's foot shows an edge only while more text is under it`, async ({
@@ -32,12 +37,12 @@ for (const scale of [130, 100]) {
       // At 130 % the middle always scrolls; at 100 % it fits once the bidders' row has settled.
       if (scale === 130) expect(scrolls, 'the middle scrolls').toBe(true);
       if (!scrolls) {
-        await expect.poll(() => edge(foot)).toBe('none');
+        await expect.poll(() => edge(foot)).toBe(false);
         return;
       }
-      await expect.poll(() => edge(foot)).toMatch(/^rgba\(0, 0, 0, 0\.35\)/);
+      await expect.poll(() => edge(foot)).toBe(true);
       await body.evaluate((b) => b.scrollTo({ top: b.scrollHeight }));
-      await expect.poll(() => edge(foot)).not.toMatch(/^rgba\(0, 0, 0, 0\.35\)/);
+      await expect.poll(() => edge(foot)).toBe(false);
     } finally {
       await context.close();
     }
