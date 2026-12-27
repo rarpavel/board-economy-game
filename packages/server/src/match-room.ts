@@ -638,8 +638,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static appearance: ((userId: string) => Promise<Appearance>) | null = null;
   /** Group 3 L2: nicks of a restored match's seat users (room-people.ts); null without a DB. */
   static people:
-    | ((userIds: readonly string[], matchId: string) => Promise<Map<string, Person>>)
-    | null = null;
+    ((userIds: readonly string[], matchId: string) => Promise<Map<string, Person>>) | null = null;
 
   /**
    * Runs at matchmaking, before a seat is reserved (spec #69 §5): the session token arrives as the Colyseus auth
