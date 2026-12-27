@@ -71,7 +71,7 @@ it('old decisions go after 12 months; a long lock keeps its row until 12 months 
   expect(left.map((r) => r.reason).sort()).toEqual(['long', 'new']);
 });
 
-it('deleting the person wipes the operator text and the reported nick, the rows stay for their term', async () => {
+it('deleting the person wipes the operator text; an open report keeps the nick for the decision (D430)', async () => {
   const target = await user();
   const reporter = await user();
   await h.db
@@ -86,7 +86,7 @@ it('deleting the person wipes the operator text and the reported nick, the rows 
     .select()
     .from(reports)
     .where(eq(reports.id, rep?.id ?? ''));
-  expect(r).toMatchObject({ targetUser: null, targetNick: '', reporter });
+  expect(r).toMatchObject({ targetUser: null, targetNick: 'Іван Петренко', reporter });
   const log = await h.db
     .select()
     .from(moderationLog)

@@ -1,14 +1,17 @@
 /**
  * Rejoin after the server restarted or handed the match over (#64, D81, D167): the client keeps its seat and retries
- * `joinById(matchId, …)` with backoff for up to 2 minutes (10 in the waiting room). Pure apart from the injected clock and sleep.
+ * `joinById(matchId, …)` with backoff for up to 2 minutes (30 in the waiting room). Pure apart from the injected clock and sleep.
  */
 import { joinFailure } from './connection.ts';
 
 /** 0.5 → 1 → 2 → 4 → 8 s, then 8 s (cap). */
 export const REJOIN_BACKOFF_MS = [500, 1000, 2000, 4000, 8000] as const;
 export const REJOIN_WINDOW_MS = 2 * 60_000;
-/** The waiting room holds a dropped seat for 10 min (server LOBBY_RECONNECT_WINDOW_SEC, scenario audit r1 C-1). */
-export const LOBBY_REJOIN_WINDOW_MS = 10 * 60_000;
+/**
+ * The waiting room holds a dropped seat as long as it lives, 30 min (server LOBBY_RECONNECT_WINDOW_SEC, scenario audit
+ * r1 C-1, r3 g1 H-1, З210).
+ */
+export const LOBBY_REJOIN_WINDOW_MS = 30 * 60_000;
 
 /** Colyseus MATCHMAKE_INVALID_ROOM_ID: the new process has not rebuilt the room yet. */
 const INVALID_ROOM_ID = 522;
@@ -61,6 +64,14 @@ export function roomGoneTracker(serverSaid: boolean): (e: unknown, now: number) 
     count += 1;
     return count >= ROOM_GONE_AFTER && now - first >= ROOM_GONE_MIN_MS;
   };
+}
+
+/**
+ * The hub notice for a waiting room the rejoin found gone. It holds a dropped seat as long as it lives (З210), so with
+ * no sign of a restart it closed after its 30 minutes while this player was away (scenario audit r3 g1 H-1).
+ */
+export function lobbyGoneNotice(serverSideSeen: boolean): 'serverRestarted' | 'expired' {
+  return serverSideSeen ? 'serverRestarted' : 'expired';
 }
 
 /** The rejoin's final «room gone» (joinFailure: 410 → roomGone; not retried). */

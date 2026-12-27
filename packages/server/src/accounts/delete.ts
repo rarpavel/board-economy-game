@@ -4,7 +4,7 @@
  * by their foreign keys. Every module that stores per-user data adds its step here with a test (friends #110,
  * entitlements #119, …), and the merge registry of #109 part 2 mirrors it.
  */
-import { inArray, or } from 'drizzle-orm';
+import { inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
@@ -77,10 +77,16 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
         .where(or(inArray(blocks.blocker, list), inArray(blocks.blocked, list)));
       await tx.update(reports).set({ reporter: null }).where(inArray(reports.reporter, list));
       // Safety audit r2 M5 (D341): the reported nick and the operator's text about the person go with them; the
-      // rows stay for their term (retention) without anything that names who it was.
+      // rows stay for their term (retention) without anything that names who it was. Safety audit r3 M1 (D430): a
+      // report still open keeps the nick, so moderation can still decide it; closing it or REPORT_GONE_TARGET_DAYS
+      // clear the nick (`closeReport`, retention rule `goneReportTargets`).
+      // One statement: a report closed meanwhile must not slip between an «open» and a «closed» pass with its nick.
       await tx
         .update(reports)
-        .set({ targetUser: null, targetNick: '' })
+        .set({
+          targetUser: null,
+          targetNick: sql`case when ${reports.status} = 'open' then ${reports.targetNick} else '' end`,
+        })
         .where(inArray(reports.targetUser, list));
       await tx
         .update(moderationLog)

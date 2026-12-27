@@ -19,6 +19,8 @@ export interface LastResult {
   readonly levelTo: number | null;
   /** XP came, but the clock stopped under the D243 threshold: no win, goals or achievements (r2 M4, З261). */
   readonly short: boolean;
+  /** No XP because a bot played over half of this player's turns (xp.ts `substituted`, `ownTurns`; r3 M1, З269). */
+  readonly byBot: boolean;
   readonly finishedAt: string;
 }
 
@@ -57,6 +59,7 @@ export async function lastResultOf(
     xp: gained,
     levelTo,
     short: row.xp > 0 && !row.countedProgress,
+    byBot: row.xp === 0 && (b['zero'] === 'substituted' || b['zero'] === 'ownTurns'),
     finishedAt: row.finishedAt.toISOString(),
   };
 }

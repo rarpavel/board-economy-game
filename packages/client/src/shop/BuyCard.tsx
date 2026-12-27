@@ -58,6 +58,8 @@ export function BuyCard({
   const [ask, setAsk] = useState(waiverRequired);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  /** Compat audit r3 L3 (З333): where no intent opens the browser (iPhone), the link is copied as on onboarding. */
+  const [copied, setCopied] = useState<boolean | null>(null);
   const inApp = isInAppBrowser(navigator.userAgent);
   const [accountApi] = useState(() => account ?? new AccountApi(ENDPOINT, TOKENS));
 
@@ -125,9 +127,25 @@ export function BuyCard({
         </>
       ) : inApp ? (
         <div className="card-actions">
-          <ContextButton onClick={() => (open === null ? undefined : go(open))}>
+          <ContextButton
+            onClick={() => {
+              if (open !== null) return go(open);
+              const write = navigator.clipboard?.writeText(location.href);
+              if (write === undefined) setCopied(false);
+              else
+                void write.then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+            }}
+          >
             {t('onb.webview.open')}
           </ContextButton>
+          {copied !== null && (
+            <p role="status" data-testid="buy-copied">
+              {copied ? t('onb.webview.copied') : location.href}
+            </p>
+          )}
         </div>
       ) : (
         <>
