@@ -18,6 +18,7 @@ import { otpLimit, type GameAuth } from '../auth/auth.ts';
 import { readBody, send } from '../profile.ts';
 import { CLIENT_IP_HEADER, type RateLimitStore } from '../rate-limit.ts';
 import { isDeleting } from './deleting.ts';
+import type { OnLinked } from './linked.ts';
 
 export const LINK_EMAIL_PATH = '/api/account/link-email';
 export const LINK_EMAIL_VERIFY_PATH = '/api/account/link-email/verify';
@@ -109,6 +110,7 @@ export async function handleLinkEmailVerify(
   enabled: boolean,
   req: IncomingMessage,
   res: ServerResponse,
+  onLinked?: OnLinked,
 ): Promise<void> {
   try {
     if (!enabled) return send(res, 404);
@@ -144,6 +146,7 @@ export async function handleLinkEmailVerify(
       isAnonymous: false,
       linkedAt: new Date(),
     });
+    onLinked?.(guest.user.id, { method: 'email', merged_guest: false });
     return send(res, 200, { result: 'linked' });
   } catch (e) {
     failed(res, 'link email verify', e);

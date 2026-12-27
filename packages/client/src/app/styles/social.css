@@ -221,4 +221,32 @@
   .person-note {
     font: var(--text-caption);
   }
+
+  /* З466: waiting for a friend's rematch, and for the connection back into one: a card, not lines on a bare page. */
+  .rematch-wait {
+    align-items: center;
+  }
+  .rematch-wait-card {
+    display: grid;
+    box-sizing: border-box;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 420px;
+    padding: var(--space-6) var(--space-4);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--card);
+    box-shadow: var(--e1);
+    text-align: center;
+  }
+  .rematch-wait-card > h1 {
+    margin: 0;
+    font: var(--text-title);
+  }
+  .rematch-wait-card > p {
+    margin: 0;
+    color: var(--ink);
+    font: var(--text-body);
+    font-variant-numeric: tabular-nums;
+  }
 }

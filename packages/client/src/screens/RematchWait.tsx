@@ -14,6 +14,22 @@ import { Button } from '../ui/index.ts';
 /** How often the server is asked (its guidance: about 2 s). */
 export const REMATCH_POLL_MS = 2000;
 
+/** З463: the rematch started while the connection was gone: its seat is kept, the app tries to join it again. */
+export function RematchHold({ onHub }: { readonly onHub: () => void }) {
+  const { t } = useI18n();
+  return (
+    <main className="screen rematch-wait" data-testid="rematch-hold">
+      <section className="rematch-wait-card">
+        <h1>{t('ui.banner.reconnecting')}</h1>
+        <p role="status">{t('ui.results.rematchHold')}</p>
+      </section>
+      <Button variant="text" onClick={onHub}>
+        {t('ui.room.toHub')}
+      </Button>
+    </main>
+  );
+}
+
 export interface RematchWaitProps {
   readonly invite: string;
   readonly onReady: (roomId: string) => void;
@@ -32,6 +48,15 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
   const [clock, setClock] = useState<{ readonly clockMs: number; readonly limitMs: number } | null>(
     null,
   );
+  /** З466: who is at that table and, once the match is over, until when the rematch is decided. */
+  const [names, setNames] = useState<readonly string[]>([]);
+  const [until, setUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (until === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [until]);
   useEffect(() => {
     let live = true;
     let timer: number | undefined;
@@ -46,6 +71,11 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
       if (!live) return;
       if (s?.status === 'waiting' && s.clockMs !== undefined && s.limitMs !== undefined)
         setClock({ clockMs: s.clockMs, limitMs: s.limitMs });
+      if (s?.status === 'waiting') {
+        setNames(s.names ?? []);
+        setNow(Date.now());
+        setUntil(s.endsInMs === undefined ? null : Date.now() + s.endsInMs);
+      }
       if (s?.status === 'ready') {
         // Sound audit L4 (D319): «everyone is in» sounds like a friend joining, not like an incoming offer.
         audio().play('sfx.island.join');
@@ -62,15 +92,30 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
   }, [invite, fetchFn]);
   return (
     <main className="screen rematch-wait" data-testid="rematch-wait">
-      <p role="status">{t('ui.rematchTogether.waiting')}</p>
-      {clock !== null && (
-        <p data-testid="rematch-wait-clock">
-          {t('ui.rematchTogether.clock', {
-            clock: clockText(clock.clockMs),
-            limit: clockText(clock.limitMs),
-          })}
+      <section className="rematch-wait-card">
+        <h1>{t('ui.results.rematch')}</h1>
+        <p role="status">
+          {t(until === null ? 'ui.rematchTogether.waiting' : 'ui.rematchTogether.ended')}
         </p>
-      )}
+        {names.length > 0 && (
+          <p data-testid="rematch-wait-names">
+            {t('ui.rematchTogether.table', { names: names.join(', ') })}
+          </p>
+        )}
+        {until === null && clock !== null && (
+          <p data-testid="rematch-wait-clock">
+            {t('ui.rematchTogether.clock', {
+              clock: clockText(clock.clockMs),
+              limit: clockText(clock.limitMs),
+            })}
+          </p>
+        )}
+        {until !== null && until > now && (
+          <p data-testid="rematch-wait-left">
+            {t('ui.rematchTogether.left', { time: clockText(until - now + 999) })}
+          </p>
+        )}
+      </section>
       <Button variant="text" onClick={onHub}>
         {t('ui.room.toHub')}
       </Button>

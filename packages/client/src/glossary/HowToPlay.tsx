@@ -7,6 +7,7 @@
 import { useId, useState } from 'react';
 import { createRulesetConfig } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
+import { analytics } from '../analytics/instance.ts';
 import type { Config } from '../board/model.ts';
 import type { SkinManifest } from '@rollisle/skins';
 import { skinCellName } from '../match/buyCard.ts';
@@ -68,6 +69,10 @@ export function HowToPlay({
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const toggle = (): void => {
+    if (!open) analytics().track('glossary_open', { source: dialog ? 'menu' : 'settings' });
+    setOpen(!open);
+  };
   const rules = config ?? createRulesetConfig(defaultLimitMin(DEFAULT_SEATS), DEFAULT_SEATS);
   const params = {
     limit: rules.limitMin,
@@ -109,7 +114,7 @@ export function HowToPlay({
   );
   return (
     <div className="settings-group how-to-play" data-testid="how-to-play">
-      <Button aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}>
+      <Button aria-expanded={open} aria-controls={listId} onClick={toggle}>
         {t('ui.settings.howToPlay')}
       </Button>
       {dialog ? (

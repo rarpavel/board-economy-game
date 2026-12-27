@@ -45,11 +45,12 @@ import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt, allLevelsMax, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
-import { showBasket } from '../match/basketView.ts';
+import { showBasket, showHoldings } from '../match/basketView.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { cellTap, setScreen } from '../analytics/taps.ts';
 import { MatchMenu } from '../match/MatchMenu.tsx';
@@ -73,9 +74,11 @@ import {
   doublesWarning,
   NO_DOUBLES,
   noticeText,
+  raisedBySeat,
   rejectionText,
   threeDoublesText,
   type DoublesWatch,
+  type Raised,
 } from '../match/toasts.ts';
 import {
   botPlaysForMe,
@@ -122,6 +125,7 @@ import { SeatPortraitsProvider, type SeatPortraitId } from '../match/SeatPortrai
 import { PushAsk } from '../push/PushAsk.tsx';
 import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
+import { useWakeLock } from '../match/useWakeLock.ts';
 import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
@@ -144,6 +148,8 @@ export interface MatchScreenProps {
   readonly onLeave: () => void;
   /** «Реванш» on the results screen (#93 decision 4). */
   readonly onRematch?: () => void;
+  /** З461: until when «Реванш» can be pressed (ms since the epoch); null = this client did not see the match end. */
+  readonly rematchOpenUntil?: number | null;
   /** «Грати далі» closes the C14 card (D243). */
   readonly onPlayOn?: () => void;
   /** issue 101: send a quick phrase or emoji. */
@@ -169,6 +175,7 @@ export function MatchScreen({
   onA11yTempo,
   onLeave,
   onRematch,
+  rematchOpenUntil = null,
   onPlayOn,
   onReact,
   onFriends,
@@ -182,6 +189,11 @@ export function MatchScreen({
   const landscape = useLandscape();
   /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
+  // Postponed Low C19 (spec §25 З482): the pack's manifest and art before the board's first frame, for the role pick.
+  const [earlySkin, setEarlySkin] = useState<{
+    readonly manifest: SkinManifest;
+    readonly imageUrl: SkinImageUrl;
+  } | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
@@ -362,6 +374,8 @@ export function MatchScreen({
   shownSeq.current = shownState?.seq ?? null;
   const finished = state?.status === 'finished';
   useEffect(() => setScreen(finished ? 'results' : 'match'), [finished]);
+  // З501: the screen stays on while the match runs, the role pick included; a solo match paused with nobody at it may sleep.
+  useWakeLock(state !== null && !finished && !session.soloPaused);
   useEffect(() => {
     if (!myTurn) return;
     // Scenario audit r3 group 7 L-1: the main button can come a moment after the turn (the board still plays the last
@@ -858,7 +872,16 @@ export function MatchScreen({
     let unload: (() => void) | null = null;
     let stopRetry: (() => void) | null = null;
     let attached = false;
-    void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
+    void loadSkin({
+      ...source,
+      allowDraft: import.meta.env.DEV,
+      onManifest: (early) => {
+        if (cancelled) return;
+        // The portraits start loading now, beside the board's atlases.
+        for (const role of Object.values(early.manifest.roles)) void early.imageUrl(role.portrait);
+        setEarlySkin({ manifest: early.manifest, imageUrl: early.imageUrl });
+      },
+    })
       .then(async (skin) => {
         if (skin === null) return;
         unload = skin.unload;
@@ -885,6 +908,7 @@ export function MatchScreen({
       unload?.();
       setSkin(null);
       setSkinImage(null);
+      setEarlySkin(null);
     };
   }, [view, skinUrl, skinAttempt]);
 
@@ -925,9 +949,16 @@ export function MatchScreen({
     readonly cell: number;
     readonly price: number;
   } | null>(null);
+  /** З462: what each seat sold and pledged in the newest batch, so the debt timeout's toast can say what it cost. */
+  const raised = useRef<{ readonly seq: number; readonly bySeat: ReadonlyMap<number, Raised> }>({
+    seq: -1,
+    bySeat: new Map(),
+  });
   useEffect(() => {
     if (config === null) return;
     return feed((seq, events) => {
+      const sums = raisedBySeat(events);
+      if (sums.size > 0) raised.current = { seq, bySeat: sums };
       for (const e of events) {
         const p = e.payload;
         if (e.type === 'PROPERTY_BOUGHT' && p !== undefined) {
@@ -970,6 +1001,10 @@ export function MatchScreen({
       pickedRole: pickedRole.current,
       cardOption: option,
       bought: purchase,
+      raised:
+        raised.current.seq === n.seq && timedOut !== null
+          ? (raised.current.bySeat.get(timedOut) ?? null)
+          : null,
       skin: skinRef.current,
       locale: text.current.locale,
       name: text.current.name,
@@ -1221,6 +1256,12 @@ export function MatchScreen({
   }, [frame]);
   /** «Будувати» opens «Моє майно» first; the build button inside is pressed once it is shown. */
   const [buildAsked, setBuildAsked] = useState(false);
+  /** Backlog A13 (З467): «Будувати» opened the sheet, so its slot is lit, not «Майно»'s. */
+  const [building, setBuilding] = useState(false);
+  const [basketOpen, setBasketOpen] = useState(false);
+  useEffect(() => {
+    if (sheetTab !== 'property') setBuilding(false);
+  }, [sheetTab]);
   useEffect(() => {
     if (!buildAsked || sheetTab !== 'property') return;
     setBuildAsked(false);
@@ -1414,8 +1455,9 @@ export function MatchScreen({
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
       send={sendFromBar}
-      skin={skin}
+      skin={skin ?? (state?.status === 'rolePick' ? (earlySkin?.manifest ?? null) : null)}
       firstGame={firstGame}
+      goalSeen={<CardSeen card="goal" />}
       tradeDraft={tradeDraft}
     />
   );
@@ -1519,6 +1561,7 @@ export function MatchScreen({
       pickedCell={picked}
       onBuild={closeAfterBuild}
       closeBasketAfterBuild={frame}
+      onBasket={setBasketOpen}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -1737,6 +1780,8 @@ export function MatchScreen({
               session.rematch?.of ?? null,
             )}
             {...(onRematch === undefined ? {} : { onRematch })}
+            rematchOpenUntil={rematchOpenUntil}
+            rematchGuests={session.rematchGuests}
             {...(onPlayAgain === undefined ? {} : { onPlayAgain })}
             person={(seat) => personCard(seat, true)}
             aside={
@@ -1890,11 +1935,19 @@ export function MatchScreen({
                 data-testid="dock-slots"
               >
                 <MatchDock
-                  sheet={sheetTab}
+                  // Own debt holds «Моє майно» open by itself: its slot is lit then too (backlog A13).
+                  sheet={ownDebt && !debtAside ? 'property' : sheetTab}
+                  building={building && basketOpen && !ownDebt}
                   onTrade={() => setDebtFront(false)}
                   onSheet={(tab) => {
                     if (tab === 'property') setDebtFront(true);
                     setReactionsOpen(false);
+                    if (tab === 'property' && sheetTab === tab && building && basketOpen) {
+                      // From the basket to the holdings under it, in the same sheet.
+                      setBuilding(false);
+                      showHoldings(document.querySelector('.match-sheet [data-testid="holdings"]'));
+                      return;
+                    }
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
                   onBuild={() => {
@@ -1911,7 +1964,12 @@ export function MatchScreen({
                       pushToast(t('ui.build.maxed'));
                       return;
                     }
+                    if (sheetTab === 'property' && building && basketOpen) {
+                      setSheetTab(null);
+                      return;
+                    }
                     setSheetTab('property');
+                    setBuilding(true);
                     setBuildAsked(true);
                   }}
                   buildUnavailable={outOfMatch || noGroup || maxedBuild}
@@ -2034,7 +2092,7 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage}>
+      <SkinArtProvider imageUrl={skinImage ?? earlySkin?.imageUrl ?? null}>
         <SeatNamesProvider value={name}>
           <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
         </SeatNamesProvider>

@@ -5,6 +5,7 @@
  * UI redesign S6 (plan C6, texts-v1 §4.72): the moment of the win over the dimmed scene: the place large, the podium of
  * the first three, the viewer's capital in tiles, then the details table and the actions; the place has no gender.
  */
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -12,6 +13,7 @@ import { useSeatName } from './seatNames.ts';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -80,6 +82,10 @@ export interface ResultsProps {
    * «Реванш» is free; false = the last try, the button stays off.
    */
   readonly rematchFailed?: { readonly again: boolean } | null;
+  /** З461: until when (ms since the epoch) «Реванш» can be pressed, when this client saw the match end; null = unknown. */
+  readonly rematchOpenUntil?: number | null;
+  /** З466: friends who accepted «Реванш разом» and join the rematch, by nick (null = not known). */
+  readonly rematchGuests?: readonly (string | null)[];
   /** Sends the vote; without it (spectators, tests) there is no «Реванш». */
   readonly onRematch?: () => void;
   /** «Нова гра» once the results room has closed after a solo match (round-5 audit ui-4 L7). */
@@ -143,21 +149,25 @@ const PODIUM_ORDER: Readonly<Record<number, number>> = { 1: 2, 2: 1, 3: 3 };
 /** D243: the match clock that gives full XP (server meta/xp.ts FULL_CLOCK_MS). */
 const FULL_XP_CLOCK_MS = 40 * 60_000;
 
-/** Whole seconds left of the rematch window, counted from when the count arrived. */
-function useSecondsLeft(msLeft: number | null): number | null {
+/** Whole seconds left until `deadline` (ms since the epoch). */
+function useSecondsUntil(deadline: number | null): number | null {
   const [sec, setSec] = useState<number | null>(null);
   useEffect(() => {
-    if (msLeft === null) {
+    if (deadline === null) {
       setSec(null);
       return;
     }
-    const deadline = Date.now() + msLeft;
     const tick = (): void => setSec(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [msLeft]);
+  }, [deadline]);
   return sec;
+}
+
+/** Whole seconds left of the rematch window, counted from when the count arrived. */
+function useSecondsLeft(msLeft: number | null): number | null {
+  return useSecondsUntil(useMemo(() => (msLeft === null ? null : Date.now() + msLeft), [msLeft]));
 }
 
 /**
@@ -207,6 +217,8 @@ export function Results({
   mode = 'normal',
   rematch = null,
   rematchFailed = null,
+  rematchOpenUntil = null,
+  rematchGuests = [],
   voters = [],
   onRematch,
   onPlayAgain,
@@ -277,7 +289,11 @@ export function Results({
     heardReady.current = othersReady;
   }, [othersReady]);
   const sec = useSecondsLeft(rematch?.msLeft ?? null);
+  /** З461: how long «Реванш» is still open, shown before the first vote. */
+  const openSec = useSecondsUntil(rematch === null ? rematchOpenUntil : null);
   const ready = voted || counted;
+  /** The vote stands: the button says so instead of looking switched off. */
+  const joined = ready && rematchFailed?.again !== false;
   const closed = sec === 0 || rematchFailed?.again === false;
   // C1: the window ended with others ready and the viewer not: they went on without the viewer, say so.
   const missed = closed && you !== null && !ready && rematch !== null && rematch.ready.length > 0;
@@ -314,6 +330,12 @@ export function Results({
   /** null while the answer is pending (the clock line waits for it, so it never swaps for the bots line). */
   const [botsCut, setBotsCut] = useState<boolean | null>(null);
   const rewarded = matchRewards !== null;
+  /** З468: how long the results were up when the new level came, so a late one does not wait its turn again. */
+  const [openedAt] = useState(() => performance.now());
+  const since = useMemo(
+    () => (levelUp ? Math.round(performance.now() - openedAt) : 0),
+    [levelUp, openedAt],
+  );
   useEffect(() => {
     if (!rewarded || xpCut === undefined) return;
     let live = true;
@@ -423,7 +445,12 @@ export function Results({
         {/* G3-H1: the room's rewards show even when the progress read failed (no token, 401). Retention audit H4: first in
             the body, above the capital breakdown, so a phone sees the new level and its reward without scrolling. */}
         {(rewards !== null || matchRewards !== null || xpZero !== null) && (
-          <section className="results-xp" data-testid="results-xp" aria-labelledby="results-level">
+          <section
+            className="results-xp"
+            data-testid="results-xp"
+            aria-labelledby="results-level"
+            style={{ '--since': `${since}ms` } as CSSProperties}
+          >
             <p className="results-xp-row">
               {level > 0 && (
                 <strong id="results-level">{t('ui.profile.level', { n: level })}</strong>
@@ -442,7 +469,11 @@ export function Results({
               </p>
             )}
             {matchRewards !== null && matchRewards.level !== null && (
-              <p className="results-xp-row" role="status" data-testid="results-level-up">
+              <p
+                className="results-xp-row results-level-up"
+                role="status"
+                data-testid="results-level-up"
+              >
                 <Icon name="star" size={18} />
                 <span className="what">{t('ui.results.levelUp', { n: matchRewards.level })}</span>
               </p>
@@ -606,6 +637,7 @@ export function Results({
         </div>
         {firstGame !== null && bankrupt && firstGame.why !== null && (
           <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
+            <CardSeen card="why" />
             <h2 id="why-title">{t('ui.why.title')}</h2>
             {firstGame.why.payment !== null && (
               <p>
@@ -664,19 +696,23 @@ export function Results({
                 data-testid="rematch"
                 aria-disabled={ready || closed}
                 aria-pressed={ready}
+                className={joined ? 'results-rematch-joined' : undefined}
                 onClick={() => {
                   if (ready || closed) return;
                   setVoted(true);
                   onRematch();
                 }}
               >
-                {t('ui.results.rematch')}
+                {joined && <Icon name="check" size={20} />}
+                {t(joined ? 'ui.results.rematchJoined' : 'ui.results.rematch')}
               </Button>
             )}
             {/* Clarity audit r2 menus M9: before the first vote nothing said the button goes when the room closes. */}
             {you !== null && onRematch !== undefined && rematch === null && !closed && (
               <p className="meta" data-testid="rematch-how">
-                {t('ui.results.rematchHow')}
+                {openSec === null || openSec === 0
+                  ? t('ui.results.rematchHow')
+                  : t('ui.results.rematchOpen', { time: clockText(openSec * 1000) })}
               </p>
             )}
             {rematch !== null && sec !== null && !closed && (
@@ -693,6 +729,14 @@ export function Results({
                     })}
                   </span>
                 )}
+              </p>
+            )}
+            {/* З466: the table hears of a friend who joins the rematch, not only the one who called them. */}
+            {rematchGuests.length > 0 && !closed && (
+              <p role="status" data-testid="rematch-guests">
+                {t('ui.results.rematchGuests', {
+                  names: rematchGuests.map((n) => n ?? t('ui.rematchTogether.friend')).join(', '),
+                })}
               </p>
             )}
             {rematchFailed !== null && (!ready || closed) && rematch === null && (
@@ -718,7 +762,7 @@ export function Results({
                 data-testid="rematch-together"
                 onClick={onRematchTogether}
               >
-                {t('ui.rematchTogether.button')}
+                {t('ui.rematchTogether.add')}
               </button>
             )}
             {onRematch === undefined && onPlayAgain !== undefined && (
@@ -750,7 +794,10 @@ export function Results({
             <caption id="results-table-title">{t('ui.results.capital')}</caption>
             <thead>
               <tr>
-                <th scope="col" />
+                {/* З477: the player column's header is named for the screen reader (axe: empty table header). */}
+                <th scope="col">
+                  <span className="visually-hidden">{t('ui.plan.players')}</span>
+                </th>
                 <th scope="col">{t('ui.results.capital')}</th>
                 <th scope="col">{t('ui.results.cash')}</th>
                 <th scope="col">{t('ui.results.holdings')}</th>

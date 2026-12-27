@@ -617,6 +617,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
+| `ui.room.linkKeptRoom` | Твоя кімната лишилась ✎ v1.12 | Your room stays |
 | `ui.room.startedLeft` | Ти вже не в цій партії: твоє місце грає бот ✎ v1.12 | You're no longer in this game: a bot plays your seat |
 | `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
 | `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
@@ -2344,6 +2345,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 
 Відкладені Low, 27.12. Після відмови в обміні тост казав лише «Відхилено: {nick}», тож не було ясно, що саме відхилено (аудит зрозумілості р4 L2): тепер `ui.trade.rejected` «{nick} відхиляє твій обмін…» (§6.7). Гість у підсумках читав «прив'яжи вхід» і не знав де (UI р6 персони L4): тепер `ui.results.leagueSkip.guest` закінчується «…у Профілі». Картка «Поки тебе не було» з новим рівнем тепер показує й нагороду рівня з кнопкою «Вдягнути», як у підсумках (утримання р3 L3); нових ключів немає. Рекомендоване, прийнято за дорученням Pasha; закомічені тести змінено за карткою Pasha (spec §25 З447).
 
+### 4.160 Посилання друга не відкрилось, своя кімната лишилась ✎ v1.12
+
+Сценарний аудит р5 групи 1 L-4, 27.12. Своя порожня кімната очікування закривалась, коли посилання друга вело в повну чи вже почату кімнату, і гравець опинявся на головній без своєї кімнати. Тепер кімната друга спершу приймає, і лише потім гра виходить зі своєї; при відмові в своїй кімнаті рядок причини (як на головній, §6.2) і `ui.room.linkKeptRoom`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З481).
+
 ### 4.155 Нагорода біля цілі і безплатна заміна ✎ v1.12
 
 Аудит зрозумілості р4 M18 (р3 M21), 27.12. Біля цілі не було видно нагороди, а «Замінити» не казало, чи це безплатно. Тепер біля лічильника відкритої цілі стоїть `ui.goals.reward` (XP за ціль віддає сервер у `GET /api/goals`, поле `goalXp`), а під списком, поки заміна ще можлива, рядок `ui.goals.replaceFree`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З444).
@@ -2357,6 +2362,60 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.hud.out` (без роду гравця; `ui.hud.left` лишається для «Вийти») | поза грою | out |
 | `ui.auction.why.surrenderOf` | Здача: {nick}. Ставить кожен, платить лише переможець | Gave up: {nick}. Anyone bids, only the winner pays |
 | `ui.auction.why.surrenderOwn` | Твоє майно після здачі. Ставить кожен, платить лише переможець | Your property after giving up. Anyone bids, only the winner pays |
+
+### 4.170 Реванш: ти вже в ньому, скільки лишилось, обрив на старті ✎ v1.12
+
+Відкладені Medium і Low, B04 і C07 (27.12). Після натискання «Реванш» кнопка сіріла й читалась як вимкнена; тепер вона каже `ui.results.rematchJoined`. До першого голосу під кнопкою йде відлік `ui.results.rematchOpen` (без відомого часу кінця лишається `ui.results.rematchHow`). На підсумках кнопка запрошення називається `ui.rematchTogether.add`, щоб не плутати її з «Реванш» (у меню партії й на картці бота лишається `ui.rematchTogether.button`). Якщо зв'язок зник, коли реванш почався, екран `ui.results.rematchHold` сам повертає в нього. Рекомендоване, прийнято за дорученням Pasha (spec §25 З461, З463).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.rematchJoined` | Ти в реванші | You're in the rematch |
+| `ui.results.rematchOpen` | Реванш можна обрати ще {time} | Rematch is open for {time} more |
+| `ui.rematchTogether.add` | Додати ще друга | Add another friend |
+| `ui.results.rematchHold` | Реванш уже почався, твоє місце збережено. Повернемо тебе, щойно з'явиться зв'язок | The rematch has started and your seat is kept. You'll be back in as soon as there's a connection |
+
+### 4.171 Борг за часом: що продано й заставлено ✎ v1.12
+
+Відкладені Medium і Low, B05 (27.12). «Борг закрито автоматично» не казало, що саме пішло. Тепер тост називає до двох полів кожного виду. Без продажу чи застави лишаються рядки `ui.toast.timeout.debt` з §4.12. Рекомендоване, прийнято за дорученням Pasha (spec §25 З462).
+
+| Ключ | Коли | Тобі UK | Тобі EN | Іншим UK | Others EN |
+| --- | --- | --- | --- | --- | --- |
+| `ui.toast.timeout.debtRaised` | Тайм-аут боргу, гра продала рівні чи заставила майно | Борг закрито: {what} | Debt settled: {what} | Борг закрито за {nick}: {what} | Debt settled for {nick}: {what} |
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.raised.sold` | продано рівні: {cells} | levels sold: {cells} |
+| `ui.debt.raised.pledged` | заставлено: {cells} | mortgaged: {cells} |
+| `ui.debt.raised.more` | {cells} і ще {count} | {cells} and {count} more |
+
+### 4.172 Кімната: менше часів на виду ✎ v1.12
+
+Відкладені Medium і Low, C25 (27.12). У налаштуваннях кімнати на виду лишаються тривалість гри, «Годинник партії» і «Без таймерів»; «Час на хід», «Запас» і темпи згорнуто під `ui.room.more`, поруч названо увімкнений темп. Рекомендоване, погоджено Pasha (spec §25 З465).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.more` | Додатково | More settings |
+
+### 4.173 Реванш разом: друг і стіл бачать одне одного ✎ v1.12
+
+Відкладені Medium і Low, C03 (27.12). Друг, якого покликали в реванш, бачив «Партія друга ще йде», хоча вона вже скінчилась, і жодного імені; решта столу не знала, що він прийде. Тепер він бачить, хто за столом, а після кінця партії `ui.rematchTogether.ended` і скільки лишилось; стіл бачить на підсумках `ui.results.rematchGuests` (`ui.rematchTogether.friend`, коли імені не знаємо). Рекомендоване, прийнято за дорученням Pasha (spec §25 З466).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.rematchTogether.ended` | Партія скінчилась. Чекаємо, хто обере реванш | The game is over. Waiting for players to pick the rematch |
+| `ui.rematchTogether.table` | За столом: {names} | At the table: {names} |
+| `ui.rematchTogether.left` | Лишилось {time} | {time} left |
+| `ui.rematchTogether.friend` | друг за посиланням | a friend with the link |
+| `ui.results.rematchGuests` | До реваншу долучиться: {names} | Joining the rematch: {names} |
+
+### 4.174 Картка купівлі під «Моїм майном» ✎ v1.12
+
+Відкладені Medium і Low, A15 (27.12). На телефоні «Бракує … · Заставити або продати» відкриває «Моє майно» поверх картки купівлі, і скільки бракує, вже не видно. Тепер над списком стоїть `ui.buy.gap`, а коли суми досить, `ui.buy.gapDone`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З467).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.buy.gap` | До покупки бракує {amount} · {cell} | {amount} short to buy · {cell} |
+| `ui.buy.gapDone` | Суми досить, можна купити · {cell} | Enough to buy now · {cell} |
 
 ### 4.147 Що бот зробив за тебе ✎ v1.12
 
@@ -2766,7 +2825,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | `hint_shown` / `hint_action` | Підказка ledger показана / кнопку натиснуто | `concept` (L01–L16), `has_button`, `mode`, для L04 `target` (bot, human) і `draft` (cash, swap) ✎ | Ініціація L04 і L06 ≥50% (spec §13) |
 | `trade_result` ✎ | Обмін закрито | `match_id`, `source` (hint_L04, manual, debt), `counterparty` (bot, human), `result` (accepted, declined, expired, countered, cancelled) | Для L04: частка прийнятих серед надісланих з кнопки (D245) |
 | `rules_card_view` | Картка онбордингу | `card` (room_1–4, goal, diff, remind_1–3, situation_1–3, why, whats_new), `action` (view, skip) | Що читають новачки |
-| `glossary_open` | «?» або довге натискання | `source` (menu, settings, longpress), `term` (1–20) | Незрозумілі терміни |
+| `glossary_open` | «?» або довге натискання | `source` (menu, settings, longpress), `term` (1–20, лише коли відкрито один термін; «Як грати» показує всі 20 і шле без нього, З491) ✎ | Чи шукають правила і звідки |
 | `rematch` | Лічильник реваншу закрито | `match_id`, `ready`, `of`, `started` | Реванш після партії з людьми ≥35% |
 | `invite_created` | Посилання, код кімнати, «Покликати друга» | `kind` (link, code, call_friend), `invite_id` | Воронка запрошення (D186) |
 | `invite_opened` | Відкрито посилання | `invite_id`, `in_app_browser`, `new_user` | Воронка запрошення |
@@ -2785,7 +2844,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | `cell_tap` | Клітинки острова, які гравець відкрив за хвилину, лише зі згодою | `cell` (0–63), `own_turn`, `n` | Які клітинки цікавлять; чи дивляться поле поза своїм ходом |
 | `screen_view` | Перехід на інший екран, лише зі згодою | `screen` | Шлях гравця між екранами хабу й партії |
 
-**Правило 8 тижнів (D187).** Якщо D7 <4% і партій з ≥2 людьми <15%, нові фічі стоп. Обидва числа рахуються з `app_open` і `game_end` (humans ≥2). Інструмент обираємо на кроці 5: хостинг у ЄС, згода до збору всюди і локальний буфер до кроку «вік» (D187, D244). Бо згода всюди, частка тих, хто погодився, сама стає метрикою: подія `consent` (`result`: granted, declined, later) — єдина, що йде одразу після екрана згоди, і лише з `platform`, без `user_pid`. ✎
+**Правило 8 тижнів (D187).** Якщо D7 <4% і партій з ≥2 людьми <15%, нові фічі стоп. Обидва числа рахуються з `app_open` і `game_end` (humans ≥2). Інструмент обираємо на кроці 5: хостинг у ЄС, згода до збору всюди і локальний буфер до кроку «вік» (D187, D244). Бо згода всюди, частка тих, хто погодився, сама стає метрикою: подія `consent` (`result`: granted, declined, later) — єдина, що йде одразу після екрана згоди, і лише з `platform`, без `user_pid`. На картці дві відповіді, тож ідуть `granted` і `later`; `declined` лишається для окремого «Ні», якого зараз немає, а вимкнення в Налаштуваннях нічого не надсилає (З491). ✎
 
 ## 11. Рішення, прийняті за дорученням Pasha, і відкрите
 

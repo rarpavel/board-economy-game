@@ -185,7 +185,12 @@ export function TradePanel({
 
   const startDraft = (to: Seat): void =>
     setEditing({ draft: { from: me, to, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE }, counter: null });
-  const first = others[0];
+  // Backlog A14 (З467): «Обмін» opens on a person, not on the bot that happens to sit first.
+  const isPerson = (seat: number): boolean =>
+    session.players.some((p) => p.seat === seat) &&
+    session.leftSeats?.seats.some((x) => x === seat) !== true &&
+    blockedSeat?.(seat) !== true;
+  const first = others.find((s) => isPerson(s.seat)) ?? others[0];
 
   return (
     <section className="trade-panel" data-testid="trades">

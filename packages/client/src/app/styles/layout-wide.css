@@ -267,6 +267,7 @@
     overflow-y: auto;
     /* Room for the focus ring and the cards' shadow inside the scroll box (WCAG 2.4.7). */
     padding: 4px;
+    --foot-drop: 4px;
     margin: -4px;
   }
   .screen.match.side-grid .panel-body > [role='tabpanel'] {
@@ -397,6 +398,7 @@
   }
   .screen.match.side-grid > .match-area--panel > .panel-body {
     padding: var(--space-3);
+    --foot-drop: var(--space-3);
     margin: 0;
   }
   .screen.match.side-grid > .match-area--panel > .action-bar {
@@ -557,6 +559,22 @@
     border-radius: 0 0 var(--r-lg) var(--r-lg);
     background: var(--surface-0);
     box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  /* Spec §25 З431 (CI of PR 937): at 1366×650 and 200 % that foot («Надіслати» with its reason) was 190 px of a 422 px
+     panel and lay over the holdings: a test's tap on the first one hit «Надіслати». From 150 % it is no larger than at
+     125 %, as the draft's foot on a phone (З398); «Надіслати» and the text buttons by it stay 44 px targets. */
+  html[data-text-large] .screen.match.side-grid .panel-body .trade-draft .rl2-card > .body > .foot {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large]
+    .screen.match.side-grid
+    .panel-body
+    .trade-draft
+    .rl2-card
+    > .body
+    > .foot
+    :is(.trade-send, .rl-btn-text) {
+    min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
   /* «Купити за N» keeps its whole label in the 320 px panel of a sideways tablet: «На аукціон» wraps under it
      instead (audit r2 u2 M1). */

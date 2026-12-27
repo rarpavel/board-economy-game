@@ -30,6 +30,8 @@ test('#68: the host changes room settings and a second browser sees them', async
   await host.getByRole('option', { name: '60 хв' }).click();
   // The checkbox is controlled by the lobby message, so click and wait for the echo
   // instead of check(), which expects a synchronous state change.
+  // З465: the paces fold under «Додатково».
+  await host.getByTestId('room-more').locator('summary').click();
   await host.getByTestId('set-calm').click();
   await expect(host.getByTestId('set-calm')).toBeChecked();
   await expect(guest.getByTestId('set-limit').getByRole('combobox')).toHaveText('60 хв');
