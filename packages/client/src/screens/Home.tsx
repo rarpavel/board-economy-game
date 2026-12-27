@@ -161,6 +161,7 @@ export function Home({
   const [fieldJoin, setFieldJoin] = useState(false);
   /** Scenario audit r2 group 3 M-2: «Твоя партія ще триває» shows, so «Партія вже йде. Попроси друга…» is not said. */
   const [returnShown, setReturnShown] = useState(false);
+  const [awayShown, setAwayShown] = useState(false);
   /** Scenario audit r5 g3 H-1 (З386): «Повернутися в партію» found the match over; the away result asks again. */
   const [returnFailed, setReturnFailed] = useState(0);
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
@@ -703,7 +704,12 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult recheck={notice} again={returnFailed} hidden={returnShown} />
+      <AwayResult
+        recheck={notice}
+        again={returnFailed}
+        hidden={returnShown}
+        onShown={setAwayShown}
+      />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard
@@ -784,7 +790,10 @@ export function Home({
                   notice === 'matchStartedRematch' ||
                   notice === 'roomGone') &&
                 returnShown
-              ) && (
+              ) &&
+              // Scenario audit r7 g3 L-1 (З428): the waiting room was not left to close; the match was played (the
+              // return card or its result says so), so «за 30 хв партію так і не почали» would be wrong.
+              !(notice === 'expired' && (returnShown || awayShown)) && (
                 <>
                   <Banner tone="hint" role="alert" testId="notice">
                     {t(NOTICE[notice], { email: OPERATOR_EMAIL })}

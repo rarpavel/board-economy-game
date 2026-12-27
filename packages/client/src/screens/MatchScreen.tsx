@@ -36,6 +36,7 @@ import { CardPanel, GlobalBanner, withSpareDie, type DrawnCard } from '../match/
 import { ClockBar } from '../match/ClockBar.tsx';
 import { roleGain } from '../match/roleGain.ts';
 import { historyJournal, olderBatches } from '../match/historyJournal.ts';
+import { rematchVoters } from '../match/rematchVoters.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
 import { Results } from '../match/Results.tsx';
@@ -1671,9 +1672,11 @@ export function MatchScreen({
                 ? session.rematchFailed.notice
                 : null
             }
-            voters={(session.presence?.seats ?? [])
-              .filter((p) => p.control !== 'bot' && p.connected)
-              .map((p) => p.seat)}
+            voters={rematchVoters(
+              session.presence?.seats ?? [],
+              leftSet,
+              session.rematch?.of ?? null,
+            )}
             {...(onRematch === undefined ? {} : { onRematch })}
             {...(onPlayAgain === undefined ? {} : { onPlayAgain })}
             person={(seat) => personCard(seat, true)}

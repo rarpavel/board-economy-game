@@ -90,6 +90,22 @@ export function MatchMenu({
     setCloseSheet(false);
     setOpen(false);
   }, [closeSheet]);
+  // Scenario audit r5 g3 L-4 (spec §25 З429): the browser's «Назад» mid-match took the player out of the game without a
+  // word. While they still play, one history entry of the match's own catches it and asks as «Вийти» does; «Вийти»
+  // there leaves, «Скасувати» stays (the entry is put back for the next «Назад»).
+  const guard = running && playing;
+  useEffect(() => {
+    if (!guard) return;
+    const mark = { rlMatchGuard: true };
+    if ((history.state as { rlMatchGuard?: boolean } | null)?.rlMatchGuard !== true)
+      history.pushState(mark, '');
+    const onPop = (): void => {
+      history.pushState(mark, '');
+      setAsk('leave');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [guard]);
   const confirm = (): void => {
     const what = ask;
     setAsk('none');

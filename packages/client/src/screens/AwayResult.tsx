@@ -28,6 +28,8 @@ export interface AwayResultProps {
    * as «партію завершено» about the match in play; it waits until the card goes.
    */
   readonly hidden?: boolean;
+  /** Scenario audit r7 g3 L-1 (З428): whether the card is on the hub, so a «room closed» notice can step aside. */
+  readonly onShown?: (shown: boolean) => void;
 }
 
 export function AwayResult({
@@ -35,6 +37,7 @@ export function AwayResult({
   recheck = null,
   again = 0,
   hidden = false,
+  onShown,
 }: AwayResultProps) {
   const { t } = useI18n();
   const [result, setResult] = useState<LastResult | null>(null);
@@ -68,6 +71,12 @@ export function AwayResult({
       live = false;
     };
   }, [fetchFn, recheck, asks, again, hidden]);
+
+  const shown = result !== null && !hidden;
+  useEffect(() => {
+    onShown?.(shown);
+    return () => onShown?.(false);
+  }, [onShown, shown]);
 
   if (result === null || hidden) return null;
   return (
