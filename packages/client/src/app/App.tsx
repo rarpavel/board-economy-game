@@ -203,14 +203,18 @@ export function App({
   }, [backToCurrent]);
   // Network audit r7 M3 (spec §25 З394): after a rollback (or a rollout while the tab stayed open) the server runs
   // another build; on the hub, never in a match, the page reloads once to get the client of that build.
+  // Not over a hub notice (it says why the player is here) and not offline (the reload would show the browser's error).
   const reloadFor =
-    view.kind === 'home' && !view.busy
+    view.kind === 'home' && !view.busy && view.notice === null && online
       ? reloadBuild(serverBuildSeen(), CLIENT_BUILD, import.meta.env.BASE_URL)
       : null;
   useEffect(() => {
-    if (reloadFor === null || tabStorage().getItem(RELOADED_FOR_BUILD_KEY) === reloadFor) return;
+    if (reloadFor === null) return;
+    // Once per pair of builds: a page that comes back the same does not loop, and a later rollback still reloads.
+    const mark = `${CLIENT_BUILD}>${reloadFor}`;
+    if (tabStorage().getItem(RELOADED_FOR_BUILD_KEY) === mark) return;
     // Without a storage that outlives the reload the page could reload for ever: then it stays as it is.
-    if (keepInTabOverReload(RELOADED_FOR_BUILD_KEY, reloadFor)) location.reload();
+    if (keepInTabOverReload(RELOADED_FOR_BUILD_KEY, mark)) location.reload();
   }, [reloadFor]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);

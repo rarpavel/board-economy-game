@@ -47,7 +47,7 @@ export function serverBuildSeen(): string | null {
   return lastServerBuild;
 }
 
-/** The tab's mark that it already reloaded once for this server build (no loop if the page stays the same). */
+/** The tab's mark (`<client build>><server build>`) that it already reloaded once for this pair (no loop). */
 export const RELOADED_FOR_BUILD_KEY = 'rollisle.reloadedForBuild';
 
 /**
