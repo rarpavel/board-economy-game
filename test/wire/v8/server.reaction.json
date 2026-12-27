@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "reaction"
+    },
+    "seat": {
+      "type": "number",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "id": {
+      "type": "string",
+      "enum": [
+        "qp.hi",
+        "qp.gg",
+        "qp.nice",
+        "qp.wow",
+        "qp.thanks",
+        "qp.sorry",
+        "qp.think",
+        "qp.deal",
+        "qp.no",
+        "qp.luck",
+        "qp.rematch",
+        "qp.brb",
+        "em.thumbsUp",
+        "em.clap",
+        "em.smile",
+        "em.wow",
+        "em.sweat",
+        "em.think",
+        "em.party",
+        "em.pray"
+      ]
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "type",
+    "seat",
+    "id",
+    "at"
+  ],
+  "additionalProperties": false
+}

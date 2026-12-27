@@ -51,6 +51,9 @@
     color: inherit;
     cursor: pointer;
   }
+  .nick-opens {
+    cursor: pointer;
+  }
   .reaction-bubble {
     position: absolute;
     top: calc(-1 * var(--space-2));

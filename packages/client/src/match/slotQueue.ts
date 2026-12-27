@@ -31,6 +31,12 @@ const ROLL = '.action-bar > .turn-go';
 /** A cell picked on the board: shown first unless a decision is up. */
 const PICKED = '.cell-card';
 
+/**
+ * Scenario audit r5 g2 M-1 (З387): «Суперник вийшов · Грати далі» has no timer. Arriving during an auction, a debt or
+ * an incoming offer it waits behind that card, whose lot and seconds must stay in view; alone it is shown first.
+ */
+const PLAY_ON = '[data-testid="play-on"]';
+
 export const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex="0"]';
 
 /** The attribute that keeps a waiting card out of view (match-frame.css). */
@@ -120,10 +126,12 @@ export function useSlotQueue(on: boolean, panel: RefObject<HTMLElement | null>):
       const sideways = el.closest('.phoneLandscape') !== null && el.querySelector(OPENED) !== null;
       const els = [...el.querySelectorAll(sideways ? `${SLOT_CARDS}, ${ROLL}` : SLOT_CARDS)];
       const decision = (e: Element): boolean =>
-        e.matches(DECISION_SELECTOR) || (sideways && e.matches(ROLL));
+        (e.matches(DECISION_SELECTOR) && !e.matches(PLAY_ON)) || (sideways && e.matches(ROLL));
       const decisionUp = els.some(decision);
       const urgent = (e: Element): boolean =>
-        decision(e) || e.matches(OPENED) || (!decisionUp && e.matches(PICKED));
+        decision(e) ||
+        e.matches(OPENED) ||
+        (!decisionUp && (e.matches(PICKED) || e.matches(PLAY_ON)));
       // A card React draws again (a choice card on each room update) keeps its place: same test id, the old one gone.
       const gone = new Map<string, number>();
       for (const e of cards.current) {

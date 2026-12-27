@@ -30,7 +30,7 @@ import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/
 import { BuyCard } from '../shop/BuyCard.tsx';
 import { itemName } from '../shop/itemName.ts';
 import { clearPending, pendingCheckout } from '../shop/pendingCheckout.ts';
-import { takeRetryBuy } from '../shop/retryBuy.ts';
+import { takeBuyCancelled, takeRetryBuy } from '../shop/retryBuy.ts';
 import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
   boughtItem,
@@ -153,6 +153,8 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     void load();
   }, [load]);
 
+  // Scenario audit r5 g6 L-3: back from a payment page closed without paying; said once, until «Зрозуміло».
+  const [cancelled, setCancelled] = useState(takeBuyCancelled);
   // Scenario audit r2 group 6 L7: «Спробувати ще» after a failed payment reopens that item's buy card, once.
   const retried = useRef(false);
   useEffect(() => {
@@ -409,6 +411,14 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       )}
       {view !== null && view !== 'loading' && (
         <div className="skins-body" {...(buying !== null ? { inert: true } : {})}>
+          {cancelled && (
+            <Banner tone="hint" role="status" testId="skins-cancelled" className="skins-refunded">
+              <span>{t('ui.shop.cancelledBack')}</span>
+              <Button variant="text" onClick={() => setCancelled(false)}>
+                {t('ui.shop.slowOk')}
+              </Button>
+            </Banner>
+          )}
           {refunded.map((id) => {
             const item = boughtItem(id);
             return (

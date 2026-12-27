@@ -317,8 +317,8 @@ export function useShowNewest(on: boolean, boxes: readonly RefObject<HTMLElement
 const FITTED_CARD_SELECTOR = [
   '.auction-card',
   '.frame:not(.tablet) .event-card.choice',
-  // The offer fits the slot upright only; sideways its buttons are reached at the slot's bottom, as before.
-  '.frame:not(.phoneLandscape, .tablet) .trade-card.incoming',
+  // Upright and, since UI re-audit r7 M2, sideways too: its answers keep the slot's bottom edge (layout-landscape.css).
+  '.frame:not(.tablet) .trade-card.incoming',
   // Scenario audit r5 group 7 M-3 (spec §25 З374): every role is a button, so the pick shows from its title and timer.
   // Sideways the skin's character lines grew it a moment after it opened, and the bar scrolled to its end: «Обери роль»,
   // the timer and at 200 % the first role went off the screen.

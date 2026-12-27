@@ -264,7 +264,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.clockMoved': 'The game clock is now {limit} min',
   'ui.room.startAwayAsk': 'Not connected: {nicks}',
   'ui.room.startAwayWhy':
-    'If you start now, a bot may take their seat. You can wait a little for them to come back',
+    'If you start now, a bot plays for them while they are away. Back, they take their own seat',
   'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
@@ -520,6 +520,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.shop.needsAccount': 'Purchases are kept in your account',
   'ui.shop.waiting': 'Waiting for the payment to be confirmed',
   'ui.shop.failed': "The payment didn't go through. You weren't charged",
+  'ui.shop.cancelledBack': "The payment wasn't completed. You weren't charged",
   'ui.shop.retry': 'Try again',
   'ui.shop.slow':
     'The payment is still processing. The item will appear by itself, you can keep playing',
@@ -998,7 +999,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
-  'onb.claim.where': 'Your old device shows it: Settings, at the bottom, «Move to another device»',
+  'onb.claim.where':
+    'Your old device shows it: «Move to another device» in the match Menu or at the bottom of Settings',
   'onb.claim.code': 'Transfer code',
   'onb.claim.submit': 'Move here',
   'onb.claim.notFound':

@@ -243,9 +243,11 @@ jobs:
       # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
       # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
       # E2E_SCRIPTED_ONLY: only the scripted server pair starts (playwright.config.ts), the e2e/ pair would only take CPU.
+      # `@matrix`: the action-card sizes of cards-matrix.e2e.ts but one (1366×650) wait for the nightly e2e job, which
+      # runs them all (spec §25 З337); each size plays a match of two to round 6, about 2.5 minutes.
       - run: |
           set -o pipefail
-          pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off 2>&1 | tee "$RUNNER_TEMP/e2e-scripted.log"
+          pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep-invert @matrix 2>&1 | tee "$RUNNER_TEMP/e2e-scripted.log"
         env:
           CI: 'true'
           E2E_SCRIPTED_ONLY: '1'

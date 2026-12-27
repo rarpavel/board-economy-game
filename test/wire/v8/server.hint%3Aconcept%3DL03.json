@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "hint"
+    },
+    "concept": {
+      "type": "string",
+      "const": "L03"
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "type": "string",
+          "enum": [
+            "payer",
+            "receiver"
+          ]
+        }
+      },
+      "required": [
+        "side"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type",
+    "concept",
+    "params"
+  ],
+  "additionalProperties": false
+}

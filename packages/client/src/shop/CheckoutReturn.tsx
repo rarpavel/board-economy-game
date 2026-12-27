@@ -15,7 +15,7 @@ import type { CosmeticItem } from '@rollisle/skins';
 import { equipItem } from '../net/appearance.ts';
 import { ShopApi } from '../net/shop.ts';
 import { clearPending, markPending } from './pendingCheckout.ts';
-import { markRetryBuy } from './retryBuy.ts';
+import { markBuyCancelled, markRetryBuy } from './retryBuy.ts';
 import { drawable, setRoomSkinPref } from '../skin/roomSkin.ts';
 import { ContextButton, Icon, TopBar } from '../ui/index.ts';
 import { itemName } from './itemName.ts';
@@ -85,7 +85,10 @@ export function CheckoutReturn({
         if (c !== null && c.status !== 'open') clearPending(checkoutId);
         if (c?.status === 'paid') return setPhase('paid');
         if (c?.status === 'failed') return setPhase('failed');
-        if (c?.status === 'cancelled' || c?.status === 'expired') return done.current('skins');
+        if (c?.status === 'cancelled' || c?.status === 'expired') {
+          markBuyCancelled();
+          return done.current('skins');
+        }
         const age = now() - start;
         if (age >= GIVE_UP_AFTER_MS) return;
         if (age >= SLOW_AFTER_MS) {

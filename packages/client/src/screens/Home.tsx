@@ -92,6 +92,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   rateLimited: 'ui.room.tooManyAttempts',
   guestLimited: 'ui.room.tooManyGuests',
   inviteGone: 'ui.call.gone',
+  linkAfterMatch: 'ui.room.linkAfterMatch',
   payingReleased: 'ui.room.payingReleased',
   // Network audit r1 L2: a restart closed the waiting room.
   serverRestarted: 'ui.room.serverRestarted',
@@ -702,7 +703,7 @@ export function Home({
         }}
       />
       <LeagueSummary />
-      <AwayResult recheck={notice} again={returnFailed} />
+      <AwayResult recheck={notice} again={returnFailed} hidden={returnShown} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <ConsentCard

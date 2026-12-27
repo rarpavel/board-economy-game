@@ -105,6 +105,11 @@ export interface AuthOptions {
    * seat and the match its user (the same rule as deleting, account-http.ts).
    */
   readonly holdsSeat?: (userId: string) => boolean;
+  /**
+   * Code security r4 L4 (D640): a sign-out also drops the room's memory of that user's sessions (match-room.ts
+   * KNOWN_SESSIONS), so a signed-out token cannot come back to a seat while storage is down.
+   */
+  readonly forgetUser?: (userId: string) => void;
 }
 
 /** #109: sign-ins that merge the signed-in guest into an existing account. */
@@ -315,6 +320,29 @@ export function createAuth(options: AuthOptions) {
           (ctx.body as { type?: unknown } | undefined)?.type !== 'sign-in'
         ) {
           throw new APIError('NOT_FOUND');
+        }
+        // Code security r4 L3 (D639): without a cookie Better Auth checks no origin on a sign-out, so another site's
+        // form could clear the fallback sign-in cookie. A browser's sign-out from an untrusted page is refused.
+        const origin = ctx.headers?.get('origin') ?? null;
+        if (ctx.path === '/sign-out' && origin !== null && !ctx.context.isTrustedOrigin(origin)) {
+          throw new APIError('FORBIDDEN', { message: 'origin' });
+        }
+        if (ctx.path === '/sign-out' && options.forgetUser !== undefined) {
+          // By the bearer token or the session cookie, as Better Auth itself signs out.
+          const bearer = /^Bearer (\S+)$/i.exec(ctx.headers?.get('authorization') ?? '')?.[1];
+          const raw =
+            bearer === undefined
+              ? ctx.getCookie(ctx.context.authCookies.sessionToken.name)
+              : decodeURIComponent(bearer);
+          const token = raw?.split('.')[0];
+          if (token !== undefined && token !== '') {
+            try {
+              const s = await ctx.context.internalAdapter.findSession(token);
+              if (s !== null) options.forgetUser(s.user.id);
+            } catch {
+              // Storage down: the sign-out fails the same way, and the session stays until it can be ended.
+            }
+          }
         }
         if (ctx.path === '/sign-in/anonymous' && minorUntilOf(ctx.body) === 'invalid') {
           throw new APIError('BAD_REQUEST', { message: 'minorUntil' });

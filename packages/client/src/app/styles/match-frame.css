@@ -68,6 +68,22 @@
     transform: translateX(-50%);
     animation-name: reaction-fade;
   }
+  /* Scenario audit r5 group 2 L-1 (З388): a long phrase over the first or the last chip ran out of the screen edge
+     («вай домовимося?»). Those bubbles line up with the chip's outer edge, and a long one wraps inside the screen. */
+  .screen.match.frame:not(.phoneLandscape) .players .reaction-bubble {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-3));
+    white-space: normal;
+  }
+  .screen.match.frame:not(.phoneLandscape) .players li:first-child .reaction-bubble {
+    left: 0;
+    transform: none;
+  }
+  .screen.match.frame:not(.phoneLandscape) .players li:last-child .reaction-bubble {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
   /* Scenario audit r1 group 4 H5: an open player card lies over the card slot and the dock, so its «Поскаржитися» and
      «Заблокувати» stay tappable when a decision card shows up under it. */
   .screen.match.frame:has(.players li[data-open]) > .match-hud {
