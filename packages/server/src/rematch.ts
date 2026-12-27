@@ -87,6 +87,11 @@ export class RematchVote {
     return true;
   }
 
+  /** Code security r4 L1 (D641): this seat voted for the rematch (connected or not). */
+  hasVoted(seat: SeatId): boolean {
+    return this.ready.has(seat);
+  }
+
   /** Ready seats among the connected ones, in seat order. */
   readyOf(connected: ReadonlySet<SeatId>): SeatId[] {
     return this.humans.filter((s) => this.ready.has(s) && connected.has(s));
