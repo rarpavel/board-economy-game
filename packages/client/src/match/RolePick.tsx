@@ -70,8 +70,10 @@ export function RolePick({
   // Scenario audit r1 group 7 H3: the pick has a short timer, so from the keyboard it starts on the first role (when
   // focus is free, as at «Твій хід»), not 12 Tabs away through the whole screen.
   const first = useRef<HTMLButtonElement>(null);
+  // Scenario audit r5 group 7 M-3 (spec §25 З374): without scrolling to it, so the pick keeps its title and timer in
+  // view (the focus on the first role scrolled them off a 360×640 phone at 200 %).
   useEffect(() => {
-    focusIfFree(document, first.current);
+    focusIfFree(document, first.current, { preventScroll: true });
   }, []);
   // Sound audit r2 M2 (D399): the match starts here (after «Старт» or a rematch) on a short timer; it is heard at once,
   // not first by «час спливає».
