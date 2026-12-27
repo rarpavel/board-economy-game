@@ -262,6 +262,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.seats': 'Seats',
   'ui.room.limit': 'Game clock',
   'ui.room.clockMoved': 'The game clock is now {limit} min',
+  'ui.room.startAwayAsk': 'Not connected: {nicks}',
+  'ui.room.startAwayWhy':
+    'If you start now, a bot may take that seat. You can wait a little for them to come back',
+  'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
   'ui.room.linkGo': 'Go',
