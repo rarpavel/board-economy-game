@@ -12,6 +12,7 @@ import {
   markResultSeen,
   type LastResult,
 } from '../net/lastResult.ts';
+import { LevelReward } from '../match/LevelReward.tsx';
 import { ContextButton } from '../ui/index.ts';
 
 export interface AwayResultProps {
@@ -90,6 +91,8 @@ export function AwayResult({
       </p>
       {result.byBot && <p className="meta">{t('ui.results.xpZero.byBot')}</p>}
       {result.levelTo !== null && <p>{t('ui.results.levelUp', { n: result.levelTo })}</p>}
+      {/* Retention audit r3 L3 (spec §25 З447): what the level opened, before «Зрозуміло» closes the card. */}
+      {result.levelTo !== null && <LevelReward level={result.levelTo} />}
       {result.short && <p className="meta">{t('ui.hub.away.short')}</p>}
       <ContextButton
         onClick={() => {

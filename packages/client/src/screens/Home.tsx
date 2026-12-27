@@ -86,6 +86,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomFullAsk: 'ui.room.full',
   matchStarted: 'ui.room.started',
   matchStartedRematch: 'ui.room.startedRematch',
+  matchLeft: 'ui.room.startedLeft',
   // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
   versionMismatch: 'ui.hub.updated',
   // #70: the code stays in the field to retry later.
@@ -106,6 +107,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
 export interface HomeProps {
   readonly notice: RoomEnd | null;
   readonly busy: boolean;
+  /** Backlog D09 (З454): the match's server stopped answering; the return card keeps asking for a while. */
+  readonly matchLost?: boolean;
   /** `limitMin` is null while the host keeps the room default (D122). */
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
@@ -126,6 +129,7 @@ export interface HomeProps {
 export function Home({
   notice,
   busy,
+  matchLost = false,
   onCreate,
   onJoin,
   onSolo,
@@ -783,6 +787,7 @@ export function Home({
               !(
                 (notice === 'matchStarted' ||
                   notice === 'matchStartedRematch' ||
+                  notice === 'matchLeft' ||
                   notice === 'roomGone') &&
                 returnShown
               ) &&
@@ -803,6 +808,7 @@ export function Home({
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}
+                followUp={matchLost}
                 {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
                   ? { onReachable }
                   : {})}

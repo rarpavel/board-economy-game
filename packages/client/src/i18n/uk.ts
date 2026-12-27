@@ -458,7 +458,7 @@ export const uk = {
   'ui.account.guestBanner': 'Ти гість · Зберегти прогрес',
   'ui.account.signInTitle': 'Вхід в акаунт',
   'ui.results.league': 'Ліга: +{points}',
-  'ui.results.leagueSkip.guest': "У лігу не пішло: прив'яжи вхід",
+  'ui.results.leagueSkip.guest': "У лігу не пішло: прив'яжи вхід у Профілі",
   'ui.results.leagueSkip.short': 'У лігу не пішло: партія закінчилась зарано',
   'ui.results.leagueSkip.ownTurns': 'У лігу не пішло: менше половини ходів зіграно самому',
   'ui.results.leagueSkip.callFriend': 'У лігу не пішло: партія з «Покликати друга»',
@@ -650,6 +650,7 @@ export const uk = {
   'ui.room.startedRematch': 'Партія вже йде. Попроси друга покликати тебе в реванш',
   'ui.room.started':
     'Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга»',
+  'ui.room.startedLeft': 'Ти вже не в цій партії: твоє місце грає бот',
   'ui.room.codeBadChar': 'У кодах кімнат немає символів: {chars}. Перевір код у друга',
   'ui.room.tooManyAttempts': 'Забагато спроб. Спробуй ще раз за 10 хвилин',
   'ui.room.tooManyGuests':
@@ -814,7 +815,7 @@ export const uk = {
   'ui.trade.pickedGive': 'Даєш: «{name}» · {amount}',
   'ui.trade.pickedGet': 'Просиш: «{name}» · {amount}',
   'ui.trade.backToOffer': 'Назад до пропозиції',
-  'ui.trade.rejected': 'Відхилено: {nick}. Можна запропонувати більше',
+  'ui.trade.rejected': '{nick} відхиляє твій обмін. Можна запропонувати більше',
   'ui.trade.rejectedMax': '{nick} не міняє це майно. Спробуй інше або пізніше',
   'ui.trade.agreed': '{nick}: обмін прийнято',
   'ui.trade.agreedGot': '{nick}: обмін прийнято, тепер твоє {what}',

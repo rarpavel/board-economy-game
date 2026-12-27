@@ -1171,6 +1171,26 @@
       overflow-wrap: normal;
     }
   }
+  /* Backlog A10 (UI re-audit r7 L6, spec §25 З419): in the phone frame the jail card's timer ring stands in its ribbon's
+     corner (match-frame.css), and «Карантин документів» ran under it on 360, 390 and 844 px. The ribbon keeps the
+     ring's room, as the buy card's does. */
+  .screen.match.frame .match-dock .action-bar:has(> .timer) > [data-testid='jail-card'] > .rib {
+    padding-right: calc(var(--space-3) + var(--control-sm) + var(--space-2));
+  }
+  /* Backlog A03 (scenario audit r6 group 7 L2, spec §25 З419): at 200 % what each option does («Заплатиш банку 60»,
+     «Пропускаєш наступний хід») ran one word past its half-width column into the other («ЗаплатишПропускає…») and was
+     cut at the card's edge; with the round's event line it sat under the buttons. From 150 % it is no larger than at
+     125 %, as the buttons under it (З280). */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    > .event-card.choice
+    .choice-option
+    > .hint {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
 }
 /*
  * Backlog A16 (UI re-audit r6 architect L7, spec §25 З420): on a 360×640 phone at 120–140 % the first auction's

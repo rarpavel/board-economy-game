@@ -73,7 +73,10 @@ describe('AwayResult card', () => {
     expect(card?.textContent).toContain('Поки тебе не було, партію завершено');
     expect(card?.textContent).toContain('Перемога · +180 XP');
     expect(card?.textContent).toContain('Новий рівень 2!');
-    act(() => card?.querySelector('button')?.click());
+    const ok = [...(card?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === 'Зрозуміло',
+    );
+    act(() => ok?.click());
     expect(host.querySelector('[data-testid="away-result"]')).toBeNull();
     expect(isAwayResult(ID)).toBe(false);
   });

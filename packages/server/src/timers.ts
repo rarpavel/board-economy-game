@@ -137,23 +137,56 @@ export function botAnimationMs(events: readonly DomainEvent[]): number {
 }
 
 /**
- * D267 (re-audit r4 UI 3 H1): how long the player's own client plays the roll before the auto-end (D114) counts its
- * 2 s. The own roll plays at ×1: dice 900 + at most 1 500 of hops + 260 landing + camera ≈ 2,2–3,3 s, so 3 s instead of
- * the D236 4 s. Cards keep their D236 time (a person reads them); human decision timers stay on D236.
+ * D267 ✎ З448 (island audit r6 motion L3, postponed E08): how long the player's own client plays the roll before the
+ * auto-end (D114) counts its 2 s, so «Хід завершується» runs 2 s from the token's landing. These are the client's
+ * «Звичайні» numbers (client motion/timing.ts `TIMING.normal.dice`, `hopTotal`, `LANDING_MS`, `LEAP_MS.normal`; the
+ * client cannot be imported here): the dice, then the walk of the MOVED that follows them, then the landing squash,
+ * then the coins of a rent paid on that cell.
+ * A fixed 3 s window (the old D267) gave 2,4–3,8 s from the landing. Cards keep their D236 time (a person reads them);
+ * human decision timers stay on D236.
  */
 const OWN_ANIM_MS = {
-  roll: 3000,
+  dice: 900,
+  landing: 260,
+  /** Coins between two players (rent where the token landed), the client's `TIMING.normal.rent`. */
+  rent: 700,
+  /** The third double: the token leaps to «Затримка». */
+  jailLeap: 650,
   card: ANIM.card * 1000,
   turnStart: (ANIM.endTurn + ANIM.camera) * 1000,
 } as const;
 
+/** The client's walk of `steps` cells at «Звичайні»: 350 + 110·n within 500–1500 ms (motion prototype v3.1). */
+function ownWalkMs(steps: number): number {
+  return Math.min(1500, Math.max(500, 350 + 110 * Math.abs(steps)));
+}
+
 /** D267: the own client's playback of `events`, ms; the auto-end counts its 2 s from the end of it. */
 export function ownAnimationMs(events: readonly DomainEvent[]): number {
   let ms = 0;
+  // The dice were thrown and their move has not come yet (a release or a jail fine can stand between, rules/turn.ts).
+  let rolled = false;
   for (const e of events) {
-    if (e.type === 'DICE_ROLLED') ms += OWN_ANIM_MS.roll;
-    else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') ms += OWN_ANIM_MS.card;
-    else if (e.type === 'TURN_STARTED') ms += OWN_ANIM_MS.turnStart;
+    if (e.type === 'DICE_ROLLED') {
+      ms += OWN_ANIM_MS.dice;
+      rolled = true;
+    } else if (e.type === 'MOVED' && rolled) {
+      // A walk by the dice; a move made by a card is a leap inside the card's own time (CARD_DRAWN).
+      ms += ownWalkMs(e.payload.steps) + OWN_ANIM_MS.landing;
+      rolled = false;
+    } else if (e.type === 'MONEY' && e.payload.from !== null && e.payload.to !== null) {
+      // Rent on the landing cell: the coins fly before the turn may end (client motion/durations.ts `MONEY`).
+      ms += OWN_ANIM_MS.rent;
+    } else if (e.type === 'JAILED' && rolled) {
+      ms += OWN_ANIM_MS.jailLeap;
+      rolled = false;
+    } else if (e.type === 'CARD_DRAWN' || e.type === 'GLOBAL_DRAWN') {
+      ms += OWN_ANIM_MS.card;
+      rolled = false;
+    } else if (e.type === 'TURN_STARTED') {
+      ms += OWN_ANIM_MS.turnStart;
+      rolled = false;
+    }
   }
   return ms;
 }

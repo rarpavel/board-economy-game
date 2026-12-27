@@ -124,7 +124,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.pickedGive': 'You give: {name} · {amount}',
   'ui.trade.pickedGet': 'You ask for: {name} · {amount}',
   'ui.trade.backToOffer': 'Back to the offer',
-  'ui.trade.rejected': 'Declined: {nick}. You can offer more',
+  'ui.trade.rejected': '{nick} declined your trade. You can offer more',
   'ui.trade.rejectedMax': "{nick} won't trade this. Try another property or later",
   'ui.trade.agreed': '{nick} accepted your trade',
   'ui.trade.agreedGot': '{nick} accepted: {what} is yours now',
@@ -563,7 +563,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.guestBanner': "You're a guest · Save progress",
   'ui.account.signInTitle': 'Sign in to your account',
   'ui.results.league': 'League: +{points}',
-  'ui.results.leagueSkip.guest': 'Not counted for the league: link a sign-in',
+  'ui.results.leagueSkip.guest': 'Not counted for the league: link a sign-in in Profile',
   'ui.results.leagueSkip.short': 'Not counted for the league: the game ended too early',
   'ui.results.leagueSkip.ownTurns':
     'Not counted for the league: under half of your turns played by you',
@@ -760,6 +760,7 @@ export const en: Partial<Record<MessageKey, string>> = {
     'The game has already started. Ask your friend to invite you to the rematch',
   'ui.room.started':
     "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
+  'ui.room.startedLeft': "You're no longer in this game: a bot plays your seat",
   'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',
   'ui.room.tooManyAttempts': 'Too many tries. Try again in 10 minutes',
   'ui.room.tooManyGuests': 'Too many new players on this network. Try later or sign in',
