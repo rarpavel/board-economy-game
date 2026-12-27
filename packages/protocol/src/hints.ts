@@ -112,7 +112,8 @@ export function hintsFor(input: HintInput): HintMessage[] {
   // Spec §25 З361 (D621; code audit r5 M1): «Збери групу» comes back when the seat's turn starts while it holds two of
   // a group whose third is at another active seat, until its first deal: a person who never offers lost to the easy
   // bots, which trade among themselves.
-  if (input.ledger.L04?.done !== true && !line.some((h) => h.concept === 'L04')) {
+  // It only fills a turn no other line hint wants, so it never shuts out one (D16).
+  if (input.ledger.L04?.done !== true && line.length === 0) {
     const again = heldTwoHint(input);
     if (again !== null) line.push(again);
   }
@@ -290,6 +291,8 @@ function groupHints({ seat, before, after, offer }: HintInput): HintMessage | nu
 function heldTwoHint({ seat, after, events, offer }: HintInput): HintMessage | null {
   if (after.lastRound) return null;
   if (!events.some((e) => e.type === 'TURN_STARTED' && e.payload.seat === seat)) return null;
+  // Not while its own offer waits for an answer.
+  if (Object.values(after.trades).some((o) => o.from === seat)) return null;
   for (const g of groupIds(after)) {
     const now = twoOfThree(after, g, seat);
     if (now !== null)

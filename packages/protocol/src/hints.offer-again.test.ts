@@ -88,6 +88,16 @@ describe('«Збери групу» comes back until the first deal (З361)', ()
     expect(hints([turnStarted(0)], {}, ['L04'], { ...twoOfA(), lastRound: true })).toEqual([]);
   });
 
+  it('gives way to any other line hint of that turn, and waits while its own offer is open', () => {
+    const rent = {
+      type: 'MONEY',
+      payload: { cause: 'rent', from: 0, to: 1, amount: 10 },
+    } as unknown as DomainEvent;
+    expect(hints([turnStarted(0), rent]).map((h) => h.concept)).toEqual(['L03']);
+    const open = { ...twoOfA(), trades: { o1: { from: 0, to: 1 } } } as unknown as MatchState;
+    expect(hints([turnStarted(0)], {}, ['L04'], open)).toEqual([]);
+  });
+
   it('a deal learns it, from either side', () => {
     const s = twoOfA();
     for (const [from, to] of [
