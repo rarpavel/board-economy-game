@@ -1098,6 +1098,31 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* Backlog A20 (scenario audit r6 group 7 M-2, spec §25 З418): with large text a phone's sheet is a strip under the
+     players. An empty basket has nothing to confirm, so its foot («0 рівнів · 0», a grey «Збудувати») scrolls with the
+     rows instead of covering them and the hint over them; the tabs, that hint and the foot keep text at 125 %, as
+     the other sticky rows (З397). */
+  html[data-text-grown] .basket-foot[data-empty] {
+    position: static;
+  }
+  /* A row's name and price wrap into five lines in a narrow sheet: its «+» stands by the name, not halfway down. */
+  html[data-text-grown] .basket-group li {
+    align-items: flex-start;
+  }
+  /* Held sideways on a small phone the sheet is too narrow for «+» beside a long word at 200 %: it would wrap under
+     the whole row, so it leads the row instead. */
+  html[data-text-large] .screen.match.frame.phoneLandscape .basket-group li > .stepper {
+    order: -1;
+  }
+  /* «Чиє майно» with four players ran 75 px past a sheet held sideways and slid the whole sheet sideways. */
+  html[data-text-large] .screen.match.frame .match-sheet.framed .rl-seg {
+    flex-wrap: wrap;
+  }
+  html[data-text-large] .screen.match.frame .match-sheet.framed .rl-sheettabs,
+  html[data-text-large] .screen.match.frame .basket > [data-testid='basket-empty'],
+  html[data-text-large] .screen.match.frame .basket-foot {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
   /* Backlog A04 (scenario audit r6 group 7 L4, spec §25 З419): at 200 % on a phone the own debt's reason («Рента за
      «…» Боту 2») took four lines, and the bottom row covered all but the first. On a phone it is no larger than at
      125 %, as that row (З372). */

@@ -196,12 +196,50 @@ function longNameScenario(matchId: string): string {
   return 'ok';
 }
 
+/**
+ * Backlog A20 (scenario audit r6 group 7 M-2, spec §25 З418): the scripted dice never give a full group in a test's
+ * time. POST /e2e/build with a match id gives seat 0, on its turn before the roll in the first round, groups A and B
+ * (cells 1, 3, 4, 9, 10, 11, no levels) and 1 500, so «Будувати» opens a basket with six «+». Changed in place,
+ * outside the journal, as the debt above.
+ */
+function buildScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
+  const s = structuredClone(match.current);
+  for (const cell of [1, 3, 4, 9, 10, 11]) {
+    const c = s.cells[cell];
+    if (c === undefined) return `no cell ${cell}`;
+    Object.assign(c, { owner: 0, level: 0, mortgage: null, builtAtGlobalTurn: null });
+  }
+  s.interrupts = [];
+  s.cardChoice = null;
+  s.globalTurn += 1;
+  s.turn = {
+    seat: 0,
+    phase: 'preRoll',
+    rollsThisTurn: 0,
+    lastRoll: null,
+    pendingExtraRoll: false,
+    turnId: s.globalTurn,
+  };
+  for (const seat of s.seats) {
+    seat.doublesInTurn = 0;
+    if (seat.seat === 0) Object.assign(seat, { cash: 1500, position: 0, jail: null });
+  }
+  match.current = s;
+  room.afterChange([]);
+  return 'ok';
+}
+
 const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/debt': debtScenario,
   '/e2e/jail': jailScenario,
   '/e2e/choice': choiceScenario('2'),
   '/e2e/choice-pay': choiceScenario('5'),
   '/e2e/long-name': longNameScenario,
+  '/e2e/build': buildScenario,
 };
 
 const hookPort = Number(process.env['PORT'] || 2567) + 1000;

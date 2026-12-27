@@ -1186,6 +1186,7 @@ export function App({
               : inviteLink(location, session.lobby.code)
           }
           onStart={() => conn.current?.tapHost({ type: 'start' })}
+          offline={dropped || restoring}
           onKick={(slot) => conn.current?.tapHost({ type: 'kick', slot })}
           onSettings={(settings) => conn.current?.tapHost({ type: 'settings', settings })}
           onSeats={(seats) => conn.current?.tapHost({ type: 'seats', seats })}

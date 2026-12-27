@@ -8,13 +8,14 @@ import { startOver } from '../app/sessionCheck.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { watchTransfer } from '../net/sessionMoved.ts';
 import { requestTransferCode, type TransferResult } from '../net/sessionTransfer.ts';
-import { Banner, Button } from '../ui/index.ts';
+import { Banner, Button, Icon } from '../ui/index.ts';
 
 export function TransferSession() {
   const { t, locale } = useI18n();
   const [hasGuest, setHasGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TransferResult | null>(null);
+  const [copied, setCopied] = useState(false);
   const codeRef = useRef<HTMLParagraphElement>(null);
   // g6 F3-M1: the code appears under the fold on a small phone; it comes into view.
   useEffect(() => {
@@ -53,6 +54,7 @@ export function TransferSession() {
         onMoved: () => void startOver('moved'),
       });
     setResult(result);
+    setCopied(false);
     setBusy(false);
   };
 
@@ -65,12 +67,39 @@ export function TransferSession() {
         {t('ui.settings.transfer')}
       </Button>
       {result?.ok === true && (
-        <p ref={codeRef} role="status" className="rl-transfer-code" data-testid="transfer-code">
-          {t('ui.settings.transfer.code', {
-            code: result.code,
-            time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(result.expiresAt),
-          })}
-        </p>
+        <>
+          {/* Clarity audit r4 M16 (spec §25 З442): the code large, with «Копіювати», and where to type it. */}
+          <div className="rl-transfer-box">
+            <span className="fr-code-value num" aria-hidden="true" data-testid="transfer-code-big">
+              {result.code}
+            </span>
+            {navigator.clipboard !== undefined && (
+              <Button
+                data-testid="transfer-copy"
+                onClick={() =>
+                  void navigator.clipboard.writeText(result.code).then(
+                    () => setCopied(true),
+                    () => setCopied(false),
+                  )
+                }
+              >
+                <Icon name={copied ? 'check' : 'copy'} size={18} />
+                {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
+              </Button>
+            )}
+          </div>
+          <p ref={codeRef} role="status" className="rl-transfer-code" data-testid="transfer-code">
+            {t('ui.settings.transfer.code', {
+              code: result.code,
+              time: new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(
+                result.expiresAt,
+              ),
+            })}
+          </p>
+          <p className="meta" data-testid="transfer-where">
+            {t('ui.settings.transfer.where')}
+          </p>
+        </>
       )}
       {result?.ok === false && (
         <Banner tone="hint" role="alert">

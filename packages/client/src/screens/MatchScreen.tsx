@@ -45,6 +45,7 @@ import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
 import { Tabs, tabId } from '../ui/nav/index.ts';
 import { activeDebt, allLevelsMax, buildGroups, canBuildNow } from '../match/manage.ts';
 import { onHintAction, requestHintAction } from '../match/hintAction.ts';
+import { showBasket } from '../match/basketView.ts';
 import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
@@ -545,13 +546,9 @@ export function MatchScreen({
         ? drawnCardText(text.current.t, (e.payload as Record<string, unknown>)['card'])
         : null;
     announcer.current?.push(lineSay(e, line, own), journalSeat(e) ?? undefined);
-    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen.
-    if (
-      line !== null &&
-      e.type === 'TRADE_ACCEPTED' &&
-      seatRef.current !== e.payload.from &&
-      seatRef.current !== e.payload.to
-    ) {
+    // Scenario audit r1 group 2 M5: a player outside the trade saw nothing on screen. Clarity audit r4 L3 (З430): nor
+    // did the one who accepted; the proposer has their own toast below.
+    if (line !== null && e.type === 'TRADE_ACCEPTED' && seatRef.current !== e.payload.from) {
       // The line is already in the journal: only the toast.
       pushToast(line);
     }
@@ -1215,6 +1212,8 @@ export function MatchScreen({
     setBuildAsked(false);
     const build = document.querySelector('[data-key="build"]');
     if (build?.getAttribute('aria-expanded') !== 'true') pressKey(document, 'build');
+    // Backlog A20 (З418): a basket left open comes back into view with its sheet, which starts scrolled to the top.
+    else requestAnimationFrame(() => showBasket(document.querySelector('[data-testid="basket"]')));
   }, [buildAsked, sheetTab]);
   /** M4c (mock «Desktop»): the side panel's tab, «Хід / Моє майно / Обмін» (desktop and a sideways tablet). */
   const [panelTab, setPanelTab] = useState<PanelTab>('turn');

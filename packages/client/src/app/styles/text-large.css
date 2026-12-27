@@ -197,6 +197,27 @@
       zoom: min(1, calc(1.15 / var(--text-scale, 1)));
     }
   }
+  /* Backlog A20 (scenario audit r6 group 7 M-2, spec §25 З418): with the dock's sheet open the two rows of chips left
+     the sheet a 218 px strip on a 360×640 phone at 200 %, about one basket row under the sum and «Збудувати». While it
+     is open the chips keep text at 115 %, as the cash on a short phone at 120–140 %; the own debt's sheet keeps its
+     own layout. */
+  html[data-text-large]
+    .screen.match.frame:not(.phoneLandscape, .tablet):has(
+      .match-sheet.framed:not([hidden], [data-must-open], [data-debt-aside])
+    )
+    .players {
+    zoom: min(1, calc(1.15 / var(--text-scale, 1)));
+  }
+  /* The round's event keeps one line there too, as with the own debt's sheet (З372); the screen reader reads it whole. */
+  html[data-text-large]
+    .screen.match.frame:not(.phoneLandscape, .tablet):has(
+      .match-sheet.framed:not([hidden], [data-must-open], [data-debt-aside])
+    )
+    > .match-hud
+    > .hud-global {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
   /* G2's «думає…» pill would cover the grown cash: it sits at the chip's top right, beside the avatar. */
   html[data-text-large] .screen.match.frame:not(.phoneLandscape) .players .thinking {
     top: var(--space-1);

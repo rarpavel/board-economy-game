@@ -114,10 +114,14 @@ export function League({
               {t('ui.league.rule')}
             </p>
           )}
+          {/* Clarity audit r4 M14 (spec §25 З442): one sentence in view, the rest folds under «Коли партія йде в лігу». */}
           {view.tab === 'week' && (
-            <p className="meta league-rule" data-testid="league-counts">
-              {t('ui.league.counts')}
-            </p>
+            <details className="league-more" data-testid="league-more">
+              <summary>{t('ui.league.more')}</summary>
+              <p className="meta league-rule" data-testid="league-counts">
+                {t('ui.league.counts')}
+              </p>
+            </details>
           )}
           <ol className="league" data-testid="league-rows">
             {(() => {
