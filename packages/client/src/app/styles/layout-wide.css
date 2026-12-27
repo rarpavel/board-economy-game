@@ -596,4 +596,27 @@
       touch-action: pan-x pan-y;
     }
   }
+
+  /* UI re-audit r7 H2, M3: on a low laptop window (1366×650, 1280×600, 1024×640) the round's event, the auction's
+     reason and the group line stood over the bids, and in others' turn the «Хід: …» foot took ~92 px with nothing to
+     press: the bids and «Пас» (20 s) and the buy card's «Не купувати» lay under the fold with no sign of more. */
+  @media (max-height: 800px) {
+    /* An auction in the turn's tab: the foot that only names whose turn it is gives the panel back its room. */
+    .screen.match.side-grid
+      > .match-area--panel:has(
+        > .panel-body > [data-testid='panel-turn']:not([hidden]) .auction-card
+      )
+      > .action-bar:has(> .status:only-child) {
+      display: none;
+    }
+    /* The bids with «Пас» (their row), and the buy card's buttons, keep the bottom edge of the area that scrolls, as on a phone. */
+    /* Only the position and a backing: a card that fits keeps its look to the pixel. */
+    .screen.match.side-grid .panel-body .auction-card .auction-row,
+    .screen.match.side-grid > .match-area--panel > .action-bar > .rl-card .card-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: var(--z-raise);
+      background: var(--surface-0);
+    }
+  }
 }
