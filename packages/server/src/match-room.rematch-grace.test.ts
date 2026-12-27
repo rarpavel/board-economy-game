@@ -224,18 +224,19 @@ describe('a friend who has not voted yet blips (network audit r6 H1)', () => {
     for (const p of [a, b, c2]) await p.room.leave();
   });
 
-  it('row 18: not back within the reconnect window: the ready ones start without it', async () => {
+  it('row 18: not back within the reconnect window: the ready ones start at the deadline (З356)', async () => {
     MatchRoom.resultsWindowMs = 10_000;
-    MatchRoom.rematchWindowMs = 6_000;
+    MatchRoom.rematchWindowMs = 3_000;
     MatchRoom.reconnectWindowSec = 1;
     const { players } = await finished(2);
     const [a, b] = players as [Player, Player];
     await b.room.leave(false);
     a.room.send('rematch', { type: 'rematch' });
     await until(() => last(a, 'rematch'), 'broadcast');
+    await sleep(1_500);
+    // B's window has ended, but B did not leave on purpose: no early start.
     expect(last(a, 'rematchRoom')).toBeUndefined();
-    // B's window ends: A is all that is left, and A is ready.
-    await until(() => last(a, 'rematchRoom'), 'rematchRoom A', 400);
+    await until(() => last(a, 'rematchRoom'), 'rematchRoom A at the deadline', 400);
     await a.room.leave();
   });
 });
