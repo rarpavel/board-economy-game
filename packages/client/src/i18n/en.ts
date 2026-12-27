@@ -759,6 +759,7 @@ export const en: Partial<Record<MessageKey, string>> = {
     'The game has already started. Ask your friend to invite you to the rematch',
   'ui.room.started':
     "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
+  'ui.room.startedLeft': "You're no longer in this game: a bot plays your seat",
   'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',
   'ui.room.tooManyAttempts': 'Too many tries. Try again in 10 minutes',
   'ui.room.tooManyGuests': 'Too many new players on this network. Try later or sign in',

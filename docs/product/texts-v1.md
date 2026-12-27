@@ -618,6 +618,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.room.serverRestarted` | Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код. | The server was updated, so the room was closed. Create a new one or ask your friend for a new code. |
 | `ui.room.full` | Кімната повна | The room is full |
 | `ui.room.started` | Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга» ✎ v1.12 | The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend» |
+| `ui.room.startedLeft` | Ти вже не в цій партії: твоє місце грає бот ✎ v1.12 | You're no longer in this game: a bot plays your seat |
 | `ui.room.codeBadChar` | У кодах кімнат немає символів: {chars}. Перевір код у друга ✎ v1.12 | Room codes never contain: {chars}. Check the code with your friend |
 | `ui.room.tooManyAttempts` | Забагато спроб. Спробуй ще раз за 10 хвилин ✎ v1.12 | Too many tries. Try again in 10 minutes |
 | `ui.room.tooManyGuests` | Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт ✎ v1.12 | Too many new players on this network. Try later or sign in |
@@ -2324,6 +2325,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 ### 4.156 Вибір на картці за часом видно всім ✎ v1.12
 
 Сценарний аудит р3 групи 2 L-8, 27.12. Коли час на картці з вибором виходив, тост «Час вийшов: обрано …» бачив лише той, за кого вибрали, а решта не знала, що вибір зробила гра. Тепер решта бачить `ui.toast.timeout.card.others` (у таблиці §4.12). Рекомендоване, прийнято за дорученням Pasha (spec §25 З445).
+
+### 4.159 Посилання партії, з якої ти вийшов ✎ v1.12
+
+Сценарний аудит р5 групи 2 L-5, 27.12. Хто сам вийшов з партії («Вийти») і знову відкрив її посилання, читав «Партія вже йде. Попроси друга покликати тебе на місце бота», пораду для того, хто в партії не грав. Тепер цей пристрій пам'ятає код покинутої партії (до 2 год), і головна пише `ui.room.startedLeft`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З449).
 
 ### 4.155 Нагорода біля цілі і безплатна заміна ✎ v1.12
 
