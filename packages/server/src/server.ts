@@ -14,9 +14,11 @@ import {
   handleBotLevel,
   handleLocale,
   handleMe,
+  handleMeMinor,
   handleMyMatch,
   ME_MATCH_PATH,
   ME_PATH,
+  ME_MINOR_PATH,
   PROFILE_BOT_LEVEL_PATH,
   PROFILE_LOCALE_PATH,
 } from './profile.ts';
@@ -284,6 +286,10 @@ function mountAuth(
     // #121: the 13–17 policy flags (D191) for the client; no age or date.
     app.all(new RegExp(`^${ME_PATH}$`), (req, res) => {
       void handleMe(auth, req, res, db);
+    });
+    // З370: a 13–17 answer of the age step for a player who came back by cookie; only ever makes them younger.
+    app.all(new RegExp(`^${ME_MINOR_PATH}$`), (req, res) => {
+      void handleMeMinor(auth, req, res, db);
     });
     // Network audit r1 H3: «Повернутися в партію» on the hub of a new tab, browser or device.
     app.all(new RegExp(`^${ME_MATCH_PATH}$`), (req, res) => {
