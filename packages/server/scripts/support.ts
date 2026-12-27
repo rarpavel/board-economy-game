@@ -5,9 +5,11 @@
  *   DATABASE_URL=… pnpm --filter @rollisle/server support export <userId>   (JSON on stdout)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --yes        (in 7 days, as the game)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --now --yes  (child under 13 only)
+ *   DATABASE_URL=… pnpm --filter @rollisle/server support adult <userId> --yes         (a wrong year at the age step)
  */
 import { connect, databaseUrl } from '../src/db/client.ts';
 import {
+  correctToAdult,
   deleteUserNow,
   exportUser,
   FIND_LIMIT,
@@ -17,7 +19,9 @@ import {
 
 const [command, arg, ...flags] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: support find <who> | export <userId> | delete <userId> [--now] --yes');
+  console.error(
+    'usage: support find <who> | export <userId> | delete <userId> [--now] --yes | adult <userId> --yes',
+  );
   process.exit(2);
 };
 
@@ -69,6 +73,30 @@ try {
           `scheduled: deleted for good on ${done.scheduled.toISOString().slice(0, 10)}, signed out; signing in before then can cancel it`,
         );
       else refused(done.refused);
+    }
+  } else if (
+    command === 'adult' &&
+    arg !== undefined &&
+    flags.length === 1 &&
+    flags[0] === '--yes'
+  ) {
+    const done = await correctToAdult(
+      h.db,
+      arg,
+      process.env['MODERATOR'] ?? 'operator',
+      new Date(),
+    );
+    if (done === 'corrected') console.log('the 13–17 mode is off for this account');
+    else {
+      console.error(
+        {
+          missing: 'no such user',
+          guest: 'a guest: cannot be recognised by email (support.md, template 7)',
+          notMinor: 'not in the 13–17 mode',
+          already: 'corrected once already (support.md, template 7)',
+        }[done],
+      );
+      process.exitCode = 1;
     }
   } else usage();
 } finally {

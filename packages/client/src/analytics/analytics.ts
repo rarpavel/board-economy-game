@@ -2,6 +2,7 @@
  * Product analytics with consent (issue 100, texts-v1 §10, D244). Events wait in a device buffer (≤200, ≤24 h) while the
  * player onboards and until they answer the consent card; «Погодитися» sends the buffer, «Не зараз» wipes it. A device
  * that never went through this onboarding (`unasked`) keeps nothing: the player can turn it on in Settings.
+ * 13–17 (D765): never asked, nothing kept or sent; the state is `declined` until they turn it on in Settings as adults.
  * Under 13 every key of this module is wiped (#94: the device keeps only the retry mark).
  * Never sent: age, nick, email, IP, free text, device ids (the session id is new on every launch).
  */
@@ -158,6 +159,12 @@ export class Analytics {
     this.count('age_gate_blocked');
   }
 
+  /** D765: the age step answered 13–17, or the server says so: what waited goes and the consent card never comes. */
+  minor(): void {
+    write(this.deps.storage, OPEN_KEY, null);
+    this.setConsent('declined');
+  }
+
   private wipe(): void {
     write(this.deps.storage, BUFFER_KEY, null);
     write(this.deps.storage, OPEN_KEY, null);
@@ -266,7 +273,7 @@ export class Analytics {
     } else if (server === false && local === 'granted') this.setConsent('declined');
   }
 
-  /** `GET /api/profile/analytics-consent`; null = no session or no answer. */
+  /** `GET /api/profile/analytics-consent`; null = no session, no answer, or a 13–17 player (Settings has no row then). */
   async serverConsent(): Promise<boolean | null> {
     try {
       const token = await this.deps.tokens.get();
@@ -275,7 +282,15 @@ export class Analytics {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) return null;
-      const v = ((await res.json().catch(() => null)) as { consent?: unknown } | null)?.consent;
+      const body = (await res.json().catch(() => null)) as {
+        consent?: unknown;
+        allowed?: unknown;
+      } | null;
+      if (body?.allowed === false) {
+        if (this.consent() !== 'declined') this.minor();
+        return null;
+      }
+      const v = body?.consent;
       return typeof v === 'boolean' ? v : null;
     } catch {
       return null;

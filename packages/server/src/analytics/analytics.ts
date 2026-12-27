@@ -3,7 +3,7 @@
  * user id, so the events cannot be joined back to `users`, and `account_week` comes from the account's time zone.
  */
 import { createHmac } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
   MAX_EVENT_AGE_MS,
   type ClientEvent,
@@ -12,6 +12,7 @@ import {
   type EventProps,
   type Platform,
 } from '@rollisle/protocol';
+import { isMinor } from '../accounts/minor.ts';
 import type { Db } from '../db/client.ts';
 import { analyticsCounters, analyticsEvents, users } from '../db/schema.ts';
 import { dayKey, weekKey } from '../meta/time.ts';
@@ -19,6 +20,43 @@ import { dayKey, weekKey } from '../meta/time.ts';
 /** HMAC-SHA256(user id, key), hex: the same user always maps to the same pid; without the key it cannot be reversed. */
 export function userPid(userId: string, key: string): string {
   return createHmac('sha256', key).update(userId).digest('hex');
+}
+
+/** The pid key of this process (a secret, 32+ characters); null = analytics are off and no event was ever written. */
+export function pidKeyFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
+  const key = env['ANALYTICS_PID_KEY'] ?? '';
+  return key.length >= 32 ? key : null;
+}
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** D766: the events of deleted users go with them. Without the key there are none to find. */
+export async function deleteEventsOf(
+  tx: Tx,
+  userIds: readonly string[],
+  key: string | null = pidKeyFromEnv(),
+): Promise<void> {
+  if (key === null || userIds.length === 0) return;
+  await tx.delete(analyticsEvents).where(
+    inArray(
+      analyticsEvents.userPid,
+      userIds.map((id) => userPid(id, key)),
+    ),
+  );
+}
+
+/** D766: a guest's events follow the guest into the account, so they also go when that account is deleted. */
+export async function moveEvents(
+  tx: Tx,
+  fromId: string,
+  toId: string,
+  key: string | null = pidKeyFromEnv(),
+): Promise<void> {
+  if (key === null) return;
+  await tx
+    .update(analyticsEvents)
+    .set({ userPid: userPid(toId, key) })
+    .where(eq(analyticsEvents.userPid, userPid(fromId, key)));
 }
 
 /** Where server-side code reports product events (game_start, game_end, rematch, invites, hints…). */
@@ -40,13 +78,29 @@ export const NO_ANALYTICS: Analytics = {
   pid: () => '',
 };
 
-/** Consent and time zone of a user; null when the user did not agree (or does not exist). */
-async function consenting(db: Db, userId: string): Promise<{ timeZone: string } | null> {
+/**
+ * D765: a consent counts only when it was given as an adult. Under 18 none is asked or taken (the age of digital
+ * consent is up to 16 in the EU), and one given before 18 does not wake up on the birthday.
+ */
+function consentHolds(
+  u: { readonly consent: Date | null; readonly minorUntil: Date | null },
+  now: Date,
+): boolean {
+  if (u.consent === null) return false;
+  return u.minorUntil === null || (!isMinor(u, now) && u.consent >= u.minorUntil);
+}
+
+/** Consent and time zone of a user; null when the user did not agree, is 13–17 or does not exist. */
+async function consenting(db: Db, userId: string, now: Date): Promise<{ timeZone: string } | null> {
   const [u] = await db
-    .select({ consent: users.analyticsConsentAt, timeZone: users.timeZone })
+    .select({
+      consent: users.analyticsConsentAt,
+      minorUntil: users.minorUntil,
+      timeZone: users.timeZone,
+    })
     .from(users)
     .where(eq(users.id, userId));
-  return u === undefined || u.consent === null ? null : { timeZone: u.timeZone };
+  return u === undefined || !consentHolds(u, now) ? null : { timeZone: u.timeZone };
 }
 
 export class PgAnalytics implements Analytics {
@@ -71,7 +125,7 @@ export class PgAnalytics implements Analytics {
     at: Date = this.now(),
   ): Promise<void> {
     try {
-      const u = await consenting(this.db, userId);
+      const u = await consenting(this.db, userId, this.now());
       if (u === null) return;
       await this.db.insert(analyticsEvents).values({
         ts: at,
@@ -90,9 +144,9 @@ export class PgAnalytics implements Analytics {
    * their own time; a time in the future is clamped to now, one older than the 24 h buffer is dropped.
    */
   async ingest(userId: string, events: readonly ClientEvent[]): Promise<boolean> {
-    const u = await consenting(this.db, userId);
-    if (u === null) return false;
     const now = this.now();
+    const u = await consenting(this.db, userId, now);
+    if (u === null) return false;
     const pid = this.pid(userId);
     // Older than the device buffer can hold: dropped, so a backdated event cannot skew D1/D7.
     const fresh = events.filter((e) => e.ts >= now.getTime() - MAX_EVENT_AGE_MS);
@@ -141,10 +195,10 @@ export async function setConsent(db: Db, userId: string, consent: boolean, now: 
     .where(eq(users.id, userId));
 }
 
-export async function consentOf(db: Db, userId: string): Promise<boolean> {
+export async function consentOf(db: Db, userId: string, now: Date): Promise<boolean> {
   const [u] = await db
-    .select({ consent: users.analyticsConsentAt })
+    .select({ consent: users.analyticsConsentAt, minorUntil: users.minorUntil })
     .from(users)
     .where(eq(users.id, userId));
-  return u !== undefined && u.consent !== null;
+  return u !== undefined && consentHolds(u, now);
 }

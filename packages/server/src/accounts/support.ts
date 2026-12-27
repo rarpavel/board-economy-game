@@ -8,6 +8,7 @@ import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   accounts,
+  analyticsEvents,
   blocks,
   checkouts,
   entitlements,
@@ -35,7 +36,9 @@ import {
   users,
 } from '../db/schema.ts';
 import { DELETION_GRACE_MS } from './account-http.ts';
+import { pidKeyFromEnv, userPid } from '../analytics/analytics.ts';
 import { deleteUsersIn } from './delete.ts';
+import { isMinor } from './minor.ts';
 
 export interface FoundUser {
   readonly id: string;
@@ -148,6 +151,7 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
   if (u === undefined) return null;
   const count = async (q: Promise<{ n: number }[]>): Promise<number> => (await q)[0]?.n ?? 0;
   const n = sql<number>`count(*)::int`;
+  const key = pidKeyFromEnv();
   return {
     exportedAt: new Date().toISOString(),
     // A guest's address is a placeholder that never receives mail.
@@ -266,6 +270,21 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
     ),
     invitesSent: await count(db.select({ n }).from(invites).where(eq(invites.createdBy, userId))),
     invitesReceived: await count(db.select({ n }).from(invites).where(eq(invites.toUser, userId))),
+    // D766: the player's own product events; `props` can hold another player's pseudonymous id, so it stays out.
+    statistics:
+      key === null
+        ? []
+        : await db
+            .select({
+              at: analyticsEvents.ts,
+              event: analyticsEvents.name,
+              platform: analyticsEvents.platform,
+              appVersion: analyticsEvents.appVersion,
+              locale: analyticsEvents.locale,
+            })
+            .from(analyticsEvents)
+            .where(eq(analyticsEvents.userPid, userPid(userId, key)))
+            .orderBy(asc(analyticsEvents.ts)),
     blocked: await count(db.select({ n }).from(blocks).where(eq(blocks.blocker, userId))),
   };
 }
@@ -328,5 +347,52 @@ export async function scheduleDeletion(
       .where(and(eq(users.id, userId), isNull(users.deletionAt)));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     return { scheduled };
+  });
+}
+
+export type AgeCorrection = 'corrected' | 'missing' | 'guest' | 'notMinor' | 'already';
+
+/** `moderation_log.action` of a corrected age: who and when, no letter and no birth date. */
+const AGE_CORRECTED = 'correct-age';
+
+/**
+ * D768 (GDPR art. 16): an adult who picked a wrong year at the age step leaves the 13–17 mode after a statement from the
+ * account's own address (docs/ops/support.md, template 7). Accounts only, since a guest cannot be recognised in a
+ * letter, and once per account.
+ */
+export async function correctToAdult(
+  db: Db,
+  userId: string,
+  actor: string,
+  now: Date,
+): Promise<AgeCorrection> {
+  return db.transaction(async (tx) => {
+    const [u] = await tx
+      .select({ minorUntil: users.minorUntil, isAnonymous: users.isAnonymous })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (u === undefined) return 'missing';
+    if (u.isAnonymous) return 'guest';
+    if (!isMinor(u, now)) return 'notMinor';
+    const [before] = await tx
+      .select({ id: moderationLog.id })
+      .from(moderationLog)
+      .where(and(eq(moderationLog.targetUser, userId), eq(moderationLog.action, AGE_CORRECTED)))
+      .limit(1);
+    if (before !== undefined) return 'already';
+    // The consent of the 13–17 time (if any) must not start counting now (D765).
+    await tx
+      .update(users)
+      .set({ minorUntil: null, analyticsConsentAt: null, updatedAt: now })
+      .where(eq(users.id, userId));
+    await tx.insert(moderationLog).values({
+      at: now,
+      actor,
+      targetUser: userId,
+      action: AGE_CORRECTED,
+      reason: 'statement from the account email',
+    });
+    return 'corrected';
   });
 }

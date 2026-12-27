@@ -5,6 +5,7 @@
  * entitlements #119, …), and the merge registry of #109 part 2 mirrors it.
  */
 import { inArray, or, sql } from 'drizzle-orm';
+import { deleteEventsOf } from '../analytics/analytics.ts';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
@@ -120,6 +121,11 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
         .delete(invites)
         .where(or(inArray(invites.createdBy, [...ids]), inArray(invites.toUser, [...ids])));
     },
+  },
+  {
+    // D766: product events are found by the pseudonymous id, which only the key can make from a user id.
+    name: 'analytics',
+    run: (tx, ids) => deleteEventsOf(tx, ids),
   },
 ];
 

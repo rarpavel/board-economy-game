@@ -18,7 +18,7 @@ import { authSecretsFromEnv } from './auth/secrets.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
-import { PgAnalytics } from './analytics/analytics.ts';
+import { PgAnalytics, pidKeyFromEnv } from './analytics/analytics.ts';
 import { metaEventHooks } from './analytics/meta-events.ts';
 import { roomAnalytics } from './analytics/room-events.ts';
 import { startMetaWorker } from './meta/worker.ts';
@@ -175,8 +175,8 @@ const auth = createAuth({
 });
 MatchRoom.auth = auth;
 // #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
-const pidKey = process.env['ANALYTICS_PID_KEY'] ?? '';
-const analytics = db !== null && pidKey.length >= 32 ? new PgAnalytics(db.db, pidKey) : null;
+const pidKey = pidKeyFromEnv();
+const analytics = db !== null && pidKey !== null ? new PgAnalytics(db.db, pidKey) : null;
 if (analytics === null)
   console.warn('analytics off: no database or ANALYTICS_PID_KEY (32+ characters)');
 // #120: web push needs the VAPID pair (secrets) and the database; without them the push routes answer 404.
