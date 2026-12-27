@@ -173,6 +173,11 @@ export interface GameServerOptions {
   readonly peerInviteCodes?: NonNullable<FriendsDeps['peerCodes']> | null;
   /** Network audit r7 M2 (spec §25 З393): a seat of this session on the other server container. */
   readonly seatElsewhere?: SeatElsewhere | null;
+  /**
+   * Scenario audit r7 group 3 (spec §25 З406): claims the matches of a user that nobody holds (recovery.ts
+   * `claimOrphansOf`); true = look again. Null = only the rooms of this process and the peer count.
+   */
+  readonly claimOrphansOf?: ((userId: string) => Promise<boolean>) | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -239,6 +244,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.relayInvite ?? null,
             options.peerInviteCodes ?? null,
             options.seatElsewhere ?? null,
+            options.claimOrphansOf ?? null,
           ),
         }),
   });
@@ -268,6 +274,7 @@ function mountAuth(
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
   peerInviteCodes: NonNullable<FriendsDeps['peerCodes']> | null,
   seatElsewhere: SeatElsewhere | null,
+  claimOrphansOf: ((userId: string) => Promise<boolean>) | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -306,6 +313,7 @@ function mountAuth(
         res,
         elsewhereMatchOf,
         (id) => MatchRoom.isWaitingRoom(id),
+        claimOrphansOf,
       );
     });
     // Network audit r7 M2: the other slot asks whether this session holds a seat here.

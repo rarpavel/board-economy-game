@@ -3,7 +3,7 @@
  * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
  * it is and `owner_machine` must still be this machine.
  */
-import { and, asc, eq, gt, inArray, lt, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 import type { Db } from './client.ts';
@@ -432,6 +432,28 @@ export async function ownersOfUserMatches(
       ),
     );
   return rows.map((r) => r.ownerMachine);
+}
+
+/**
+ * Scenario audit r7 group 3 (spec §25 З406): live matches with a seat of `userId` that nobody holds: the owner let the
+ * lease run out (an urgent rollout took the old slot down after the new one had booted), so no machine answers for
+ * them until one claims them. A seat left with «Вийти» is not one to come back to. Oldest first.
+ */
+export async function orphanMatchesOfUser(db: Db, userId: string, now: Date): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: matches.id, createdAt: matches.createdAt })
+    .from(matches)
+    .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+    .where(
+      and(
+        inArray(matches.status, LIVE),
+        lt(matches.leaseUntil, now),
+        eq(matchSeats.userId, userId),
+        isNull(matchSeats.leftSeq),
+      ),
+    )
+    .orderBy(asc(matches.createdAt));
+  return rows.map((r) => r.id);
 }
 
 /**

@@ -222,7 +222,8 @@ export const ME_MATCH_PATH = '/api/me/match';
  * Handles `GET /api/me/match` → `{ matchId: string | null, waiting?: true }` (null = nothing to come back to; `waiting`
  * for a waiting room before its start, network audit r2 N10); 401 without a session. `returnMatchOf` answers from the
  * rooms of this process; `elsewhere` (network audit r2 N1) asks the other server container that still holds matches
- * during a deploy, unless the request came from it. Never throws.
+ * during a deploy, unless the request came from it; `orphans` (spec §25 З406) claims the matches of this session
+ * that nobody holds. Never throws.
  */
 export async function handleMyMatch(
   auth: GameAuth,
@@ -232,6 +233,7 @@ export async function handleMyMatch(
   elsewhere:
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
+  orphans: ((userId: string) => Promise<boolean>) | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'GET') return send(res, 405);
@@ -240,23 +242,36 @@ export async function handleMyMatch(
     if (authorization !== undefined) headers.set('authorization', authorization);
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
-    let matchId = returnMatchOf(session.user.id, isSuspended(session.user, new Date()));
+    const userId = session.user.id;
+    const suspended = isSuspended(session.user, new Date());
+    const forwarded = req.headers[FORWARDED_HEADER] !== undefined;
+    /** The other container's match or waiting room; null without one (or for a forwarded request). */
+    const peerOf = async (): Promise<string | PeerReturn | null> =>
+      elsewhere !== null && authorization !== undefined && !forwarded
+        ? elsewhere(userId, authorization)
+        : null;
+    let matchId = returnMatchOf(userId, suspended);
+    let peer = matchId === null ? await peerOf() : null;
+    // Scenario audit r7 group 3 (spec §25 З406): a match nobody holds is claimed here, then looked for again (here,
+    // or on the machine that claimed it first). Never for a request a peer forwarded: that one answers for its rooms.
     if (
       matchId === null &&
-      elsewhere !== null &&
-      authorization !== undefined &&
-      req.headers[FORWARDED_HEADER] === undefined
+      peer === null &&
+      orphans !== null &&
+      !forwarded &&
+      (await orphans(userId))
     ) {
-      const peer = await elsewhere(session.user.id, authorization);
-      // Network audit r3 M1: the other container's waiting room is told as one (the hub's «Твоя кімната ще чекає»).
-      if (peer !== null && typeof peer !== 'string')
-        return send(
-          res,
-          200,
-          peer.waiting ? { matchId: peer.matchId, waiting: true } : { matchId: peer.matchId },
-        );
-      matchId = peer;
+      matchId = returnMatchOf(userId, suspended);
+      if (matchId === null) peer = await peerOf();
     }
+    // Network audit r3 M1: the other container's waiting room is told as one (the hub's «Твоя кімната ще чекає»).
+    if (peer !== null && typeof peer !== 'string')
+      return send(
+        res,
+        200,
+        peer.waiting ? { matchId: peer.matchId, waiting: true } : { matchId: peer.matchId },
+      );
+    if (matchId === null) matchId = peer;
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
     // match unless the peer says it is a waiting room (network audit r3 M1, above).
     return send(

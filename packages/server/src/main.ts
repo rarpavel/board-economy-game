@@ -34,7 +34,13 @@ import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
 import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
 import { forgetUserSessions, MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
-import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
+import {
+  claimOrphansOf,
+  restoreMatch,
+  restoreMatches,
+  shutdown,
+  startLeaseRenewal,
+} from './recovery.ts';
 import { routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { slotOptions } from './deploy/slot-options.ts';
@@ -182,6 +188,26 @@ const vapid = vapidEnv
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
+// Two requests for the same orphaned match must not build two rooms (#72 routing, and З406 «Повернутися в партію»).
+const claiming = new Map<string, Promise<ClaimOutcome>>();
+const claimOrphan =
+  db === null
+    ? null
+    : (id: string): Promise<ClaimOutcome> => {
+        const pending = claiming.get(id);
+        if (pending !== undefined) return pending;
+        if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve('restored');
+        const p = restoreMatch(db.db, id, machineId).then(
+          (r): ClaimOutcome => {
+            console.log(`match ${id}: claimed from a machine that is gone (${r})`);
+            return r === 'restored' || r === 'taken' ? r : 'gone';
+          },
+          (): ClaimOutcome => 'gone',
+        );
+        claiming.set(id, p);
+        void p.finally(() => claiming.delete(id));
+        return p;
+      };
 const server = createGameServer({
   auth,
   webOrigin,
@@ -204,6 +230,11 @@ const server = createGameServer({
   relayInvite: slots.relayInvite,
   peerInviteCodes: slots.peerInviteCodes,
   seatElsewhere: slots.seatElsewhere,
+  // Scenario audit r7 group 3 (spec §25 З406): a match nobody holds is claimed when its player looks for it.
+  claimOrphansOf:
+    db === null || claimOrphan === null
+      ? null
+      : (userId) => claimOrphansOf(db.db, userId, claimOrphan),
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);
@@ -252,9 +283,7 @@ installOpsRoutes(server, {
 });
 // Network audit r2 N5: while this slot drains, a rematch room is made on the peer that takes new rooms.
 if (slots.rematchElsewhere !== null) MatchRoom.rematchElsewhere = slots.rematchElsewhere;
-if (db !== null && instanceId !== null) {
-  // Two requests for the same orphaned match must not build two rooms.
-  const claiming = new Map<string, Promise<ClaimOutcome>>();
+if (db !== null && instanceId !== null && claimOrphan !== null) {
   installRouting(server, {
     self: instanceId,
     draining: () => drain.active || MatchRoom.draining,
@@ -262,21 +291,7 @@ if (db !== null && instanceId !== null) {
     hasLocalCode: (code) => roomCodes.has(code),
     byId: (id) => routeById(db.db, id),
     byCode: (code) => routeByCode(db.db, code),
-    claim: (id) => {
-      const pending = claiming.get(id);
-      if (pending !== undefined) return pending;
-      if (matchMaker.getLocalRoomById(id) !== undefined) return Promise.resolve('restored');
-      const p = restoreMatch(db.db, id, machineId).then(
-        (r): ClaimOutcome => {
-          console.log(`match ${id}: claimed from a machine that is gone (${r})`);
-          return r === 'restored' || r === 'taken' ? r : 'gone';
-        },
-        (): ClaimOutcome => 'gone',
-      );
-      claiming.set(id, p);
-      void p.finally(() => claiming.delete(id));
-      return p;
-    },
+    claim: claimOrphan,
     now: () => Date.now(),
     relay:
       flyMachineId !== null
