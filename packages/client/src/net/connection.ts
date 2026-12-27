@@ -278,6 +278,14 @@ export interface RoomHandlers {
   readonly onReconnect: () => void;
 }
 
+/** The room's socket is open and not in the SDK's reconnect: a message sent now is not held for later. */
+export function socketLive(room: {
+  readonly connection?: { readonly isOpen?: boolean } | undefined;
+  readonly reconnection: { readonly isReconnecting: boolean };
+}): boolean {
+  return room.connection?.isOpen === true && !room.reconnection.isReconnecting;
+}
+
 export class RoomConnection {
   /** Set by `leave()`: the close that follows is ours and is not reported. */
   private leaving = false;
@@ -471,8 +479,21 @@ export class RoomConnection {
     return clientActionId;
   }
 
+  /** A host command the app sends by itself (the solo start): the SDK holds it over a short drop. */
   sendHost(cmd: HostCommand): void {
     this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+  }
+
+  /**
+   * Scenario audit r6 group 1 M-1 (spec §25 З402): a host command the host tapped is sent only while the socket is
+   * up. The SDK would queue one tapped offline and deliver it on the reconnect, so a «Старт» tapped without a network
+   * started the match 25–50 s later by itself, with a table the host no longer saw. Offline the tap does nothing (the
+   * banner says why). False when it was not sent.
+   */
+  tapHost(cmd: HostCommand): boolean {
+    if (!socketLive(this.room)) return false;
+    this.room.send(HOST_MESSAGE, HostCommand.parse(cmd));
+    return true;
   }
 
   /** A word about one's own seat (#67 «Я тут», #68 tab state and «Продовжити»). */
