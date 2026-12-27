@@ -371,7 +371,7 @@ assert.equal(dbContainer(), db);
 // Tech-lead audit r3 H1: while the slot before the running one still finishes a match, the next version waits and,
 // past DEFER_ALERT_SEC, alerts once. An urgent one (`deploy <sha> --now`, a rollback) stops that slot instead: its
 // matches are saved and the running slot takes them over.
-const held = await openRoom();
+const held = await openRoom(undefined, 'old'); // rooms are rate limited per user (#70): host has made 4
 assert.equal(ownerOf(held.roomId), 'server-a');
 const second = `${tag}-second`;
 retag('server', tag, second);
