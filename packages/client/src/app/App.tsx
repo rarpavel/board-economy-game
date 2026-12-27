@@ -55,6 +55,7 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { findRematch, REMATCH_FIND_GRACE_MS } from '../net/rematchFind.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
@@ -229,6 +230,15 @@ export function App({
         for (const l of eventListeners.current) l(msg.seq, msg.events);
       }
       if (msg.type === 'rematchRoom') setRematchTo(msg.roomId);
+      // Network audit r3 H2: until when this seat's rematch vote runs (its countdown), for a drop on the results.
+      if (msg.type === 'rematch') {
+        const me = mySeatRef.current;
+        rematchUntil.current =
+          me !== null && msg.ready.some((s) => s === me) ? Date.now() + msg.msLeft : null;
+      }
+      // A vote belongs to one results screen: a new room's welcome (the rematch, a solo match) starts without it.
+      if (msg.type === 'welcome' || (msg.type === 'notice' && msg.notice.kind === 'rematchFailed'))
+        rematchUntil.current = null;
       if (!inRoom.current) {
         early.current.push(msg);
         return;
@@ -262,6 +272,25 @@ export function App({
       // #93: a finished match's room closes after the results window; the results stay, nothing to rejoin.
       if (finishedRef.current) {
         saveSeat(tabStorage(), null);
+        // Network audit r3 H2: a seat that voted for the rematch and dropped for long enough that this room closed
+        // already has a seat in the rematch; the hub's `/api/me/match` names it once it runs.
+        const until = rematchUntil.current;
+        rematchUntil.current = null;
+        if (reason === 'network' && until !== null) {
+          const gen = generation.current;
+          setView((v) => (v.kind === 'room' ? { ...v, dropped: true } : v));
+          void findRematch(ENDPOINT, seat?.matchId ?? null, until + REMATCH_FIND_GRACE_MS, {
+            token: () => TOKENS.get(),
+            now: Date.now,
+            sleep: (ms) => new Promise((r) => window.setTimeout(r, ms)),
+            stopped: () => generation.current !== gen,
+          }).then((id) => {
+            if (generation.current !== gen) return;
+            if (id !== null) setRematchTo(id);
+            else setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+          });
+          return;
+        }
         setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
         return;
       }
@@ -284,6 +313,10 @@ export function App({
   const phaseRef = useRef<string | null>(null);
   /** The match on screen has ended (results), for the leave handler. */
   const finishedRef = useRef(false);
+  /** This tab's seat in the room on screen, for the rematch vote (network audit r3 H2). */
+  const mySeatRef = useRef<number | null>(null);
+  /** Until when this seat's rematch vote runs (ms since the epoch), or null without a vote. */
+  const rematchUntil = useRef<number | null>(null);
   /** Bumped when the player leaves on purpose, so a running rejoin stops. */
   const generation = useRef(0);
   const restore = useRef(
@@ -831,6 +864,7 @@ export function App({
   const phase = phaseOf(session);
   phaseRef.current = phase;
   finishedRef.current = session.state?.status === 'finished';
+  mySeatRef.current = session.welcome?.seat ?? null;
   /** Leaves on purpose: in the waiting room the slot frees up; in a match a bot takes the seat (D158). */
   const leaveRoom = (): void => {
     const c = conn.current;
