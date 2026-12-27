@@ -3332,7 +3332,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const at = this.seatDroppedAt.get(seat);
       out.set(
         seat,
-        this.rematchQuit.has(seat) || this.leftSeats.has(seat)
+        // Network audit r7 M1 (spec §25 З391): one who surrendered or went bankrupt and then pressed «На головну»
+        // left on purpose too (wentHome), as on the results (rematchQuit) or with «Вийти» during play (leftSeats).
+        this.rematchQuit.has(seat) || this.leftSeats.has(seat) || this.wentHome.has(seat)
           ? 'left'
           : connected.has(seat)
             ? 'here'
@@ -3761,7 +3763,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.notifyPeople(this.lastRematchFailed);
     if (!again) return;
     this.rematchVotes += 1;
-    this.rematchQuit.clear();
+    // Network audit r7 L3 (spec §25 З392): who went home stays gone for the new vote too (a vote of theirs counts again).
     this.rematch = new RematchVote(
       this.humanSeats(),
       MatchRoom.now(),
