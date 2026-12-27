@@ -320,6 +320,11 @@ await new Promise((resolve) => {
   else held.ws.addEventListener('close', resolve, { once: true });
 });
 assert.equal(readFileSync(`${STATE_DIR}/slot-b`, 'utf8').trim(), urgent);
+// The cleanup after these versions removed the images of `next`, which the sections below run again.
+retag('server', tag, next);
+retag('web', tag, next, 'RUN echo "# next" >> /etc/caddy/Caddyfile\n');
+for (let i = 0; i < 30 && running('server-a'); i++) await sleep(1000);
+assert(!running('server-a'), 'server-a drains after the urgent update');
 // Only a commit sha and the one flag get through (exit 2, before any pull); the forced command of the deploy key
 // passes the same and nothing else.
 const sha = '0'.repeat(40);
