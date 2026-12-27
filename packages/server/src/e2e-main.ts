@@ -183,6 +183,6 @@ createServer((req, res) => {
     res.end(out);
   });
 })
-  // A taken port leaves the game server running: only the debt and jail tests need the hook.
+  // A taken port leaves the game server running: only the tests that post to a hook need it.
   .on('error', (e) => console.warn(`e2e hook off: ${e.message}`))
   .listen(hookPort, '127.0.0.1');

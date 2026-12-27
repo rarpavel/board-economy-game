@@ -751,7 +751,7 @@
     :is(h3, .kicker) {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
-  /* The raises share one row (the opening bid keeps a row of its own), and «Пас» keeps its word beside them. */
+  /* The raises share one row (the opening bid keeps a row of its own), with «Пас» beside them (З398 keeps its word). */
   html[data-text-large]
     .screen.match.side-grid
     .panel-body
@@ -762,9 +762,6 @@
     flex: 1 1 0;
     min-width: 0;
     padding-inline: var(--space-1);
-    white-space: nowrap;
-  }
-  html[data-text-large] .screen.match.side-grid .panel-body .auction-card .auction-row .far {
     white-space: nowrap;
   }
   /* The choice card's text, in a 300 px panel at 200 %, pushed its ring past the card's edge: the ring stays beside
