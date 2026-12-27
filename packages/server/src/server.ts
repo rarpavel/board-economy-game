@@ -34,6 +34,7 @@ import {
   PROFILE_TIME_ZONE_PATH,
 } from './accounts/account-http.ts';
 import { ACCOUNT_EXPORT_PATH, handleAccountExport } from './accounts/export-http.ts';
+import type { OnLinked } from './accounts/linked.ts';
 import type { Db } from './db/client.ts';
 import {
   BLOCKS_PATH,
@@ -469,8 +470,12 @@ function mountAuth(
     app.all(new RegExp(`^${LINK_EMAIL_PATH}$`), (req, res) => {
       void handleLinkEmail(auth, limits, emailLogin, req, res);
     });
+    // #109 decision 8: only for players who agreed (PgAnalytics.track reads the consent).
+    const onLinked: OnLinked = (userId, props) => {
+      void analytics?.track(userId, 'account_linked', props);
+    };
     app.all(new RegExp(`^${LINK_EMAIL_VERIFY_PATH}$`), (req, res) => {
-      void handleLinkEmailVerify(auth, emailLogin, req, res);
+      void handleLinkEmailVerify(auth, emailLogin, req, res, onLinked);
     });
     // #109: Google, Apple and Discord in the browser (start → go → provider → done → claim).
     const social: SocialDeps = {
@@ -481,6 +486,7 @@ function mountAuth(
       providers: logins.filter((l) => l !== 'email'),
       holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
       seatElsewhere,
+      onLinked,
     };
     app.all(new RegExp(`^${SOCIAL_START_PATH}$`), (req, res) => {
       void handleSocialStart(social, req, res);

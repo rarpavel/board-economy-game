@@ -144,7 +144,8 @@ export const EVENT_PROPS = {
   }),
   glossary_open: z.strictObject({
     source: z.enum(['menu', 'settings', 'longpress']),
-    term: z.int().min(1).max(20),
+    // З491: «Як грати» opens all 20 terms at once, so the list sends no term.
+    term: z.int().min(1).max(20).optional(),
   }),
   rematch: z.strictObject({
     match_id: MatchId,

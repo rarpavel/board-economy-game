@@ -5,6 +5,7 @@
  * UI redesign S6 (plan C6, texts-v1 §4.72): the moment of the win over the dimmed scene: the place large, the podium of
  * the first three, the viewer's capital in tiles, then the details table and the actions; the place has no gender.
  */
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -606,6 +607,7 @@ export function Results({
         </div>
         {firstGame !== null && bankrupt && firstGame.why !== null && (
           <section className="rl-card why" data-testid="why" aria-labelledby="why-title">
+            <CardSeen card="why" />
             <h2 id="why-title">{t('ui.why.title')}</h2>
             {firstGame.why.payment !== null && (
               <p>

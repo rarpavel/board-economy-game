@@ -54,6 +54,7 @@ import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { Skins } from './Skins.tsx';
@@ -828,6 +829,7 @@ export function Home({
             {fork && onFirstGame !== undefined && (
               <Fork
                 track={trackFork}
+                diffCard={<CardSeen card="diff" />}
                 onClose={() => setFork(false)}
                 onDone={(next) => {
                   setFork(false);
