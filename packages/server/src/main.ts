@@ -56,7 +56,8 @@ import {
   parseRematchBody,
 } from './deploy/rematch-elsewhere.ts';
 import {
-  askPeerMatch,
+  askPeerReturn,
+  type PeerReturn,
   forwardMatchmaking,
   INSTANCE_ID,
   peersFromEnv,
@@ -203,13 +204,13 @@ const pushTransport = db === null || vapid === null ? null : webPushTransport(va
  * player who closed the tab is looked up in the other container too (only the VPS proxy relay; Fly has no peers).
  */
 function elsewhereMatchOf():
-  ((userId: string, authorization: string) => Promise<string | null>) | null {
+  ((userId: string, authorization: string) => Promise<PeerReturn | null>) | null {
   if (db === null || vpsInstance === null) return null;
   const peers = peersFromEnv(env('INSTANCE_PEERS'));
   if (peers.length === 0) return null;
   const gameDb = db.db;
   const self = vpsInstance;
-  const ask = askPeerMatch(port);
+  const ask = askPeerReturn(port);
   return async (userId, authorization) => {
     let owners: string[];
     try {
@@ -220,8 +221,8 @@ function elsewhereMatchOf():
       return null;
     }
     for (const owner of owners.filter((o) => peers.includes(o))) {
-      const matchId = await ask(owner, authorization);
-      if (matchId !== null) return matchId;
+      const found = await ask(owner, authorization);
+      if (found !== null) return found;
     }
     return null;
   };

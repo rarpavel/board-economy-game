@@ -4,6 +4,7 @@
  * Settings or returns it to «авто за результатом» (UX v2 §4.4). The bearer session token of #69 identifies the
  * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
  */
+import type { PeerReturn } from './deploy/forward.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
@@ -146,7 +147,8 @@ export async function handleMyMatch(
   returnMatchOf: (userId: string) => string | null,
   req: IncomingMessage,
   res: ServerResponse,
-  elsewhere: ((userId: string, authorization: string) => Promise<string | null>) | null = null,
+  elsewhere:
+    ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null = null,
   isWaitingRoom: (matchId: string) => boolean = () => false,
 ): Promise<void> {
   try {
@@ -162,8 +164,17 @@ export async function handleMyMatch(
       elsewhere !== null &&
       authorization !== undefined &&
       req.headers[FORWARDED_HEADER] === undefined
-    )
-      matchId = await elsewhere(session.user.id, authorization);
+    ) {
+      const peer = await elsewhere(session.user.id, authorization);
+      // Network audit r3 M1: the other container's waiting room is told as one (the hub's «Твоя кімната ще чекає»).
+      if (peer !== null && typeof peer !== 'string')
+        return send(
+          res,
+          200,
+          peer.waiting ? { matchId: peer.matchId, waiting: true } : { matchId: peer.matchId },
+        );
+      matchId = peer;
+    }
     // Older clients read only `matchId`; a match in play keeps the old answer. A room of the other container is a
     // match (its peer lookup reads only matches in play).
     return send(
