@@ -743,6 +743,7 @@ export const uk = {
   'ui.auction.unsold': "Ставок немає, об'єкт вільний",
   'ui.auction.soldBonus': 'Продано за {amount} + бонус {bonus}',
   'ui.auction.why.free': 'Не купили з ходу: ставить кожен, платить лише переможець',
+  'ui.auction.why.liquidationOf': 'Банкрутство: {nick}. Ставить кожен, платить лише переможець',
   'ui.auction.why.liquidation': 'Майно банкрута: ставить кожен, платить лише переможець',
   'ui.auction.why.cardTrade': 'Продає {nick}: ставить кожен, платить лише переможець',
   'ui.auction.passedWait': 'Ти спасував: пас остаточний, чекаємо решту',

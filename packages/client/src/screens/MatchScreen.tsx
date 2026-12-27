@@ -233,6 +233,8 @@ export function MatchScreen({
   const latest = useRef<State | null>(state);
   /** Clarity audit r3 M2: seats whose open offer from this viewer went at the most cash it could hold. */
   const maxedOffer = useRef<Set<number>>(new Set());
+  /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
+  const surrenderedSeats = useRef<Set<number>>(new Set());
   latest.current = state;
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
@@ -539,9 +541,19 @@ export function MatchScreen({
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
     } else if (e.type === 'SURRENDERED' && e.payload.seat !== seatRef.current) {
+      surrenderedSeats.current.add(e.payload.seat);
       // Scenario audit r2 group 2 M-2: on a phone the journal is closed, so the others are told here too. The line
       // is already in the journal: only the toast.
       pushToast(text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }));
+    } else if (
+      e.type === 'BANKRUPT' &&
+      e.payload.seat !== seatRef.current &&
+      // A surrender ends in its own BANKRUPT (engine forfeit → bankrupt): «Здача» was already said.
+      !surrenderedSeats.current.has(e.payload.seat)
+    ) {
+      // Scenario audit r3 group 2 M-1 (D480): like a surrender, the others learn who went bankrupt before the auctions
+      // of that property start. The line is already in the journal: only the toast.
+      pushToast(text.current.t('ui.log.bankrupt', { nick: text.current.name(e.payload.seat) }));
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
       // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
       const maxed = maxedOffer.current.has(e.payload.to);
