@@ -66,6 +66,33 @@ describe('the easy bot buys the last piece of a group from a bot (spec §25 З19
     );
     expect(decide(poor).type).toBe('ROLL');
   });
+
+  it('exactly at the reserve still offers', () => {
+    const edge = cash(own(own(started(3), 0, [9, 10]), 1, [11]), 0, 160 + BOTS_CONFIG.easy.reserve);
+    expect(decide(edge).type).toBe('TRADE_OFFER');
+  });
+
+  it('not in «Перша гра», nor with a newcomer at the table (З5)', () => {
+    const s = own(own(started(3), 0, [9, 10]), 1, [11]);
+    const newcomer: Table = { humans: [2 as SeatId], newcomers: [2 as SeatId] };
+    expect(decide(s, { ...newcomer, firstGame: true }).type).toBe('ROLL');
+    expect(decide(s, newcomer).type).toBe('ROLL');
+  });
+
+  it('once per piece in a round', () => {
+    const s = own(own(started(3), 0, [9, 10]), 1, [11]);
+    const bot = createEasyBot();
+    expect(bot.decide(inputFor(s, 0, preRoll, (v) => v, solo)).type).toBe('TRADE_OFFER');
+    expect(bot.decide(inputFor(s, 0, preRoll, (v) => v, solo)).type).toBe('ROLL');
+  });
+});
+
+describe('the easy bot neither builds nor buys in the last round (spec §25 З195)', () => {
+  it('rolls instead', () => {
+    const last = (s: MatchState): MatchState => ({ ...s, lastRound: true });
+    expect(decide(last(own(started(3), 0, [1, 3, 4]))).type).toBe('ROLL');
+    expect(decide(last(own(own(started(3), 0, [9, 10]), 1, [11]))).type).toBe('ROLL');
+  });
 });
 
 describe('#98 gate: no buildings at tables of easy bots (spec §25 З195)', () => {
