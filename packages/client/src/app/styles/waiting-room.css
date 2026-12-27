@@ -414,6 +414,18 @@
     .waiting-room:has(> .rule-card) > .room-settings {
       grid-row: 2 / span 3;
     }
+    /* Spec §25 З472 (UI re-audit r9 L4, postponed Low I05): at 200 % on a 768 px tablet the code's last letter and
+       «Поділитися» and «Копіювати посилання» ran under the rule card on the right. Up to 1024 px, large text keeps the
+       code no larger than at 125 % and the buttons' labels wrap inside them. */
+    @media (max-width: 1023.98px) {
+      html[data-text-large] .wr-code .room-code {
+        zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+      }
+      html[data-text-large] .wr-code .room-code-actions .rl-btn2 {
+        min-width: 0;
+        white-space: normal;
+      }
+    }
     /* Round-3 audit u1 M9: the bar stays under the left column, so it never lies over the settings on the right. */
     .waiting-room > .room-actions {
       grid-column: 1;

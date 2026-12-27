@@ -235,6 +235,33 @@
   .screen.match.frame .players li[data-open] > .player-more > * {
     flex-shrink: 0;
   }
+  /* Spec §25 З473 (scenario audit r5 group 4 L-1, postponed Low G16): on 360×640 «Інша скарга» lay under the card's
+     edge, and that the card scrolls was not seen at once. Its person part (befriend, block, report) takes two buttons
+     a row; a label wraps inside its button. */
+  .screen.match.frame .players li[data-open] > .player-more > .person-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .screen.match.frame
+    .players
+    li[data-open]
+    > .player-more
+    > .person-actions
+    > :is(button, .rl-btn2) {
+    min-width: 0;
+    padding-inline: var(--space-2);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .screen.match.frame
+    .players
+    li[data-open]
+    > .player-more
+    > .person-actions
+    > :not(button, .rl-btn2) {
+    grid-column: 1 / -1;
+  }
   .screen.match.frame
     .players
     li:nth-child(n + 3):nth-last-child(-n + 2)[data-open]
