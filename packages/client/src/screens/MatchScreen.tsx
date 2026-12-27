@@ -1173,7 +1173,13 @@ export function MatchScreen({
     shownState === null || session.welcome?.seat == null
       ? ''
       : Object.entries((shownState.trades as State['trades'] | undefined) ?? {})
-          .filter(([, o]) => o.to === session.welcome?.seat)
+          // An offer from a blocked player is turned down unseen (D324): it shows no card to step aside for.
+          .filter(([, o]) => {
+            const from = people.bySeat.get(o.from);
+            return (
+              o.to === session.welcome?.seat && !(from !== undefined && people.blocked(from.userId))
+            );
+          })
           .map(([id]) => id)
           .join(',');
   const [debtFront, setDebtFront] = useState(false);

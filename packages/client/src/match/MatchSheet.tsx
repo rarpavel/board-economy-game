@@ -64,7 +64,7 @@ export function MatchSheet({
   control?: SheetControl | undefined;
   /**
    * UI re-audit r7 H1: own debt steps aside for a trade (a draft or an incoming offer, edge-cases 12, 45): the sheet
-   * keeps only the debt's bottom row (what is short, the timer, «Сплатити») and a way back to the debt card.
+   * keeps one row (what is short and the timer) and «До боргу», which brings the debt card back.
    */
   debtAside?: { readonly onBack: () => void } | undefined;
   children: ReactNode;
@@ -182,7 +182,17 @@ export function MatchSheet({
           variant="secondary"
           className="debt-back"
           data-testid="debt-back"
-          onClick={debtAside.onBack}
+          onClick={() => {
+            debtAside.onBack();
+            // The button goes with the row: focus moves to the debt card's sum, not to the page.
+            requestAnimationFrame(() =>
+              box.current
+                ?.querySelector<HTMLElement>(
+                  '[data-testid="debt"] .rib [tabindex="-1"], [role="tab"][aria-selected="true"]',
+                )
+                ?.focus(),
+            );
+          }}
         >
           {t('ui.debt.back')}
         </Button>
