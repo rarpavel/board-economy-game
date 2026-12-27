@@ -124,6 +124,7 @@ import { SeatPortraitsProvider, type SeatPortraitId } from '../match/SeatPortrai
 import { PushAsk } from '../push/PushAsk.tsx';
 import { BreakCard } from '../match/BreakCard.tsx';
 import { useBreakReminder } from '../match/useBreakReminder.ts';
+import { useWakeLock } from '../match/useWakeLock.ts';
 import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
@@ -372,6 +373,8 @@ export function MatchScreen({
   shownSeq.current = shownState?.seq ?? null;
   const finished = state?.status === 'finished';
   useEffect(() => setScreen(finished ? 'results' : 'match'), [finished]);
+  // З501: the screen stays on while the match runs, the role pick included; a solo match paused with nobody at it may sleep.
+  useWakeLock(state !== null && !finished && !session.soloPaused);
   useEffect(() => {
     if (!myTurn) return;
     // Scenario audit r3 group 7 L-1: the main button can come a moment after the turn (the board still plays the last
