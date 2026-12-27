@@ -3292,9 +3292,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const vote = this.rematch;
     if (vote === null) return out;
     const graceMs = MatchRoom.reconnectWindowSec * 1000;
-    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+    // Network audit r6 H1 (spec §25 З348): a seat that has not voted yet gets the same grace, so a blip or a reload
+    // of a friend still reading the results does not start the rematch without them.
+    for (const seat of this.humanSeats()) {
       const at = this.seatDroppedAt.get(seat);
-      if (at !== undefined && now - at < graceMs) out.add(seat);
+      if (at !== undefined && now - at < graceMs && !this.rematchQuit.has(seat)) out.add(seat);
     }
     return out;
   }
@@ -3319,7 +3321,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null) return null;
     const graceMs = MatchRoom.reconnectWindowSec * 1000;
     let next: number | null = null;
-    for (const seat of vote.readyOf(new Set(this.humanSeats()))) {
+    for (const seat of this.humanSeats()) {
       const at = this.seatDroppedAt.get(seat);
       if (at === undefined || now - at >= graceMs) continue;
       next = next === null ? at + graceMs : Math.min(next, at + graceMs);
