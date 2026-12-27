@@ -8,6 +8,7 @@ import { surrenderInfoKey } from './surrenderInfo.ts';
 import { onHintAction } from './hintAction.ts';
 import { useEffect, useRef, useState } from 'react';
 import { onCellAction, type CellAction } from './cellAction.ts';
+import { keepAboveFoot, showBasket } from './basketView.ts';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
@@ -207,6 +208,24 @@ export function ManagePanel({
   useEffect(() => {
     if (open !== 'property') setHighlight(null);
   }, [open]);
+  /** Backlog A20 (spec §25 З418): the basket comes into view when it opens (basketView.ts). */
+  const basketRef = useRef<HTMLDivElement | null>(null);
+  const basketOpen = open === 'build';
+  useEffect(() => {
+    if (!basketOpen) return;
+    const id = requestAnimationFrame(() => showBasket(basketRef.current));
+    return () => cancelAnimationFrame(id);
+  }, [basketOpen]);
+  /** The cell whose «+» or «−» was tapped last: after the basket renders, it stays above the foot. */
+  const tapped = useRef<number | null>(null);
+  useEffect(() => {
+    const cell = tapped.current;
+    if (cell === null) return;
+    tapped.current = null;
+    // After the frame's layout settles: the foot grows by the names line as the first level goes in.
+    const id = requestAnimationFrame(() => keepAboveFoot(basketRef.current, cell));
+    return () => cancelAnimationFrame(id);
+  }, [basket]);
   useEffect(() => setSent(null), [state?.seq]);
   /**
    * Re-audit r4 i2 M1: the own levels when «Збудувати» was sent; the screen hears of the build once the room has built
@@ -570,7 +589,7 @@ export function ManagePanel({
       )}
 
       {open === 'build' && mode === 'all' && (
-        <div className="basket" data-testid="basket">
+        <div className="basket" data-testid="basket" ref={basketRef}>
           {basket.length === 0 && (
             // Clarity audit r1 H4: an empty basket says how to fill it. Scenario audit r2 group 5 M6: above the rows,
             // so on a 360×640 phone the sticky foot no longer hides all but one property.
@@ -644,6 +663,7 @@ export function ManagePanel({
                           setBasket(
                             picked ? basket.filter((c) => c !== r.cell) : [...basket, r.cell],
                           );
+                          tapped.current = r.cell;
                         }}
                       >
                         {picked ? '−' : '+'}
@@ -660,7 +680,7 @@ export function ManagePanel({
             </ul>
           ))}
           {/* Re-audit r3 u4 M8: the sum and «Збудувати» stay at the sheet's bottom edge while the rows scroll. */}
-          <div className="basket-foot">
+          <div className="basket-foot" data-empty={basket.length === 0 ? '' : undefined}>
             <p data-testid="basket-total">
               {t('ui.build.basket', { n: basket.length, amount: amount(total) })}
             </p>
