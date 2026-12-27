@@ -495,23 +495,23 @@ export class BoardView {
   }
 
   /**
-   * A frame of the stage for a canvas the page does not paint (`visibility: hidden`, `opacity: 0`, under
-   * `display: none`) is not drawn: the browser kept every such WebGL frame and drew them all later at once, which with
+   * A frame of the stage for a canvas the page does not paint (`visibility: hidden`, under `display: none`) is not drawn: the browser kept every such WebGL frame and drew them all later at once, which with
    * software WebGL froze the page's next frames for seconds (tech-lead 27.12, the screenshot tests hide the canvas).
    * The next frame on a painted canvas draws the whole stage, as every frame does.
    */
   private skipUnpainted(app: Application): void {
-    const renderer = app.renderer as { render: (options: unknown) => void } | undefined;
+    const renderer = app.renderer as { render: (...args: unknown[]) => void } | undefined;
     if (renderer === undefined || typeof renderer.render !== 'function') return;
     const draw = renderer.render.bind(renderer);
-    renderer.render = (options: unknown): void => {
+    renderer.render = (...args: unknown[]): void => {
+      const options = args[0];
       const onScreen =
         typeof options === 'object' &&
         options !== null &&
         (options as { container?: unknown }).container === app.stage &&
         (options as { target?: unknown }).target === undefined;
       if (onScreen && !this.shown()) return;
-      draw(options);
+      draw(...args);
     };
   }
 
@@ -927,15 +927,15 @@ export class BoardView {
   }
 
   /**
-   * Whether the page paints the canvas at all (not `visibility: hidden`, `opacity: 0` or under `display: none`).
+   * Whether the page paints the canvas at all (not `visibility: hidden` or under `display: none`). Opacity is not
+   * asked: the match screen fades in from 0, and its first frame must be drawn.
    * A WebGL canvas the page does not paint still has every frame drawn into it later, all at once: with software
    * WebGL that froze the next frames of the page for seconds. The slow life clock skips such frames.
    */
   private shown(): boolean {
     const el = this.canvas as Partial<HTMLCanvasElement>;
     return (
-      typeof el.checkVisibility !== 'function' ||
-      el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true })
     );
   }
 
