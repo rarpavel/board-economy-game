@@ -32,7 +32,7 @@ import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
 import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
 import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
-import { MatchRoom, roomCodes } from './match-room.ts';
+import { forgetUserSessions, MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
 import { routeByCode, routeById } from './db/matches-repo.ts';
@@ -152,6 +152,7 @@ const auth = createAuth({
   socialLogins,
   emailSender,
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+  forgetUser: forgetUserSessions,
 });
 MatchRoom.auth = auth;
 // #100: product analytics need the database and the pid key (a secret); without either nothing is collected.

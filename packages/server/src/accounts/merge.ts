@@ -125,9 +125,9 @@ export const MERGE_STEPS: readonly MergeStep[] = [
         ) f where other <> ${to.id}
         on conflict do nothing`);
       await tx.execute(sql`
-        insert into ${blocks} (blocker, blocked, created_at)
+        insert into ${blocks} (blocker, blocked, created_at, alias_scope)
         select case when blocker = ${from} then ${to.id} else blocker end,
-               case when blocked = ${from} then ${to.id} else blocked end, created_at
+               case when blocked = ${from} then ${to.id} else blocked end, created_at, alias_scope
         from ${blocks} where (blocker = ${from} or blocked = ${from})
           and not (blocker = ${to.id} or blocked = ${to.id})
         on conflict do nothing`);

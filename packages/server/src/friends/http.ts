@@ -140,6 +140,8 @@ export interface FriendsDeps {
       holdsSeat(userId: string): boolean;
       /** D314: the user in a seat of this room, for a block or a report from its waiting room. */
       userOfSlot?(slot: number): string | null;
+      /** D431, D638: what scopes the 13–17 aliases of this room; a block from it keeps that name. */
+      readonly aliasScope?: string;
     } | null;
   };
   /**
@@ -438,7 +440,9 @@ export async function handleFriends(
       const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, other));
       if (target === undefined) return send(res, 404);
       // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
-      if (await block(db, me, other, now))
+      // D638: a block from a waiting room keeps the room's alias; one by user id takes the latest shared match's.
+      const scope = 'roomId' in body ? (deps.rooms?.byId(body.roomId)?.aliasScope ?? null) : null;
+      if (await block(db, me, other, now, scope))
         void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
       return send(res, 200);
     }
