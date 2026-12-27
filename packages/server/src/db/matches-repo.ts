@@ -438,7 +438,8 @@ export async function ownersOfUserMatches(
  * Scenario audit r7 group 3 (spec §25 З407): live matches with a seat of `userId` that nobody holds: the owner let the
  * lease run out (an urgent rollout took the old slot down after the new one had booted), so no machine answers for
  * them until one claims them; also this machine's own (a claim in flight). `left_seq` is written only when the match
- * ends, so during play a seat left with «Вийти» is found too (the room keeps «Вийти» in memory only). Oldest first.
+ * ends, so during play a seat left with «Вийти» is found too; the restored room reads «Вийти» from its snapshot (З425)
+ * and does not name the match to that seat. Oldest first.
  */
 export async function orphanMatchesOfUser(
   db: Db,

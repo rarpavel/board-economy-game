@@ -23,7 +23,7 @@ import { openPlay } from '../e2e/hub.ts';
 import { blocked, eventLine, expectInView } from './inView.ts';
 import { SETTLED } from './settled.ts';
 
-/** The room's start on a loaded runner: the pick's 20 s and the match's first frames (as cards-matrix-text). */
+/** The room's start on a loaded runner: the pick's 20 s and the match's first frames. */
 const SLOW = { timeout: 45_000 };
 
 interface Size {
