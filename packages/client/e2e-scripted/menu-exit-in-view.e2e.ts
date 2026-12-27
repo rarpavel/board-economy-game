@@ -24,7 +24,9 @@ test('EN 360×640: «Surrender» and «Leave» are in view as the menu opens', a
     await page.getByTestId('menu-open').click();
     const menu = page.getByTestId('match-menu');
     await menu.evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+      Promise.all(
+        el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)),
+      ),
     );
     for (const name of ['Surrender', 'Leave']) {
       const button = menu.getByRole('button', { name, exact: true });
