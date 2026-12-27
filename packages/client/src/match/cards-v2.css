@@ -1159,3 +1159,16 @@
     min-height: max(var(--control-sm), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
 }
+/*
+ * Scenario audit r7 group 7 H-2 (spec §25 З417): on a phone up to 700 px high at 190–200 % with the round's event,
+ * a buy card whose name broke into four lines («Медоварня «Бортник»», «Карпатська сироварня») showed only the name and
+ * the timer, and neither the price nor the buttons. Its name is no larger than at 125 %, as the auction's (З121).
+ */
+@layer features {
+  @media (max-height: 700px) {
+    html[data-text-large] .screen.match.frame:not(.tablet) .action-bar .buy-card > .rib h3 {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+      overflow-wrap: normal;
+    }
+  }
+}

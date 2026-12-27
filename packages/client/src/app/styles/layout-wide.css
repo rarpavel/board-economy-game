@@ -737,3 +737,46 @@
     zoom: min(1, calc(1.5 / var(--text-scale, 1)));
   }
 }
+/*
+ * UI re-audit r9 M3, M4 (spec §25 З416): on the lowest laptops (1024×640, 1280×600) from 150 % and on 1366×650 at
+ * 200 % the sticky row of bids or options rose over the top of the card, and the timer (with the auction's nominal or
+ * the high bid) went under it. The card's name in the panel is no larger than at 125 %, which gives that room back.
+ */
+@layer features {
+  html[data-text-large]
+    .screen.match.side-grid
+    .match-area--panel
+    :is(.auction-card, .event-card.choice)
+    > .rib
+    :is(h3, .kicker) {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* The raises share one row (the opening bid keeps a row of its own), with «Пас» beside them (З398 keeps its word). */
+  html[data-text-large]
+    .screen.match.side-grid
+    .panel-body
+    .auction-card
+    .auction-row
+    .auction-bids
+    > .bid {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-1);
+    white-space: nowrap;
+  }
+  /* The choice card's text, in a 300 px panel at 200 %, pushed its ring past the card's edge: the ring stays beside
+     the picture and the text takes the row under them. */
+  html[data-text-large] .screen.match.side-grid .match-area--panel .event-card.choice .choice-top {
+    flex-wrap: wrap;
+  }
+  html[data-text-large]
+    .screen.match.side-grid
+    .match-area--panel
+    .event-card.choice
+    .choice-top
+    > p {
+    flex-basis: 100%;
+    min-width: 0;
+    order: 1;
+  }
+}
