@@ -177,8 +177,8 @@ export const HUMAN_TABLE_CELLS: readonly GateCell[] = [
 
 /**
  * Spec §25 З190 (D450): the exploiter (buys every third piece at 1.45×, never sells) with a friend at medium's level
- * against easy bots. Before the fix it won 76 / 80 / 87%; the band lets it win at most 15 p.p. above an ordinary
- * person in the same seat (two medium-level persons win 49 / 44 / 40% there).
+ * against easy bots. Before the fix it won 76 / 80 / 87%; the band lets it win at most 14–15 p.p. above an
+ * ordinary person in the same seat (two medium-level persons win 49 / 44 / 40% there).
  */
 const PEOPLE_EXPLOIT_BANDS: Readonly<Record<3 | 4 | 5, readonly [number, number]>> = {
   3: [0, 64],
