@@ -112,6 +112,11 @@ export interface ResultsProps {
   /** Reads level, XP and weekly goals for the viewer; the server's by default (tests pass a stub). */
   readonly loadRewards?: RewardsLoader;
   /**
+   * Retention audit r3 L7 (spec §25 З443): asks, once the rewards came, whether this match's XP was the ×0.6 of the
+   * 4th or later bots-only match of the day; absent when the match had another person.
+   */
+  readonly xpCut?: () => Promise<boolean>;
+  /**
    * Retention audit r2 M3: a newcomer sat in this room, so «Навчальний темп» may have given full XP under 40 minutes
    * (D243); the short-match XP line stays hidden.
    */
@@ -220,6 +225,7 @@ export function Results({
   newcomerRoom = false,
   scene,
   loadRewards = loadRewardsDefault,
+  xpCut,
   goalsBefore = null,
   left,
 }: ResultsProps) {
@@ -305,6 +311,20 @@ export function Results({
   const level = Math.max(rewards?.progress.level ?? 0, matchRewards?.level ?? 0);
   const gained = matchRewards?.xp ?? rewards?.gained ?? 0;
   const levelUp = matchRewards !== null && matchRewards.level !== null;
+  /** null while the answer is pending (the clock line waits for it, so it never swaps for the bots line). */
+  const [botsCut, setBotsCut] = useState<boolean | null>(null);
+  const rewarded = matchRewards !== null;
+  useEffect(() => {
+    if (!rewarded || xpCut === undefined) return;
+    let live = true;
+    void xpCut().then(
+      (cut) => live && setBotsCut(cut),
+      () => live && setBotsCut(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [rewarded, xpCut]);
   const tipLine = tip !== null && !(firstGame !== null && bankrupt && firstGame.why !== null) && (
     <p className="meta results-tip" data-testid="results-tip">
       {t(`ui.why.tip.${tip}`, { 'rules.groupRentMult': config.groupRentMultiplier })}
@@ -456,8 +476,14 @@ export function Results({
                 instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP.
                 Retention audit r3 M3 (З267): under the new level and its reward, so on 360×640 the line never pushes
                 «Вдягнути» under the buttons. */}
+            {gained > 0 && firstGame === null && botsCut === true && (
+              <p className="meta" data-testid="results-xp-why">
+                {t('ui.results.xpBotsDay')}
+              </p>
+            )}
             {gained > 0 &&
               firstGame === null &&
+              (xpCut === undefined || botsCut === false) &&
               !newcomerRoom &&
               clockMs !== null &&
               clockMs < FULL_XP_CLOCK_MS && (

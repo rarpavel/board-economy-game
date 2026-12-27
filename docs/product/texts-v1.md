@@ -1603,6 +1603,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.results.yourCapital` | Твій капітал | Your net worth ✎ v1.11 |
 | `ui.results.other` | {place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount} | {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount} |
 | `ui.results.xp` | +{n} XP | +{n} XP |
+| `ui.results.xpBotsDay` ✎ v1.12 (§4.149) | Партія з ботами з 4-ї за день дає XP ×0,6 | From the 4th bots-only game of the day, XP is ×0.6 |
 | `ui.results.xpShort` | Повний XP дає партія від 40 хвилин | Full XP comes from matches of 40 minutes or more |
 | `ui.results.xpZero.byBot` | XP не нараховано: понад половину твоїх ходів зіграв бот | No XP: a bot played over half of your turns |
 | `ui.results.goal` | Ціль тижня: {goal} | Weekly goal: {goal} |
@@ -2297,6 +2298,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.shop.cancelledBack` | Оплату не завершено. Гроші не списано | The payment wasn't completed. You weren't charged |
+
+### 4.149 Чому XP ×0,6 після партії з ботами ✎ v1.12
+
+Утримання р3 L7, 27.12. Четверта за день партія лише з ботами давала 60 % XP, а підсумки не казали чому (meta-game §2.2, ×0,6). Тепер, коли саме цей множник зменшив XP, під XP стоїть `ui.results.xpBotsDay` замість `ui.results.xpShort`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З443).
 
 ### 4.145 Відкладені дрібниці партії: хто вийшов, своє майно, порада ✎ v1.12
 
