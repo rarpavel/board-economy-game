@@ -304,7 +304,16 @@ export function PlayerPanel({
         );
         const nickText = (
           <>
-            <span className="nick" title={who}>
+            {/* Scenario audit r5 g4 L-2: on the desktop row the name opens the player card too (the avatar is the
+                button for the keyboard and screen readers). */}
+            <span
+              className={hasMenu && !compact ? 'nick nick-opens' : 'nick'}
+              title={who}
+              data-testid="player-nick"
+              onClick={
+                hasMenu && !compact ? () => setMenu(menu === s.seat ? null : s.seat) : undefined
+              }
+            >
               {who}
             </span>
           </>

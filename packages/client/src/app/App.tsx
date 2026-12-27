@@ -58,6 +58,7 @@ import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
+import { askMyReturn, UNREACHABLE } from '../net/myMatch.ts';
 import {
   findRematch,
   REMATCH_FIND_GRACE_MS,
@@ -672,7 +673,17 @@ export function App({
         if (callNext) followLink(null, call);
       });
     } else if (call !== null || code !== null) {
-      followLink(code, call);
+      // Scenario audit r5 g1 M-2: a friend's link opened in a new tab while this session plays a match elsewhere. The
+      // link would take the player out of it unseen; the hub says why it waits and offers the way back instead.
+      void (async () => {
+        const token = await TOKENS.get().catch(() => null);
+        const mine = token == null ? null : await askMyReturn(ENDPOINT, token);
+        if (mine !== null && mine !== UNREACHABLE && !mine.waiting) {
+          setView({ kind: 'home', notice: 'linkAfterMatch', busy: false });
+          return;
+        }
+        followLink(code, call);
+      })();
     } else {
       setView({ kind: 'home', notice: startNotice, busy: false });
     }

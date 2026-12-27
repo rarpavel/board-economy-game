@@ -516,6 +516,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.shop.needsAccount': 'Purchases are kept in your account',
   'ui.shop.waiting': 'Waiting for the payment to be confirmed',
   'ui.shop.failed': "The payment didn't go through. You weren't charged",
+  'ui.shop.cancelledBack': "The payment wasn't completed. You weren't charged",
   'ui.shop.retry': 'Try again',
   'ui.shop.slow':
     'The payment is still processing. The item will appear by itself, you can keep playing',
