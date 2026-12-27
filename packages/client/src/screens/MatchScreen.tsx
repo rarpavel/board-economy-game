@@ -236,6 +236,8 @@ export function MatchScreen({
   const maxedOffer = useRef<Set<number>>(new Set());
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
+  /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» steps back to a secondary button meanwhile. */
+  const [tradeDraft, setTradeDraft] = useState(false);
   latest.current = state;
   /** Clarity audit r4 M5 (D494): what each open debt owes this viewer, and what a bankruptcy paid of it. */
   const owedToMe = useRef<Map<number, number>>(new Map());
@@ -821,6 +823,16 @@ export function MatchScreen({
     const id = window.setTimeout(() => setDrawn(null), CARD_MS);
     return () => window.clearTimeout(id);
   }, [drawn]);
+  // Re-audit r6 i3 M2: «…або до наступної дії» (D16): the viewer's roll takes down a card someone else drew (or the
+  // island's), so their own dice and move do not play under it. A card they drew themselves keeps its 5 s.
+  const sendFromBar = useCallback(
+    (action: ClientIntent): void => {
+      if (action.type === 'ROLL')
+        setDrawn((d) => (d !== null && d.seat !== seatRef.current ? null : d));
+      send(action);
+    },
+    [send, seatRef],
+  );
 
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
@@ -1282,9 +1294,10 @@ export function MatchScreen({
       session={auctionLive ? session : shownSession}
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
-      send={send}
+      send={sendFromBar}
       skin={skin}
       firstGame={firstGame}
+      tradeDraft={tradeDraft}
     />
   );
   const reactionPicker =
@@ -1320,6 +1333,7 @@ export function MatchScreen({
         if (maxed) maxedOffer.current.add(to);
         else maxedOffer.current.delete(to);
       }}
+      onDraft={setTradeDraft}
     />
   );
   const hintCard = (
@@ -1690,9 +1704,10 @@ export function MatchScreen({
                     {slotQueue.nextName === null
                       ? t('ui.cardQueue.next')
                       : // Clarity audit r2 match M9: on the last card the button goes back to the first.
+                        // UI re-audit r6 M1 (D500): short, so the card's name fits.
                         slotQueue.pos === slotQueue.total
-                        ? t('ui.cardQueue.backNamed', { card: slotQueue.nextName })
-                        : t('ui.cardQueue.nextNamed', { card: slotQueue.nextName })}
+                        ? t('ui.cardQueue.backShort', { card: slotQueue.nextName })
+                        : t('ui.cardQueue.nextShort', { card: slotQueue.nextName })}
                   </span>
                 </Button>
               </div>
@@ -1861,6 +1876,7 @@ export function MatchScreen({
           ref={debug}
           className="debug"
           data-motion="idle"
+          data-camera="still"
           data-testid="match"
           data-seat={session.welcome?.seat ?? 'spectator'}
           data-seq={state?.seq ?? ''}

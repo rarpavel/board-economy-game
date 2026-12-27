@@ -151,6 +151,8 @@ export function CashCounter({
         className={`cash${tone === '' ? '' : ` pulse-${tone}`}`}
         data-testid="cash"
         data-cash={cash}
+        // Re-audit r6 i1 L1: five digits take a step smaller in a phone's chip (layout-portrait/landscape.css).
+        data-long={Math.abs(shown) >= 10_000 ? '' : undefined}
         key={`cash-${delta?.key ?? 0}`}
       >
         {/* Round-2 audit H7 (u1 H6): cash reads as money, with the HUD's coin. */}

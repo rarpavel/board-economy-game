@@ -45,6 +45,14 @@
     color: var(--ink);
     font-weight: 700;
   }
+  /* Clarity audit r4 M6: short of money, «Купити» keeps its width and the way to the money takes a row of its own. */
+  .action-bar .buy-card .card-actions:has(> .buy-short) {
+    flex-wrap: wrap;
+  }
+  .action-bar .buy-card .card-actions > .buy-short {
+    order: 1;
+    flex: 1 0 100%;
+  }
   .buy-card .card-actions .far {
     display: inline-flex;
     align-items: center;

@@ -17,8 +17,8 @@ export type HintAction =
       }
     /** L06, L11: the build basket with one level on `cell`. */
     | { readonly kind: 'build'; readonly cell: number }
-    /** L08: «Моє майно» with `cell` highlighted. */
-    | { readonly kind: 'property'; readonly cell: number }
+    /** L08: «Моє майно» with `cell` highlighted; clarity audit r4 M6: null opens it without a mark. */
+    | { readonly kind: 'property'; readonly cell: number | null }
   ) & {
     /**
      * UI redesign S5: the cell card asks a panel the same way (`card`); only a hint's own button (no `from`) counts as
