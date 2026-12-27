@@ -594,6 +594,8 @@ export function App({
       if (lobby.members.some((m) => m.slot !== lobby.you)) setLinkAsk(to);
       else goToLink(to);
     } else if (phase === 'match') {
+      // `welcome` comes before the state: whether the match has ended is known only then.
+      if (linkSession.state === null) return;
       linkOver.current = null;
       // The results of an ended match hold nothing: the link wins, as from an empty waiting room.
       if (linkSession.state?.status === 'finished') goToLink({ code: link.code, call: link.call });
