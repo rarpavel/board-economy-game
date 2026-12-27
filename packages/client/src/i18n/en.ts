@@ -342,6 +342,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.league.points': '{n, plural, one {# point} other {# points}}',
   'ui.league.wins':
     '{wins, plural, one {# win} other {# wins}} · {matches, plural, one {# game} other {# games}}',
+  'ui.league.resetsHours': 'Resets in {h} h',
   'ui.league.resets': 'Resets in {d} d {h} h',
   'ui.league.guest': 'Link a sign-in to compete with friends',
   'ui.league.title': 'Weekly league',
@@ -1204,6 +1205,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.league': "Friends' league: place {place}",
   'ui.hub.leagueGap':
     '{n, plural, one {# point} other {# points}} to {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place',
+  'ui.goals.leftHours': '{h} h left',
   'ui.goals.left': '{d} d {h} h left',
   'ui.profile.level': 'Lv {n}',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',

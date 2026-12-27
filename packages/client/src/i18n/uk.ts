@@ -239,6 +239,7 @@ export const uk = {
   'ui.league.points': '{n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
   'ui.league.wins':
     '{wins, plural, one {# перемога} few {# перемоги} many {# перемог} other {# перемоги}} · {matches, plural, one {# партія} few {# партії} many {# партій} other {# партії}}',
+  'ui.league.resetsHours': 'До скидання {h} год',
   'ui.league.resets': 'До скидання {d} д {h} год',
   'ui.league.guest': "Прив'яжи вхід, щоб змагатися з друзями",
   'ui.league.title': 'Ліга тижня',
@@ -1221,6 +1222,7 @@ export const uk = {
   'ui.hub.league': 'Ліга друзів: місце {place}',
   'ui.hub.leagueGap':
     'До {place}-го місця: {n, plural, one {# очко} few {# очки} many {# очок} other {# очка}}',
+  'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',

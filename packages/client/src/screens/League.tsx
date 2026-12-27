@@ -9,6 +9,7 @@
 import { useEffect, useId, useState } from 'react';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import type { Translate } from '../i18n/i18n.ts';
 import {
   loadLeague,
   resetsIn,
@@ -21,6 +22,14 @@ import './friends.css';
 
 /** Rows shown before the own row is pinned below them (UX v2 §4.1). */
 const VISIBLE_ROWS = 10;
+
+/** Scenario audit r3 g5 L-7: «До скидання 0 д 22 год» drops the zero days. */
+function resetsLine(t: Translate, resetsAt: number): string {
+  const left = resetsIn(resetsAt, Date.now());
+  return left.d === 0
+    ? t('ui.league.resetsHours', { h: String(left.h) })
+    : t('ui.league.resets', mapStrings(left));
+}
 
 export function League({
   fetchFn = fetch,
@@ -77,7 +86,7 @@ export function League({
         </h2>
         {view !== null && view !== 'loading' && view.tab === 'week' && view.resetsAt !== null && (
           <p className="league-resets" data-testid="league-resets">
-            {t('ui.league.resets', mapStrings(resetsIn(view.resetsAt, Date.now())))}
+            {resetsLine(t, view.resetsAt)}
           </p>
         )}
       </div>

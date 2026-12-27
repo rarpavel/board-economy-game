@@ -47,7 +47,10 @@ export function PersonActions({
           aria-disabled={people.busy}
           onClick={() => void people.add(id)}
         >
-          {t('ui.people.addFriend')}
+          {/* Scenario audit r3 g4 L-2: the hint says «відповісти в картці»; for a person who asked, it is «Прийняти». */}
+          {people.incomingSeats.some((p) => p.userId === id)
+            ? t('ui.friends.accept')
+            : t('ui.people.addFriend')}
         </button>
       )}
       {showName && confirm === null && (
