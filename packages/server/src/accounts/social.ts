@@ -29,6 +29,7 @@ import type { Db } from '../db/client.ts';
 import { readBody, send } from '../profile.ts';
 import { CLIENT_IP_HEADER } from '../rate-limit.ts';
 import { isDeleting } from './deleting.ts';
+import type { OnLinked } from './linked.ts';
 import { mergeGuestInto } from './merge.ts';
 
 export const SOCIAL_START_PATH = '/api/account/social/start';
@@ -66,6 +67,8 @@ export interface SocialDeps {
   /** Network audit r7 M2 (spec §25 З393): the same on the other slot during a rollout. */
   readonly seatElsewhere?: ((authorization: string) => Promise<boolean>) | null;
   readonly now?: () => number;
+  /** #109 decision 8: `account_linked` for a guest merged here (a new link is reported by auth.ts). */
+  readonly onLinked?: OnLinked;
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -102,6 +105,8 @@ const Handoff = z.object({
   intent: z.enum(['link', 'signIn']),
   popup: z.boolean(),
   origin: z.string(),
+  /** Absent in a hand-off written by a server from before З491 (10 minutes at most). */
+  provider: Provider.optional(),
 });
 const Claim = z.object({ token: z.string() });
 
@@ -294,7 +299,14 @@ export async function handleSocialGo(
     await put(
       deps.auth,
       HANDOFF(handoff),
-      { userId: t.userId, guest: t.guest, intent: t.intent, popup: t.popup, origin },
+      {
+        userId: t.userId,
+        guest: t.guest,
+        intent: t.intent,
+        popup: t.popup,
+        origin,
+        provider: t.provider,
+      },
       SOCIAL_TTL_MS,
       now,
     );
@@ -392,6 +404,8 @@ export async function handleSocialDone(
       if (merged !== 'merged' && merged !== 'deleting' && merged !== 'missing') {
         console.warn('guest merge refused', merged);
       }
+      if (merged === 'merged' && h.provider !== undefined)
+        deps.onLinked?.(session.user.id, { method: h.provider, merged_guest: true });
     }
     const code = socialSecret();
     await put(deps.auth, CLAIM(code), { token: session.session.token }, SOCIAL_TTL_MS, now);
