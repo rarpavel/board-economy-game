@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MatchState, SeatId } from '@rollisle/engine';
+import type { CellState, MatchState, SeatId } from '@rollisle/engine';
 import { BOTS_CONFIG } from './config.ts';
 import { createEasyBot } from './easy.ts';
 import { inputFor, own, started } from './helpers.test-util.ts';
@@ -16,7 +16,7 @@ const cash = (s: MatchState, seat: number, v: number): MatchState => ({
   ...s,
   seats: s.seats.map((x) => (x.seat === seat ? { ...x, cash: v } : x)),
 });
-const level = (s: MatchState, cells: number[], l: number): MatchState => ({
+const level = (s: MatchState, cells: number[], l: CellState['level']): MatchState => ({
   ...s,
   cells: s.cells.map((x) => (cells.includes(x.index) ? { ...x, level: l } : x)),
 });
@@ -74,6 +74,7 @@ describe('#98 gate: no buildings at tables of easy bots (spec §25 З195)', () =
       ['C4', 4, 'easy', 'noBuild', [0, 15]],
       ['D4', 4, 'easy', 'noBuild', [0, 15]],
       ['D5', 5, 'easy', 'noBuild', [0, 15]],
+      ['W4', 4, 'easy', 'focus', null],
     ]);
   });
 });

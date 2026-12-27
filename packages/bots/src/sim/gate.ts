@@ -261,6 +261,21 @@ export const EASY_TABLE_CELLS: readonly GateCell[] = [
     people: true,
     band: [0, 15],
   })),
+  {
+    // Code audit r4 L2 (report only): the friend is a person after the first game, who sells anything from 1.1×.
+    id: 'W4',
+    what: 'exploiter with a friend after the first game vs 2 easy, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createExploiterBot(),
+    friend: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'easy',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
 ];
 
 export interface GateResult {
