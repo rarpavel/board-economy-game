@@ -1189,11 +1189,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #68 «Пауза в соло» and «Без таймерів» idle prompt: only in a match with one person. */
   private solo: SoloPause | null = null;
   /**
-   * Scenario audit r6 g3 C-1 (spec §25 З401): seats whose tab is in the background (their last tab state). In a room
-   * with people only the one left at the table (SeatPresence.loneHuman) pauses the match for it, as a solo player.
+   * Scenario audit r6 g3 C-1 (spec §25 З401, З405): seats whose tab is in the background (their last tab state). A
+   * room with people pauses when every connected person at the table has it hidden (syncPause).
    */
   private readonly tabHidden = new Set<SeatId>();
-  /** З401: the pause for the last person at the table of a room with people (the `solo` rules, no idle pause). */
+  /** З401, З405: the pause of a room with people when nobody at the table is there (`solo` rules, no idle pause). */
   private lonePause: SoloPause | null = null;
   /** The pause the room keeps: the solo one, or the one for the last person at the table. */
   private get pause(): SoloPause | null {
@@ -1701,7 +1701,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     // #68: a match with two people is no solo match: a running solo pause ends here. З401: the room keeps a pause for
     // the last person at the table, with the totals so far and without the «Без таймерів» idle pause. A room that
-    // already had people keeps its own: the friend now at the table ends it (syncLone below).
+    // already had people keeps its own: the friend now at the table ends it (syncPause below).
     const solo = this.solo;
     this.solo = null;
     if (solo !== null)
@@ -1739,8 +1739,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // Everyone sees the seat played by a person now; due steps run with the new seats.
     timers.sync(match.state, now);
     this.bots?.sync(match.state, now, timers.botsMayActAt);
-    // З401: the friend at the table ends a pause for the last person.
-    this.syncLone();
+    // З405: the friend at the table ends a pause (somebody is connected now).
+    this.syncPause();
     this.presenceChanged();
     this.scheduleWake();
   }
@@ -2042,14 +2042,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (this.match === null || slot === undefined) return reject('WRONG_PHASE');
       // D91, D123: the match stands while it cannot be saved (or while it is being handed over, #64).
       if (this.writer?.paused === true || this.shuttingDown) return reject('STORAGE_PAUSED');
-      // #68: an action comes from a visible tab: a solo pause ends first and the idle count starts again. З401: in a
-      // room with people only the last person at the table holds a pause; its tab is visible now.
+      // #68: an action comes from a visible tab: a solo pause ends first and the idle count starts again. З405: in a
+      // room with people an action of a person at the table shows its tab is visible now.
       const actor = this.lobby.seatOf(slot);
       if (this.solo !== null && actor !== null)
         this.soloChanged(this.solo.activity(MatchRoom.now()));
-      else if (actor !== null && actor === this.seatPresence?.loneHuman()) {
+      else if (actor !== null && this.atTable().includes(actor)) {
         this.tabHidden.delete(actor);
-        this.syncLone();
+        this.syncPause();
       }
       // D85: an action counts only if it came before the deadline; a passed deadline is applied first.
       this.fireDue();
@@ -2137,7 +2137,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       if (cmd.type !== 'imBack') {
         // #68: a solo match pauses for the tab state and «Продовжити»; a room with people only for the last person at
-        // the table (З401, syncLone), otherwise D157 and #67 apply. Pure state, so it is kept during a storage pause
+        // the table (З405, syncPause), otherwise D157 and #67 apply. Pure state, so it is kept during a storage pause
         // too: the match must not run on with the tab hidden after it.
         const solo = this.pause;
         if (solo === null || this.shuttingDown) return;
@@ -2146,8 +2146,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           if (cmd.state === 'foreground') this.tabHidden.delete(seat);
           else this.tabHidden.add(seat);
         }
-        // З401: in a room with people only the last person at the table pauses it (syncLone keeps that).
-        if (this.solo === null) return this.syncLone();
+        // З405: in a room with people the pause follows who at the table is connected and looking (syncPause).
+        if (this.solo === null) return this.syncPause();
         this.soloChanged(
           cmd.type === 'continue' || cmd.state === 'foreground'
             ? solo.activity(now)
@@ -2411,8 +2411,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const presence = this.seatPresence;
     if (match === null || timers === null || bots === null) return;
     if (this.writer?.paused === true || this.shuttingDown) return;
-    // #68: a solo pause stands until it ends or runs past 30 min (60 min in all), which ends the match. З401: so does
-    // the pause for the last person at the table.
+    // #68: a solo pause stands until it ends or runs past 30 min (60 min in all), which ends the match. З401, З405:
+    // so does the pause of a room with people.
     const solo = this.pause;
     if (solo !== null && match.state.status !== 'finished') {
       const now = MatchRoom.now();
@@ -2461,7 +2461,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       // D157, D223: no active human left, or all humans of a multi-human room gone for 2 min.
       const p =
         match.state.status === 'playing' &&
-        (solo?.ended === true || (presence?.noHumansDue(now) === true && !this.loneDropped()))
+        (solo?.ended === true || (presence?.noHumansDue(now) === true && !this.nobodyConnected()))
           ? ({ type: 'SYS_NO_HUMANS' } as const)
           : timers.due(match.state, now, MatchRoom.rng);
       if (p !== null) {
@@ -2508,9 +2508,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (batches.length > 0) this.afterChange(batches, fresh, notices);
     else {
       if (presenceMoved) this.broadcastPresence();
-      // З401: a budget ran out (the one left at the table is the last person now: its hidden tab pauses), or the
-      // last person dropped inside this pass.
-      if (presenceMoved || this.loneDropped()) this.syncLone();
+      // З405: who is connected moved inside this pass (a budget, a drop): the pause follows.
+      if (presenceMoved || this.nobodyConnected()) this.syncPause();
       this.scheduleWake();
       if (!fromWake) return;
       // #66: a step's 30 s or «Запас» crossed a mark the clients show (ring, «Запас», banners).
@@ -2571,8 +2570,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.refreeze();
     this.bots?.sync(match.state, MatchRoom.now(), timers.botsMayActAt);
     this.pause?.observe(this.waitsForPerson(match.state), MatchRoom.now());
-    // З401: a surrender or a bankruptcy may leave one person at the table, or none to pause for.
-    this.syncLone();
+    // З405: a surrender or a bankruptcy changes who is at the table, maybe nobody connected or nobody at all.
+    this.syncPause();
     this.persist();
     this.scheduleWake();
     this.push(batches, [...notices, ...emergencyNotices(batches)]);
@@ -2696,30 +2695,41 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Scenario audit r6 g3 C-1, M-1 (spec §25 З401, D661, refines D157): in a room with people, the one person left at
-   * the table when everyone else is away for good gets the solo rules: its drop or hidden tab pauses the match up to
-   * 30 min (D223) instead of the 2 min all-gone end, and «Запас» does not burn meanwhile. Someone back at the table,
-   * or the person leaving it on purpose («Вийти», a surrender), ends that pause. Solo rooms keep their own handling.
+   * Scenario audit r7 g3 (spec §25 З405, D665, replaces the 2 min end of D157 in a room with people; З401 before it):
+   * the people still at the table are the human seats in play (not bankrupt or surrendered) that did not leave with
+   * «Вийти». When none of them is connected, the match pauses up to 30 min (D223, as a solo pause), whoever dropped
+   * first and for how long. The first one back ends the pause; the others are then substituted as usual (#67). When
+   * every connected one has the tab hidden, it pauses too, so «Запас» does not burn with nobody looking.
    */
-  private loneDropped(): boolean {
-    const presence = this.seatPresence;
-    if (presence === null || this.lonePause === null) return false;
-    const lone = presence.loneHuman();
-    return lone !== null && !presence.connected(lone);
+  private atTable(): SeatId[] {
+    const match = this.match;
+    if (match === null) return [];
+    const inPlay = new Set(
+      match.state.seats.filter((x) => x.status === 'active').map((x) => x.seat),
+    );
+    return this.humanSeats().filter((seat) => inPlay.has(seat) && !this.leftSeats.has(seat));
   }
 
-  private syncLone(): void {
+  /** З405: people are at the table and none of them is connected. */
+  private nobodyConnected(): boolean {
     const presence = this.seatPresence;
-    const solo = this.lonePause;
+    if (presence === null || this.lonePause === null) return false;
+    const table = this.atTable();
+    return table.length > 0 && table.every((seat) => !presence.connected(seat));
+  }
+
+  private syncPause(): void {
+    const presence = this.seatPresence;
+    const pause = this.lonePause;
     const match = this.match;
-    if (presence === null || solo === null || match === null) return;
+    if (presence === null || pause === null || match === null) return;
     if (match.state.status === 'finished' || this.shuttingDown) return;
     const now = MatchRoom.now();
-    const lone = presence.loneHuman();
-    const dropped = lone !== null && !presence.connected(lone);
-    const hidden = lone !== null && !dropped && this.tabHidden.has(lone);
-    const a = solo.set('disconnected', dropped, now);
-    const b = solo.set('background', hidden, now);
+    const connected = this.atTable().filter((seat) => presence.connected(seat));
+    const dropped = this.nobodyConnected();
+    const hidden = connected.length > 0 && connected.every((seat) => this.tabHidden.has(seat));
+    const a = pause.set('disconnected', dropped, now);
+    const b = pause.set('background', hidden, now);
     this.soloChanged(a ?? b);
   }
 
@@ -3273,8 +3283,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.refreeze();
     this.afterChange(match.drainEvents());
     this.soloChanged(this.solo?.set('disconnected', true, MatchRoom.now()) ?? null);
-    // З401: in a room with people the pause holds only for the last person at the table.
-    this.syncLone();
+    // З405: in a room with people the pause holds while nobody at the table is connected.
+    this.syncPause();
   }
 
   /** #96: hints for the people of a started or restored match; the ledgers load in the background. */
@@ -4125,8 +4135,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     else this.seatDroppedAt.set(seat, MatchRoom.now());
     this.seatPresence.setConnected(seat, connected, MatchRoom.now());
     if (!connected && this.leftSeats.has(seat)) this.seatPresence.leave(seat, MatchRoom.now());
-    // З401: the last person at the table dropped, or someone came back to it.
-    this.syncLone();
+    // З405: the last connected person at the table dropped, or someone came back to it.
+    this.syncPause();
     this.presenceChanged();
     if (this.rematch !== null && !this.rematch.done) {
       this.broadcastRematch();
