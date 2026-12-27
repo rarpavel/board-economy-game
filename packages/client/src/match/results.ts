@@ -3,7 +3,7 @@
  * 50% of levels, the pass card) and the gap to the leader. Same sums as the engine's `capital`, which decides places.
  */
 import type { Config, State } from '../board/model.ts';
-import { groupOf, upgradeSaleValue } from './manage.ts';
+import { groupCells, groupOf, upgradeSaleValue } from './manage.ts';
 import { cellValue } from './trade.ts';
 
 type Seat = State['seats'][number]['seat'];
@@ -78,12 +78,26 @@ export function clockText(ms: number): string {
  * at all, property without a single level, else the trade tip. Null for the winner, and for a seat that went out
  * (bankrupt or surrendered): its cells are gone by the end, so «no property» would be a wrong reading.
  */
-export type LossTip = 'buy' | 'group' | 'trade';
+export type LossTip = 'buy' | 'group' | 'build' | 'trade';
 export function lossTip(
   row: Pick<ResultRow, 'place' | 'capital' | 'out'> | undefined,
+  /** Retention audit r3 L1 (spec §25 З442): the seat ends with a whole group, so «collect a group» is old news. */
+  ownsGroup = false,
 ): LossTip | null {
   if (row === undefined || row.place === 1 || row.out) return null;
   if (row.capital.holdings === 0) return 'buy';
-  if (row.capital.levels === 0) return 'group';
+  if (row.capital.levels === 0) return ownsGroup ? 'build' : 'group';
   return 'trade';
+}
+
+/** Whether `seat` owns every cell of at least one group in `state`, none of them mortgaged (so it can build there). */
+export function ownsWholeGroup(state: State, config: Config, seat: Seat): boolean {
+  const groups = Object.keys(config.groups) as (keyof Config['groups'])[];
+  return groups.some((g) => {
+    const cells = groupCells(config, g);
+    return (
+      cells.length > 0 &&
+      cells.every((c) => state.cells[c]?.owner === seat && state.cells[c]?.mortgage == null)
+    );
+  });
 }

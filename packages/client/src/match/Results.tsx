@@ -24,7 +24,7 @@ import { audio } from '../audio/engine.ts';
 import { resultCue } from '../audio/cues.ts';
 import { useCountUp } from '../motion/countUp.ts';
 import type { MotionMode } from '../motion/timing.ts';
-import { clockText, lossTip, resultRows } from './results.ts';
+import { clockText, lossTip, ownsWholeGroup, resultRows } from './results.ts';
 import { recordMatchEnd } from '../onboarding/remind.ts';
 import { forkSeen } from '../onboarding/Fork.tsx';
 import { deviceStorage } from '../app/storage.ts';
@@ -284,7 +284,7 @@ export function Results({
   );
   const mine = rows.findIndex((r) => r.seat === you);
   const me = rows[mine];
-  const tip = lossTip(me);
+  const tip = lossTip(me, me !== undefined && ownsWholeGroup(state, config, me.seat));
   const [myCash = 0, myHoldings = 0, myLevels = 0, myPass = 0] = shown[mine] ?? [];
   const heading =
     place === null
