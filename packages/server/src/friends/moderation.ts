@@ -226,6 +226,9 @@ export async function closeReport(
       .returning({ id: reports.id, target: reports.targetUser });
     const row = rows[0];
     if (row === undefined) return false;
+    // D430: the nick of a player who deleted themselves stayed only for this decision.
+    if (row.target === null)
+      await tx.update(reports).set({ targetNick: '' }).where(eq(reports.id, id));
     // Logged also when the reported player is gone (the row keeps the report id).
     if (decision !== null)
       await log(tx, row.target, 'close-report', {
