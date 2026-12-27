@@ -614,6 +614,12 @@ export function WaitingRoom({
         </Banner>
       )}
 
+      {/* Clarity audit r3 M16 (D445): the host need not wait for everyone; a friend can take a bot's seat later. */}
+      {amHost && free > 0 && onInviteFriend !== undefined && (
+        <p className="hint wr-call-later" data-testid="room-call-later">
+          {t('ui.room.callLater')}
+        </p>
+      )}
       <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}

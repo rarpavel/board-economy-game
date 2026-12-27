@@ -1112,7 +1112,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.remove` | Видалити з друзів | Remove friend |
 | `ui.friends.empty` | Тут будуть друзі. Додай за кодом друга нижче або після спільної партії | Your friends will appear here. Add one by friend code below or after a game together |
 | `ui.friends.add` | Додати | Add |
-| `ui.friends.myCode` | Твій код друга | Your friend code |
+| `ui.friends.myCode` | Мій код для друзів | My code for friends |
 | `ui.friends.copy` | Копіювати | Copy |
 | `ui.friends.copied` | Скопійовано | Copied |
 | `ui.friends.share` | Поділитися | Share |
@@ -1969,6 +1969,16 @@ Desktop і планшет горизонтально (каркас партії 
 | `onb.age.reason` | Причина в указаному році народження | The reason is the birth year you entered |
 | `onb.age.wrongYear` | Якщо рік указано помилково, напиши нам | If the year is wrong, write to us |
 | `onb.age.subject` | Rollisle: рік народження | Rollisle: birth year |
+
+### 4.117 Кімната й друзі: хто вже тут, поле коду, «Старт», вихід, блок ✎ v1.12
+
+Аудит зрозумілості р3 (M13–M16, M22, 26.12). «Покликати друга» в кімнаті більше не пропонує тих, хто вже сидить у ній: сервер на `GET /api/friends?room=` називає друзів із місцем у цій кімнаті, а клієнт перечитує список, коли хтось сів чи вийшов. У «Друзях» поле «Код друга» і відповідь на нього («Запит надіслано») стоять першими, над власним кодом, бо на телефоні обидва ховались під нижнім меню. `ui.friends.myCode` тепер «Мій код для друзів», бо «Твій код друга» читали як «код твого друга». Над «Старт» хост читає `ui.room.callLater`: друзів не обов'язково чекати, бо друга можна покликати на місце бота з меню партії (вікно `ui.call.window`). У вікні «Вийти» під наслідками стоїть, як відійти ненадовго: з людьми `ui.match.leaveAway` (бот ходить після обриву, місце лишається, D125, D161), наодинці з ботами `ui.match.pauseNote`. Підтвердження блоку каже, що людині про це не повідомляють і як блок зняти (`ui.friends.blockNote`; дружба сама не повертається, як і раніше в `ui.friends.unblocked`). Текст «Запит надіслано» закріплено закоміченими тестами, тож ім'я в ньому не з'явилось. Правил не змінено (spec §25 З183, D443–D447). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.callLater` | Друга можна покликати й після «Старт»: у меню партії, на місце бота | You can call a friend after Start too: from the match menu, into a bot seat |
+| `ui.match.leaveAway` | Треба відійти ненадовго? Просто закрий гру: поки тебе нема, ходить бот, а місце лишається твоїм | Need a short break? Just close the game: a bot moves while you're away and the seat stays yours |
+| `ui.friends.blockNote` | Ми не повідомляємо людині про блок. Розблокувати можна внизу «Друзів», а в друзі доведеться додати знову | We don't tell them about the block. You can unblock at the bottom of Friends, then add them as a friend again |
 
 ### 4.113 Тексти, які плутали читачі р2 ✎ v1.12
 

@@ -194,6 +194,12 @@
   .friend-row {
     flex-wrap: wrap;
   }
+  /* Clarity audit r3 M22: what a block does to the other side, on its own line. */
+  .person-menu > .block-note {
+    flex-basis: 100%;
+    color: var(--ink-muted);
+    font: var(--text-caption);
+  }
 
   /* Issue 110 decision 9: the person part of a player card (avatar menu, results list). */
   .person-actions {

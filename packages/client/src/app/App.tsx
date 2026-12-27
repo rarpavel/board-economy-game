@@ -645,19 +645,24 @@ export function App({
   const [roomFriends, setRoomFriends] = useState<{
     readonly roomId: string;
     readonly friends: readonly Friend[];
+    readonly seated: ReadonlySet<string>;
   } | null>(null);
+  // Clarity audit r3 M13 (D443): read again when someone sits down or leaves, so a friend already in the room is
+  // not offered «Запросити».
+  const lobbyPeople = view.kind === 'room' ? (view.session.lobby?.members.length ?? 0) : 0;
   useEffect(() => {
     if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
-      const view = await new FriendsApi(ENDPOINT, token).load();
-      if (live && view !== null) setRoomFriends({ roomId, friends: view.friends });
+      const view = await new FriendsApi(ENDPOINT, token).load(roomId);
+      if (live && view !== null)
+        setRoomFriends({ roomId, friends: view.friends, seated: new Set(view.seated) });
     });
     return () => {
       live = false;
     };
-  }, [lobbyCode, roomId]);
+  }, [lobbyCode, roomId, lobbyPeople]);
   // A room that never opened (refused, offline) must not invite the friend into the next one.
   const idleHome = view.kind === 'home' && !view.busy;
   useEffect(() => {
@@ -889,7 +894,7 @@ export function App({
           friends={
             roomFriends?.roomId === session.matchId
               ? roomFriends.friends
-                  .filter((f) => f.status.kind !== 'inMatch')
+                  .filter((f) => f.status.kind !== 'inMatch' && !roomFriends.seated.has(f.userId))
                   // Online first, a short list: the code and the link stay the main way in.
                   .sort(
                     (a, b) =>

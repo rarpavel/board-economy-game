@@ -292,6 +292,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.copy': 'Copy link',
   'ui.room.kick': 'Remove',
   'ui.room.leave': 'Leave',
+  'ui.room.callLater':
+    'You can call a friend after Start too: from the match menu, into a bot seat',
   'ui.room.start': 'Start',
   'ui.room.back': 'Back',
   'ui.room.kicked': 'You were removed from the room',
@@ -357,6 +359,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.block': 'Block',
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
+  'ui.friends.blockNote':
+    "We don't tell them about the block. You can unblock at the bottom of Friends, then add them as a friend again",
   'ui.friends.blocked': 'Blocked',
   'ui.room.blockedHere': "Blocked. You won't meet in new rooms, and you can leave this one",
   'ui.friends.unblock': 'Unblock',
@@ -576,7 +580,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.empty':
     'Your friends will appear here. Add one by friend code below or after a game together',
   'ui.friends.add': 'Add',
-  'ui.friends.myCode': 'Your friend code',
+  'ui.friends.myCode': 'My code for friends',
   'ui.friends.myCodeHint': 'For adding you as a friend. To join a game, use a room code',
   'ui.friends.copy': 'Copy',
   'ui.friends.copied': 'Copied',
@@ -854,6 +858,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
   'ui.match.leave': 'Leave',
+  'ui.match.leaveAway':
+    "Need a short break? Just close the game: a bot moves while you're away and the seat stays yours",
   'ui.match.leaveInfo': "You can't come back, a bot plays for you, last place",
   'ui.match.leaveOut': "You're already out: your place stays, the game goes on without you",
   'ui.match.cancel': 'Cancel',

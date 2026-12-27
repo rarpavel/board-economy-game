@@ -315,6 +315,13 @@
     color: var(--ink);
   }
 
+  /* Clarity audit r3 M16: the line right above «Старт». */
+  .wr-call-later {
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-label-soft);
+  }
+
   /* «Старт» and «Вийти» in a bar that stays at the bottom while the room scrolls. */
   .room-actions {
     position: sticky;
