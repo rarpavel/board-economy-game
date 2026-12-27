@@ -90,7 +90,8 @@ function escapeLike(s: string): string {
 /**
  * Every table that points at a user, and how the export covers it (D321): `export` = the player's rows are in the
  * copy (secrets and other players' data left out field by field), otherwise why it is left out. A new per-user table
- * fails support-coverage.test.ts until it is named here.
+ * fails support-coverage.test.ts until it is named here. `analytics_events` has no user column (only the pid, D766), so
+ * the test cannot see it: `statistics` of `exportUser` covers it.
  */
 export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   accounts: 'export: provider and date (no password, no provider tokens)',

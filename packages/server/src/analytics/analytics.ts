@@ -3,7 +3,7 @@
  * user id, so the events cannot be joined back to `users`, and `account_week` comes from the account's time zone.
  */
 import { createHmac } from 'node:crypto';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   MAX_EVENT_AGE_MS,
   type ClientEvent,
@@ -22,7 +22,7 @@ export function userPid(userId: string, key: string): string {
   return createHmac('sha256', key).update(userId).digest('hex');
 }
 
-/** The pid key of this process (a secret, 32+ characters); null = analytics are off and no event was ever written. */
+/** The pid key of this process (a secret, 32+ characters); null = analytics are off here. */
 export function pidKeyFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
   const key = env['ANALYTICS_PID_KEY'] ?? '';
   return key.length >= 32 ? key : null;
@@ -30,19 +30,29 @@ export function pidKeyFromEnv(env: NodeJS.ProcessEnv = process.env): string | nu
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-/** D766: the events of deleted users go with them. Without the key there are none to find. */
+/** The invite events of other players that name one of these pids as the inviter. */
+const invitedBy = (pids: readonly string[]) =>
+  and(
+    eq(analyticsEvents.name, 'invite_first_roll'),
+    inArray(sql<string>`${analyticsEvents.props}->>'inviter_pid'`, [...pids]),
+  );
+
+/**
+ * D766: the events of deleted users go with them, and their pid leaves the events of the players they invited. Without
+ * the key there is nothing to find them by.
+ */
 export async function deleteEventsOf(
   tx: Tx,
   userIds: readonly string[],
   key: string | null = pidKeyFromEnv(),
 ): Promise<void> {
   if (key === null || userIds.length === 0) return;
-  await tx.delete(analyticsEvents).where(
-    inArray(
-      analyticsEvents.userPid,
-      userIds.map((id) => userPid(id, key)),
-    ),
-  );
+  const pids = userIds.map((id) => userPid(id, key));
+  await tx.delete(analyticsEvents).where(inArray(analyticsEvents.userPid, pids));
+  await tx
+    .update(analyticsEvents)
+    .set({ props: sql`${analyticsEvents.props} - 'inviter_pid'` })
+    .where(invitedBy(pids));
 }
 
 /** D766: a guest's events follow the guest into the account, so they also go when that account is deleted. */
@@ -53,10 +63,16 @@ export async function moveEvents(
   key: string | null = pidKeyFromEnv(),
 ): Promise<void> {
   if (key === null) return;
+  const from = userPid(fromId, key);
+  const to = userPid(toId, key);
+  await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
+  // The invitees per host metric joins on it (metrics.ts).
   await tx
     .update(analyticsEvents)
-    .set({ userPid: userPid(toId, key) })
-    .where(eq(analyticsEvents.userPid, userPid(fromId, key)));
+    .set({
+      props: sql`jsonb_set(${analyticsEvents.props}, '{inviter_pid}', to_jsonb(${to}::text))`,
+    })
+    .where(invitedBy([from]));
 }
 
 /** Where server-side code reports product events (game_start, game_end, rematch, invites, hints…). */

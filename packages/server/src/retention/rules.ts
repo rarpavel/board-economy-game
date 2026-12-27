@@ -137,11 +137,13 @@ const goneReportTargets = (now: Date, limit: number | null): SQL =>
 
 /**
  * Safety audit r2 M5 (D341): a moderation decision stays as long as a closed report (REPORT_KEEP_MONTHS), counted
- * from the decision or from the end of its lock or suspension, whichever is later.
+ * from the decision or from the end of its lock or suspension, whichever is later. A corrected age (D768) stays while
+ * its account does: it is what keeps the correction to once.
  */
 const oldModerationLog = (now: Date, limit: number | null): SQL =>
   sql`select id from moderation_log
     where greatest(at, coalesce(until, at)) < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+      and (action <> 'correct-age' or target_user is null)
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /** #100 decision 8: raw product events 13 months (placeholder until the lawyer); day counters stay. */

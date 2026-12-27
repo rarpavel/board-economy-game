@@ -23,6 +23,7 @@ function minorServer() {
     schedule: () => undefined,
     fetchFn: async (url, init) => {
       calls.push(`${init?.method ?? 'GET'} ${String(url).replace('https://s', '')}`);
+      if (init?.method === 'PUT') return Response.json({ error: 'minor' }, { status: 403 });
       return Response.json({ consent: false, allowed: false });
     },
   });
@@ -71,4 +72,12 @@ it('a device where a 13–17 player agreed before stops on launch, and Settings 
   });
   expect(host.querySelector('[data-testid=privacy-settings]')).toBeNull();
   act(() => root.unmount());
+});
+
+it('the card was open and a 13–17 account signed in: «Погодитися» is refused and the card goes', async () => {
+  const { api, calls } = minorServer();
+  api.beginOnboarding();
+  expect(await api.agree(true)).toBe(false);
+  expect(api.consent()).toBe('declined');
+  expect(calls).toEqual(['PUT /api/profile/analytics-consent']);
 });

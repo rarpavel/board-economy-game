@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { eq } from 'drizzle-orm';
+import { eq, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteUsersIn } from '../accounts/delete.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
@@ -14,6 +14,7 @@ import type { GameAuth } from '../auth/auth.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { analyticsEvents, moderationLog, users } from '../db/schema.ts';
+import { RULES } from '../retention/rules.ts';
 import { PgAnalytics, userPid } from './analytics.ts';
 import { handleAnalytics } from './http.ts';
 
@@ -123,6 +124,21 @@ describe('events and their player (D766)', () => {
   });
 });
 
+describe('the inviter in the events of invited players (D766)', () => {
+  it('moves to the account with the guest and goes when the account is deleted', async () => {
+    const guest = await user({ isAnonymous: true });
+    const account = await user({ isAnonymous: false });
+    const friend = await user({ analyticsConsentAt: NOW });
+    const invite = { invite_id: 'i1', inviter_pid: userPid(guest, KEY) };
+    await analytics.track(friend, 'invite_first_roll', invite);
+    const props = async () => (await eventsOf(friend)).map((e) => e.props);
+    await mergeGuestInto(h.db, guest, account);
+    expect(await props()).toEqual([{ ...invite, inviter_pid: userPid(account, KEY) }]);
+    await h.db.transaction((tx) => deleteUsersIn(tx, [account]));
+    expect(await props()).toEqual([{ invite_id: 'i1' }]);
+  });
+});
+
 describe('a wrong age (D768)', () => {
   it('is corrected once, for accounts only, with a log line and without the old consent', async () => {
     const account = await user({
@@ -145,5 +161,23 @@ describe('a wrong age (D768)', () => {
     const guest = await user({ isAnonymous: true, minorUntil: TEEN });
     expect(await correctToAdult(h.db, guest, 'operator', NOW)).toBe('guest');
     expect(await correctToAdult(h.db, randomUUID(), 'operator', NOW)).toBe('missing');
+  });
+
+  it('stays in the log while the account does, so it is once for good', async () => {
+    const later = new Date('2029-06-01T00:00:00Z');
+    const [account, gone] = [await user({ minorUntil: TEEN }), await user({ minorUntil: TEEN })];
+    for (const id of [account, gone])
+      await h.db.update(users).set({ isAnonymous: false }).where(eq(users.id, id));
+    for (const id of [account, gone]) await correctToAdult(h.db, id, 'operator', NOW);
+    const [left] = await h.db
+      .select({ id: moderationLog.id })
+      .from(moderationLog)
+      .where(eq(moderationLog.targetUser, gone));
+    await h.db.transaction((tx) => deleteUsersIn(tx, [gone]));
+    await RULES.find((r) => r.name === 'oldModerationLog')?.deleteBatch(h.db, later, 1000);
+    const rows = async (where: SQL) => h.db.select().from(moderationLog).where(where);
+    expect(await rows(eq(moderationLog.targetUser, account))).toHaveLength(1);
+    expect(left).toBeDefined();
+    expect(await rows(eq(moderationLog.id, left?.id ?? ''))).toEqual([]);
   });
 });

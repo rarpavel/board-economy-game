@@ -306,6 +306,11 @@ export class Analytics {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ consent }),
       });
+      if (res.status === 403) {
+        // D765: the account signed in here is 13–17 though this device answered otherwise: the card goes for good.
+        const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        if (body?.error === 'minor') this.minor();
+      }
       return res.ok;
     } catch {
       return false;
