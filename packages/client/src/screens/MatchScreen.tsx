@@ -15,6 +15,7 @@ import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
 import { loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
 import { packUrl } from '../skin/roomSkin.ts';
+import { retrySkinLoad } from '../skin/retryLoad.ts';
 import { skinSource } from '../skin/source.ts';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
@@ -793,12 +794,15 @@ export function MatchScreen({
   }, [view, session.appearance]);
   // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
   const skinUrl = packUrl(session.roomSkin);
+  // Network audit r6 M1: a pack that failed to load (no network at the start) is asked for again.
+  const [skinAttempt, setSkinAttempt] = useState(0);
   // #79: the diorama layer from a verified skin pack (skin/source.ts: the dev server's own, or a published one).
   useEffect(() => {
     const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
     if (view === null || source === null) return;
     let cancelled = false;
     let unload: (() => void) | null = null;
+    let stopRetry: (() => void) | null = null;
     void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
       .then(async (skin) => {
         if (skin === null) return;
@@ -813,14 +817,18 @@ export function MatchScreen({
         await skin.rest;
         if (!cancelled) view.refreshSkinTextures();
       })
-      .catch((e: unknown) => console.error('skin failed to load', e));
+      .catch((e: unknown) => {
+        console.error('skin failed to load', e);
+        if (!cancelled) stopRetry = retrySkinLoad(skinAttempt, () => setSkinAttempt((n) => n + 1));
+      });
     return () => {
       cancelled = true;
+      stopRetry?.();
       unload?.();
       setSkin(null);
       setSkinImage(null);
     };
-  }, [view, skinUrl]);
+  }, [view, skinUrl, skinAttempt]);
 
   // A drawn card stays ≥ 5 s (ux-spec-v2 §6.6, D16).
   useEffect(() => {

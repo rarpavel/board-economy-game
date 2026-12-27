@@ -1787,6 +1787,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
     }
     this.lobby.leave(slot);
+    this.closeEmptyResults();
     if (seat !== null && this.leftSeats.has(seat)) this.maybeOfferPlayOn();
     if (!this.lobby.started) {
       this.broadcastLobby();
@@ -2519,7 +2520,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
     if (match.state.status === 'finished') {
-      this.autoDispose = true;
+      // Network audit r6 M2 (spec §25 З349): the results room stays for its vote even with nobody on the line (a
+      // voter away, the others gone home); rematchStep closes it at the end, or once decided with nobody left.
+      this.autoDispose = false;
       if (!this.finishCounted) {
         this.finishCounted = true;
         metrics.matchesFinished.inc(this.endedBy);
@@ -3506,13 +3509,32 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       });
   }
 
+  /**
+   * Network audit r6 M2: a results room whose vote is decided and that nobody is in any more goes at once (it no
+   * longer closes by itself when empty, autoDispose being off for the vote).
+   */
+  private closeEmptyResults(): void {
+    const vote = this.rematch;
+    if (vote === null || !vote.done || this.rematchCreating || this.clients.length > 0) return;
+    if (this.match?.state.status !== 'finished' || this.shuttingDown) return;
+    void (this.rematchStarting ?? Promise.resolve()).then(() => {
+      if (this.rematch === vote && this.clients.length === 0 && !this.disposed)
+        void this.disconnect();
+    });
+  }
+
   /** Decides when it is time, then wakes at the next moment that matters; closes the room at the end. */
   private rematchStep(): void {
     const vote = this.rematch;
     if (vote === null || this.shuttingDown) return;
     const now = MatchRoom.now();
     if (!vote.done) {
-      const connected = this.rematchSeats(now);
+      // Network audit r6 H2 (spec §25 З349): before the first vote nobody on the line is no reason to close it: every
+      // seat that did not go to the hub may still come back within the results window.
+      const connected =
+        vote.deadlineAt === null
+          ? new Set(this.humanSeats().filter((x) => !this.rematchQuit.has(x)))
+          : this.rematchSeats(now);
       const outcome = vote.decide(now, connected, this.rematchPresent(now));
       // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
       if (outcome.kind === 'none' && vote.of(connected) > 0) {
@@ -3528,6 +3550,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.rematchWake?.clear();
     this.rematchWake = null;
+    if (vote.done) this.closeEmptyResults();
     if (vote.done && now >= vote.closeAt) {
       // The ready members must get `rematchRoom` before their sockets close.
       void (this.rematchStarting ?? Promise.resolve()).then(() => {
