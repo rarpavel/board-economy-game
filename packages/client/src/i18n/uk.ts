@@ -717,6 +717,7 @@ export const uk = {
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
   'ui.turn.toAuction': 'Не купувати',
+  'ui.turn.toAuctionWhy': 'Тоді клітинка піде на аукціон',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',

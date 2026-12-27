@@ -39,6 +39,19 @@
       flex: 1 0 auto;
     }
   }
+  /* Clarity audit r4 M11: «піде на аукціон» under «Не купувати», on a row of its own at the far edge. */
+  .action-bar .buy-card .card-actions:has(> .no-buy-why) {
+    flex-wrap: wrap;
+  }
+  .action-bar .buy-card .card-actions:has(> .no-buy-why) > .rl-cta {
+    flex: 1 1 0;
+  }
+  .action-bar .buy-card .card-actions > .no-buy-why {
+    order: 2;
+    flex: 1 0 100%;
+    margin: 0;
+    text-align: end;
+  }
   .buy-card .card-actions .far {
     display: inline-flex;
     align-items: center;

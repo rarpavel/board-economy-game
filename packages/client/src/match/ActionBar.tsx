@@ -432,11 +432,16 @@ export function ActionBar({
             type="button"
             className="secondary far"
             aria-disabled={busy}
+            aria-describedby="no-buy-why"
             onClick={() => act({ type: 'DECLINE_BUY' })}
           >
             <Icon name="gavel" />
             {t('ui.turn.toAuction')}
           </button>
+          {/* Clarity audit r4 M11 (D498): «Не купувати» does not skip the cell, it starts an auction. */}
+          <span id="no-buy-why" className="hint no-buy-why" data-testid="no-buy-why">
+            {t('ui.turn.toAuctionWhy')}
+          </span>
         </BuyFrame>
       )}
       {(autoLeftMs !== null || autoEnded) && (
