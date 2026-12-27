@@ -3,9 +3,9 @@
  * the players, and the build basket opened under its bottom edge (the first «+» took 2–16 swipes).
  */
 
-/** The sheet or the side panel that scrolls the basket. */
+/** The phone's sheet or the desktop side panel's body: the box that scrolls the basket. */
 function viewOf(basket: Element): Element | null {
-  return basket.closest('.rl-sheet, .match-area--panel');
+  return basket.closest('.rl-sheet, .panel-body');
 }
 
 /**

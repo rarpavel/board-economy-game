@@ -187,6 +187,8 @@ export function ManagePanel({
     });
     return () => cancelAnimationFrame(id);
   }, [debtSeq]);
+  /** The cell whose «+» or «−» was tapped last (or a hint's «Будувати» put in): after the basket renders, it stays above the foot. */
+  const tapped = useRef<number | null>(null);
   /** L08 (#96 decision 4): the holding the hint names stays marked until the list closes. */
   const [highlight, setHighlight] = useState<number | null>(null);
   // #96: «Будувати» of a hint opens the basket with one level on its cell; «Моє майно» opens the holdings.
@@ -195,6 +197,7 @@ export function ManagePanel({
       onHintAction((a) => {
         if (a.kind === 'build') {
           setOpen('build');
+          tapped.current = a.cell;
           setBasket([a.cell]);
           setBasketChanged(true);
         } else if (a.kind === 'property') {
@@ -216,8 +219,6 @@ export function ManagePanel({
     const id = requestAnimationFrame(() => showBasket(basketRef.current));
     return () => cancelAnimationFrame(id);
   }, [basketOpen]);
-  /** The cell whose «+» or «−» was tapped last: after the basket renders, it stays above the foot. */
-  const tapped = useRef<number | null>(null);
   useEffect(() => {
     const cell = tapped.current;
     if (cell === null) return;
