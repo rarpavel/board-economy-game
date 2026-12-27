@@ -5,6 +5,7 @@
  * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Every layout
  * has it since M4b: in the phone and tablet frame it sits in the HUD, on desktop and a sideways tablet it heads the panel.
  */
+import { surrenderInfoKey } from './surrenderInfo.ts';
 import { useEffect, useState } from 'react';
 import type { Config } from '../board/model.ts';
 import type { SkinManifest } from '@rollisle/skins';
@@ -45,6 +46,8 @@ export interface MatchMenuProps {
   readonly side?: boolean;
   /** Retention audit M6: the only person against bots; closing the game pauses the match for 30 min (solo pause). */
   readonly soloPause?: boolean;
+  /** The match round: from round 5 a surrender earns XP for the rounds played (D150), so «XP 0» is not said. */
+  readonly round?: number | undefined;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -68,6 +71,7 @@ export function MatchMenu({
   withLabels = true,
   side = false,
   soloPause,
+  round,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -216,7 +220,7 @@ export function MatchMenu({
               </>
             )
           ) : (
-            t('ui.match.surrenderInfo')
+            t(surrenderInfoKey(round))
           )
         }
         confirmLabel={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
