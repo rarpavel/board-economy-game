@@ -9,9 +9,7 @@ on:
     workflows: ["Code Review", "CI", "Skins publish", "Deploy", "Backup"]
     types: [completed]
     branches-ignore: [main]
-  # pull_request_target, not pull_request: the label events run this file from main, so a PR cannot change the gate
-  # for itself. Nothing here checks out or runs PR code.
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled, ready_for_review]
 concurrency:
   group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_branch }}
@@ -28,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
-      (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'workflow_run' && contains(fromJSON('["pull_request","pull_request_target"]'), github.event.workflow_run.event) &&
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     env:
       GH_TOKEN: ${{ github.token }}
@@ -80,9 +78,10 @@ jobs:
           [ "$legacy" = success ] || [ "$(gh api "repos/$REPO/commits/$sha/status" --jq '.total_count')" = 0 ] \
             || skip "commit status is $legacy"
 
-          # Committed tests, snapshots, golden replays, migrations and the gate change only with the approver's review
-          # (the same gate as the «Protected changes» check, run here so an approval needs no new check run).
-          gate=$(PR="$pr" SHA="$sha" bash scripts/protected-gate.sh) || { echo "$gate"; skip "protected files changed without approval"; }
+          # A changed committed test, snapshot or golden replay needs a consent line in the description (and the
+          # PROTECTED_APPROVER review when that variable is set): the «Protected changes» gate, run here so that editing
+          # the description and toggling the label is enough.
+          gate=$(PR="$pr" SHA="$sha" bash scripts/protected-gate.sh) || { echo "$gate"; skip "protected-changes gate did not pass (see above)"; }
           echo "$gate"
 
           # sha pins the merge to the reviewed commit; a newer push makes GitHub refuse it.

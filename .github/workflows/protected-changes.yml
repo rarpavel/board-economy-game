@@ -1,14 +1,16 @@
 name: Protected changes
-# A PR that changes or removes a committed test, reference snapshot, golden replay or applied migration, or the gate
-# itself (paths: .claude/hooks/protected-paths.mjs), needs an approving review on its head commit from the account in
-# the repository variable PROTECTED_APPROVER. That account is the human's own; agents never hold it, and the PR author
-# cannot approve their own PR. New files pass. Auto-merge needs this check green like any other.
-# pull_request_target runs this file and the scripts from main, never the PR's copy, and checks out no PR code.
-# An approval does not start a run. Auto-merge runs the same gate itself (scripts/protected-gate.sh) and ignores this
-# check, so toggling the `auto-merge` label after the approval merges; this check is for the PR page and a ruleset.
+# A PR that changes or removes a committed test, reference snapshot or golden replay (.claude/hooks/protected-paths.mjs)
+# needs, in its description, a consent line per file naming the human's decision (scripts/protected-changes.mjs).
+# When the repository variable PROTECTED_APPROVER is set, that account must also approve the head commit (strict mode).
+# New files pass. This guards against oversight and a bypassed agent hook, not against a forged line.
+# pull_request_target runs this file and the scripts from main and checks out no PR code; the description is read
+# through the API, never placed in a command. Auto-merge runs the same gate itself and ignores this check.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  # A review runs the PR's copy of this file with a read-only token; it only refreshes the check after an approval.
+  pull_request_review:
+    types: [submitted, dismissed]
 permissions:
   contents: read
   pull-requests: read

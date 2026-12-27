@@ -3,4 +3,7 @@ export interface PullFile {
   readonly status: string;
   readonly previous_filename?: string;
 }
-export declare function protectedChanges(files: readonly PullFile[]): string[];
+export declare function protectedChanges(
+  files: readonly PullFile[],
+): { file: string; change: string }[];
+export declare function consentedFiles(body: string | null | undefined): Map<string, string>;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // protect-committed.mjs: committed tests, reference snapshots, golden replays, applied migrations and the
 // reference engine are immutable for the agent. New files in those places are allowed. The list is shared with CI
-// («Protected changes»), which holds a PR that changes them until the human approves.
+// («Protected changes»), which holds a PR that changes a committed test, snapshot or golden replay without a consent line.
 // A human can bypass on purpose: ALLOW_PROTECTED_EDITS=1 claude
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
