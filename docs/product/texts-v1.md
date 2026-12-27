@@ -2275,7 +2275,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.room.startAwayAsk` | Не на зв'язку: {nicks} | Not connected: {nicks} |
-| `ui.room.startAwayWhy` | Якщо почати зараз, на це місце може сісти бот. Можна трохи зачекати, поки людина повернеться | If you start now, a bot may take that seat. You can wait a little for them to come back |
+| `ui.room.startAwayWhy` | Якщо почати зараз, на їхнє місце може сісти бот. Можна трохи зачекати, поки вони повернуться | If you start now, a bot may take their seat. You can wait a little for them to come back |
 | `ui.room.startWait` | Зачекати | Wait |
 
 ## 5. Дані укр-скіна «Україна»

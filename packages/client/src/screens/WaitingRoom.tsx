@@ -368,6 +368,8 @@ export function WaitingRoom({
   const droppedNames = rows
     .filter((r) => r.member !== null && !r.isYou && !r.member.connected)
     .map((r) => nickOf(r) ?? t('ui.react.player', { nick: `${(r.member?.slot ?? r.index) + 1}` }));
+  // Everyone back: the ask closes for good, so a later drop does not open it without a tap on «Старт».
+  if (startAsk && droppedNames.length === 0) setStartAsk(false);
 
   /** Scenario audit r1 M-2: a copy says so on its button for a moment. */
   const [copied, setCopied] = useState(false);
