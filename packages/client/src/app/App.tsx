@@ -28,6 +28,7 @@ import {
   LOBBY_REJOIN_WINDOW_MS,
   rejoinWithBackoff,
   RoomGoneError,
+  lobbyGoneNotice,
   roomGoneTracker,
   serverAnswered,
 } from '../net/rejoin.ts';
@@ -325,6 +326,8 @@ export function App({
       early.current = [];
       resend.current = { seat: null, seq: null };
       const roomGone = roomGoneTracker(serverSaid);
+      /** The server side refused (5xx other than «no such room») during this rejoin: it restarted or moved. */
+      let serverSideSeen = serverSaid;
       try {
         const c = await rejoinWithBackoff(
           async () => {
@@ -335,6 +338,7 @@ export function App({
             } catch (e) {
               // «No such room» (522) says nothing about an update: a match that ended answers it too (N7).
               const serverSide = serverSaid || (serverAnswered(e) && !isRoomMissing(e));
+              serverSideSeen ||= serverSide;
               setView((v) =>
                 v.kind === 'room' && v.restoring === true && v.serverSide !== serverSide
                   ? { ...v, serverSide }
@@ -386,7 +390,11 @@ export function App({
         // Network audit r2 N7, N8: a match that is gone ended while the player was away (the hub tells its result);
         // a waiting room that is gone was closed by a server restart. «Попроси в друга новий код» fits neither.
         // Only the 522 path: a seat the server refused (403, 404, 410) keeps its own notice.
-        const notice = !(e instanceof RoomGoneError) ? failure : lobby ? 'serverRestarted' : null;
+        const notice = !(e instanceof RoomGoneError)
+          ? failure
+          : lobby
+            ? lobbyGoneNotice(serverSideSeen)
+            : null;
         setView({ kind: 'home', notice, busy: false });
       }
     },
