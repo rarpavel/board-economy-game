@@ -63,6 +63,8 @@ export interface SocialDeps {
   readonly providers: readonly LoginProvider[];
   /** The user holds a seat in a room of this process: a guest there is not merged (409 `inMatch`). */
   readonly holdsSeat: (userId: string) => boolean;
+  /** Network audit r7 M2 (spec §25 З393): the same on the other slot during a rollout. */
+  readonly seatElsewhere?: ((authorization: string) => Promise<boolean>) | null;
   readonly now?: () => number;
 }
 
@@ -228,6 +230,16 @@ export async function handleSocialStart(
     if (!deps.providers.includes(body.provider)) return send(res, 404);
     const guest = session.user.isAnonymous === true;
     if (body.intent === 'signIn' && guest && deps.holdsSeat(session.user.id)) {
+      return send(res, 409, { error: 'inMatch' });
+    }
+    const authorization = req.headers.authorization;
+    if (
+      body.intent === 'signIn' &&
+      guest &&
+      deps.seatElsewhere != null &&
+      authorization !== undefined &&
+      (await deps.seatElsewhere(authorization))
+    ) {
       return send(res, 409, { error: 'inMatch' });
     }
     const ticket = socialSecret();
