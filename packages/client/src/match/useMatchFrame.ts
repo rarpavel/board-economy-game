@@ -319,6 +319,10 @@ const FITTED_CARD_SELECTOR = [
   '.frame:not(.tablet) .event-card.choice',
   // The offer fits the slot upright only; sideways its buttons are reached at the slot's bottom, as before.
   '.frame:not(.phoneLandscape, .tablet) .trade-card.incoming',
+  // Scenario audit r5 group 7 M-3 (spec §25 З374): every role is a button, so the pick shows from its title and timer.
+  // Sideways the skin's character lines grew it a moment after it opened, and the bar scrolled to its end: «Обери роль»,
+  // the timer and at 200 % the first role went off the screen.
+  '.role-pick',
 ]
   .map((c) => `${c}:not([data-queued], [data-queued] *)`)
   .join(', ');
