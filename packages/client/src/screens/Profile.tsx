@@ -192,56 +192,54 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
               controls={panelId}
               idPrefix={tabPrefix}
             />
-            <ul
-              id={panelId}
-              role="tabpanel"
-              aria-labelledby={tabId(tabPrefix, tab)}
-              className="wardrobe"
-              data-testid="wardrobe"
-            >
-              {wardrobeRows(tab, wardrobe, locale).map((row) => (
-                <li
-                  key={row.id ?? 'standard'}
-                  className="wardrobe-tile"
-                  data-state={row.state.kind}
-                >
-                  <span className="wardrobe-name">{row.name ?? t('ui.appearance.default')}</span>
-                  <WardrobeLook tab={tab} id={row.id} />
-                  {row.state.kind === 'chosen' && (
-                    <button type="button" className="wardrobe-state on" aria-disabled="true">
-                      {t('ui.appearance.chosen')}
-                    </button>
-                  )}
-                  {row.state.kind === 'choose' && (
-                    <button
-                      type="button"
-                      className="wardrobe-state"
-                      aria-disabled={busy}
-                      onClick={() => void choose(row)}
-                    >
-                      {t('ui.appearance.choose')}
-                    </button>
-                  )}
-                  {row.state.kind === 'level' && (
-                    <button
-                      type="button"
-                      className="wardrobe-state locked"
-                      aria-disabled="true"
-                      aria-label={t('ui.appearance.levelA11y', { n: row.state.level })}
-                    >
-                      <Icon name="lock" size={14} />
-                      {t('ui.appearance.level', { n: row.state.level })}
-                    </button>
-                  )}
-                  {row.state.kind === 'achievement' && (
-                    <button type="button" className="wardrobe-state locked" aria-disabled="true">
-                      <Icon name="lock" size={14} />
-                      {t('ui.appearance.achievement')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            {/* Scenario audit r6 group 7 L7 (spec §25 З477): the tab panel wraps the list, so its tiles stay list items
+                for the screen reader (a `ul` with role tabpanel left 13 orphan `li`). */}
+            <div id={panelId} role="tabpanel" aria-labelledby={tabId(tabPrefix, tab)}>
+              <ul className="wardrobe" data-testid="wardrobe">
+                {wardrobeRows(tab, wardrobe, locale).map((row) => (
+                  <li
+                    key={row.id ?? 'standard'}
+                    className="wardrobe-tile"
+                    data-state={row.state.kind}
+                  >
+                    <span className="wardrobe-name">{row.name ?? t('ui.appearance.default')}</span>
+                    <WardrobeLook tab={tab} id={row.id} />
+                    {row.state.kind === 'chosen' && (
+                      <button type="button" className="wardrobe-state on" aria-disabled="true">
+                        {t('ui.appearance.chosen')}
+                      </button>
+                    )}
+                    {row.state.kind === 'choose' && (
+                      <button
+                        type="button"
+                        className="wardrobe-state"
+                        aria-disabled={busy}
+                        onClick={() => void choose(row)}
+                      >
+                        {t('ui.appearance.choose')}
+                      </button>
+                    )}
+                    {row.state.kind === 'level' && (
+                      <button
+                        type="button"
+                        className="wardrobe-state locked"
+                        aria-disabled="true"
+                        aria-label={t('ui.appearance.levelA11y', { n: row.state.level })}
+                      >
+                        <Icon name="lock" size={14} />
+                        {t('ui.appearance.level', { n: row.state.level })}
+                      </button>
+                    )}
+                    {row.state.kind === 'achievement' && (
+                      <button type="button" className="wardrobe-state locked" aria-disabled="true">
+                        <Icon name="lock" size={14} />
+                        {t('ui.appearance.achievement')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
             {failed && (
               <Banner tone="hint" role="alert">
                 {t('ui.hub.noConnection')}

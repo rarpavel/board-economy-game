@@ -792,7 +792,10 @@ export function Results({
             <caption id="results-table-title">{t('ui.results.capital')}</caption>
             <thead>
               <tr>
-                <th scope="col" />
+                {/* З477: the player column's header is named for the screen reader (axe: empty table header). */}
+                <th scope="col">
+                  <span className="visually-hidden">{t('ui.plan.players')}</span>
+                </th>
                 <th scope="col">{t('ui.results.capital')}</th>
                 <th scope="col">{t('ui.results.cash')}</th>
                 <th scope="col">{t('ui.results.holdings')}</th>

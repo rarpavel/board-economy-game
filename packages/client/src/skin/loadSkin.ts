@@ -32,6 +32,15 @@ export interface LoadSkinOptions {
   readonly publicKey: string;
   /** #77 decision 3: production builds refuse draft packs. */
   readonly allowDraft: boolean;
+  /**
+   * Postponed Low C19 (scenario audit r6 g1 L-4, spec §25 З482): the verified manifest and `imageUrl` as soon as the
+   * manifest verifies, before the board's first frame loads, so DOM art (the role portraits) does not wait for the
+   * board atlases. The `imageUrl` is the loaded pack's own; it returns null once the load fails or the pack unloads.
+   */
+  readonly onManifest?: (early: {
+    readonly manifest: SkinManifest;
+    readonly imageUrl: (id: string) => Promise<string | null>;
+  }) => void;
 }
 
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
@@ -216,7 +225,16 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     return p;
   };
 
-  await Promise.all(manifest.firstFrame.map(load));
+  opts.onManifest?.({ manifest, imageUrl });
+  try {
+    await Promise.all(manifest.firstFrame.map(load));
+  } catch (e) {
+    // The pack never reaches the board: the early art goes with it (a retry loads it again).
+    disposed = true;
+    imageUrls.clear();
+    for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
+    throw e;
+  }
   const others = Object.values(manifest.cells).flatMap((c) => [
     c.asset,
     ...(c.upgradeAssets ?? []),
