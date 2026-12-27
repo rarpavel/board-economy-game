@@ -314,6 +314,15 @@
     right: calc(var(--rl-rail-w, 0px) + var(--space-4));
     left: calc(var(--rl-side-col) + var(--space-4));
   }
+  /* Scenario audit r6 group 7 L-5: over the results the stack took `left: 50%` from the results rule and kept the
+     column's `right`, so a toast became a 24 px column of letters. Centred there with its own width. */
+  body:has(.screen.match.frame.phoneLandscape .results) .rl-toasts {
+    right: auto;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    transform: translateX(-50%);
+  }
   .screen.match.frame.phoneLandscape.left-hand > .match-banners {
     right: calc(var(--rl-rail-w, 0px) + var(--space-2));
     left: calc(var(--rl-side-col) + var(--space-2));
@@ -595,6 +604,37 @@
   }
   .screen.match.frame.phoneLandscape .choice-option button {
     overflow-wrap: break-word;
+  }
+  /* Spec §25 З411: the own debt's row over an offer took 88–110 px of the 360 px column from 130 % and left the terms
+     or «Змінити» and «Відхилити» under the edge. On its side from 120 % its lines are no larger than at 110 %; «До
+     боргу» stays a 44 px target. */
+  html[data-text-grown]
+    .screen.match.frame.phoneLandscape
+    .match-sheet.framed[data-debt-aside]
+    > :is(.rl-sheet, .debt-back) {
+    zoom: min(1, calc(1.1 / var(--text-scale, 1)));
+  }
+  html[data-text-grown]
+    .screen.match.frame.phoneLandscape
+    .match-sheet.framed[data-debt-aside]
+    > .debt-back {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.1));
+  }
+  /* З411: in the own turn the hero row under an offer is no larger than at 125 % either, so «Змінити» and «Відхилити»
+     stay over it; the button stays a 44 px target. */
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape:has(.card-slot .trade-card.incoming:not([data-queued]))
+    .match-dock
+    > .action-bar {
+    min-height: 0;
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape:has(.card-slot .trade-card.incoming:not([data-queued]))
+    .match-dock
+    > .action-bar
+    > button {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
   }
   /* Scenario audit r6 group 7 H-3 (spec §25 З409): beside «Можна ще будувати» the column left «Завершити хід» 78 px at
      190–200 %, eight broken lines. From 120 % the caption goes under the row, and a button in it is never narrower

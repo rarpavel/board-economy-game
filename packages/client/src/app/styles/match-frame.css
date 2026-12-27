@@ -611,8 +611,9 @@
      a 360×640 phone; with the event line an auction hid its nominal and timer, an incoming offer what one gets, and
      the debt's bottom row «Збери …». While a card asks to act (an auction, a choice, an offer to this player) or the
      own debt holds its sheet, on any upright phone, the chips keep one row and the amounts are no larger than at 115 %
-     (as on a short phone at 120–140 %). */
-  html[data-text-large]
+     (as on a short phone at 120–140 %). З411: from 120 %, since at 130 % on 360×780 the two rows and the event line
+     left an offer's «Змінити» and «Відхилити» under the dock. */
+  html[data-text-grown]
     .screen.match.frame:not(.tablet, .phoneLandscape):is(
       .debt-sheet,
       :has(
@@ -623,7 +624,7 @@
     .players {
     flex-wrap: nowrap;
   }
-  html[data-text-large]
+  html[data-text-grown]
     .screen.match.frame:not(.tablet, .phoneLandscape):is(
       .debt-sheet,
       :has(
@@ -636,7 +637,7 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  html[data-text-large]
+  html[data-text-grown]
     .screen.match.frame:not(.tablet, .phoneLandscape):is(
       .debt-sheet,
       :has(

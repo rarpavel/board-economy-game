@@ -500,17 +500,17 @@
      answer buttons at the foot, and the terms scroll inside the card. Once only up to 700 px high; spec §25 З121 makes
      it every upright phone (not the tablet), as for the auction (a 390×844 phone at 150 % pushed the buttons under the
      dock too). */
-  .screen.match.frame:not(.phoneLandscape, .tablet)
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .trade-panel:has(> .trade-card.incoming:not([data-queued])),
-  .screen.match.frame:not(.phoneLandscape, .tablet)
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .trade-panel
     > .trade-card.incoming:not([data-queued]) {
     flex-shrink: 1;
     min-height: 0;
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
+  .screen.match.frame:not(.tablet)
     .card-slot
     > .trade-panel
     > .trade-card.incoming:not([data-queued])
@@ -520,33 +520,20 @@
     flex: 0 1 auto;
     min-height: 0;
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
-    .card-slot
-    .trade-card.incoming
-    > .rl2-card
-    > .rib {
+  .screen.match.frame:not(.tablet) .card-slot .trade-card.incoming > .rl2-card > .rib {
     flex: none;
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
-    .card-slot
-    .trade-card.incoming
-    > .rl2-card
-    > .body {
+  .screen.match.frame:not(.tablet) .card-slot .trade-card.incoming > .rl2-card > .body {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: 0;
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
-    .card-slot
-    .trade-card.incoming
-    > .rl2-card
-    > .body
-    > * {
+  .screen.match.frame:not(.tablet) .card-slot .trade-card.incoming > .rl2-card > .body > * {
     flex-shrink: 0;
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
+  .screen.match.frame:not(.tablet)
     .card-slot
     .trade-card.incoming
     > .rl2-card
@@ -563,23 +550,19 @@
      view (60 px at large text up to 700 px high): «Прийняти» is a 48 px row over «Змінити» and «Відхилити» (from 150 %
      no larger than at 125 %), and the body never shrinks below those rows and the terms' minimum; if the slot is
      shorter still, the slot scrolls. */
-  .screen.match.frame:not(.phoneLandscape, .tablet)
+  .screen.match.frame:not(.tablet)
     .card-slot
     .trade-card.incoming:not([data-queued])
     > .rl2-card
     > .body {
     min-height: calc(2 * var(--control-md) + var(--space-2) + 14px + 96px);
   }
-  .screen.match.frame:not(.phoneLandscape, .tablet)
-    .card-slot
-    .trade-card.incoming
-    .trade-actions
-    .rl-cta {
+  .screen.match.frame:not(.tablet) .card-slot .trade-card.incoming .trade-actions .rl-cta {
     min-height: var(--control-md);
     padding-inline: var(--space-2);
   }
   html[data-text-large]
-    .screen.match.frame:not(.phoneLandscape, .tablet)
+    .screen.match.frame:not(.tablet)
     .card-slot
     .trade-card.incoming
     .trade-actions {
@@ -587,7 +570,7 @@
   }
   /* Each answer stays a 44 px target under that zoom. */
   html[data-text-large]
-    .screen.match.frame:not(.phoneLandscape, .tablet)
+    .screen.match.frame:not(.tablet)
     .card-slot
     .trade-card.incoming
     .trade-actions
@@ -597,7 +580,7 @@
   /* At 200 % with an event in the HUD the HUD itself takes half of a 640 px screen. */
   @media (max-height: 700px) {
     html[data-text-large]
-      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .screen.match.frame:not(.tablet)
       .card-slot
       .trade-card.incoming:not([data-queued])
       > .rl2-card
@@ -606,6 +589,82 @@
     }
   }
 
+  /* Scenario audit r6 group 7 M-1, UI re-audit r8 M3, M4 (spec §25 З411): what one gets was under the answers. On a
+     360×640 phone from 140 % with the event line only «Даєш» was in view; on its side (640×360) from 130 % none of the
+     terms and, in the own debt, not «Змінити» or «Відхилити». On a phone from 120 % (on its side at any size) «Даєш» and
+     «Отримуєш» stand side by side, their lines no larger than at 125 %; on its side the terms keep the base size and the card keeps the upright layout (the title on top, the
+     answers at the foot, the terms scrolling between) with its title at 85 % of its size. */
+  html[data-text-grown]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    .trade-columns,
+  .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    .trade-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  html[data-text-grown]
+    .screen.match.frame:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    .trade-terms {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  .screen.match.frame.phoneLandscape
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    > .rl2-card
+    > .rib {
+    padding-block: 6px;
+  }
+  /* The terms' half-width column fits a holding in two lines at the base size only. */
+  html
+    .screen.match.frame.phoneLandscape:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    .trade-terms {
+    zoom: min(1, calc(1 / var(--text-scale, 1)));
+  }
+  /* The title on one line where it can: 85 % of its size at any text scale. */
+  html[lang]
+    .screen.match.frame.phoneLandscape:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    > .rl2-card
+    > .rib
+    h3 {
+    zoom: min(1, calc(0.85 / var(--text-scale, 1)));
+  }
+  /* The column is ~250 px under the debt's strip: the terms keep 56 px in view over the answers (a two-line holding),
+     and scroll; the answers' foot takes the column's own gap. */
+  html
+    .screen.match.frame.phoneLandscape:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    > .rl2-card
+    > .body {
+    min-height: calc(2 * var(--control-md) + 2 * var(--space-2) + 56px);
+  }
+  /* From 150 % the answers are smaller (≤125 %), so is the holding (base size): 40 px of terms show it. */
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape:not(.tablet)
+    .card-slot
+    .trade-card.incoming:not([data-queued])
+    > .rl2-card
+    > .body {
+    min-height: calc(2 * var(--control-md) + 2 * var(--space-2) + 40px);
+  }
+  html
+    .screen.match.frame.phoneLandscape:not(.tablet)
+    .card-slot
+    .trade-card.incoming
+    > .rl2-card
+    > .body
+    > .trade-actions {
+    padding-bottom: var(--space-2);
+  }
   /* Auction: the leader and the high bid large, the ring beside them. */
   .rl2-card.auction-card .rib .heading > .kicker > [role='heading'] {
     font: inherit;
