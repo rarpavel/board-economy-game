@@ -123,9 +123,11 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          # Read first: a failed call inside a `for` list would not stop the step, and this run would deploy.
+          ids=$(gh api "repos/$REPO/actions/workflows/deploy-playtest.yml/runs?branch=main&per_page=100" \
+            --jq ".workflow_runs[] | select(.run_number > $RUN_NUMBER) | .id")
           newer=0
-          for id in $(gh api "repos/$REPO/actions/workflows/deploy-playtest.yml/runs?branch=main&per_page=20" \
-            --jq ".workflow_runs[] | select(.run_number > $RUN_NUMBER) | .id"); do
+          for id in $ids; do
             deployed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
               --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
             newer=$((newer + deployed))
