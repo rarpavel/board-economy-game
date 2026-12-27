@@ -24,7 +24,7 @@ import {
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
 import { withGuest } from '../net/guest.ts';
-import { joinedHere } from '../net/lastResult.ts';
+import { joinedHere, markWaited } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
@@ -898,6 +898,14 @@ export function App({
     const id = window.setTimeout(() => setCannotJoin(false), CANNOT_JOIN_MS);
     return () => window.clearTimeout(id);
   }, [notice]);
+
+  // Backlog C15 (spec §25 З455): a waiting room this device sat in; if its match ends while the player is away (gone
+  // before «Старт»), the hub tells the result as for a match whose screen opened here.
+  const waitedRoom =
+    view.kind === 'room' && phaseOf(view.session) === 'lobby' ? view.session.matchId : '';
+  useEffect(() => {
+    if (waitedRoom !== '') markWaited(waitedRoom);
+  }, [waitedRoom]);
 
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
   const pendingFriend = useRef<{ readonly userId: string; readonly nick: string | null } | null>(
