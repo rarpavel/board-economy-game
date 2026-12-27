@@ -384,6 +384,41 @@
     h3 {
     zoom: min(1, calc(1.25 / var(--text-scale, 1)));
   }
+  /* Scenario audit r6 group 7 H-2 (spec §25 З408): on its side (640×360) at 190–200 % the auction's column showed the
+     name and the raises only: «Пас», the high bid and the timer were two swipes down. There the card's kicker and body
+     are no larger than at 125 % (the name already is), as are the raises in the dock below; each button stays a 44 px
+     target. */
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    > .auction-card
+    > .rib
+    .kicker,
+  html[data-text-large] .screen.match.frame.phoneLandscape .card-slot > .auction-card > .body {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    > .auction-card
+    .auction-bid
+    > .rl2-money {
+    zoom: 1;
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .card-slot
+    > .auction-card
+    > .body
+    :is(button, .rl-cta) {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
+  html[data-text-large] .screen.match.frame.phoneLandscape .auction-bids.docked {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large] .screen.match.frame.phoneLandscape .auction-bids.docked > .rl-cta {
+    min-height: max(var(--control-hero), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
   /* Scenario audit r3 group 7 M-7: the buy card on its side the same way; at 200 % «Шоколадна кам'яниця» took four
      lines and left only the top edge of «Не купувати» in view. */
   html[data-text-large] .screen.match.frame.phoneLandscape .buy-card > .rib h3 {

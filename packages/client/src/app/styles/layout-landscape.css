@@ -105,6 +105,34 @@
     transform: none;
     overflow-y: auto;
   }
+  /* Scenario audit r6 group 7 (spec §25 З410): from 150 % its last 24 px (the padding past `max-height`) lay under the
+     screen's bottom edge, and at 200 % «Поскаржитися» with them. The card's height counts its padding, and its lines
+     are no larger than at 125 % (each button stays a 44 px target), so the actions fit under the tall HUD. */
+  .screen.match.frame.phoneLandscape .players li[data-open] > .player-more {
+    box-sizing: border-box;
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .players
+    li[data-open]
+    > .player-more
+    > * {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .players
+    li[data-open]
+    > .player-more
+    > button,
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .players
+    li[data-open]
+    > .player-more
+    .rl-btn2 {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
   .screen.match.frame.phoneLandscape.left-hand .players li[data-open] > .player-more,
   .screen.match.frame.phoneLandscape.left-hand
     .players
@@ -226,7 +254,7 @@
     width: auto;
     transform: none;
   }
-  .screen.match.frame.phoneLandscape > .match-area--board > .banner {
+  .screen.match.frame.phoneLandscape > .match-banners {
     left: calc(var(--rl-rail-w, 0px) + var(--space-2));
     right: calc(var(--rl-side-col) + var(--space-2));
   }
@@ -286,7 +314,7 @@
     right: calc(var(--rl-rail-w, 0px) + var(--space-4));
     left: calc(var(--rl-side-col) + var(--space-4));
   }
-  .screen.match.frame.phoneLandscape.left-hand > .match-area--board > .banner {
+  .screen.match.frame.phoneLandscape.left-hand > .match-banners {
     right: calc(var(--rl-rail-w, 0px) + var(--space-2));
     left: calc(var(--rl-side-col) + var(--space-2));
   }
@@ -567,5 +595,22 @@
   }
   .screen.match.frame.phoneLandscape .choice-option button {
     overflow-wrap: break-word;
+  }
+  /* Scenario audit r6 group 7 H-3 (spec §25 З409): beside «Можна ще будувати» the column left «Завершити хід» 78 px at
+     190–200 %, eight broken lines. From 120 % the caption goes under the row, and a button in it is never narrower
+     than its longest word. */
+  html[data-text-grown]
+    .screen.match.frame.phoneLandscape
+    .match-dock
+    > .action-bar:has(> .end-why) {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  html[data-text-grown] .screen.match.frame.phoneLandscape .match-dock > .action-bar > .end-why {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  html[data-text-grown] .screen.match.frame.phoneLandscape .match-dock > .action-bar > button {
+    min-width: min-content;
   }
 }
