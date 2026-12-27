@@ -1194,3 +1194,27 @@
     overflow-wrap: break-word;
   }
 }
+/*
+ * Backlog A16 (UI re-audit r6 architect L7, spec §25 З420): on a 360×640 phone at 120–140 % the first auction's
+ * explanation scrolled under «Пас» cut mid-line, with nothing to say there is more. While the card's middle can still
+ * scroll down, its foot casts an edge over it; at the end, or when all of it fits, there is none. Where scroll-driven
+ * animations are missing, or animations are off, the card looks as before.
+ */
+@layer features {
+  @supports (animation-timeline: scroll()) {
+    .screen.match.frame .card-slot > .auction-card > .body > .foot {
+      animation: card-foot-edge linear both;
+      animation-timeline: scroll(nearest block);
+    }
+  }
+  @keyframes card-foot-edge {
+    from,
+    98% {
+      /* The trade draft's shade over its foot (match-frame.css). */
+      box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+    }
+    to {
+      box-shadow: none;
+    }
+  }
+}

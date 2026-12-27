@@ -43,6 +43,10 @@ interface E2eState {
   }[];
   seats: { seat: number; cash: number; position: number; doublesInTurn: number; jail: unknown }[];
   interrupts: unknown[];
+  round: number;
+  lastRound: boolean;
+  lastRoundEnds: number | null;
+  globalEvent: unknown;
   cardChoice: unknown;
   globalTurn: number;
   turn: unknown;
@@ -233,6 +237,47 @@ function buildScenario(matchId: string): string {
   return 'ok';
 }
 
+/**
+ * Backlog A11 (UI re-audit r7 L7, spec §25 З420): seat 0 in the last round, with the round's event on and 40 in cash,
+ * before its roll three cells short of cell 13 (price over 40). The scripted dice bring a buy card it cannot pay for,
+ * under the event line and the last round's banner. Changed in place, outside the journal, as the debt above.
+ */
+function lastShortScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
+  const s = structuredClone(match.current);
+  const cell = s.cells[13];
+  if (cell === undefined || cell.owner !== null) return 'cell 13 is not for sale';
+  s.interrupts = [];
+  s.cardChoice = null;
+  s.globalTurn += 1;
+  s.turn = {
+    seat: 0,
+    phase: 'preRoll',
+    rollsThisTurn: 0,
+    lastRoll: null,
+    pendingExtraRoll: false,
+    turnId: s.globalTurn,
+  };
+  s.lastRound = true;
+  s.lastRoundEnds = s.round;
+  s.globalEvent = {
+    cardId: 'G4',
+    mod: { kind: 'propertyRentMult', multBp: 12500 },
+    drawnBy: null,
+    expiresAtEndOfRound: s.round + 1,
+  };
+  for (const seat of s.seats) {
+    seat.doublesInTurn = 0;
+    if (seat.seat === 0) Object.assign(seat, { cash: 40, position: 10, jail: null });
+  }
+  match.current = s;
+  room.afterChange([]);
+  return 'ok';
+}
+
 const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/debt': debtScenario,
   '/e2e/jail': jailScenario,
@@ -240,6 +285,7 @@ const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/choice-pay': choiceScenario('5'),
   '/e2e/long-name': longNameScenario,
   '/e2e/build': buildScenario,
+  '/e2e/last-short': lastShortScenario,
 };
 
 const hookPort = Number(process.env['PORT'] || 2567) + 1000;

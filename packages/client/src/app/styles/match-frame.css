@@ -444,6 +444,17 @@
   .screen.match.frame .match-dock .action-bar:has(.rl-card, .role-pick, [data-testid='jail-card']) {
     flex-wrap: wrap;
   }
+  /* Backlog A11 (UI re-audit r7 L7, spec §25 З420): on 360×640 with the round's event and the last round's banner, a buy
+     card short of cash («Бракує … Заставити або продати») is taller than the room above the slots. The bar kept the
+     smaller height and the card ran over the slots' icons; now the bar keeps the card's height and the dock scrolls
+     (it is the scroll box, above), the slots below the card. Not with large text (the bar is the scroll box there and
+     the slots step aside) nor sideways (the bar shrinks in the column and keeps its buttons sticky). */
+  html:not([data-text-large])
+    .screen.match.frame:not(.phoneLandscape)
+    .match-dock
+    > .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
+    flex-shrink: 0;
+  }
   /* With a card in the bar (buy, jail) its timer ring sits in the card's top corner, not over the island. */
   .screen.match.frame .match-dock .action-bar:has(> .rl-card, > [data-testid='jail-card']) {
     position: relative;
