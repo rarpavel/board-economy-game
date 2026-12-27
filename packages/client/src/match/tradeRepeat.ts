@@ -6,7 +6,7 @@
  * room stays the judge; after a reload this memory starts empty and only the toast is left.
  */
 import { ProjectedEvent, type WireEvent } from '@rollisle/protocol';
-import type { State } from '../board/model.ts';
+import type { Config, State } from '../board/model.ts';
 import type { Bundle, Draft, Seat } from './trade.ts';
 
 export interface ClosedOffer {
@@ -24,15 +24,65 @@ export type ClosedOffers = Readonly<Partial<Record<Seat, readonly ClosedOffer[]>
 /** As the room's trade gate (server trade-gate.ts): closed offers kept per pair. */
 export const CLOSED_PER_PAIR = 8;
 
-function itemsOf(state: State, from: Seat, to: Seat, give: Bundle, get: Bundle): string {
+/**
+ * As the room (spec §25 З360, D620): how many cells of the cell's group each side holds. Without the config (tests of
+ * the older rule) this part is left out.
+ */
+function groupHeld(
+  state: State,
+  config: Config | undefined,
+  c: number,
+  from: Seat,
+  to: Seat,
+): string {
+  const def = config?.board[c];
+  if (config === undefined || def?.kind !== 'property') return '';
+  let a = 0;
+  let b = 0;
+  config.board.forEach((d, i) => {
+    if (d.kind !== 'property' || d.group !== def.group) return;
+    const owner = state.cells[i]?.owner;
+    if (owner === from) a += 1;
+    else if (owner === to) b += 1;
+  });
+  return `${a}/${b}`;
+}
+
+function itemsOf(
+  state: State,
+  from: Seat,
+  to: Seat,
+  give: Bundle,
+  get: Bundle,
+  config?: Config,
+): string {
   const cells = [...give.cells, ...get.cells].map((c) => {
     const cell = state.cells[c];
-    return `${c}:${cell?.owner ?? '-'}:${cell?.level ?? 0}:${cell?.mortgage === null ? 0 : 1}`;
+    const held = config === undefined ? '' : `:${groupHeld(state, config, c, from, to)}`;
+    return `${c}:${cell?.owner ?? '-'}:${cell?.level ?? 0}:${cell?.mortgage === null ? 0 : 1}${held}`;
   });
   const passes = [from, to].map(
     (seat) => state.seats.find((x) => x.seat === seat)?.jailPasses ?? 0,
   );
   return [...cells, ...passes].join('|');
+}
+
+/**
+ * Whether a closed offer's items still read the same. An offer noted without the config has items without the group
+ * counts; the two forms never read alike, so either one is compared in its own form.
+ */
+function sameItems(
+  items: string,
+  state: State,
+  from: Seat,
+  to: Seat,
+  c: { readonly give: Bundle; readonly get: Bundle },
+  config: Config | undefined,
+): boolean {
+  return (
+    items === itemsOf(state, from, to, c.give, c.get) ||
+    (config !== undefined && items === itemsOf(state, from, to, c.give, c.get, config))
+  );
 }
 
 const sameCells = (a: readonly number[], b: readonly number[]): boolean =>
@@ -53,6 +103,7 @@ export function noteClosed(
   state: State | null,
   me: Seat | null,
   events: readonly WireEvent[],
+  config?: Config,
 ): ClosedOffers {
   if (state === null || me === null) return closed;
   let next = closed;
@@ -68,7 +119,7 @@ export function noteClosed(
     const c: ClosedOffer = {
       give: o.give,
       get: o.get,
-      items: itemsOf(state, me, p.to, o.give, o.get),
+      items: itemsOf(state, me, p.to, o.give, o.get, config),
       settled: false,
     };
     next = { ...next, [p.to]: [...(next[p.to] ?? []), c].slice(-CLOSED_PER_PAIR) };
@@ -80,7 +131,12 @@ export function noteClosed(
  * On every new state: an offer closed by the events just before takes its items from this state, as the room does;
  * an older one is forgotten once an item changed, as the room forgets it on the next offer to that seat.
  */
-export function settleClosed(closed: ClosedOffers, state: State, me: Seat | null): ClosedOffers {
+export function settleClosed(
+  closed: ClosedOffers,
+  state: State,
+  me: Seat | null,
+  config?: Config,
+): ClosedOffers {
   if (me === null) return closed;
   let changed = false;
   const next: Partial<Record<Seat, readonly ClosedOffer[]>> = {};
@@ -89,11 +145,11 @@ export function settleClosed(closed: ClosedOffers, state: State, me: Seat | null
     const to = Number(key) as Seat;
     const kept: ClosedOffer[] = [];
     for (const c of list) {
-      const items = itemsOf(state, me, to, c.give, c.get);
-      if (c.settled && items === c.items) kept.push(c);
+      if (c.settled && sameItems(c.items, state, me, to, c, config)) kept.push(c);
       else {
         changed = true;
-        if (!c.settled) kept.push({ ...c, items, settled: true });
+        if (!c.settled)
+          kept.push({ ...c, items: itemsOf(state, me, to, c.give, c.get, config), settled: true });
       }
     }
     if (kept.length > 0) next[to] = kept;
@@ -102,10 +158,10 @@ export function settleClosed(closed: ClosedOffers, state: State, me: Seat | null
 }
 
 /** Whether the room would refuse this draft as the same offer again. */
-export function isRepeat(closed: ClosedOffers, state: State, d: Draft): boolean {
+export function isRepeat(closed: ClosedOffers, state: State, d: Draft, config?: Config): boolean {
   return (closed[d.to] ?? []).some(
     (c) =>
-      itemsOf(state, d.from, d.to, c.give, c.get) === c.items &&
+      sameItems(c.items, state, d.from, d.to, c, config) &&
       sameBundle(d.give, c.give) &&
       sameBundle(d.get, c.get),
   );
