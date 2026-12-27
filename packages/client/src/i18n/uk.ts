@@ -766,6 +766,7 @@ export const uk = {
   'ui.trade.cap': 'Не більше {amount} за цю власність ({mult} × ціни)',
   'ui.trade.pairLimit': 'Ліміт обмінів · {nick}: {used} з {limit}',
   'ui.trade.send': 'Надіслати',
+  'ui.trade.sendIn': 'Надіслати через {n} с',
   'ui.trade.waiting': 'Чекаю відповіді',
   'ui.trade.cancel': 'Скасувати',
   'ui.trade.pickedGive': 'Даєш: «{name}» · {amount}',
