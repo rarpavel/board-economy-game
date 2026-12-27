@@ -159,6 +159,9 @@ async function linkJoin(join: () => Promise<RoomConnection>): Promise<RoomConnec
 /** Scenario audit r2 group 4 M-1: friends listed in the waiting room to call into it. */
 const ROOM_FRIENDS_MAX = 6;
 
+/** Scenario audit r5 g1 M-2: how long a link in a new tab waits for «is a match of mine running?». */
+const MY_MATCH_WAIT_MS = 5_000;
+
 export function App({
   startNotice = null,
 }: {
@@ -675,9 +678,21 @@ export function App({
     } else if (call !== null || code !== null) {
       // Scenario audit r5 g1 M-2: a friend's link opened in a new tab while this session plays a match elsewhere. The
       // link would take the player out of it unseen; the hub says why it waits and offers the way back instead.
+      const gen = generation.current;
       void (async () => {
         const token = await TOKENS.get().catch(() => null);
-        const mine = token == null ? null : await askMyReturn(ENDPOINT, token);
+        // A server that does not answer in a few seconds does not hold the link back.
+        const mine =
+          token == null
+            ? null
+            : await Promise.race([
+                askMyReturn(ENDPOINT, token),
+                new Promise<typeof UNREACHABLE>((r) =>
+                  setTimeout(() => r(UNREACHABLE), MY_MATCH_WAIT_MS),
+                ),
+              ]);
+        // The player went somewhere meanwhile (the hub's «Повернутися в партію»): that choice stands.
+        if (generation.current !== gen || conn.current !== null) return;
         if (mine !== null && mine !== UNREACHABLE && !mine.waiting) {
           setView({ kind: 'home', notice: 'linkAfterMatch', busy: false });
           return;
