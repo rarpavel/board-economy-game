@@ -227,6 +227,43 @@ export function ManagePanel({
     const cell = skinCellName(skin, at, locale) ?? cellName(t, at);
     return t('ui.debt.why', { to, why: t(key, { cell }) });
   };
+  // Clarity audit r3 H1: the card's own next step while the sum is short (the cheapest mortgage first, as «Перша
+  // гра» recommends), with what it raises.
+  const quickStep =
+    ownDebt !== null && mine.cash < ownDebt.amount ? recommendDebtStep(state, config, me) : null;
+  const quickHolding =
+    quickStep === null
+      ? undefined
+      : holdings(state, config, me).find((h) => h.cell === quickStep.cell);
+  const quickAmount =
+    quickStep === null || quickHolding === undefined
+      ? null
+      : quickStep.kind === 'mortgage'
+        ? quickHolding.mortgage
+        : quickHolding.sell;
+  const quick =
+    quickStep === null || quickAmount === null ? null : { ...quickStep, amount: quickAmount };
+  const bankruptButton = (
+    <button
+      type="button"
+      className="text-button"
+      aria-disabled={busy || !canBankrupt}
+      aria-describedby="debt-bankrupt-note"
+      onClick={() => {
+        if (!canBankrupt) return;
+        if (!bankruptArmed) setBankruptArmed(true);
+        else act({ type: 'DECLARE_BANKRUPTCY' });
+      }}
+    >
+      {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
+    </button>
+  );
+  // Clarity audit r2 H1: why «Оголосити банкрутство» is grey, and what it does once it is not.
+  const bankruptNote = (
+    <span id="debt-bankrupt-note" data-testid="debt-bankrupt-note">
+      {canBankrupt ? t('ui.debt.bankruptWhat') : t('ui.debt.bankruptLocked')}
+    </span>
+  );
   const blockText = (b: BuildBlock): string | null =>
     b.kind === 'mortgage'
       ? t('ui.build.mortgage')
@@ -240,6 +277,9 @@ export function ManagePanel({
       {ownDebt !== null && (
         // S5: the own debt is a clay decision card (line E): what to collect, how far, the timer, «Сплатити» and,
         // guarded and apart, «Оголосити банкрутство». The board shows what can still raise cash (I-A1).
+        // Clarity audit r3 H1: on a phone the card left no room for the list it pointed to. It now holds the sum, the
+        // shortfall with the timer, a ready next step («Заставити «…» · +N») and «Сплатити»; the way out, the time
+        // out and a locked bankruptcy fold under «Докладніше», so a row of «Моє майно» shows under the card.
         <DecisionCard
           className="debt-card"
           testId="debt"
@@ -247,32 +287,8 @@ export function ManagePanel({
           icon={<Icon name="coin" />}
           label={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
           title={t('ui.debt.collect', { amount: amount(ownDebt.amount) })}
-          timer={
-            debtDeadline === undefined ? undefined : (
-              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
-            )
-          }
-          foot={
-            <button
-              type="button"
-              className="text-button"
-              aria-disabled={busy || !canBankrupt}
-              aria-describedby="debt-bankrupt-note"
-              onClick={() => {
-                if (!canBankrupt) return;
-                if (!bankruptArmed) setBankruptArmed(true);
-                else act({ type: 'DECLARE_BANKRUPTCY' });
-              }}
-            >
-              {bankruptArmed ? t('ui.debt.bankruptConfirm') : t('ui.debt.bankrupt')}
-            </button>
-          }
-          footNote={
-            // Clarity audit r2 H1: why «Оголосити банкрутство» is grey, and what it does once it is not.
-            <span id="debt-bankrupt-note" data-testid="debt-bankrupt-note">
-              {canBankrupt ? t('ui.debt.bankruptWhat') : t('ui.debt.bankruptLocked')}
-            </span>
-          }
+          foot={canBankrupt ? bankruptButton : undefined}
+          footNote={canBankrupt ? bankruptNote : undefined}
         >
           {/* Clarity audit r1 H2: whom the debt is owed to and why, what is short, and what happens on time out. */}
           {debtWhy(ownDebt, mine.position) !== null && (
@@ -280,33 +296,78 @@ export function ManagePanel({
               {debtWhy(ownDebt, mine.position)}
             </p>
           )}
-          <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
-          <p className="debt-progress">
-            {mine.cash < ownDebt.amount
-              ? t('ui.debt.short', {
-                  cash: amount(mine.cash),
-                  short: amount(ownDebt.amount - mine.cash),
-                })
-              : t('ui.debt.progress', {
-                  cash: amount(ownDebt.amount),
-                  amount: amount(ownDebt.amount),
+          <div className="debt-status">
+            <div className="grow">
+              <progress max={ownDebt.amount} value={Math.min(mine.cash, ownDebt.amount)} />
+              <p className="debt-progress">
+                {mine.cash < ownDebt.amount
+                  ? t('ui.debt.short', {
+                      cash: amount(mine.cash),
+                      short: amount(ownDebt.amount - mine.cash),
+                    })
+                  : t('ui.debt.progress', {
+                      cash: amount(ownDebt.amount),
+                      amount: amount(ownDebt.amount),
+                    })}
+              </p>
+            </div>
+            {debtDeadline !== undefined && (
+              <TimerRing msLeft={debtDeadline.msLeft} receivedAt={timersAt} sound="warn" />
+            )}
+          </div>
+          <div className="debt-actions">
+            {quick !== null && (
+              <Button
+                variant="primary"
+                className="debt-step"
+                data-testid="debt-step"
+                aria-disabled={busy}
+                onClick={() =>
+                  act(
+                    quick.kind === 'mortgage'
+                      ? { type: 'MORTGAGE', cell: quick.cell }
+                      : { type: 'SELL_UPGRADE', cell: quick.cell },
+                  )
+                }
+              >
+                {t(quick.kind === 'mortgage' ? 'ui.debt.stepMortgage' : 'ui.debt.stepSell', {
+                  name: skinCellName(skin, quick.cell, locale) ?? cellName(t, quick.cell),
+                  amount: amount(quick.amount),
                 })}
-          </p>
-          <p id="debt-hint" className="hint">
-            {mine.cash < ownDebt.amount ? t('ui.debt.how') : t('ui.debt.ready')}
-          </p>
-          {debtDeadline !== undefined && (
-            <p className="meta" data-testid="debt-timeout">
-              {t('ui.debt.timeout')}
+              </Button>
+            )}
+            <Button
+              variant={quick === null ? 'primary' : 'secondary'}
+              aria-disabled={busy || mine.cash < ownDebt.amount}
+              onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
+            >
+              {t('ui.debt.pay')}
+            </Button>
+          </div>
+          {mine.cash < ownDebt.amount && (
+            <details className="debt-more" data-testid="debt-more">
+              <summary>{t('ui.debt.more')}</summary>
+              <p id="debt-hint" className="hint">
+                {t('ui.debt.how')}
+              </p>
+              {debtDeadline !== undefined && (
+                <p className="meta" data-testid="debt-timeout">
+                  {t('ui.debt.timeout')}
+                </p>
+              )}
+              {!canBankrupt && (
+                <div className="debt-bankrupt">
+                  {bankruptButton}
+                  {bankruptNote}
+                </div>
+              )}
+            </details>
+          )}
+          {mine.cash >= ownDebt.amount && (
+            <p id="debt-hint" className="hint">
+              {t('ui.debt.ready')}
             </p>
           )}
-          <Button
-            variant="primary"
-            aria-disabled={busy || mine.cash < ownDebt.amount}
-            onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
-          >
-            {t('ui.debt.pay')}
-          </Button>
         </DecisionCard>
       )}
 
