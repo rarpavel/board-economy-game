@@ -11,11 +11,11 @@ import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { localeStore } from '../i18n/localeSettings.ts';
-import { signInAfterAgeStep } from '../net/guest.ts';
+import { AuthError, signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
-import { readSignedOut, takeSignedOut } from '../app/sessionCheck.ts';
+import { forgetLeft, leftSession, readSignedOut, takeSignedOut } from '../app/sessionCheck.ts';
 import { deviceStorage, tabStorage } from '../app/storage.ts';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -146,7 +146,10 @@ export function Onboarding({
     year: null,
   });
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** Why the age step's sign-in failed (З330: a server's refusal is not «Немає зв'язку»). */
+  const [failed, setFailed] = useState<MessageKey | null>(null);
+  /** З330: the browser's cookie brought this player back; the hub's first-game question was answered before. */
+  const restored = useRef(false);
   // Scenario audit r2 group 7 L-2: «Далі» without a month or year said nothing; a press marks the empty field and takes
   // focus to it, whose label («Місяць», «Рік») tells what is missing.
   const [ageTried, setAgeTried] = useState(false);
@@ -230,17 +233,35 @@ export function Onboarding({
       return;
     }
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       // Only the month the player turns 18 leaves the device, never the birth month (decision 3).
       const until = minorUntil(answer, today);
-      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, { locale, minorUntil: until });
+      let age = until;
+      const nick = await signInAfterAgeStep(ENDPOINT, TOKENS, {
+        locale,
+        minorUntil: until,
+        cookie: leftSession(deviceStorage()) ? 'drop' : 'restore',
+        // З330: the player came back as they were; the server's age record stays, and a 13–17 one holds here too.
+        onRestored: (serverUntil) => {
+          restored.current = true;
+          age = serverUntil ?? until;
+        },
+      });
+      forgetLeft(deviceStorage());
       // Issue 120 decision 7: the push card never shows by itself for 13–17.
-      rememberAge(deviceStorage(), until);
+      rememberAge(deviceStorage(), age);
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
       setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      // Only a refusal of the server is an AuthError; anything else means the server was not reached.
+      setFailed(
+        !(e instanceof AuthError)
+          ? 'ui.hub.noConnection'
+          : e.code === 429
+            ? 'ui.room.tooManyGuests'
+            : 'ui.account.providerFailed',
+      );
     } finally {
       setBusy(false);
     }
@@ -307,7 +328,7 @@ export function Onboarding({
     if (custom.trim() !== '' && !(await editNick({ nick: custom }))) return;
     nickDone.current = true;
     analytics().track('onboarding_step', { step: 'nick', action: 'done' });
-    onDone();
+    onDone(restored.current);
   };
 
   const dots = STEP_DOT[step.kind];
@@ -527,9 +548,9 @@ export function Onboarding({
               </span>
             </label>
           </div>
-          {failed && (
+          {failed !== null && (
             <Banner tone="hint" role="alert">
-              {t('ui.hub.noConnection')}
+              {t(failed)}
             </Banner>
           )}
           <ContextButton
