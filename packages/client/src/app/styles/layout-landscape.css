@@ -258,6 +258,15 @@
     left: calc(var(--rl-rail-w, 0px) + var(--space-2));
     right: calc(var(--rl-side-col) + var(--space-2));
   }
+  /* Scenario audit r7 group 7 M-1 (spec §25 З413): on its side the column has the island's height only, and «Чекаємо: …»
+     (З405) over «Ти поза грою» put «На головну» under the bottom edge at 180–200 %. A banner's text is no larger than
+     at 125 %; its button stays a 44 px target. */
+  html[data-text-large] .screen.match.frame.phoneLandscape > .match-banners > * {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  html[data-text-large] .screen.match.frame.phoneLandscape > .match-banners button {
+    min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+  }
   /* The picked cell's card between the rail and the column, clear of the bottom edge. */
   .screen.match.frame.phoneLandscape .cell-card {
     left: calc(var(--rl-rail-w, 0px) + var(--space-2));
