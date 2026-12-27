@@ -36,6 +36,35 @@ export function matchBundleUrl(
   return `${here.origin}${path}${search}`;
 }
 
+/** Network audit r7 M3 (spec §25 З394): the server build the last room named (`build`); null = none yet. */
+let lastServerBuild: string | null = null;
+
+export function noteServerBuild(build: string): void {
+  lastServerBuild = build;
+}
+
+export function serverBuildSeen(): string | null {
+  return lastServerBuild;
+}
+
+/** The tab's mark that it already reloaded once for this server build (no loop if the page stays the same). */
+export const RELOADED_FOR_BUILD_KEY = 'rollisle.reloadedForBuild';
+
+/**
+ * Network audit r7 M3: the server build to reload the page for, between matches: a release other than this client's
+ * (an emergency rollback, or a rollout while the tab stayed open). Null on a per-build copy (it goes back to `/` on
+ * its own), with a dev build on either side, or the same build.
+ */
+export function reloadBuild(
+  seen: string | null,
+  clientBuild: string,
+  baseUrl: string,
+): string | null {
+  if (seen === null || !SHA.test(seen) || !SHA.test(clientBuild) || seen === clientBuild)
+    return null;
+  return onBuildCopy(baseUrl) ? null : seen;
+}
+
 /** A page served from a per-build copy (`/b/<build>/`): it goes back to `/` once no match holds it there. */
 export function onBuildCopy(baseUrl: string): boolean {
   return /^\/b\/[0-9a-f]{7,40}\/$/.test(baseUrl);

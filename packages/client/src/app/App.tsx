@@ -77,7 +77,17 @@ import {
   openInvite,
 } from '../net/invite.ts';
 import { FIRST_GAME_LIMIT_MIN, FIRST_GAME_SEATS } from '../onboarding/Fork.tsx';
-import { followMatchBuild, followWithResume, onBuildCopy, type Resume } from '../net/bundle.ts';
+import {
+  CLIENT_BUILD,
+  followMatchBuild,
+  followWithResume,
+  noteServerBuild,
+  onBuildCopy,
+  reloadBuild,
+  RELOADED_FOR_BUILD_KEY,
+  serverBuildSeen,
+  type Resume,
+} from '../net/bundle.ts';
 import { RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
@@ -191,6 +201,17 @@ export function App({
   useEffect(() => {
     if (backToCurrent) location.replace(`${location.origin}/${location.search}`);
   }, [backToCurrent]);
+  // Network audit r7 M3 (spec §25 З394): after a rollback (or a rollout while the tab stayed open) the server runs
+  // another build; on the hub, never in a match, the page reloads once to get the client of that build.
+  const reloadFor =
+    view.kind === 'home' && !view.busy
+      ? reloadBuild(serverBuildSeen(), CLIENT_BUILD, import.meta.env.BASE_URL)
+      : null;
+  useEffect(() => {
+    if (reloadFor === null || tabStorage().getItem(RELOADED_FOR_BUILD_KEY) === reloadFor) return;
+    // Without a storage that outlives the reload the page could reload for ever: then it stays as it is.
+    if (keepInTabOverReload(RELOADED_FOR_BUILD_KEY, reloadFor)) location.reload();
+  }, [reloadFor]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);
   const conn = useRef<RoomConnection | null>(null);
@@ -241,6 +262,7 @@ export function App({
   const handlers: RoomHandlers = {
     onMessage: (msg) => {
       if (msg.type === 'notice' && msg.notice.kind === 'serverMoving') movingNoticed.current = true;
+      if (msg.type === 'build') noteServerBuild(msg.serverBuild);
       if ((msg.type === 'accepted' || msg.type === 'rejected') && msg.clientActionId !== null)
         outbox.settle(msg.clientActionId);
       const r = resend.current;
