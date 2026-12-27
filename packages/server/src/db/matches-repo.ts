@@ -363,6 +363,31 @@ export async function routeByCode(db: Db, code: string): Promise<RouteRow | null
 }
 
 /**
+ * Network audit r3 M2: a match in play on another live machine started from a waiting room with this code (a deploy
+ * drains the old slot while the new one takes code joins).
+ */
+export async function codeStartedElsewhere(
+  db: Db,
+  code: string,
+  self: string,
+  now: Date,
+): Promise<boolean> {
+  const [r] = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.code, code),
+        inArray(matches.status, ['playing', 'paused']),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
+      ),
+    )
+    .limit(1);
+  return r !== undefined;
+}
+
+/**
  * Network audit r2 N1: the other live machines that hold a match in play with a seat of `userId` (a deploy drains the
  * old slot while the new one answers the hub). Only machines whose lease is live; this machine is left out.
  */

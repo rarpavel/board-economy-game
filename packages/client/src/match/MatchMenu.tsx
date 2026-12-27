@@ -13,6 +13,7 @@ import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Section } from '../settings/Section.tsx';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { TransferSession } from '../settings/TransferSession.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
@@ -175,6 +176,10 @@ export function MatchMenu({
           <ShortcutsSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
+        {/* Scenario audit r3 group 3 L-5: moving to another device mid-match, without leaving for the hub's settings. */}
+        <div className="rl-set-card rl-set-card--more">
+          <TransferSession />
+        </div>
         {running && (
           <div className="match-menu-exit">
             {soloPause === true && playing && (

@@ -2,7 +2,8 @@
  * Ring around the decision with the server deadline (ux-spec-v2 §6.4 «Кільце»). The number is shown too, so the
  * timer never rests on the ring alone (design system: critical timer = color + digits).
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { ClockStopped } from './clockStopped.ts';
 import { audio } from '../audio/engine.ts';
 import { msRemaining, ringFraction, ringLabel, timerCue, type TimerSound } from './countdown.ts';
 
@@ -21,11 +22,15 @@ export function TimerRing({
   /** What the ring counts (re-audit r5 u2 L7); shown by the trade draft, elsewhere for screen readers only. */
   label?: string;
 }) {
+  const stopped = useContext(ClockStopped);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
+    if (stopped) return;
+    // Back from a stop: count from now, or the stop's length would show up for a tick.
+    setNow(performance.now());
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
-  }, []);
+  }, [stopped]);
   const left = msRemaining(msLeft, receivedAt, now);
   const sec = Math.ceil(left / 1000);
   const frac = ringFraction(left, msLeft);
