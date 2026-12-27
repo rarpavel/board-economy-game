@@ -332,7 +332,12 @@ export class RoomTimers {
    */
   markSlow(seat: SeatId): boolean {
     if (this.personalSlow(seat)) return false;
+    const pick = this.rolePickMs();
     this.slowSeats.add(seat);
+    // З122: a role pick already running gets the extra time too (the ask comes once the match has started).
+    const step = this.step;
+    if (step !== null && step.scope === 'rolePick')
+      this.step = { ...step, at: step.at + this.rolePickMs() - pick };
     const timing = this.timing;
     if (timing !== null && !timing.noTimers && !this.emergencySeen && seat < this.zapas.length)
       this.zapas[seat] = (this.zapas[seat] ?? 0) + this.slowReserveMs() - timing.reserveMs;
@@ -359,6 +364,17 @@ export class RoomTimers {
   /** One of a friend's first 2 own turns (D65). */
   private friendTurn(seat: SeatId, turnId: number): boolean {
     return this.friendTurns.get(seat)?.includes(turnId) === true;
+  }
+
+  /**
+   * The role pick, ms: one timer for the table, doubled while any seat has personal ×2 (scenario audit r3 group 7 M-5,
+   * spec §25 З122). Unlike the step (D224) it doubles in a slow tempo too: «Навчальний» gives 20 s, which a screen
+   * reader needs to read out the offered roles once.
+   */
+  private rolePickMs(): number {
+    const plain = this.settings.rolePickSec * 1000;
+    const slow = this.slowSeats.size > 0 || (this.timing?.personalSlow.length ?? 0) > 0;
+    return slow ? plain * 2 : plain;
   }
 
   /** The seat's step timer now, ms: personal ×2 (D224), doubled on a friend's first 2 turns (D65), or plain. */
@@ -776,7 +792,7 @@ export class RoomTimers {
       // «Без таймерів» (Р6-К5: the player turns off all their timers): no role timer while the person still picks
       // (round-4 audit u4 M4). Once they picked, a bot that has not keeps the timer, so the pick never hangs on a bot.
       if (noTimers && this.personPicks(s)) return null;
-      return { key: 'rolePick', scope: 'rolePick', seat: null, ms: st.rolePickSec * 1000 };
+      return { key: 'rolePick', scope: 'rolePick', seat: null, ms: this.rolePickMs() };
     }
     if (s.status !== 'playing' || s.roundStart) return null;
     const top = s.interrupts[s.interrupts.length - 1];
