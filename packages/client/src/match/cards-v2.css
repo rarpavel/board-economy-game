@@ -57,11 +57,11 @@
   .action-bar .buy-card .card-actions:has(> .no-buy-why) {
     flex-wrap: wrap;
   }
-  /* The buttons share the row but never shrink under their labels: with larger text (З123) they wrap instead.
-     From 150 % (D172) they stand in a column and their labels wrap inside them, so the rule stops there. */
+  /* The buttons share the row; with larger text (З123) a label wraps inside its button, never past its longest word.
+     From 150 % (D172) they stand in a column, so the rule stops there. */
   html:not([data-text-large]) .action-bar .buy-card .card-actions:has(> .no-buy-why) > .rl-cta {
     flex: 1 1 0;
-    min-width: max-content;
+    min-width: min-content;
   }
   /* Short of money the auction line stays right under «Не купувати», above the way to the money (M6). */
   .action-bar .buy-card .card-actions:has(> .no-buy-why) > .buy-short {
