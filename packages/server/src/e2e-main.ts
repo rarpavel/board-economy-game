@@ -94,17 +94,59 @@ function debtScenario(matchId: string): string {
   return 'ok';
 }
 
+/**
+ * UI re-audit r8 M5 (spec §25 З399): the scripted dice never send a player to quarantine either. POST /e2e/jail with a
+ * match id puts seat 0, on its turn before the roll in the first round, in quarantine (cell 8, first try), so the client
+ * shows the jail card with «Кинути на дубль». Changed in place, outside the journal, as the debt above.
+ */
+function jailScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
+  const s = structuredClone(match.current);
+  s.interrupts = [];
+  s.cardChoice = null;
+  s.globalTurn += 1;
+  s.turn = {
+    seat: 0,
+    phase: 'preRoll',
+    rollsThisTurn: 0,
+    lastRoll: null,
+    pendingExtraRoll: false,
+    turnId: s.globalTurn,
+  };
+  for (const seat of s.seats) {
+    seat.doublesInTurn = 0;
+    if (seat.seat === 0) Object.assign(seat, { position: 8, jail: { turnsServed: 0 } });
+  }
+  match.current = s;
+  room.afterChange([]);
+  return 'ok';
+}
+
+const HOOKS: Record<string, (matchId: string) => string> = {
+  '/e2e/debt': debtScenario,
+  '/e2e/jail': jailScenario,
+};
+
 const hookPort = Number(process.env['PORT'] || 2567) + 1000;
 createServer((req, res) => {
   let body = '';
   req.on('data', (chunk: Buffer) => (body += chunk.toString()));
   req.on('end', () => {
-    const ok = req.method === 'POST' && req.url === '/e2e/debt';
-    const out = ok ? debtScenario(body.trim()) : 'not found';
+    const hook =
+      req.method === 'POST'
+        ? Object.hasOwn(HOOKS, req.url ?? '')
+          ? HOOKS[req.url ?? '']
+          : undefined
+        : undefined;
+    const ok = hook !== undefined;
+    const out = hook !== undefined ? hook(body.trim()) : 'not found';
     res.writeHead(ok && out === 'ok' ? 200 : ok ? 409 : 404, { 'content-type': 'text/plain' });
     res.end(out);
   });
 })
-  // A taken port leaves the game server running: only the debt tests need the hook.
+  // A taken port leaves the game server running: only the debt and jail tests need the hook.
   .on('error', (e) => console.warn(`e2e hook off: ${e.message}`))
   .listen(hookPort, '127.0.0.1');
