@@ -22,6 +22,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import { playerOfSeat, type State } from '../board/model.ts';
 import type { GameEvent, PlayedEvent } from '../events/eventQueue.ts';
 import { formatAmount } from '../i18n/i18n.ts';
+import { bankruptLine } from '../match/bankruptCredit.ts';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { ActionBar, firstGameCard, offerFor } from '../match/ActionBar.tsx';
 import { AuctionCard } from '../match/AuctionCard.tsx';
@@ -236,6 +237,9 @@ export function MatchScreen({
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
   latest.current = state;
+  /** Clarity audit r4 M5 (D494): what each open debt owes this viewer, and what a bankruptcy paid of it. */
+  const owedToMe = useRef<Map<number, number>>(new Map());
+  const paidToMe = useRef<Map<number, number>>(new Map());
 
   /** issue 106: live announcements of UX v2 §7.2, paced by the announcer; a repeat gets a trailing space. */
   const [said, setSaid] = useState({ polite: '', assertive: '' });
@@ -570,7 +574,47 @@ export function MatchScreen({
     ) {
       // Scenario audit r3 group 2 M-1 (D480): like a surrender, the others learn who went bankrupt before the auctions
       // of that property start. The line is already in the journal: only the toast.
-      pushToast(text.current.t('ui.log.bankrupt', { nick: text.current.name(e.payload.seat) }));
+      const nick = text.current.name(e.payload.seat);
+      const owed = owedToMe.current.get(e.payload.seat);
+      const got = paidToMe.current.get(e.payload.seat) ?? 0;
+      owedToMe.current.delete(e.payload.seat);
+      paidToMe.current.delete(e.payload.seat);
+      // Clarity audit r4 M5 (D494): the creditor reads how much of the debt came and where the rest may come from.
+      const line =
+        e.payload.creditor === seatRef.current
+          ? bankruptLine(
+              owed,
+              got,
+              latest.current?.interrupts.some(
+                (x) => x.kind === 'liquidation' && x.debtor === e.payload.seat,
+              ) === true,
+            )
+          : bankruptLine(undefined, 0, false);
+      pushToast(
+        text.current.t(line.text, {
+          nick,
+          got: formatAmount(text.current.locale, got),
+          owed: formatAmount(text.current.locale, owed ?? 0),
+        }),
+      );
+      if (line.rest !== null) pushToast(text.current.t(line.rest));
+    } else if (e.type === 'DEBT_OPENED') {
+      if (e.payload.creditor === seatRef.current && seatRef.current !== null)
+        owedToMe.current.set(e.payload.debtor, e.payload.amount);
+      else owedToMe.current.delete(e.payload.debtor);
+    } else if (e.type === 'DEBT_SETTLED') {
+      owedToMe.current.delete(e.payload.debtor);
+      paidToMe.current.delete(e.payload.debtor);
+    } else if (
+      e.type === 'MONEY' &&
+      e.payload.cause === 'bankruptcy' &&
+      e.payload.to === seatRef.current &&
+      e.payload.from !== null
+    ) {
+      paidToMe.current.set(
+        e.payload.from,
+        (paidToMe.current.get(e.payload.from) ?? 0) + e.payload.amount,
+      );
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
       // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
       const maxed = maxedOffer.current.has(e.payload.to);
@@ -1199,6 +1243,8 @@ export function MatchScreen({
   // Scenario audit r1 group 2 H5: a seat that surrendered or went bankrupt watches the rest; it is told so.
   const outOfMatch =
     state?.status === 'playing' && state.seats.some((s) => s.seat === me && s.status !== 'active');
+  const outBankrupt =
+    outOfMatch && state.seats.some((s) => s.seat === me && s.status === 'bankrupt');
   const playOnCard = state?.status === 'playing' && session.playOn !== null && (
     <DecisionCard
       className="rl-card"
@@ -1502,7 +1548,8 @@ export function MatchScreen({
           )}
         {outOfMatch && (
           <Banner tone="hint" className="banner" testId="out-banner">
-            {t('ui.banner.out')}{' '}
+            {/* Clarity audit r4 M4 (D493): after a bankruptcy the banner says where the property went. */}
+            {t(outBankrupt ? 'ui.banner.outBankrupt' : 'ui.banner.out')}{' '}
             <Button variant="text" data-testid="out-leave" onClick={onLeave}>
               {t('ui.room.toHub')}
             </Button>
@@ -1691,6 +1738,11 @@ export function MatchScreen({
                     setSheetTab((open) => (open === tab ? null : tab));
                   }}
                   onBuild={() => {
+                    // Clarity audit r4 M4 (D493): out of the match, «Будувати» says why, not «збери групу».
+                    if (outOfMatch) {
+                      pushToast(t('ui.banner.outBankrupt'));
+                      return;
+                    }
                     if (noGroup) {
                       pushToast(t('ui.build.needGroup'));
                       return;
@@ -1702,8 +1754,8 @@ export function MatchScreen({
                     setSheetTab('property');
                     setBuildAsked(true);
                   }}
-                  buildUnavailable={noGroup || maxedBuild}
-                  tradeClosed={state?.status !== 'playing' || state.lastRound}
+                  buildUnavailable={outOfMatch || noGroup || maxedBuild}
+                  tradeClosed={outOfMatch || state?.status !== 'playing' || state.lastRound}
                   reactions={canSendReaction}
                   reactionsOpen={reactionsOpen && reactionPicker !== null}
                 />

@@ -12,6 +12,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.match.botPlayed': 'While you were away, the bot played turns for you: {n}',
   'ui.banner.botPlays': "A bot is playing for you · I'm back",
   'ui.banner.out': "You're out: watch to the end or leave",
+  'ui.banner.outBankrupt': "You're out; property went to auction",
   'ui.banner.calmTempo': 'Relaxed pace: all timers ×2',
   'ui.banner.bankLow': 'Spare time low: {sec} s per turn next',
   'ui.banner.spareOut': 'Spare time gone: {sec} s this turn',
@@ -222,7 +223,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.break.ok': 'Got it',
   'ui.consent.title': 'Help us make the game better?',
   'ui.consent.text':
-    'We count how matches go: how long they take, which hints help, whether players come back. No nick, email, age or IP. You can change your mind any time in Settings.',
+    "We always count overall game numbers: how many matches are played and finished, how long they take, whether players come back. These are only daily totals, with no nicks or IDs. With your consent we also count how matches go: which buttons and screens are opened, which hints help. No nick, email, age or IP. We won't ask again, and you can change your mind any time in Settings.",
   'ui.consent.agree': 'Agree',
   'ui.consent.later': 'Not now',
   'ui.settings.privacy': 'Privacy',
@@ -260,6 +261,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.code': 'Room code',
   'ui.room.seats': 'Seats',
   'ui.room.limit': 'Game clock',
+  'ui.room.clockMoved': 'The game clock is now {limit} min',
   'ui.room.limitValue': '{limit} min',
   'ui.room.settings': 'Room settings',
   'ui.room.step': 'Time per turn',
@@ -420,6 +422,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.log.tradeCash': 'Trade payment: {from} → {to}, {amount}',
   'ui.log.skipped': 'Turn skipped: {nick}',
   'ui.log.bankrupt': 'Bankrupt: {nick}',
+  'ui.debt.bankruptToYou': 'Bankrupt: {nick}. You got {got} of {owed}',
+  'ui.debt.restAuctions': 'Auctions may bring the rest',
+  'ui.debt.restLost': 'The rest of the debt is lost',
   'ui.log.surrendered': 'Surrendered: {nick}',
   'ui.zoom.in': 'Zoom in',
   'ui.zoom.out': 'Zoom out',
@@ -729,6 +734,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.serverRestarted':
     'The server was updated, so the room was closed. Create a new one or ask your friend for a new code.',
   'ui.room.full': 'The room is full',
+  'ui.room.fullAsk': 'Ask the host to add a seat: a room takes up to five',
+  'ui.room.startedRematch':
+    'The game has already started. Ask your friend to invite you to the rematch',
   'ui.room.started':
     "The game has already started. Ask your friend to call you in to a bot's seat: «Menu» → «Call a friend»",
   'ui.room.codeBadChar': 'Room codes never contain: {chars}. Check the code with your friend',
