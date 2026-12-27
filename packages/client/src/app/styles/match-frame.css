@@ -577,6 +577,20 @@
       font: var(--text-micro);
     }
   }
+  /* З127, З372: the last round's plaque (and the emergency one) in place of the clock is no larger than at 125 % on any
+     upright phone: at 200 % it took three lines of display type. */
+  html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) > .match-hud .rl-banner {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* З372: an own debt (its sheet) on any phone height: at 200 % the event's second line left «Заставити …» of the
+     bottom row cut on 360×640 and 360×780. */
+  html[data-text-large]
+    .screen.match.frame.debt-sheet:not(.tablet, .phoneLandscape)
+    > .match-hud
+    > .hud-global {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
   /* З127: with large text a card that asks to act (an auction, a choice, an offer to this player) takes the room the
      event's second line held on a phone up to 700 px high; the screen reader still reads the event whole. */
   @media (max-height: 700px) {
@@ -590,9 +604,7 @@
       -webkit-line-clamp: 1;
       line-clamp: 1;
     }
-    /* The last round's plaque (and the emergency one) in place of the clock took two lines of display type at 150 % and three at 200 %, and
-       the raises in the dock as much: both no larger than at 125 %, so «Пас» stays over the dock. */
-    html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) > .match-hud .rl-banner,
+    /* The raises in the dock no larger than at 125 % either, so «Пас» stays over the dock. */
     html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) .auction-bids.docked {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
@@ -802,12 +814,11 @@
     right: var(--space-3);
     z-index: var(--z-raise);
   }
-  /* Clarity audit r3 H1: on a short phone the sheet that own debt holds open drops its tabs (the journal waits), so
-     the debt card and a row of «Моє майно» fit together. */
-  @media (max-height: 759px) {
-    .screen.match.frame .match-sheet.framed[data-must-open] .rl-sheettabs {
-      display: none;
-    }
+  /* Clarity audit r3 H1: the sheet that own debt holds open drops its tabs (the journal waits), so the debt card and
+     a row of «Моє майно» fit together. Scenario audit r5 group 7 H-1 (З372): on any phone, not only up to 759 px
+     high; at 200 % on 360×780 the tabs took two lines each and cut «Заставити …» of the bottom row. */
+  .screen.match.frame:not(.tablet) .match-sheet.framed[data-must-open] .rl-sheettabs {
+    display: none;
   }
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
     margin-right: var(--control);

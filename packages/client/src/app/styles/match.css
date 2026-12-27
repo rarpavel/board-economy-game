@@ -593,7 +593,9 @@
       gap: var(--space-2);
     }
   }
-  html[data-text-large] .debt-card {
+  /* Scenario audit r5 group 7 H-1 (spec §25 З372): at 130–140 % on a phone from 760 px high the sticky card was taller
+     than the screen and the list scrolled under it; from 120 % it scrolls with the list, as from 150 %. */
+  html[data-text-grown] .debt-card {
     position: static;
   }
   /* Clarity audit r4 M2: the line that says the debt cannot be covered stands out from the plain hints. */
@@ -603,19 +605,12 @@
     color: var(--ink);
   }
   /* Clarity audit r4 M3: where the card scrolls away (short screens, large text), a one-button-high row sticks to the
-     bottom of the list with the shortfall, the timer and «Сплатити». Elsewhere the sticky card already shows them. */
+     bottom of the list with the shortfall, the timer and «Сплатити». */
+  /* Scenario audit r5 group 7 H-1 (З372): the third High in a row from a size threshold (150 %, 759 px) that left
+     130–140 % on a 760 px phone with neither row; the row is there on any screen and steps aside only while the card's
+     own buttons are wholly in view (`data-covered`, measured, not guessed from the size). */
   .debt-dock {
-    display: none;
-  }
-  @media (max-height: 759px) {
-    .debt-dock {
-      display: flex;
-    }
-  }
-  html[data-text-large] .debt-dock {
     display: flex;
-  }
-  .debt-dock {
     position: sticky;
     bottom: 0;
     z-index: var(--z-raise-3);
