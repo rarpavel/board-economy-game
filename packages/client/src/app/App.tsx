@@ -729,7 +729,7 @@ export function App({
           token == null
             ? null
             : await Promise.race([
-                askMyReturn(ENDPOINT, token),
+                askMyReturn(ENDPOINT, token, fetch, code),
                 new Promise<typeof UNREACHABLE>((r) =>
                   setTimeout(() => r(UNREACHABLE), MY_MATCH_WAIT_MS),
                 ),
@@ -737,7 +737,13 @@ export function App({
         // The player went somewhere meanwhile (the hub's «Повернутися в партію»): that choice stands.
         if (generation.current !== gen || conn.current !== null) return;
         if (mine !== null && mine !== UNREACHABLE && !mine.waiting) {
-          setView({ kind: 'home', notice: 'linkAfterMatch', busy: false });
+          // Scenario audit r7 group 3 L-2 (spec §25 З446): a link into the very match this player is in is no other
+          // friend's link to wait with; the hub says so beside «Повернутися в партію».
+          setView({
+            kind: 'home',
+            notice: mine.sameRoom === true ? 'linkSameMatch' : 'linkAfterMatch',
+            busy: false,
+          });
           return;
         }
         followLink(code, call);

@@ -30,6 +30,8 @@ export async function askMyMatch(
 export interface MyReturn {
   readonly matchId: string;
   readonly waiting: boolean;
+  /** Scenario audit r7 group 3 L-2 (spec §25 З446): the asked room code is the one this match started from. */
+  readonly sameRoom?: boolean;
 }
 
 /** As `askMyMatch`, and whether the room is still a waiting room (an older server never says so). */
@@ -37,17 +39,28 @@ export async function askMyReturn(
   endpoint: string,
   token: string,
   fetchFn: typeof fetch = fetch,
+  /** A friend's link code: the answer says whether it leads into this very match. */
+  code: string | null = null,
 ): Promise<MyReturn | null | typeof UNREACHABLE> {
   try {
-    const res = await fetchFn(`${endpoint}/api/me/match`, {
+    const query = code === null ? '' : `?code=${encodeURIComponent(code)}`;
+    const res = await fetchFn(`${endpoint}/api/me/match${query}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status >= 500) return UNREACHABLE;
     if (!res.ok) return null;
-    const body = (await res.json()) as { matchId?: unknown; waiting?: unknown } | null;
+    const body = (await res.json()) as {
+      matchId?: unknown;
+      waiting?: unknown;
+      sameRoom?: unknown;
+    } | null;
     const id = body?.matchId;
     if (typeof id !== 'string' || !MATCH_ID.test(id)) return null;
-    return { matchId: id, waiting: body?.waiting === true };
+    return {
+      matchId: id,
+      waiting: body?.waiting === true,
+      ...(body?.sameRoom === true ? { sameRoom: true } : {}),
+    };
   } catch {
     return UNREACHABLE;
   }

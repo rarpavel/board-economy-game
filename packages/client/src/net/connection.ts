@@ -98,6 +98,8 @@ export type RoomEnd =
   | 'inviteGone'
   /** Scenario audit r5 g1 M-2: a friend's link in a new tab while this session's match runs: it waits for the end. */
   | 'linkAfterMatch'
+  /** Scenario audit r7 group 3 L-2 (spec §25 З446): the link leads into the match this session already plays. */
+  | 'linkSameMatch'
   /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
   | 'payingReleased'
   /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */

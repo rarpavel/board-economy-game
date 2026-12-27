@@ -314,6 +314,7 @@ function mountAuth(
         elsewhereMatchOf,
         (id) => MatchRoom.isWaitingRoom(id),
         claimOrphansOf,
+        (id) => MatchRoom.startedCodeOf(id),
       );
     });
     // Network audit r7 M2: the other slot asks whether this session holds a seat here.
