@@ -15,7 +15,7 @@
  * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund|return}` → the fake provider's page (BILLING_FAKE)
  * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
  * - `GET /api/profile/progress` → level, stars and XP into the level (UI redesign S9; `next` null at level 30)
- * - `GET /api/profile/last-result` → `{ result }`, the latest finished match of 3 days (retention audit H3)
+ * - `GET /api/profile/last-result` → `{ result }`, the latest finished match of 30 days (retention audit H3, r2 M4)
  * - `GET /api/profile/matches` → `{ matches }`, the last 5 finished matches for «Профіль» (retention audit r2 M5)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
