@@ -20,7 +20,7 @@ describe('join refusals with a way in', () => {
 
   it('both lines exist in UK and EN', () => {
     expect(createTranslator('uk')('ui.room.fullAsk')).toBe(
-      'Кімната повна. Попроси хоста додати місце',
+      "Попроси хоста додати місце: їх може бути до п'яти",
     );
     expect(createTranslator('en')('ui.room.startedRematch')).toMatch(/rematch$/);
   });

@@ -82,7 +82,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomGone: 'ui.room.gone',
   codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
-  roomFullAsk: 'ui.room.fullAsk',
+  // Scenario audit r3 g1 M-3: «Кімната повна» stays as it was; the way in comes on its own line (noticeHint).
+  roomFullAsk: 'ui.room.full',
   matchStarted: 'ui.room.started',
   matchStartedRematch: 'ui.room.startedRematch',
   // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
@@ -513,9 +514,16 @@ export function Home({
           </p>
         ) : (
           fieldNotice !== null && (
-            <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-              {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
-            </p>
+            <>
+              <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+                {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+              </p>
+              {fieldNotice === 'roomFullAsk' && (
+                <p className="hub-code-error" data-testid="notice-hint">
+                  {t('ui.room.fullAsk')}
+                </p>
+              )}
+            </>
           )
         )}
       </section>
@@ -717,9 +725,16 @@ export function Home({
             {notice !== null &&
               !fieldJoin &&
               !((notice === 'matchStarted' || notice === 'matchStartedRematch') && returnShown) && (
-                <Banner tone="hint" role="alert" testId="notice">
-                  {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
-                </Banner>
+                <>
+                  <Banner tone="hint" role="alert" testId="notice">
+                    {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
+                  </Banner>
+                  {notice === 'roomFullAsk' && (
+                    <p className="meta" data-testid="notice-hint">
+                      {t('ui.room.fullAsk')}
+                    </p>
+                  )}
+                </>
               )}
             {onReturn !== undefined && (
               <ReturnBanner
