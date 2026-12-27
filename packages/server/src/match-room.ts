@@ -3283,8 +3283,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Network audit r2 N6: the seats the rematch vote counts: the connected ones, and those that already voted and lost
-   * their socket less than a reconnect window ago (a 4 s blip must not leave them out of the rematch).
+   * Network audit r2 N6, r5 H1: the seats present for the rematch vote: the connected ones, and those that already
+   * voted and lost their socket less than a reconnect window ago. A start needs a ready seat among them.
    */
   private rematchPresent(now: number = MatchRoom.now()): Set<SeatId> {
     const out = this.connectedSeats();
@@ -3312,7 +3312,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return out;
   }
 
-  /** Network audit r2 N6: when the next counted voter's grace ends (the vote is decided again then); null = none. */
+  /** Network audit r2 N6: when the next ready voter's grace ends (whether one is present may change); null = none. */
   private rematchGraceEnd(now: number): number | null {
     const vote = this.rematch;
     if (vote === null) return null;
@@ -3587,6 +3587,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const vote = this.rematch;
       if (vote === null || seat === null || this.shuttingDown) return reject('WRONG_PHASE');
       if (!vote.vote(seat, MatchRoom.now())) return reject('WRONG_PHASE');
+      // Back after «На головну» and voting again: the new vote counts as any other (network audit r5 H1).
+      this.rematchQuit.delete(seat);
       this.broadcastRematch();
       this.rematchStep();
     } catch (e) {
@@ -3701,6 +3703,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.notifyPeople(this.lastRematchFailed);
     if (!again) return;
     this.rematchVotes += 1;
+    this.rematchQuit.clear();
     this.rematch = new RematchVote(
       this.humanSeats(),
       MatchRoom.now(),
