@@ -145,3 +145,40 @@ test('a device that started over (signed out, deleted): the cookie never brings 
     await close();
   }
 });
+
+test('a game moved here by code (З331): after a wipe of localStorage the moved player comes back', async ({
+  browser,
+}) => {
+  const old = await oneOrigin(browser);
+  const fresh = await oneOrigin(browser);
+  try {
+    await old.page.goto(`${SERVER}/`);
+    await onboard(old.page);
+    const res = await old.page.request.post(`${SERVER}/api/session/transfer`, {
+      headers: { authorization: `Bearer ${(await token(old.page)) ?? ''}` },
+    });
+    const { code } = (await res.json()) as { code: string };
+
+    await fresh.page.goto(`${SERVER}/`);
+    await fresh.page.getByRole('button', { name: 'Українська' }).click();
+    await fresh.page.getByRole('button', { name: 'Переношу гру зі старого пристрою' }).click();
+    await fresh.page.getByTestId('transfer-input').fill(code);
+    const claimed = fresh.page.waitForResponse((r) => r.url().endsWith('/api/session/claim'));
+    await fresh.page.getByRole('button', { name: 'Перенести сюди' }).click();
+    // The claim itself leaves the cookie, before any other request of the hub.
+    expect((await (await claimed).headerValue('set-cookie')) ?? '').toMatch(/session_token=/);
+    await expect(
+      fresh.page.getByTestId('hub-play').or(fresh.page.locator('.hub-side')),
+    ).toBeVisible();
+    const moved = await token(fresh.page);
+    expect(moved).not.toBeNull();
+
+    await fresh.page.evaluate(() => localStorage.clear());
+    await fresh.page.reload();
+    await onboard(fresh.page);
+    expect(await token(fresh.page)).toBe(moved);
+  } finally {
+    await old.close();
+    await fresh.close();
+  }
+});
