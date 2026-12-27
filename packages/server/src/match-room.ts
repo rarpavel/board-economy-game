@@ -822,6 +822,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     MatchRoom.endedAt.delete(matchId);
     MatchRoom.endedAt.set(matchId, now);
   }
+  static forgetEnded(matchId: string): void {
+    MatchRoom.endedAt.delete(matchId);
+  }
   static endedHere(matchId: string, now: number = Date.now()): boolean {
     const at = MatchRoom.endedAt.get(matchId);
     return at !== undefined && now - at < ENDED_HERE_MS;
@@ -3315,6 +3318,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
+    // З459: a match rebuilt here is no longer one that ended here.
+    MatchRoom.forgetEnded(rec.match.id);
     this.aliasScopeSet = rec.match.aliasScope ?? undefined;
     this.preset = settings.preset === 'firstGame';
     this.newcomerBots = settings.newcomerBots === true;
