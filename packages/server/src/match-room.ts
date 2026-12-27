@@ -863,10 +863,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /**
    * Network audit r1 H3: this user's seat here is still theirs to come back to: the match is in play, the seat is
-   * active (not surrendered or bankrupt) and was not left on purpose (D243). The room rejoins it by session.
-   * Before the start, a waiting-room seat left by a closed tab (network audit r2 N10).
+   * active and was not left on purpose (D243). The room rejoins it by session. Before the start, a waiting-room seat
+   * left by a closed tab (network audit r2 N10). `outOfGame`: also a surrendered or bankrupt seat, to watch.
    */
-  canReturn(userId: string): boolean {
+  canReturn(userId: string, outOfGame = true): boolean {
     const match = this.match;
     if (this.shuttingDown) return false;
     if (match === null) return this.heldWaitingSeat(userId);
@@ -874,7 +874,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.lobby.slotOfUser(userId);
     const seat = slot === null ? null : this.lobby.seatOf(slot);
     if (seat === null || this.leftSeats.has(seat)) return false;
-    return match.state.seats.find((x) => x.seat === seat)?.status === 'active';
+    if (match.state.seats.find((x) => x.seat === seat)?.status === 'active') return true;
+    // Scenario audit r4 group 2 M-2: a surrendered or bankrupt seat whose tab closed comes back to watch its own
+    // match to the end, as a reload would keep it (the same seat view, nothing more); not after «На головну».
+    return outOfGame && !this.wentHome.has(seat);
   }
 
   /** D356: reservations of a rejoin by key (`rejoinKey`), as times; a join of that key frees one. */
@@ -934,7 +937,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // A waiting room (network audit r2 N10) is not a match in play.
     return (
       this.match !== null &&
-      this.canReturn(userId) &&
+      this.canReturn(userId, false) &&
       (this.restoredMatch || this.joinedUsers.has(userId))
     );
   }
@@ -1206,6 +1209,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private playOnSeat: SeatId | null = null;
   /** Seats whose member left the match on purpose (consented leave) after the start (D243). */
   private readonly leftSeats = new Set<SeatId>();
+  /** Scenario audit r4 group 2 M-2: seats out of the game (surrendered, bankrupt) whose member went to the hub. */
+  private readonly wentHome = new Set<SeatId>();
   /** D158, scenario audit r2 group 2 M-3: the last journal seq before each leave, for the meta step. */
   private readonly leftAt = new Map<SeatId, number>();
   /** Group 3 H1: the seat's substituted-turn count when its last socket dropped, for «бот зіграв за тебе». */
@@ -1744,6 +1749,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.leftSeats.add(seat);
       if (state !== undefined) this.leftAt.set(seat, state.seq);
     }
+    if (code === CloseCode.CONSENTED && seat !== null && !inGame) this.wentHome.add(seat);
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
     // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
@@ -3870,6 +3876,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (seat !== null) {
       this.leftSeats.delete(seat);
       this.leftAt.delete(seat);
+      this.wentHome.delete(seat);
     }
     this.setConnected(slot, true);
   }
