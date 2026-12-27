@@ -51,7 +51,7 @@ jobs:
             --jq '[.check_runs[] | select(.app.slug == "github-actions") | select(.conclusion != null)
                    | select(.conclusion | IN("success","skipped","neutral") | not) | .name] | join(", ")')
           [ -z "$bad" ] || { echo "::error::checks not green on $SHA: $bad"; exit 1; }
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master on 27.12.2026 (tech-lead audit r4 L6)
         if: github.event_name == 'workflow_dispatch'
       - name: Deploy server and client
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
