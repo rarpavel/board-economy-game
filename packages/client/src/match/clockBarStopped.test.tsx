@@ -58,3 +58,28 @@ it.each([
   act(() => vi.advanceTimersByTime(3_000));
   expect(clock() === before).toBe(held);
 });
+
+it('back from a stop the clock goes on from where it stood, without the stop', () => {
+  const session = {
+    matchId: 'm-resume',
+    timers: { clockMs: 600_000, limitMs: 3_600_000, turnBudgetMs: null },
+  } as unknown as RoomSession;
+  const show = (stopped: boolean): void =>
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <ClockStopped.Provider value={stopped}>
+            <ClockBar session={session} state={state} />
+          </ClockStopped.Provider>
+        </I18nProvider>,
+      ),
+    );
+  show(false);
+  show(true);
+  const held = clock();
+  act(() => vi.advanceTimersByTime(30_000));
+  show(false);
+  expect(clock()).toBe(held);
+  act(() => vi.advanceTimersByTime(2_000));
+  expect(clock()).not.toBe(held);
+});
