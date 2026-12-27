@@ -754,7 +754,8 @@ export function App({
   }, [rematchTo, enter, stable]);
 
   // #68 «Пауза в соло»: the room hears when this tab goes to the background and comes back (a room with other people
-  // ignores it). A (re)join counts as a visible tab, so a hidden one says so at once.
+  // pauses for it only when this is the last person at the table, spec §25 З401). A (re)join counts as a visible tab,
+  // so a hidden one says so at once.
   const welcome = view.kind === 'room' ? view.session.welcome : null;
   useEffect(() => {
     if (welcome === null || welcome.seat === null) return;
