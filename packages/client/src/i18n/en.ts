@@ -1070,7 +1070,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'hint.L10': 'Leave with a double, a {rules.jailFine} fine or a pass',
   'hint.L11': 'Buy a level at −{rules.fairDiscount} this turn',
   'hint.L12': 'Collect infrastructure: more means higher rent',
-  'hint.L13': 'This event affects everyone until the end of next round',
+  'hint.L13': 'This event affects every player, not only the one who drew it',
   'hint.L14.builder': 'Look: {role.name} · level {amount} cheaper',
   'hint.L14.negotiator': 'Look: {role.name} · offer again without waiting',
   'hint.L14.auctioneer': 'Look: {role.name} · auction {amount} cheaper',
