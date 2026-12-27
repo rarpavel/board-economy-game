@@ -52,9 +52,9 @@ export class MotionQueue {
         this.last = p.event;
         listener.onPlay(p);
       },
-      onJump: () => {
+      onJump: (dropped) => {
         this.last = null;
-        listener.onJump();
+        listener.onJump(dropped);
       },
     };
     this.queue = new EventQueue(played, 'normal', options.factor, (e) =>
