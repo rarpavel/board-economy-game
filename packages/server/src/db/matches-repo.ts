@@ -467,6 +467,8 @@ export async function orphanMatchesOfUser(
 /**
  * Backlog D09 (spec §25 З457): whether the user still holds a seat in a live match another machine owns. The hub asks
  * again for it a while (its slot may be down and come back, or its lease run out so this machine claims it).
+ * `left_seq` is written only at the finish, so one who left with «Вийти» still reads as held until then; the client
+ * caps its asking (ReturnBanner PENDING_MS).
  */
 export async function heldElsewhere(db: Db, userId: string, self: string): Promise<boolean> {
   const rows = await db

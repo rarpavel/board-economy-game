@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { createMatch, finishMatch, heldElsewhere, startMatch } from '../db/matches-repo.ts';
 import { migrateDb } from '../db/migrate.ts';
-import { users } from '../db/schema.ts';
+import { journal, users } from '../db/schema.ts';
 import { CANCELLED_MAX_AGE_MS, cancelledByUpdateOf } from './last-result.ts';
 
 const OLD = 'm-away-old';
@@ -99,5 +99,15 @@ describe('a match an update stopped (C09)', () => {
     });
     const later = new Date(at.getTime() + CANCELLED_MAX_AGE_MS + 60_000);
     expect(await cancelledByUpdateOf(h.db, u, later, null)).toBeNull();
+  });
+
+  it('not for a match that ended because nobody played (D157), whatever its rules version', async () => {
+    const u = await account();
+    const idle = await started(u, OLD, `${ENGINE_VERSION}-other`);
+    await h.db
+      .insert(journal)
+      .values({ matchId: idle, seq: 1, actor: null, action: { type: 'SYS_NO_HUMANS' } });
+    await finishMatch(h.db, idle, OLD, 'abandoned', new Date());
+    expect(await cancelledByUpdateOf(h.db, u, new Date(), null)).toBeNull();
   });
 });

@@ -4,9 +4,9 @@
  * it once (up to 30 days, r2 M4), only for a match it joined on this device and whose results it did not show (net/lastResult.ts).
  */
 import { ENGINE_VERSION } from '@rollisle/engine';
-import { and, desc, eq, gt, isNotNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, ne, notExists, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, matches } from '../db/schema.ts';
+import { journal, matchResults, matchSeats, matches } from '../db/schema.ts';
 
 /** A result older than this is no news on the hub (retention audit r2 M4, З261: a week away still hears of it). */
 export const LAST_RESULT_MAX_AGE_MS = 30 * 86_400_000;
@@ -74,7 +74,8 @@ export const CANCELLED_MAX_AGE_MS = 86_400_000;
 /**
  * Backlog C09 (spec §25 З456): the player's latest match that an update stopped (a rollback to another rules version
  * leaves a match nobody can play on: it is abandoned, D164), if it ended after `after` and within a day. Other
- * abandoned matches (nobody played, D157) are not told here.
+ * abandoned matches (nobody played, D157: SYS_NO_HUMANS in the journal) are not told here. Known limit: a match whose
+ * restore failed for another reason and whose rules version differs from this server's reads the same.
  */
 export async function cancelledByUpdateOf(
   db: Pick<Db, 'select'>,
@@ -92,6 +93,19 @@ export async function cancelledByUpdateOf(
         eq(matchSeats.userId, userId),
         eq(matches.status, 'abandoned'),
         ne(matches.engineVersion, ENGINE_VERSION),
+        // A match that ended because nobody played (D157, SYS_NO_HUMANS) was not stopped by an update, even when the
+        // rules version changed since (a forward deploy).
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(journal)
+            .where(
+              and(
+                eq(journal.matchId, matches.id),
+                sql`${journal.action}->>'type' = 'SYS_NO_HUMANS'`,
+              ),
+            ),
+        ),
         isNotNull(matches.finishedAt),
         gt(matches.finishedAt, after !== null && after > since ? after : since),
       ),
