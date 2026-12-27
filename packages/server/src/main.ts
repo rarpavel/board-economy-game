@@ -42,6 +42,7 @@ import { MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
 import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './recovery.ts';
 import {
+  codeStartedElsewhere,
   ownersOfUserMatches,
   ownersOfWaitingRooms,
   routeByCode,
@@ -262,6 +263,20 @@ function relayInvite(): NonNullable<GameServerOptions['relayInvite']> | null {
     return target !== null && relay(target, req, res, body);
   };
 }
+/** Network audit r3 M2: a code whose match plays on the other slot of the VPS during a rollout. */
+function startedElsewhere(): ((code: string) => Promise<boolean>) | null {
+  if (db === null || vpsInstance === null) return null;
+  const gameDb = db.db;
+  const self = vpsInstance;
+  return async (code) => {
+    try {
+      return await codeStartedElsewhere(gameDb, code, self, new Date());
+    } catch (e) {
+      console.error('looking up a code on other slots failed', (e as Error).message);
+      return false;
+    }
+  };
+}
 /** Network audit r3 M3: friend invites into waiting rooms of the other slot of the VPS during a rollout. */
 function peerInviteCodes(): NonNullable<GameServerOptions['peerInviteCodes']> | null {
   if (db === null || vpsInstance === null) return null;
@@ -287,6 +302,7 @@ const server = createGameServer({
   devEmailCodes,
   devProgress,
   elsewhereMatchOf: elsewhereMatchOf(),
+  startedElsewhere: startedElsewhere(),
   relayInvite: relayInvite(),
   peerInviteCodes: peerInviteCodes(),
 });

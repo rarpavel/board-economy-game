@@ -157,6 +157,11 @@ export interface GameServerOptions {
    */
   readonly elsewhereMatchOf?:
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null;
+  /**
+   * Network audit r3 M2: a code whose match plays on another server container (a deploy drains the old slot), so a
+   * code join answers «Партія вже йде», not «Цієї кімнати вже немає».
+   */
+  readonly startedElsewhere?: ((code: string) => Promise<boolean>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
   /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
@@ -183,7 +188,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   guardMatchmaking(
     options.limits ?? null,
     Date.now,
-    (code) => MatchRoom.startedWithCode(code),
+    async (code) =>
+      MatchRoom.startedWithCode(code) || ((await options.startedElsewhere?.(code)) ?? false),
     (code) => roomCodes.wasRecent(code),
   );
   MatchRoom.limits = options.limits ?? null;
