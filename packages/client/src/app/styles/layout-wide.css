@@ -601,12 +601,14 @@
      reason and the group line stood over the bids, and in others' turn the «Хід: …» foot took ~92 px with nothing to
      press: the bids and «Пас» (20 s) and the buy card's «Не купувати» lay under the fold with no sign of more. */
   @media (max-height: 800px) {
-    /* An auction in the turn's tab: the foot that only names whose turn it is gives the panel back its room. */
+    /* An auction in the turn's tab, or an offer to the player (r7 matrix, 1024×640): the foot that only names whose
+       turn it is gives the panel back its room. */
     .screen.match.side-grid
       > .match-area--panel:has(
-        > .panel-body > [data-testid='panel-turn']:not([hidden]) .auction-card
+        > .panel-body > [data-testid='panel-turn']:not([hidden]) .auction-card,
+        > .panel-body [data-testid='trade-incoming']
       )
-      > .action-bar:has(> p.status:only-child) {
+      > .action-bar:has(> p.status:not(.auto-end, .end-why):only-child) {
       display: none;
     }
     /* The bids with «Пас» (their row), and the buttons of the card in the foot (buy, goal, first role,

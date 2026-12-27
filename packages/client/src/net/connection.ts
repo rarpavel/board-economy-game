@@ -95,6 +95,8 @@ export type RoomEnd =
   | 'guestLimited'
   /** issue 99 «Покликати друга»: the `/c/` link is used, expired, or its seat or match moved on. */
   | 'inviteGone'
+  /** Scenario audit r5 g1 M-2: a friend's link in a new tab while this session's match runs: it waits for the end. */
+  | 'linkAfterMatch'
   /** Issue 237 (D208): the match started without this member, who was still paying after 2 min. */
   | 'payingReleased'
   /** A code join after the room's match started (HTTP 409 «match started»): «Партія вже йде». */

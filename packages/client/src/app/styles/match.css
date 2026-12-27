@@ -505,6 +505,16 @@
     margin: 0;
     font: var(--text-label);
   }
+  /* UI re-audit r7 M4: on a screen up to 700 px high (sideways phones, 360×640, low laptops) the draft scrolled to the cash under its sticky foot and
+     the line lost its place above the lists; it keeps the top edge of the area that scrolls. */
+  @media (max-height: 700px) {
+    .trade-draft .trade-picked {
+      position: sticky;
+      top: 0;
+      z-index: var(--z-raise);
+      background: var(--surface-0);
+    }
+  }
   .trade-values {
     display: flex;
     flex-wrap: wrap;

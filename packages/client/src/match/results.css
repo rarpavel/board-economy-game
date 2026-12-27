@@ -249,7 +249,8 @@
     gap: 8px;
     font: 700 0.9375rem/1.3 var(--font-ui);
   }
-  .results-xp-row > :first-child,
+  /* Scenario audit r5 g5 L-3: an icon first in the row keeps its size, so the star and the crown sit at their text. */
+  .results-xp-row > :first-child:not(.rl-icon),
   .results-xp .what {
     flex: 1 1 auto;
     min-width: 0;
