@@ -271,6 +271,34 @@ export async function handleMyMatch(
   }
 }
 
+/** Network audit r7 M2 (spec §25 З393): whether this session holds a seat in a room of this process. */
+export const ME_SEAT_PATH = '/api/me/seat';
+
+/**
+ * Handles `GET /api/me/seat` → `{ holds: boolean }` from the rooms of this process only; 401 without a session. The
+ * other slot asks it before a deletion or a merging sign-in during a rollout. Never throws.
+ */
+export async function handleMySeat(
+  auth: GameAuth,
+  holdsSeat: (userId: string) => boolean,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    if (req.method !== 'GET') return send(res, 405);
+    const headers = new Headers();
+    if (req.headers.authorization !== undefined)
+      headers.set('authorization', req.headers.authorization);
+    const session = await auth.api.getSession({ headers });
+    if (session === null) return send(res, 401);
+    return send(res, 200, { holds: holdsSeat(session.user.id) });
+  } catch (e) {
+    console.error('my seat request failed', (e as Error).message);
+    if (!res.headersSent) send(res, 500);
+    else res.end();
+  }
+}
+
 /** #118 decision 5: the account's app language for server texts (push, email, OG preview). */
 export const PROFILE_LOCALE_PATH = '/api/profile/locale';
 export const LOCALES = ['uk', 'en'] as const;

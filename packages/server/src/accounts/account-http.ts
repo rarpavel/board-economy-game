@@ -53,6 +53,8 @@ export async function handleAccountDelete(
   req: IncomingMessage,
   res: ServerResponse,
   now: () => Date = () => new Date(),
+  /** Network audit r7 M2 (spec §25 З393): a seat on the other slot during a rollout counts the same. */
+  seatElsewhere: ((authorization: string) => Promise<boolean>) | null = null,
 ): Promise<void> {
   try {
     if (req.method !== 'POST') return send(res, 405);
@@ -62,6 +64,13 @@ export async function handleAccountDelete(
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
     // A seat in a waiting room or a running match would outlive the user: leave the room first (UX shows why).
     if (holdsSeat(user.id)) return send(res, 409, { error: 'inMatch' });
+    const authorization = req.headers.authorization;
+    if (
+      seatElsewhere !== null &&
+      authorization !== undefined &&
+      (await seatElsewhere(authorization))
+    )
+      return send(res, 409, { error: 'inMatch' });
     const ctx = await auth.$context;
     if (user.isAnonymous === true) {
       if (db === null) {

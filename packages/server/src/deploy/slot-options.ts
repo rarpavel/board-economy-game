@@ -15,7 +15,14 @@ import {
 import { peerWaitingCodes } from '../friends/room-invites.ts';
 import type { PendingRematch } from '../match-room.ts';
 import type { GameServerOptions } from '../server.ts';
-import { askPeerReturn, peersFromEnv, relayHttp, type PeerReturn } from './forward.ts';
+import {
+  askPeerReturn,
+  askPeerSeat,
+  peersFromEnv,
+  relayHttp,
+  type PeerReturn,
+  type SeatElsewhere,
+} from './forward.ts';
 import { forwardRematch } from './rematch-elsewhere.ts';
 import { FORWARDED_HEADER, MATCH_ID, relayTargetOf } from './routing.ts';
 
@@ -60,6 +67,11 @@ export interface SlotOptions {
   readonly peerInviteCodes: NonNullable<GameServerOptions['peerInviteCodes']> | null;
   /** For MatchRoom.rematchElsewhere: needs only the peer and the token, not the database. */
   readonly rematchElsewhere: ((pending: PendingRematch) => Promise<string>) | null;
+  /**
+   * Network audit r7 M2: a seat of this session on the other slots (asked directly, no database: a rematch vote is
+   * not stored there). Null without peers.
+   */
+  readonly seatElsewhere: SeatElsewhere | null;
 }
 
 export function slotOptions(e: SlotEnv): SlotOptions {
@@ -77,8 +89,16 @@ export function slotOptions(e: SlotEnv): SlotOptions {
             send(peer, pending)
         )(forwardRematch(e.port, e.internalToken, fetchFn))
       : null;
+  const seatElsewhere: SeatElsewhere | null =
+    self === null || others.length === 0
+      ? null
+      : (
+          (ask) => async (authorization: string) =>
+            (await Promise.all(others.map((o) => ask(o, authorization)))).some((x) => x)
+        )(askPeerSeat(e.port, fetchFn));
   if (e.db === null || self === null) {
     return {
+      seatElsewhere,
       elsewhereMatchOf: null,
       startedElsewhere: null,
       relayInvite: null,
@@ -100,6 +120,7 @@ export function slotOptions(e: SlotEnv): SlotOptions {
     relayInvite: others.length === 0 ? null : relayInvite(self),
     peerInviteCodes: (userId, at) => repo.peerWaitingCodes(gameDb, userId, self, at),
     rematchElsewhere,
+    seatElsewhere,
   };
 
   /** Network audit r2 N1: a player who closed the tab is looked up in the other container too. */

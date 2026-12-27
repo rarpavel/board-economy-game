@@ -142,6 +142,14 @@ if (devEmailCodes !== null && realEmail)
 if (emailSender === null)
   console.warn('email login off: no EMAIL_PROVIDER/EMAIL_FROM and a provider key');
 const socialLogins = socialLoginsFromEnv(process.env);
+// The VPS slot wiring (ADR 0009): lookups and relays to the other slot during a rollout (deploy/slot-options.ts).
+const slots = slotOptions({
+  db: db?.db ?? null,
+  self: vpsInstance,
+  peers: env('INSTANCE_PEERS'),
+  internalToken: env('INTERNAL_TOKEN'),
+  port,
+});
 const auth = createAuth({
   secret,
   previousSecret,
@@ -152,6 +160,7 @@ const auth = createAuth({
   socialLogins,
   emailSender,
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+  seatElsewhere: slots.seatElsewhere,
   forgetUser: forgetUserSessions,
 });
 MatchRoom.auth = auth;
@@ -173,14 +182,6 @@ const vapid = vapidEnv
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
-// The VPS slot wiring (ADR 0009): lookups and relays to the other slot during a rollout (deploy/slot-options.ts).
-const slots = slotOptions({
-  db: db?.db ?? null,
-  self: vpsInstance,
-  peers: env('INSTANCE_PEERS'),
-  internalToken: env('INTERNAL_TOKEN'),
-  port,
-});
 const server = createGameServer({
   auth,
   webOrigin,
@@ -202,6 +203,7 @@ const server = createGameServer({
   startedElsewhere: slots.startedElsewhere,
   relayInvite: slots.relayInvite,
   peerInviteCodes: slots.peerInviteCodes,
+  seatElsewhere: slots.seatElsewhere,
 });
 // #120: the «Реванш разом» push from the results room.
 MatchRoom.push = db === null || pushTransport === null ? null : pushSender(db.db, pushTransport);

@@ -1,5 +1,5 @@
 /** Game server: one Colyseus process with the match room (ADR 0006). */
-import type { PeerReturn } from './deploy/forward.ts';
+import type { PeerReturn, SeatElsewhere } from './deploy/forward.ts';
 import { DEV_LEVEL_PATH, handleDevLevel } from './meta/dev-level.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { matchMaker, Server } from '@colyseus/core';
@@ -16,7 +16,9 @@ import {
   handleMe,
   handleMeMinor,
   handleMyMatch,
+  handleMySeat,
   ME_MATCH_PATH,
+  ME_SEAT_PATH,
   ME_PATH,
   ME_MINOR_PATH,
   PROFILE_BOT_LEVEL_PATH,
@@ -169,6 +171,8 @@ export interface GameServerOptions {
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
   /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
   readonly peerInviteCodes?: NonNullable<FriendsDeps['peerCodes']> | null;
+  /** Network audit r7 M2 (spec §25 З393): a seat of this session on the other server container. */
+  readonly seatElsewhere?: SeatElsewhere | null;
 }
 
 export function createGameServer(options: GameServerOptions = {}): Server {
@@ -234,6 +238,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
             options.elsewhereMatchOf ?? null,
             options.relayInvite ?? null,
             options.peerInviteCodes ?? null,
+            options.seatElsewhere ?? null,
           ),
         }),
   });
@@ -262,6 +267,7 @@ function mountAuth(
     ((userId: string, authorization: string) => Promise<string | PeerReturn | null>) | null,
   relayInvite: NonNullable<InvitesDeps['relay']> | null,
   peerInviteCodes: NonNullable<FriendsDeps['peerCodes']> | null,
+  seatElsewhere: SeatElsewhere | null,
 ) {
   const handler = toNodeHandler(auth);
   const path = new RegExp(`^${AUTH_BASE_PATH}(?:/|$)`);
@@ -302,6 +308,10 @@ function mountAuth(
         (id) => MatchRoom.isWaitingRoom(id),
       );
     });
+    // Network audit r7 M2: the other slot asks whether this session holds a seat here.
+    app.all(new RegExp(`^${ME_SEAT_PATH}$`), (req, res) => {
+      void handleMySeat(auth, (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)), req, res);
+    });
     // #94: onboarding nick and moving a session out of an in-app browser.
     app.all(new RegExp(`^${PROFILE_NICK_PATH}$`), (req, res) => {
       void handleNick(auth, limits, req, res);
@@ -320,6 +330,8 @@ function mountAuth(
         (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
         req,
         res,
+        undefined,
+        seatElsewhere,
       );
     });
     app.all(new RegExp(`^${ACCOUNT_DELETE_CANCEL_PATH}$`), (req, res) => {
@@ -448,6 +460,7 @@ function mountAuth(
       baseURL: authBaseURL,
       providers: logins.filter((l) => l !== 'email'),
       holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
+      seatElsewhere,
     };
     app.all(new RegExp(`^${SOCIAL_START_PATH}$`), (req, res) => {
       void handleSocialStart(social, req, res);
