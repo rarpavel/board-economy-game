@@ -2283,6 +2283,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.room.linkAskWhy` | У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш | Someone is already waiting in your room. If you go, you leave it |
 | `ui.room.linkGo` | Перейти | Go |
 | `ui.room.linkStay` | Лишитися | Stay |
+| `ui.room.linkSameMatch` ✎ v1.12 (§4.157) | Це посилання в партію, де ти вже граєш: «Повернутися в партію» | This link is to the game you are already in: «Back to the match» |
 | `ui.room.linkAfterMatch` | Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться | Your game is still on. Open your friend's link once it ends |
 
 ### 4.135 Старт, коли когось немає на зв'язку ✎ v1.12
@@ -2320,6 +2321,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.playOn.textMany` | Суперники вийшли: дограй проти ботів, щоб партія зарахувалась | Your opponents left: play on against bots so the game counts |
 | `ui.auction.why.liquidationOwn` | Твоє майно після банкрутства. Ставить кожен, платить лише переможець | Your property after bankruptcy. Anyone bids, only the winner pays |
+
+### 4.157 Причини, чому не пускає в кімнату ✎ v1.12
+
+Сценарні аудити р7 гр. 3, р5 гр. 1–2, р6 гр. 3, аудит мережі р7, 27.12. Посилання друга в ту саму партію, де ти вже граєш, казало «Твоя партія ще йде. Посилання друга відкрий, коли вона скінчиться». Тепер сервер на `GET /api/me/match?code=` каже, що код веде в цю саму партію, і головна показує `ui.room.linkSameMatch`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З446).
 
 ### 4.156 Вибір на картці за часом видно всім ✎ v1.12
 
