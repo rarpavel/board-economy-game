@@ -405,7 +405,8 @@ export class RoomConnection {
 
   /**
    * Follows a rematch (#93 decision 4): the new room already holds a seat for this player's session (#69), so the
-   * join names only the room.
+   * join names only the room. `wanted` false once the join lands (З463: the player went elsewhere meanwhile): the
+   * socket closes like a drop, so the room keeps the seat, and the seat stored for where they went is not touched.
    */
   static async joinRematch(
     endpoint: string,
@@ -413,12 +414,18 @@ export class RoomConnection {
     storage: Storage,
     handlers: RoomHandlers,
     sessionToken: string | null = null,
+    wanted: () => boolean = () => true,
   ): Promise<RoomConnection> {
     const room = await roomClient(endpoint, sessionToken).joinById(roomId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: roomId,
       hints: hintsOn(),
     });
+    if (!wanted()) {
+      room.reconnection.enabled = false;
+      void room.leave(false);
+      throw new Error('join no longer wanted');
+    }
     // A join by session gets no `joined`: keep the room for a reload or a rejoin by the same session.
     saveSeat(storage, { matchId: roomId, seatToken: null });
     return RoomConnection.attach(room, storage, handlers);

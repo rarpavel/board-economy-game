@@ -299,6 +299,14 @@ export function App({
       // A vote belongs to one results screen: a new room's welcome (the rematch, a solo match) starts without it.
       if (msg.type === 'welcome' || (msg.type === 'notice' && msg.notice.kind === 'rematchFailed'))
         rematchUntil.current = null;
+      // З461: a failed rematch opens the vote anew for the whole window. Told again after a drop, it proves nothing.
+      if (
+        msg.type === 'notice' &&
+        msg.notice.kind === 'rematchFailed' &&
+        msg.notice.again &&
+        sawPlaying.current !== null
+      )
+        resultsOpenUntil.current = Date.now() + RESULTS_WINDOW_MS;
       if (!inRoom.current) {
         early.current.push(msg);
         return;
@@ -750,7 +758,14 @@ export function App({
     void old?.leave();
     const join = (): Promise<RoomConnection> =>
       withGuest(ENDPOINT, TOKENS, (token) =>
-        RoomConnection.joinRematch(ENDPOINT, rematchTo, tabStorage(), stable, token),
+        RoomConnection.joinRematch(
+          ENDPOINT,
+          rematchTo,
+          tabStorage(),
+          stable,
+          token,
+          () => generation.current === gen,
+        ),
       );
     // A rematch of a solo match is still that solo match: its results keep «Нова гра» (round-5 ui-4 L7).
     const solo = soloShape.current;
@@ -772,11 +787,12 @@ export function App({
                 throw again;
               }),
             () => generation.current !== gen,
-          );
-          if (generation.current !== gen) {
-            void c?.leave();
-            throw WENT_ELSEWHERE;
-          }
+          ).catch((last: unknown) => {
+            if (generation.current !== gen) throw WENT_ELSEWHERE;
+            // A rematch that is gone ended meanwhile: the hub tells its result, as after a rejoin (N7).
+            throw last instanceof RoomGoneError ? MATCH_ENDED : last;
+          });
+          if (generation.current !== gen) throw WENT_ELSEWHERE;
           if (c === null) throw e;
           return c;
         }

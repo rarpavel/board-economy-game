@@ -166,20 +166,39 @@ it("stays on «Відновлюємо зв'язок…» and joins the rematch o
   expect(shown('hub')).toBe(false);
 });
 
-it('«На головну» stops the tries, and a join that lands after it is left', async () => {
-  const leave = vi.fn(async () => {});
-  let land: (c: unknown) => void = () => {};
-  fake.joinRematch
-    .mockRejectedValueOnce(offline)
-    .mockReturnValueOnce(new Promise((r) => (land = r)));
-  await toRematch();
-  act(() => host.querySelector<HTMLButtonElement>('[data-testid="rematch-hold"] button')?.click());
-  expect(shown('hub')).toBe(true);
-  await act(async () => land({ matchId: REMATCH, leave }));
-  await settle();
-  expect(leave).toHaveBeenCalledTimes(1);
-  expect(shown('hub')).toBe(true);
-});
+it.each([
+  ['lands', null],
+  ['is refused', { code: 426, message: 'protocol version; build=abc1234' }],
+] as const)(
+  '«На головну» stops the tries; a try that %s after it changes nothing',
+  async (_n, no) => {
+    let end = (): void => {};
+    let wanted: (() => boolean) | undefined;
+    fake.joinRematch.mockRejectedValueOnce(offline).mockImplementationOnce((...args: unknown[]) => {
+      wanted = args[5] as () => boolean;
+      return new Promise((_resolve, reject) => {
+        // The real join closes a socket nobody wants and throws; a refusal throws by itself.
+        end = () => reject(no ?? new Error('join no longer wanted'));
+      });
+    });
+    await toRematch();
+    expect(wanted?.()).toBe(true);
+    act(() =>
+      host.querySelector<HTMLButtonElement>('[data-testid="rematch-hold"] button')?.click(),
+    );
+    expect(shown('hub')).toBe(true);
+    expect(wanted?.()).toBe(false);
+    // The player opens a room by code meanwhile.
+    fake.joinByCode.mockResolvedValue({ matchId: MATCH, leave: vi.fn(async () => {}) });
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="code"]')?.click());
+    await settle();
+    expect(shown('hub')).toBe(false);
+    await act(async () => end());
+    await settle();
+    expect(shown('hub')).toBe(false);
+    expect(fake.followWithResume).not.toHaveBeenCalled();
+  },
+);
 
 it('a refusal that is not the network goes to the hub at once', async () => {
   fake.joinRematch.mockRejectedValue({ code: 410, message: 'gone' });

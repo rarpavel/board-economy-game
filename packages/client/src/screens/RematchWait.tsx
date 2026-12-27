@@ -72,7 +72,7 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
       if (s?.status === 'waiting' && s.clockMs !== undefined && s.limitMs !== undefined)
         setClock({ clockMs: s.clockMs, limitMs: s.limitMs });
       if (s?.status === 'waiting') {
-        if (s.names !== undefined) setNames(s.names);
+        setNames(s.names ?? []);
         setNow(Date.now());
         setUntil(s.endsInMs === undefined ? null : Date.now() + s.endsInMs);
       }

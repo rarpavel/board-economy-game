@@ -1210,8 +1210,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * the match is over, how long the vote can still run (0 = decided, the rematch room is being made).
    */
   rematchGuestTable(): { readonly names: readonly string[]; readonly endsInMs: number | null } {
+    const places = this.rematchPlaces();
     const names = (this.lobby.startedTable?.participants ?? []).flatMap((p, seat) => {
-      if (p.kind !== 'human' || this.leftSeats.has(seat as SeatId)) return [];
+      if (p.kind !== 'human' || places.get(seat as SeatId) === 'left') return [];
       const userId = this.lobby.member(p.slot)?.userId ?? null;
       const nick = userId === null ? null : (this.people.get(userId)?.nick ?? null);
       return nick === null ? [] : [nick];
