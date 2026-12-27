@@ -92,6 +92,8 @@ export interface RoomSession {
   readonly lobbyAppearance: Msg<'lobbyAppearance'>['members'];
   /** Round-3 audit u4 M3: the waiting-room members' nicks by slot (null = a 13–17 player, D191). */
   readonly lobbyNicks: Msg<'lobbyNicks'>['members'];
+  /** Scenario audit r4 g5 H-1 (D438): the alias the others see this 13–17 player by (`selfAlias`); null = none. */
+  readonly selfAlias: string | null;
   /** Issue 97 decision 5: the level of this room's bots (`lobbyBotLevel`); null until the room says. */
   readonly lobbyBotLevel: Msg<'lobbyBotLevel'>['level'] | null;
   /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
@@ -141,6 +143,7 @@ export function emptySession(matchId: string): RoomSession {
     roomSkin: 'skin.ua',
     lobbyAppearance: [],
     lobbyNicks: [],
+    selfAlias: null,
     lobbyBotLevel: null,
     appearance: [],
   };
@@ -303,6 +306,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, lobbyAppearance: msg.members };
     case 'lobbyNicks':
       return { ...s, lobbyNicks: msg.members };
+    case 'selfAlias':
+      return { ...s, selfAlias: msg.nick };
     case 'lobbyBotLevel':
       return { ...s, lobbyBotLevel: msg.level };
     case 'appearance':

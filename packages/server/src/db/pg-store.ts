@@ -49,6 +49,7 @@ export class PgMatchStore implements MatchStore {
     code: string | null;
     seats: number;
     settings: unknown;
+    aliasScope?: string | null;
   }): Promise<void> {
     const now = this.now();
     if (m.code !== null) {

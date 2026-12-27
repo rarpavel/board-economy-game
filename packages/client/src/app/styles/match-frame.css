@@ -577,6 +577,70 @@
       font: var(--text-micro);
     }
   }
+  /* З127: with large text a card that asks to act (an auction, a choice, an offer to this player) takes the room the
+     event's second line held on a phone up to 700 px high; the screen reader still reads the event whole. */
+  @media (max-height: 700px) {
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape):has(
+        .card-slot > :is(.auction-card, .event-card.choice):not([data-queued]),
+        .card-slot > .trade-panel > .trade-card.incoming:not([data-queued])
+      )
+      > .match-hud
+      > .hud-global {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    /* The last round's plaque (and the emergency one) in place of the clock took two lines of display type at 150 % and three at 200 %, and
+       the raises in the dock as much: both no larger than at 125 %, so «Пас» stays over the dock. */
+    html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) > .match-hud .rl-banner,
+    html[data-text-large] .screen.match.frame:not(.tablet, .phoneLandscape) .auction-bids.docked {
+      zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    }
+    /* A raise stays a 44 px target under that zoom. */
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .auction-bids.docked
+      > .rl-cta {
+      min-height: max(var(--control-hero), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    }
+    html[data-text-large]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .card-slot
+      .trade-card.incoming:not([data-queued])
+      > .rl2-card
+      > .rib {
+      padding-block: 6px;
+    }
+    html[data-text-large]
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+      .card-slot
+      .trade-card.incoming:not([data-queued])
+      > .rl2-card
+      > .rib
+      h3 {
+      zoom: min(1, calc(1.1 / var(--text-scale, 1)));
+    }
+  }
+  /* Scenario audit r4 groups 2–3 H-1 (З127): an incoming offer up to 700 px high gives the card the slot row, as the
+     draft does, and a bar with no button of its own («Хід: …», the HUD's chip says the same; not the debt being collected) steps
+     aside for it. */
+  @media (max-height: 700px) {
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock
+      > .slots,
+    .screen.match.frame:not(.phoneLandscape, .tablet)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock
+      > .action-bar:not(:has(button, .debt-watch)) {
+      display: none;
+    }
+    .screen.match.frame:not(.phoneLandscape)
+      .match-area--panel:has(> .card-slot .trade-card.incoming:not([data-queued]))
+      .match-dock {
+      padding-top: var(--space-2);
+    }
+  }
   @media (max-height: 700px) {
     .screen.match.frame .card-slot .trade-draft .rl2-card > .rib {
       min-height: 0;
@@ -642,6 +706,18 @@
     border-radius: 0 0 var(--r-lg) var(--r-lg);
     background: var(--surface-0);
     box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  /* UI re-audit r6 architect M2: at 360×640 the sticky foot took 43 % of the draft and the picked holdings had no room.
+     On a short screen the range line («Можна дати від … до …» with «Поставити …») already says what to change, so the
+     «Нерівно» line above it is left out there; the reason for a grey «Надіслати» still sits right above it (r1 H5). */
+  @media (max-height: 700px) {
+    .screen.match.frame
+      .card-slot
+      .trade-draft
+      .trade-why:has(> .trade-range)
+      > [data-testid='trade-unfair'] {
+      display: none;
+    }
   }
 
   /* Large text (issue 107): the card slot and the dock scroll as a whole, so a card does not scroll inside itself. */
@@ -869,6 +945,18 @@
     top: max(var(--space-2), env(safe-area-inset-top));
     left: var(--space-3);
     right: var(--space-3);
+    z-index: var(--z-toast);
+  }
+
+  /* Scenario audit r4 group 3 L-4: on the desktop page too the connection banner lies over the top instead of pushing
+     the page down (the bottom row with «Кинути» went off the screen while offline). Below the clock row, over the
+     board's top edge, so the clock stays readable. */
+  .banner:not(.still-there):has(~ .screen.match:not(.frame)) {
+    position: fixed;
+    top: calc(var(--space-2) + var(--control) + var(--space-3));
+    left: 50%;
+    width: min(30rem, calc(100vw - 2 * var(--space-3)));
+    transform: translateX(-50%);
     z-index: var(--z-toast);
   }
 

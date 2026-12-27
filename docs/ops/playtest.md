@@ -7,20 +7,22 @@ The VPS also runs **cloudalert** (systemd service, its own user, `/opt/cloudaler
 ## How an update gets there
 1. `auto-merge.yml` merges a PR and starts `deploy-playtest.yml` (a merge made with `GITHUB_TOKEN` does not emit a `push` run; a merge by hand does).
 2. The workflow builds two images, `rollisle-server` and `rollisle-web` (the built client, also at `/b/<sha>/`, and the Caddyfile), and pushes them to GHCR, tagged with the commit. The web image also carries the skin packs under `/skins/`, built and signed in the image build with the `SKIN_SIGNING_KEY` secret (the same key and the same bytes as the R2 publish); without that secret the site draws the grey board.
-3. It connects over SSH as `rollisle-deploy`. The key can run only `env` and `deploy <commit sha>`. `env` first writes the game server's settings to `/opt/rollisle/server.env` (see «Server settings» below). The registry token goes through stdin, lives for that run and is not stored on the VPS.
+3. It connects over SSH as `rollisle-deploy`. The key can run only `env` and `deploy <commit sha> [--now]` (and the load test verbs). `env` first writes the game server's settings to `/opt/rollisle/server.env` (see «Server settings» below). The registry token goes through stdin, lives for that run and is not stored on the VPS.
 4. The server pulls the images and rolls the update out without a break (ADR 0009):
    1. the new server starts in the free slot (`server-a` or `server-b`) and applies the migrations;
    2. once it is healthy, the site switches to the new client (`/var/lib/rollisle/site/current`) and Caddy reloads its config if the Caddyfile changed; open sockets stay;
    3. the old slot drains: Caddy sends new players to the new slot, the old one keeps its matches (requests for them are routed to it) and exits once the last one ends; the timer removes it within 2 minutes.
 
-   If the new server does not get healthy, it is removed and the running version stays. While the previous version still finishes matches, the next update waits (`deferred`); the timer tries every 2 minutes, and after 6 hours the old slot is stopped and the running slot takes its matches from Postgres.
+   If the new server does not get healthy, it is removed and the running version stays. While the previous version still finishes matches, the next update waits (`deferred`); the timer tries every 2 minutes, and after 6 hours the old slot is stopped and the running slot takes its matches from Postgres. A wait over an hour sends `ops.deploy` once.
 
 Start by hand: Actions → Deploy playtest → Run workflow.
 
 ### Rollback
 In this order, or the next merge deploys the bad change again within minutes:
 1. **Hold** the deploys of merges: GitHub → Settings → Secrets and variables → Actions → Variables → `DEPLOY_HOLD` = the reason (for example `rollback 23.12, bad <sha>`). Merges still build and run their checks; their runs say «Deploys are on hold» and do not touch the VPS.
-2. **Roll back:** Actions → Deploy playtest → Run workflow (main), `image_sha` = the full commit sha of an earlier good deploy. It rolls out like an update; without `DEPLOY_HOLD` the run refuses. A rollback that fails or is cancelled in the queue sends `ops.deploy`.
+2. **Roll back:** Actions → Deploy playtest → Run workflow (main), `image_sha` = the full commit sha of an earlier good deploy. It rolls out like an update; without `DEPLOY_HOLD` the run refuses. A rollback that fails, is cancelled in the queue or only waits behind older matches (`deferred`) goes red and sends `ops.deploy`.
+   - **Urgent (`now`):** tick `now` in the same form, or run it again with `now` after a red `deferred`. The slot that still finishes older matches is stopped instead of waited for: its matches are saved and resume on the running slot, open tabs reconnect within seconds. A lobby that has not started yet is not stored and closes. A match whose `ENGINE_VERSION` differs from the running slot's ends as abandoned (`recovery.ts`), so use `now` only when the wait costs more than those matches. An urgent fix forward goes the same way: `image_sha` = the sha of the fix's merge (its build ran), with `now`.
+   - Until `install.sh` has run once with this change, the VPS does not know `--now` (the run goes red without pulling). Meanwhile run the rollback without `now`; when it goes red with `deferred: server-X …`, on the VPS (ops user): `sudo docker stop -t 30 rollisle-server-X-1 && sudo rollisle-deploy apply`. The stop is the same SIGTERM, with the same `ENGINE_VERSION` caveat.
 3. **Fix main:** revert the bad PR (or merge the fix) and let its checks go green.
 4. **Release the hold:** delete `DEPLOY_HOLD`, then Run workflow (main, `image_sha` empty) so the fixed main goes out now.
 

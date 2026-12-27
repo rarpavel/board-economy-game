@@ -43,7 +43,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/server db:migrate
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:smoke
         env:
           CI: 'true'
@@ -58,7 +59,8 @@ jobs:
   report:
     # As the nightly CI's nightly-report: nobody watches scheduled runs.
     needs: full-match
-    if: failure() && github.event_name == 'schedule'
+    # Tech-lead audit r3 M1: also a run that hit its timeout (it ends `cancelled`).
+    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -75,14 +77,14 @@ jobs:
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          bash deploy/playtest/rollisle-alert ops.nightly "nightly smoke (a whole match) failed on main: $RUN"
+          bash deploy/playtest/rollisle-alert ops.nightly "nightly smoke (a whole match) failed or timed out on main: $RUN"
       - env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          body="Nightly smoke (a whole match) failed on main: $RUN"
+          body="Nightly smoke (a whole match) failed or timed out on main: $RUN"
           issue=$(gh api "repos/$REPO/issues?labels=ci-nightly&state=open&per_page=1" --jq '.[0].number // empty')
           if [ -n "$issue" ]; then
             gh api "repos/$REPO/issues/$issue/comments" -f body="$body" > /dev/null

@@ -3,12 +3,13 @@
  * (ux-spec-v2 §6.10, #56). The clock runs from the room's last `timers` message. After the emergency limit a banner
  * stays over the clock (D220), and a chip counts the doubles in a row of the running turn.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { State } from '../board/model.ts';
 import type { MessageKey, MessageValues } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { RoomSession } from '../net/session.ts';
 import { Icon } from '../ui/icon/Icon.tsx';
+import { ClockStopped } from './clockStopped.ts';
 import { clockText } from './results.ts';
 
 /** The banner over the clock and its values; null while only the clock shows (texts-v1 §4.9). */
@@ -94,11 +95,24 @@ export function ClockBar({
   const [stamp, setStamp] = useState(() => ({ timers, at: performance.now() }));
   if (stamp.timers !== timers) setStamp({ timers, at: performance.now() });
   const receivedAt = stamp.timers === timers ? stamp.at : performance.now();
+  // Network audit r4 L6: under «Сервер оновлюється, годинник стоїть» the match clock stands, like the rings.
+  const stopped = useContext(ClockStopped);
   const [now, setNow] = useState(() => performance.now());
+  /** When the stop began; on resume the stamp moves on by the stop, so the clock does not jump by its length. */
+  const stoppedAt = useRef<number | null>(null);
   useEffect(() => {
+    if (stopped) {
+      stoppedAt.current = performance.now();
+      return;
+    }
+    const at = performance.now();
+    const since = stoppedAt.current;
+    stoppedAt.current = null;
+    if (since !== null) setStamp((s) => ({ ...s, at: s.at + (at - since) }));
+    setNow(at);
     const id = window.setInterval(() => setNow(performance.now()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [stopped]);
 
   if (state.status !== 'playing') return null;
   const banner = clockBanner(state, timers?.turnBudgetMs ?? null, extraRound);
