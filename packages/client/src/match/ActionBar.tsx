@@ -19,6 +19,7 @@ import { CardHint } from './CardHint.tsx';
 import { Button } from '../ui/index.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { buyCardModel, type BuyCardModel } from './buyCard.ts';
+import { groupAfter } from './groupAfter.ts';
 import { cellName } from './CardPanel.tsx';
 import { nominalOf } from './trade.ts';
 import { activeDebt, endTurnReason } from './manage.ts';
@@ -26,6 +27,7 @@ import { Icon } from '../ui/icon/index.ts';
 import { focusFreeWhenShown } from '../plan/matchKeys.ts';
 import './turn.css';
 import { useReceivedAt } from './useReceivedAt.ts';
+import { requestHintAction } from './hintAction.ts';
 
 export function cellPrice(config: Config, cell: number): number | null {
   const def = config.board[cell];
@@ -109,6 +111,8 @@ export interface ActionBarProps {
   readonly held?: boolean;
   /** Re-audit game feel M7: the held picture is going out; its card and buttons fade down. */
   readonly leaving?: boolean;
+  /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» is secondary so a slip off «Надіслати» is unlikely. */
+  readonly tradeDraft?: boolean;
 }
 
 /** The first game's own card over the main button, if any. */
@@ -154,6 +158,7 @@ export function ActionBar({
   firstGame = false,
   held = false,
   leaving = false,
+  tradeDraft = false,
 }: ActionBarProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -176,6 +181,11 @@ export function ActionBar({
   const offer = offerFor(state, config, me);
   const own = firstGameCard(state, offer, firstGame);
   const busy = held || (sentAt !== null && sentAt === state.seq);
+  const buyGroup = offer.kind === 'buy' ? groupAfter(state, config, offer.cell, me) : null;
+  // Hand-built states (tests) may carry no trades.
+  const trading =
+    tradeDraft ||
+    Object.values((state.trades as State['trades'] | undefined) ?? {}).some((o) => o.from === me);
   const act = (action: ClientIntent): void => {
     if (busy) return;
     setSentAt(state.seq);
@@ -341,8 +351,12 @@ export function ActionBar({
       )}
       {own === null && offer.kind === 'roll' && (
         <Button
-          variant="primary"
-          // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css).
+          // Clarity audit r4 M7 (D496): while the player's own trade draft or offer is open, «Кинути» (it moves on and
+          // closes the draft) is secondary, so it does not read as the next step after «Надіслати».
+          variant={trading ? 'secondary' : 'primary'}
+          // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css). The class
+          // also marks the first roll for the sideways slot queue (slotQueue.ts), so it stays while trading; turn.css
+          // keeps the secondary one still.
           className={offer.again ? undefined : 'turn-go'}
           aria-disabled={busy}
           // Re-audit r5 u3 L5: held after the roll (the board plays it) it stays pressed down, not greyed out: a newer
@@ -412,7 +426,22 @@ export function ActionBar({
               ? null
               : (state.seats.find((s) => s.seat === me)?.cash ?? offer.price) - offer.price
           }
-          note={<CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />}
+          note={
+            <>
+              {/* UI re-audit r6 personas M1 (D501): how much of the group the purchase makes. */}
+              {buyGroup !== null && (
+                <p className="hint group-after" data-testid="buy-group-after">
+                  {t('ui.buy.groupAfter', {
+                    'group.name':
+                      buyCardModel(config, offer.cell, skin, locale)?.groupName ?? buyGroup.group,
+                    n: String(buyGroup.n),
+                    total: String(buyGroup.total),
+                  })}
+                </p>
+              )}
+              <CardHint hint={session.hint} concept="L01" cardKey={`buy:${offer.cell}`} />
+            </>
+          }
         >
           <Button
             variant="primary"
@@ -423,9 +452,16 @@ export function ActionBar({
             {t('ui.turn.buy', { amount: formatAmount(locale, offer.price) })}
           </Button>
           {offer.short > 0 && (
-            <span id="buy-short" className="hint">
+            // Clarity audit r4 M6 (D495): the way to the missing money is a button that opens «Моє майно».
+            <Button
+              id="buy-short"
+              className="buy-short"
+              variant="secondary"
+              data-testid="buy-short"
+              onClick={() => requestHintAction({ kind: 'property', cell: null, from: 'card' })}
+            >
               {t('ui.turn.buyShort', { amount: formatAmount(locale, offer.short) })}
-            </span>
+            </Button>
           )}
           {/* D2: the smaller auction button sits away from «Купити». */}
           <button

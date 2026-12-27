@@ -733,6 +733,7 @@ export const uk = {
   'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
+  'ui.hub.away.short': 'Партія закінчилась зарано, тому цілі й досягнення не зараховано',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
@@ -796,6 +797,7 @@ export const uk = {
   'ui.trade.reject': 'Відхилити',
   'ui.trade.counter': 'Змінити',
   'ui.trade.groupWarn': 'Обмін дасть: {nick} · повна група',
+  'ui.trade.groupWhy': 'Обережно: зможе будувати, і рента там зросте',
   'ui.trade.confirm': 'Так, прийняти',
   'ui.trade.afterAuction': 'Прийняти можна після аукціону',
   'ui.trade.debtWait': 'Чекає: {nick} збирає борг',
@@ -873,6 +875,7 @@ export const uk = {
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
   'ui.match.surrenderInfo': 'Останнє місце, майно піде на аукціон; XP 0 до 5-го раунду',
+  'ui.match.surrenderInfoLate': 'Останнє місце, майно піде на аукціон; XP лише за зіграні раунди',
   'ui.match.leave': 'Вийти',
   'ui.match.leaveAway':
     'Треба відійти ненадовго? Просто закрий гру: поки тебе нема, ходить бот, а місце лишається твоїм',
@@ -1169,6 +1172,8 @@ export const uk = {
   'ui.cardQueue.next': 'Далі в черзі',
   'ui.cardQueue.nextNamed': 'Наступна картка: {card}',
   'ui.cardQueue.backNamed': 'Це остання. Назад до першої: {card}',
+  'ui.cardQueue.nextShort': 'Далі: {card}',
+  'ui.cardQueue.backShort': 'Назад: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
@@ -1215,6 +1220,7 @@ export const uk = {
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце: {nick} · {amount}',
+  'ui.results.xpShort': 'Повний XP дає партія від 40 хвилин',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'Новий рівень {n}!',
   'ui.results.achievements': 'Досягнення за партію: {names}',
@@ -1238,6 +1244,9 @@ export const uk = {
   'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
+  'ui.profile.history.title': 'Останні партії',
+  'ui.profile.history.bots': 'з ботами',
+  'ui.profile.history.people': 'людей: {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',

@@ -31,6 +31,7 @@ import {
   bundleValue,
   checkDraft,
   groupChanges,
+  groupGains,
   nominalOf,
   pairLimit,
   nearlyEven,
@@ -61,6 +62,8 @@ export interface TradePanelProps {
    * so a refusal must not advise offering more.
    */
   readonly onOffer?: (to: number, maxed: boolean) => void;
+  /** Clarity audit r4 M7 (D496): a trade draft opens (true) or closes (false), so «Кинути» steps back meanwhile. */
+  readonly onDraft?: (open: boolean) => void;
 }
 
 interface Editing {
@@ -79,6 +82,7 @@ export function TradePanel({
   beside = null,
   blockedSeat,
   onOffer,
+  onDraft,
 }: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -86,6 +90,13 @@ export function TradePanel({
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const draftOpen = editing !== null;
+  const onDraftRef = useRef(onDraft);
+  onDraftRef.current = onDraft;
+  useEffect(() => {
+    onDraftRef.current?.(draftOpen);
+  }, [draftOpen]);
+  useEffect(() => () => onDraftRef.current?.(false), []);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
   // Code audit r3 rules M1 (З191): a sent draft stays open until the room takes it, so a refusal keeps what was set.
@@ -444,6 +455,7 @@ function Incoming({
   const check = checkDraft(state, config, offer, true);
   const blocked = wait !== null || check.problems.length > 0;
   const groups = groupChanges(state, config, offer);
+  const gains = groupGains(state, config, offer);
   const title = t('ui.trade.incoming', { nick: seatName(offer.from) });
   return (
     <div className="trade-card incoming" data-testid="trade-incoming">
@@ -458,6 +470,13 @@ function Incoming({
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
+            {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
+            {s !== offer.to && gains.includes(s) && (
+              <>
+                {' '}
+                <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
+              </>
+            )}
           </p>
         ))}
         {wait?.kind === 'auction' && <p className="hint">{t('ui.trade.afterAuction')}</p>}
@@ -658,6 +677,7 @@ function DraftCard({
   const rangeSet =
     range === null ? null : rangeCash < range.min ? range.min : Math.min(rangeCash, range.max);
   const groups = groupChanges(state, config, draft);
+  const gains = groupGains(state, config, draft);
   const title = t('ui.trade.title', { nick: seatName(draft.to) });
 
   return (
@@ -822,6 +842,13 @@ function DraftCard({
         {groups.map((s) => (
           <p key={s} className="hint trade-warn">
             {t('ui.trade.groupWarn', { nick: seatName(s) })}
+            {/* Clarity audit r4 M8 (D497): what a full group in someone else's hands means. */}
+            {s !== draft.from && gains.includes(s) && (
+              <>
+                {' '}
+                <strong className="trade-warn-why">{t('ui.trade.groupWhy')}</strong>
+              </>
+            )}
           </p>
         ))}
       </DecisionCard>

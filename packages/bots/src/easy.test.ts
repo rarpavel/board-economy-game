@@ -73,7 +73,8 @@ describe('easy bot decisions', () => {
 });
 
 describe('easy bot matches', () => {
-  it('plays 1000 matches against itself without rejected or replaced actions, never builds or offers trades', () => {
+  // Spec §25 З195 (D455): it builds up to the first level and offers bots the last piece of a group; before, none.
+  it('plays 1000 matches against itself without rejected or replaced actions, builds no further than the first level', () => {
     const counts = { matches: 0, builds: 0, offers: 0, timeEnd: 0 };
     for (let g = 0; g < 1000; g++) {
       const players = 2 + (g % 4);
@@ -92,8 +93,11 @@ describe('easy bot matches', () => {
         if (a.type === 'BUILD' || a.type === 'BUILD_BASKET') counts.builds += 1;
         if (a.type === 'TRADE_OFFER' || a.type === 'TRADE_COUNTER') counts.offers += 1;
       }
+      expect(run.state.cells.every((c) => c.level <= 1)).toBe(true);
     }
-    expect(counts).toMatchObject({ matches: 1000, builds: 0, offers: 0 });
+    expect(counts.matches).toBe(1000);
+    expect(counts.builds).toBeGreaterThan(0);
+    expect(counts.offers).toBeGreaterThan(0);
   }, 300_000);
 
   it('keeps the 250 reserve after every purchase unless the cell completes its group', () => {

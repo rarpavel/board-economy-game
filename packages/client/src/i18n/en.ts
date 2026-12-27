@@ -764,6 +764,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.serverBusy': "The server isn't taking new games right now. Try again in a minute",
   'ui.hub.away.title': 'Your match ended while you were away',
   'ui.hub.away.ok': 'Got it',
+  'ui.hub.away.short': "The match ended too early, so goals and achievements didn't count",
   'ui.turn.other': 'Turn: {nick}',
   'ui.auction.start': 'Open at {amount}',
   'ui.auction.step': '+{amount}',
@@ -813,6 +814,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.trade.reject': 'Decline',
   'ui.trade.counter': 'Change',
   'ui.trade.groupWarn': 'This trade gives {nick} · a full set',
+  'ui.trade.groupWhy': 'Careful: they can build, and the rent there grows',
   'ui.trade.confirm': 'Yes, accept',
   'ui.trade.afterAuction': 'You can accept after the auction',
   'ui.trade.debtWait': 'On hold: {nick} is raising a debt',
@@ -888,6 +890,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.match.pauseNote':
     'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
+  'ui.match.surrenderInfoLate':
+    'Last place, your properties go to auction; XP only for rounds played',
   'ui.match.leave': 'Leave',
   'ui.match.leaveAway':
     "Need a short break? Just close the game: a bot moves while you're away and the seat stays yours",
@@ -1155,6 +1159,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.cardQueue.next': 'Next in queue',
   'ui.cardQueue.nextNamed': 'Next card: {card}',
   'ui.cardQueue.backNamed': 'This is the last. Back to the first: {card}',
+  'ui.cardQueue.nextShort': 'Next: {card}',
+  'ui.cardQueue.backShort': 'Back: {card}',
   'ui.toasts.label': 'Match news',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': '{amount} left after buying',
@@ -1200,6 +1206,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place: {nick} · {amount}',
+  'ui.results.xpShort': 'Full XP comes from matches of 40 minutes or more',
   'ui.results.xp': '+{n} XP',
   'ui.results.levelUp': 'New level {n}!',
   'ui.results.achievements': 'Achievements this game: {names}',
@@ -1223,6 +1230,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.goals.leftHours': '{h} h left',
   'ui.goals.left': '{d} d {h} h left',
   'ui.profile.level': 'Lv {n}',
+  'ui.profile.history.title': 'Recent matches',
+  'ui.profile.history.bots': 'with bots',
+  'ui.profile.history.people': 'players: {n}',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',

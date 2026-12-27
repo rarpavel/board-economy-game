@@ -236,6 +236,8 @@ export function MatchScreen({
   const maxedOffer = useRef<Set<number>>(new Set());
   /** Seats whose surrender was toasted; their following BANKRUPT is not toasted again. */
   const surrenderedSeats = useRef<Set<number>>(new Set());
+  /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» steps back to a secondary button meanwhile. */
+  const [tradeDraft, setTradeDraft] = useState(false);
   latest.current = state;
   /** Clarity audit r4 M5 (D494): what each open debt owes this viewer, and what a bankruptcy paid of it. */
   const owedToMe = useRef<Map<number, number>>(new Map());
@@ -482,6 +484,7 @@ export function MatchScreen({
       threeDoubles: three !== null,
       tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
       substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
+      surrendered: (seat) => surrenderedSeats.current.has(seat),
       name: text.current.name,
       t: text.current.t,
       locale: text.current.locale,
@@ -561,11 +564,15 @@ export function MatchScreen({
     } else if (e.type === 'MONEY' && e.payload.cause === 'auctionBonus') {
       // «Торги на площі»: the bank bonus to the seller comes just before AUCTION_CLOSED.
       bonus.current = e.payload.to === seatRef.current ? e.payload.amount : null;
-    } else if (e.type === 'SURRENDERED' && e.payload.seat !== seatRef.current) {
+    } else if (e.type === 'SURRENDERED') {
+      // The own seat too: the journal then drops the BANKRUPT line that ends a surrender (scenarios r4 group 2 L-2).
       surrenderedSeats.current.add(e.payload.seat);
       // Scenario audit r2 group 2 M-2: on a phone the journal is closed, so the others are told here too. The line
       // is already in the journal: only the toast.
-      pushToast(text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }));
+      if (e.payload.seat !== seatRef.current)
+        pushToast(
+          text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }),
+        );
     } else if (
       e.type === 'BANKRUPT' &&
       e.payload.seat !== seatRef.current &&
@@ -821,6 +828,16 @@ export function MatchScreen({
     const id = window.setTimeout(() => setDrawn(null), CARD_MS);
     return () => window.clearTimeout(id);
   }, [drawn]);
+  // Re-audit r6 i3 M2: «…або до наступної дії» (D16): the viewer's roll takes down a card someone else drew (or the
+  // island's), so their own dice and move do not play under it. A card they drew themselves keeps its 5 s.
+  const sendFromBar = useCallback(
+    (action: ClientIntent): void => {
+      if (action.type === 'ROLL')
+        setDrawn((d) => (d !== null && d.seat !== seatRef.current ? null : d));
+      send(action);
+    },
+    [send, seatRef],
+  );
 
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
@@ -1282,9 +1299,10 @@ export function MatchScreen({
       session={auctionLive ? session : shownSession}
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
-      send={send}
+      send={sendFromBar}
       skin={skin}
       firstGame={firstGame}
+      tradeDraft={tradeDraft}
     />
   );
   const reactionPicker =
@@ -1320,6 +1338,7 @@ export function MatchScreen({
         if (maxed) maxedOffer.current.add(to);
         else maxedOffer.current.delete(to);
       }}
+      onDraft={setTradeDraft}
     />
   );
   const hintCard = (
@@ -1396,6 +1415,7 @@ export function MatchScreen({
       playing={stillPlaying}
       running={state?.status === 'playing'}
       out={outOfMatch}
+      round={state?.round}
       withLabels={layout !== 'desktop'}
       side={sideGrid}
       soloPause={(session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1}
@@ -1490,7 +1510,7 @@ export function MatchScreen({
   const screen = (
     <main
       ref={frameRef}
-      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
+      className={`screen match ${layout}${sideGrid ? ' side-grid' : ''}${frame ? ' frame' : ''}${frame && ownDebt ? ' debt-sheet' : ''}${leftHand && (layout === 'phoneLandscape' || layout === 'phonePortrait') ? ' left-hand' : ''}`}
       style={skinGroupVars(skin)}
     >
       <SkipToActions />
@@ -1569,6 +1589,7 @@ export function MatchScreen({
             onLeave={onLeave}
             goalsBefore={goalsBefore}
             clockMs={session.timers?.clockMs ?? null}
+            newcomerRoom={session.newcomerRoom}
             wake={wakeMotion}
             mode={motion.mode}
             rematch={session.rematch}
@@ -1690,9 +1711,10 @@ export function MatchScreen({
                     {slotQueue.nextName === null
                       ? t('ui.cardQueue.next')
                       : // Clarity audit r2 match M9: on the last card the button goes back to the first.
+                        // UI re-audit r6 M1 (D500): short, so the card's name fits.
                         slotQueue.pos === slotQueue.total
-                        ? t('ui.cardQueue.backNamed', { card: slotQueue.nextName })
-                        : t('ui.cardQueue.nextNamed', { card: slotQueue.nextName })}
+                        ? t('ui.cardQueue.backShort', { card: slotQueue.nextName })
+                        : t('ui.cardQueue.nextShort', { card: slotQueue.nextName })}
                   </span>
                 </Button>
               </div>
@@ -1861,6 +1883,7 @@ export function MatchScreen({
           ref={debug}
           className="debug"
           data-motion="idle"
+          data-camera="still"
           data-testid="match"
           data-seat={session.welcome?.seat ?? 'spectator'}
           data-seq={state?.seq ?? ''}

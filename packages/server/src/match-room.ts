@@ -3496,16 +3496,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   private broadcastRematch(): void {
+    const msg = this.rematchMessage();
+    if (msg === null) return;
+    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
+  }
+
+  /** The rematch count; null before the first vote. */
+  private rematchMessage(): Outgoing | null {
     const vote = this.rematch;
-    if (vote === null || vote.deadlineAt === null) return;
+    if (vote === null || vote.deadlineAt === null) return null;
     const connected = this.rematchSeats();
-    const msg: Outgoing = {
+    return {
       type: 'rematch',
       ready: vote.readyOf(connected),
       of: vote.of(connected),
       msLeft: Math.max(0, Math.floor(vote.deadlineAt - MatchRoom.now())),
     };
-    for (const c of this.clients) if (this.slotBySession.has(c.sessionId)) send(c, msg);
   }
 
   /** «Реванш» (#93 decision 4): a member's vote on the results screen. */
@@ -4022,6 +4028,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         notice: this.lastRematchFailed,
       });
       this.broadcastRematch();
+    } else if (viewer.kind === 'seat' && this.rematch?.done === false) {
+      // Network audit r4 H1: a seat back on the results screen hears the running vote after its welcome (the count
+      // sent when it bound came before it, and a welcome starts the screen without a vote).
+      const count = this.rematchMessage();
+      if (count !== null) send(client, count);
     }
   }
 
