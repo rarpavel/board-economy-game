@@ -1,6 +1,7 @@
 /**
  * Retention audit H3: a match that ended without the player (a closed tab, the 30-minute pause) is told once on the
  * hub with the place and the XP it gave, instead of ending in silence (UX v2 §4.3 «підсумок, партія завершена»).
+ * Retention audit r2 M4 (З261): up to 30 days, and a match too short for goals and achievements (D243) says so.
  */
 import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -71,6 +72,7 @@ export function AwayResult({ fetchFn = fetch, recheck = null }: AwayResultProps)
         {t('ui.results.xp', { n: result.xp })}
       </p>
       {result.levelTo !== null && <p>{t('ui.results.levelUp', { n: result.levelTo })}</p>}
+      {result.short && <p className="meta">{t('ui.hub.away.short')}</p>}
       <ContextButton
         onClick={() => {
           markResultSeen(result.matchId);

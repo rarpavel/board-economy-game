@@ -51,7 +51,8 @@
       turn-go-in 320ms var(--ease-bounce) both,
       turn-go-breath 2400ms ease-in-out 320ms infinite;
   }
-  .action-bar > button.turn-go[aria-disabled='true'] {
+  .action-bar > button.turn-go[aria-disabled='true'],
+  .action-bar > button.turn-go.rl-btn2 {
     animation: none;
   }
   /* Re-audit r5 u3 L5 (r3–r4 L1): after the tap the roll waits for the board 1.5–4 s. Grey read as «вимкнено»; it stays

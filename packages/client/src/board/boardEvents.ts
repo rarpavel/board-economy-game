@@ -158,7 +158,7 @@ export interface BoardEvents {
    * Island plan I-R3, for the match layout (redesign M1): CSS px along each edge of the board canvas that the HUD, the
    * dock or a side panel covers for good. The camera fits the overview and centres every look in the rest.
    */
-  readonly setSafeArea: (cssPx: SafeArea) => void;
+  readonly setSafeArea: (cssPx: SafeArea, snap?: boolean) => void;
   /** Island plan I-A1: the cells an action can take now, over a dimmed rest (null clears); kept across a new board. */
   readonly setHighlights: (h: Highlights | null) => void;
 }
@@ -181,6 +181,9 @@ function showFinale(view: BoardView, s: State, shown: { current: boolean }): boo
   else view.overview();
   return true;
 }
+
+/** A second tap on the cell a tap has just picked, this soon, is a slow double tap, not a close (re-audit r6 i2 L3). */
+const SLOW_DOUBLE_TAP_MS = 600;
 
 /** Page controls that stand over the board's names (re-audit r2 i2 L6). */
 const LABEL_BLOCKER_SELECTOR = '[data-testid=zoom-buttons], [data-testid=zoom-controls]';
@@ -362,10 +365,29 @@ export function useBoardEvents({
   const skipRef = useRef<(() => void) | null>(null);
   /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
+  /** The cell the last tap picked and when, for a slow double tap (re-audit r6 i2 L3). */
+  const tapPicked = useRef<{ readonly cell: number; readonly at: number } | null>(null);
+  /** The kind of the last press on the board: a mouse's two clicks stay pick and close. */
+  const lastPointer = useRef('mouse');
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
+      // Re-audit r6 i2 L3: a double tap slower than the gesture's 300 ms came as two taps, and the second closed the
+      // card the first had opened. A second tap of a finger on the cell just picked keeps it.
+      const now = performance.now();
+      const picked = tapPicked.current;
+      if (
+        lastPointer.current === 'touch' &&
+        cell !== null &&
+        cell === view.selectedCell &&
+        picked !== null &&
+        picked.cell === cell &&
+        now - picked.at < SLOW_DOUBLE_TAP_MS
+      ) {
+        tapPicked.current = null;
+        return;
+      }
       // Island plan I-G4 (audit H6): a tap on a cell always picks it, also while the board plays (others' turns are
       // when players look around); a tap on water or the plaza fast-forwards what plays (issue 88 decision 5).
       if (cell === null && debug.current?.getAttribute('data-motion') === 'busy') {
@@ -374,6 +396,7 @@ export function useBoardEvents({
       }
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
+      tapPicked.current = next === null ? null : { cell: next, at: now };
       pickCell(next);
       if (next !== null) tapFeedbackRef.current?.(next);
     },
@@ -392,10 +415,14 @@ export function useBoardEvents({
     if (debug.current?.getAttribute('data-motion') === 'busy') return;
     const { app, view: v } = board;
     easing.current = true;
+    // Re-audit r6 i2 M1/L1: `data-motion` stays idle while the camera eases outside the queue; tests that tap a cell
+    // wait for `data-camera="still"` as well.
+    debug.current?.setAttribute('data-camera', 'moving');
     const step = (t: { deltaMS: number }): void => {
       const busy = debug.current?.getAttribute('data-motion') === 'busy';
       if (!busy && v.frame(t.deltaMS)) return;
       easing.current = false;
+      debug.current?.setAttribute('data-camera', 'still');
       app.ticker.remove(step);
       if (!busy) {
         app.ticker.stop();
@@ -986,9 +1013,19 @@ export function useBoardEvents({
       view.placeTokens(positions.current);
       // Nothing will play a purchase for this state: its new flags stand up now.
       view.releaseFlags();
-      // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now, on frames of
-      // its own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale).
-      if (!finaleShown.current && showFinale(view, state, finaleShown)) easeRef.current?.();
+    }
+    // The finished state came after the queue had settled (MATCH_ENDED first): the finale plays now, on frames of its
+    // own (re-audit r5 i3 L4: no queue runs the ticker here, and the results wait for the finale). Re-audit r6 i3 M1:
+    // also while the camera still eases to the overview that settle started; settle will not run again for it.
+    if (
+      (queue.current === null || queue.current.eventsSettled) &&
+      !finaleShown.current &&
+      state.status === 'finished'
+    ) {
+      // Settle placed the tokens of the state before this one (a bankrupt's token may still stand).
+      positions.current = tokenPositions(state);
+      view.placeTokens(positions.current);
+      if (showFinale(view, state, finaleShown)) easeRef.current?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [board, state, locale]);
@@ -1038,7 +1075,7 @@ export function useBoardEvents({
     if (highlights.current !== null) view?.setHighlights(highlights.current);
   }, [view]);
   const setSafeArea = useCallback(
-    (cssPx: SafeArea): void => {
+    (cssPx: SafeArea, snap = false): void => {
       const a = safeCss.current;
       if (
         a.top === cssPx.top &&
@@ -1049,12 +1086,17 @@ export function useBoardEvents({
         return;
       safeCss.current = cssPx;
       if (!applySafeArea()) return;
+      // Re-audit r6 i2 M1: the role pick has just closed; the island stands in its place before «Кинути» takes taps.
+      if (snap) {
+        board?.view.snapCamera();
+        return;
+      }
       // While the queue plays it steps the camera; on a still board the camera eases on its own frames, so a picked
       // cell and its card stay (waking an idle queue would start it and drop them).
       if (debug.current?.getAttribute('data-motion') === 'busy') queue.current?.wake();
       else easeCamera();
     },
-    [applySafeArea, easeCamera],
+    [applySafeArea, easeCamera, board],
   );
   // A new view starts without one: the page's last safe area applies to it too.
   useEffect(() => {
@@ -1133,6 +1175,7 @@ export function useBoardEvents({
       // anywhere in the wrap («−», «Центрувати», a card button) and ate it. Any new press starts clean.
       swallowClick = false;
       if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      lastPointer.current = e.pointerType;
       // A first finger: pointers still held from before lost their pointerup (unmount mid-touch, a stopped event).
       if (e.isPrimary) tracker.reset();
       tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });

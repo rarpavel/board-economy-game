@@ -24,6 +24,8 @@ import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
 import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
+import { loadHistory, type HistoryEntry } from '../net/history.ts';
+import { History } from '../profile/History.tsx';
 import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
 import { AccountApi } from '../net/account.ts';
@@ -46,6 +48,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
   const [progress, setProgress] = useState<ProgressView | null>(null);
   /** The player's nick in the hero (round 2, u1 M3): from the session, null until it answers. */
@@ -66,12 +69,13 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a, g, p, me] = await Promise.all([
+      const [w, a, g, p, me, hist] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
         loadGoals(ENDPOINT, token, fetchFn),
         loadProgress(ENDPOINT, token, fetchFn),
         new AccountApi(ENDPOINT, TOKENS, fetchFn).session(),
+        loadHistory(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
       // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
@@ -80,6 +84,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
       setAchievements(a);
       setGoals(g);
       setProgress(p);
+      setHistory(hist);
       setNick(me?.nick ?? null);
     });
     return () => {
@@ -162,6 +167,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
       {goals !== null && (
         <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
       )}
+      {history !== null && <History list={history} />}
       {achievements !== null && <Achievements list={achievements} />}
       <section aria-labelledby="appearance-h" className="appearance profile-panel">
         <h2 id="appearance-h" className="profile-sec">

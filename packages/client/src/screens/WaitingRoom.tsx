@@ -403,6 +403,14 @@ export function WaitingRoom({
         t('ui.react.player', { nick: `${nextHost.slot + 1}` }));
   const people = lobby.members.length;
   const free = rows.length - people;
+  // Scenario audit r3 g1 M-7: a seat more or less can move the match clock (20 → 25 min for five); say so by the seats.
+  const limit = lobby.settings?.limitMin ?? null;
+  const [seenShape, setSeenShape] = useState({ seats: rows.length, limit });
+  const [clockMoved, setClockMoved] = useState<number | null>(null);
+  if (seenShape.seats !== rows.length || seenShape.limit !== limit) {
+    setClockMoved(seenShape.seats !== rows.length && seenShape.limit !== limit ? limit : null);
+    setSeenShape({ seats: rows.length, limit });
+  }
   // Sound audit M5 (D318): a friend who comes in is heard; the player waits with the phone in hand, eyes elsewhere.
   const seenPeople = useRef(people);
   useEffect(() => {
@@ -429,9 +437,12 @@ export function WaitingRoom({
         <p className="room-code" data-testid="room-code" lang="en">
           {lobby.code}
         </p>
-        <p className="wr-invite" data-testid="room-invite">
-          {t('ui.room.invite')}
-        </p>
+        {/* Scenario audit r3 g1 L-2: no free seat, nobody to sit on one. */}
+        {free > 0 && (
+          <p className="wr-invite" data-testid="room-invite">
+            {t('ui.room.invite')}
+          </p>
+        )}
         {becameHost && (
           <p className="wr-status" data-testid="room-now-host" role="status">
             {t('ui.room.nowHost')}
@@ -498,6 +509,11 @@ export function WaitingRoom({
             onChange={onSeats}
             valueTestId="room-seats"
           />
+        )}
+        {clockMoved !== null && (
+          <p className="wr-count" data-testid="room-clock-moved" role="status">
+            {t('ui.room.clockMoved', { limit: clockMoved })}
+          </p>
         )}
         {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
         <p className="wr-count" data-testid="room-field">

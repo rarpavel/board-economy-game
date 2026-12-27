@@ -82,7 +82,10 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   roomGone: 'ui.room.gone',
   codeInvalid: 'ui.room.noSuchCode',
   roomFull: 'ui.room.full',
+  // Scenario audit r3 g1 M-3: «Кімната повна» stays as it was; the way in comes on its own line (noticeHint).
+  roomFullAsk: 'ui.room.full',
   matchStarted: 'ui.room.started',
+  matchStartedRematch: 'ui.room.startedRematch',
   // Network audit r3 H1: a server of another protocol version and no client copy for it to follow.
   versionMismatch: 'ui.hub.updated',
   // #70: the code stays in the field to retry later.
@@ -160,9 +163,12 @@ export function Home({
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
   const fieldError = useRef<HTMLParagraphElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
+  // Scenario audit r3 g1 M-1: the line about a character no code has, too (desktop's panel scrolls as well).
+  const badCharLine = badChars.join(' ');
   useEffect(() => {
-    if (fieldNotice !== null) fieldError.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [fieldNotice]);
+    if (fieldNotice !== null || badCharLine !== '')
+      fieldError.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [fieldNotice, badCharLine]);
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
@@ -503,14 +509,21 @@ export function Home({
           </button>
         </form>
         {badChars.length > 0 ? (
-          <p className="hub-code-error" role="alert" data-testid="code-bad-char">
-            {t('ui.room.codeBadChar', { chars: badChars.join(' ') })}
+          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="code-bad-char">
+            {t('ui.room.codeBadChar', { chars: badCharLine })}
           </p>
         ) : (
           fieldNotice !== null && (
-            <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-              {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
-            </p>
+            <>
+              <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
+                {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
+              </p>
+              {fieldNotice === 'roomFullAsk' && (
+                <p className="hub-code-error" data-testid="notice-hint">
+                  {t('ui.room.fullAsk')}
+                </p>
+              )}
+            </>
           )
         )}
       </section>
@@ -726,10 +739,22 @@ export function Home({
             {notice !== null &&
               !fieldJoin &&
               // Network audit r3 M2: beside the return card, its own code's «started» or «gone» says nothing new.
-              !((notice === 'matchStarted' || notice === 'roomGone') && returnShown) && (
-                <Banner tone="hint" role="alert" testId="notice">
-                  {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
-                </Banner>
+              !(
+                (notice === 'matchStarted' ||
+                  notice === 'matchStartedRematch' ||
+                  notice === 'roomGone') &&
+                returnShown
+              ) && (
+                <>
+                  <Banner tone="hint" role="alert" testId="notice">
+                    {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
+                  </Banner>
+                  {notice === 'roomFullAsk' && (
+                    <p className="meta" data-testid="notice-hint">
+                      {t('ui.room.fullAsk')}
+                    </p>
+                  )}
+                </>
               )}
             {onReturn !== undefined && (
               <ReturnBanner

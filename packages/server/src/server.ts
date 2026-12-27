@@ -44,6 +44,7 @@ import {
   ACHIEVEMENTS_PATH,
   PROGRESS_PATH,
   LAST_RESULT_PATH,
+  HISTORY_PATH,
   GOALS_PATH,
   GOALS_REPLACE_PATH,
   LEAGUE_PATH,
@@ -191,6 +192,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     async (code) =>
       MatchRoom.startedWithCode(code) || ((await options.startedElsewhere?.(code)) ?? false),
     (code) => roomCodes.wasRecent(code),
+    (code) => MatchRoom.startedCallable(code),
   );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
@@ -403,7 +405,7 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${HISTORY_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
       ),
       shop,
     );

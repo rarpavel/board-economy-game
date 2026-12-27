@@ -13,6 +13,7 @@ export const uk = {
   'ui.match.botPlayed': 'Поки тебе не було, бот зіграв за тебе ходів: {n}',
   'ui.banner.botPlays': 'Бот грає за тебе · Я тут',
   'ui.banner.out': 'Ти поза грою: дивись до кінця чи виходь',
+  'ui.banner.outBankrupt': 'Ти поза грою, майно пішло на аукціони',
   'ui.banner.calmTempo': 'Спокійний темп: усі таймери ×2',
   'ui.banner.bankLow': '«Запас» спливає: далі {sec} с на хід',
   'ui.banner.spareOut': '«Запас» скінчився: {sec} с на хід',
@@ -129,7 +130,7 @@ export const uk = {
   'ui.break.ok': 'Зрозуміло',
   'ui.consent.title': 'Допоможеш зробити гру кращою?',
   'ui.consent.text':
-    'Ми рахуємо, як минають партії: скільки триває гра, які підказки допомагають, чи повертаються гравці. Без ніку, пошти, віку й IP. Змінити рішення можна будь-коли в Налаштуваннях.',
+    'Загальні числа гри ми рахуємо завжди: скільки партій зіграно й дограно, скільки вони тривають, чи повертаються гравці. Це лише числа за днями, без ніків та ідентифікаторів. Зі згодою рахуємо ще, як минають партії: які кнопки й екрани відкривають, які підказки допомагають. Без ніку, пошти, віку й IP. Удруге не спитаємо, а змінити рішення можна будь-коли в Налаштуваннях.',
   'ui.consent.agree': 'Погодитися',
   'ui.consent.later': 'Не зараз',
   'ui.settings.privacy': 'Приватність',
@@ -158,6 +159,7 @@ export const uk = {
   'ui.room.code': 'Код кімнати',
   'ui.room.seats': 'Місця',
   'ui.room.limit': 'Годинник партії',
+  'ui.room.clockMoved': 'Годинник партії тепер {limit} хв',
   'ui.room.limitValue': '{limit} хв',
   'ui.room.settings': 'Налаштування кімнати',
   'ui.room.step': 'Час на хід',
@@ -318,6 +320,9 @@ export const uk = {
   'ui.log.tradeCash': 'Доплата в обміні: {from} → {to}, {amount}',
   'ui.log.skipped': 'Пропуск ходу: {nick}',
   'ui.log.bankrupt': 'Банкрутство: {nick}',
+  'ui.debt.bankruptToYou': 'Банкрутство: {nick}. Тобі {got} з {owed}',
+  'ui.debt.restAuctions': 'Решту боргу можуть дати аукціони',
+  'ui.debt.restLost': 'Решта боргу пропала',
   'ui.log.surrendered': 'Здача: {nick}',
   'ui.zoom.in': 'Наблизити',
   'ui.zoom.out': 'Віддалити',
@@ -620,6 +625,8 @@ export const uk = {
   'ui.room.serverRestarted':
     'Сервер оновився, тож кімнату закрито. Створи нову або попроси в друга новий код.',
   'ui.room.full': 'Кімната повна',
+  'ui.room.fullAsk': "Попроси хоста додати місце: їх може бути до п'яти",
+  'ui.room.startedRematch': 'Партія вже йде. Попроси друга покликати тебе в реванш',
   'ui.room.started':
     'Партія вже йде. Попроси друга покликати тебе на місце бота: «Меню» → «Покликати друга»',
   'ui.room.codeBadChar': 'У кодах кімнат немає символів: {chars}. Перевір код у друга',
@@ -726,6 +733,7 @@ export const uk = {
   'ui.hub.serverBusy': 'Сервер зараз не приймає нових ігор. Спробуй ще раз за хвилину',
   'ui.hub.away.title': 'Поки тебе не було, партію завершено',
   'ui.hub.away.ok': 'Зрозуміло',
+  'ui.hub.away.short': 'Партія закінчилась зарано, тому цілі й досягнення не зараховано',
   'ui.turn.other': 'Хід: {nick}',
 
   // ux-spec-v2 §6.5 і §9 (оголошення ставки): аукціон; стеля і «Власник не ставить» = texts-v1 §9.2 картка #7
@@ -789,6 +797,7 @@ export const uk = {
   'ui.trade.reject': 'Відхилити',
   'ui.trade.counter': 'Змінити',
   'ui.trade.groupWarn': 'Обмін дасть: {nick} · повна група',
+  'ui.trade.groupWhy': 'Обережно: зможе будувати, і рента там зросте',
   'ui.trade.confirm': 'Так, прийняти',
   'ui.trade.afterAuction': 'Прийняти можна після аукціону',
   'ui.trade.debtWait': 'Чекає: {nick} збирає борг',
@@ -1162,6 +1171,8 @@ export const uk = {
   'ui.cardQueue.next': 'Далі в черзі',
   'ui.cardQueue.nextNamed': 'Наступна картка: {card}',
   'ui.cardQueue.backNamed': 'Це остання. Назад до першої: {card}',
+  'ui.cardQueue.nextShort': 'Далі: {card}',
+  'ui.cardQueue.backShort': 'Назад: {card}',
   'ui.toasts.label': 'Події партії',
   // texts-v1 §4.70 Картки рішень v2: купівля, аукціон, обмін
   'ui.buy.after': 'Лишиться {amount}',
@@ -1231,6 +1242,9 @@ export const uk = {
   'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
+  'ui.profile.history.title': 'Останні партії',
+  'ui.profile.history.bots': 'з ботами',
+  'ui.profile.history.people': 'людей: {n}',
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
