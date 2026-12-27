@@ -103,7 +103,23 @@ describe('З331: the session cookie', () => {
     expect(res.status).toBe(200);
     const cookie = sessionCookieOf(res);
     expect(decodeURIComponent(cookie ?? '')).toContain(`=${token}.`);
-    expect(res.headers.getSetCookie().join(';')).toMatch(/Max-Age=15552000/);
+    // Until the session itself ends, not 180 days from now.
+    const age = Number(/Max-Age=(\d+)/.exec(res.headers.getSetCookie().join(';'))?.[1]);
+    expect(age).toBeGreaterThan(15552000 - 120);
+    expect(age).toBeLessThanOrEqual(15552000);
+  });
+
+  it("another site's get-session with a token renews nothing (no login CSRF through the renewal)", async () => {
+    const token = await guest();
+    const res = await fetch(`${ROOT}${AUTH_BASE_PATH}/get-session`, {
+      headers: { authorization: `Bearer ${token}`, origin: 'https://evil.example' },
+    });
+    expect(res.status).toBe(200);
+    expect(sessionCookieOf(res)).toBeNull();
+    const own = await fetch(`${ROOT}${AUTH_BASE_PATH}/get-session`, {
+      headers: { authorization: `Bearer ${token}`, origin: ROOT },
+    });
+    expect(sessionCookieOf(own)).not.toBeNull();
   });
 
   it('get-session without a session sets no cookie', async () => {

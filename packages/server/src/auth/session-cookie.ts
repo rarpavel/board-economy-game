@@ -32,8 +32,12 @@ export async function sessionCookie(auth: GameAuth, token: string): Promise<stri
  */
 export function fromOwnPage(req: IncomingMessage): boolean {
   const origin = req.headers.origin;
-  const host = req.headers.host;
-  if (typeof origin !== 'string' || host === undefined) return false;
+  return typeof origin === 'string' && sameHost(origin, req.headers.host ?? null);
+}
+
+/** `origin` (an `Origin` header) names `host`; false for `null` and anything unparsable. */
+export function sameHost(origin: string, host: string | null): boolean {
+  if (host === null) return false;
   try {
     return new URL(origin).host === host;
   } catch {
