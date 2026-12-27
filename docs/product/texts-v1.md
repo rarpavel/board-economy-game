@@ -1822,7 +1822,7 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.league.more` ✎ v1.12 (§4.148) | Коли партія йде в лігу | When a game counts for the league |
 | `ui.league.counts` | Партія йде в лігу, коли двоє з акаунтами самі грають свої ходи і годинник дійшов хоча б до чверті ліміту. На одному Wi‑Fi з різних пристроїв рахується, якщо ви друзі ще до старту: до 3 таких партій із 5 за тиждень. | A game counts for the league when two players with accounts play their own turns and the clock reaches at least a quarter of the limit. From different devices on one Wi‑Fi it counts if you were friends before the start: up to 3 such games of 5 a week. |
-| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід | Not counted for the league: link a sign-in |
+| `ui.results.leagueSkip.guest` | У лігу не пішло: прив'яжи вхід у Профілі ✎ v1.12 | Not counted for the league: link a sign-in in Profile |
 | `ui.results.leagueSkip.short` | У лігу не пішло: партія закінчилась зарано | Not counted for the league: the game ended too early |
 | `ui.results.leagueSkip.ownTurns` | У лігу не пішло: менше половини ходів зіграно самому | Not counted for the league: under half of your turns played by you |
 | `ui.results.leagueSkip.callFriend` | У лігу не пішло: партія з «Покликати друга» | Not counted for the league: a «Call a friend» game |
@@ -2330,6 +2330,10 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 
 Сценарний аудит р3 групи 2 L-8, 27.12. Коли час на картці з вибором виходив, тост «Час вийшов: обрано …» бачив лише той, за кого вибрали, а решта не знала, що вибір зробила гра. Тепер решта бачить `ui.toast.timeout.card.others` (у таблиці §4.12). Рекомендоване, прийнято за дорученням Pasha (spec §25 З445).
 
+### 4.158 Що відхилено, де прив'язати вхід, нагорода рівня на хабі ✎ v1.12
+
+Відкладені Low, 27.12. Після відмови в обміні тост казав лише «Відхилено: {nick}», тож не було ясно, що саме відхилено (аудит зрозумілості р4 L2): тепер `ui.trade.rejected` «{nick} відхиляє твій обмін…» (§6.7). Гість у підсумках читав «прив'яжи вхід» і не знав де (UI р6 персони L4): тепер `ui.results.leagueSkip.guest` закінчується «…у Профілі». Картка «Поки тебе не було» з новим рівнем тепер показує й нагороду рівня з кнопкою «Вдягнути», як у підсумках (утримання р3 L3); нових ключів немає. Рекомендоване, прийнято за дорученням Pasha; закомічені тести змінено за карткою Pasha (spec §25 З447).
+
 ### 4.155 Нагорода біля цілі і безплатна заміна ✎ v1.12
 
 Аудит зрозумілості р4 M18 (р3 M21), 27.12. Біля цілі не було видно нагороди, а «Замінити» не казало, чи це безплатно. Тепер біля лічильника відкритої цілі стоїть `ui.goals.reward` (XP за ціль віддає сервер у `GET /api/goals`, поле `goalXp`), а під списком, поки заміна ще можлива, рядок `ui.goals.replaceFree`. Рекомендоване, прийнято за дорученням Pasha (spec §25 З444).
@@ -2721,7 +2725,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | §6.10, D5 | Ти 2-й, −180 | Місце {place} · −{amount} | Place {place} · −{amount} |
 | §6.10 | Роль дала +N | Роль: +{amount} | Role: +{amount} |
 | §6.3 | Роль зайнята, твоя: Логіст | Роль зайнята. Твоя роль: {role.name} | Role taken. Yours: {role.name} |
-| §6.7 | Гліб відхилив | Відхилено: {nick}. Можна запропонувати більше | Declined: {nick}. You can offer more |
+| §6.7 | Гліб відхилив | {nick} відхиляє твій обмін. Можна запропонувати більше ✎ v1.12 | {nick} declined your trade. You can offer more |
 | §7.1, §7.2 | Затишна кав'ярня | шаблон розділу 7 | template, section 7 |
 
 Бейдж картки #8 для кошика: Толока / Work Day (укр-скін), Допомога / Helping Hands (нейтральний) ✎ v1.1. «Ти 2-й» і «Роль дала» мали рід, тому їх замінено. 🔵

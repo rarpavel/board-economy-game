@@ -160,7 +160,7 @@ describe('trade draft explains itself', () => {
 
   it('a refusal points somewhere', () => {
     expect(createTranslator('uk')('ui.trade.rejected', { nick: 'Бот 1' })).toBe(
-      'Відхилено: Бот 1. Можна запропонувати більше',
+      'Бот 1 відхиляє твій обмін. Можна запропонувати більше',
     );
   });
 });
