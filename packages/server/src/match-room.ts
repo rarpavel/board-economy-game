@@ -3021,8 +3021,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // waiting room (scenario audit r5 g1 C-1, З366): its seat is kept, a substitute bot plays it, and it comes back to
     // its own seat as after a drop in the match (the seat token or its account).
     table.participants.forEach((x, seat) => {
-      if (x.kind === 'human' && this.lobby.member(x.slot)?.connected === false)
-        this.seatPresence?.setConnected(seat as SeatId, false, MatchRoom.now());
+      if (x.kind !== 'human' || this.lobby.member(x.slot)?.connected !== false) return;
+      const now = MatchRoom.now();
+      this.seatPresence?.setConnected(seat as SeatId, false, now);
+      // As `setConnected` for a drop: back, the member hears how many turns the substitute played (botPlayed).
+      this.droppedAtTurns.set(seat as SeatId, 0);
+      this.seatDroppedAt.set(seat as SeatId, now);
     });
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level)])),
