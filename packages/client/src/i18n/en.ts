@@ -262,6 +262,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.seats': 'Seats',
   'ui.room.limit': 'Game clock',
   'ui.room.clockMoved': 'The game clock is now {limit} min',
+  'ui.room.startAwayAsk': 'Not connected: {nicks}',
+  'ui.room.startAwayWhy':
+    'If you start now, a bot may take their seat. You can wait a little for them to come back',
+  'ui.room.startWait': 'Wait',
   'ui.room.linkAsk': "Go to your friend's room?",
   'ui.room.linkAskWhy': 'Someone is already waiting in your room. If you go, you leave it',
   'ui.room.linkGo': 'Go',
@@ -755,6 +759,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.turn.rollAgain': 'Roll again',
   'ui.turn.buy': 'Buy for {amount}',
   'ui.turn.toAuction': "Don't buy",
+  'ui.turn.toAuctionWhy': 'Then the cell goes to auction',
   'ui.turn.buyShort': '{amount} short · Mortgage or sell',
   'ui.turn.end': 'End turn',
   'ui.turn.autoEnd': 'Your turn is ending',

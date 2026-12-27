@@ -160,6 +160,10 @@ export const uk = {
   'ui.room.seats': 'Місця',
   'ui.room.limit': 'Годинник партії',
   'ui.room.clockMoved': 'Годинник партії тепер {limit} хв',
+  'ui.room.startAwayAsk': "Не на зв'язку: {nicks}",
+  'ui.room.startAwayWhy':
+    'Якщо почати зараз, на їхнє місце може сісти бот. Можна трохи зачекати, поки вони повернуться',
+  'ui.room.startWait': 'Зачекати',
   'ui.room.linkAsk': 'Перейти до кімнати друга?',
   'ui.room.linkAskWhy': 'У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш',
   'ui.room.linkGo': 'Перейти',
@@ -724,6 +728,7 @@ export const uk = {
   'ui.turn.rollAgain': 'Кинути ще',
   'ui.turn.buy': 'Купити за {amount}',
   'ui.turn.toAuction': 'Не купувати',
+  'ui.turn.toAuctionWhy': 'Тоді клітинка піде на аукціон',
   'ui.turn.buyShort': 'Бракує {amount} · Заставити або продати',
   'ui.turn.end': 'Завершити хід',
   'ui.turn.autoEnd': 'Хід завершується',

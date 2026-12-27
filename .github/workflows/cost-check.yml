@@ -59,7 +59,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: steps.mode.outputs.skip == 'false'
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master on 27.12.2026 (tech-lead audit r4 L6)
         if: steps.mode.outputs.skip == 'false'
       - name: Cost check
         if: steps.mode.outputs.skip == 'false'

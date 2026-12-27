@@ -360,6 +360,16 @@ export function WaitingRoom({
   const kickRow = rows.find((r) => r.member !== null && r.member.slot === kickSlot);
   // Round-3 audit u4 M3: the host sees whom they kick.
   const kickNick = kickRow === undefined ? null : nickOf(kickRow);
+  /**
+   * Scenario audit r5 g1 C-1: who is not connected when the host taps «Старт». A member away longer than the match
+   * window loses the seat to a bot at the start, so the host is asked first.
+   */
+  const [startAsk, setStartAsk] = useState(false);
+  const droppedNames = rows
+    .filter((r) => r.member !== null && !r.isYou && !r.member.connected)
+    .map((r) => nickOf(r) ?? t('ui.react.player', { nick: `${(r.member?.slot ?? r.index) + 1}` }));
+  // Everyone back: the ask closes for good, so a later drop does not open it without a tap on «Старт».
+  if (startAsk && droppedNames.length === 0) setStartAsk(false);
 
   /** Scenario audit r1 M-2: a copy says so on its button for a moment. */
   const [copied, setCopied] = useState(false);
@@ -644,7 +654,11 @@ export function WaitingRoom({
             {t('ui.room.callLater')}
           </p>
         )}
-        {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
+        {amHost && (
+          <ContextButton onClick={() => (droppedNames.length > 0 ? setStartAsk(true) : onStart())}>
+            {t('ui.room.start')}
+          </ContextButton>
+        )}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
         <Button onClick={amHost ? () => setLeaveAsk(true) : onLeave}>{t('ui.room.leave')}</Button>
       </div>
@@ -666,6 +680,19 @@ export function WaitingRoom({
           onLeave();
         }}
         onCancel={() => setLeaveAsk(false)}
+      />
+      <ConfirmModal
+        open={startAsk && droppedNames.length > 0}
+        title={t('ui.room.startAwayAsk', { nicks: droppedNames.join(', ') })}
+        description={t('ui.room.startAwayWhy')}
+        confirmLabel={t('ui.room.start')}
+        cancelLabel={t('ui.room.startWait')}
+        testId="start-away"
+        onConfirm={() => {
+          setStartAsk(false);
+          onStart();
+        }}
+        onCancel={() => setStartAsk(false)}
       />
       <ConfirmModal
         open={kickSlot !== null}
