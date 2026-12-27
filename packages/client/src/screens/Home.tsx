@@ -94,6 +94,7 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
   guestLimited: 'ui.room.tooManyGuests',
   inviteGone: 'ui.call.gone',
   linkAfterMatch: 'ui.room.linkAfterMatch',
+  linkSameMatch: 'ui.room.linkSameMatch',
   payingReleased: 'ui.room.payingReleased',
   // Network audit r1 L2: a restart closed the waiting room.
   serverRestarted: 'ui.room.serverRestarted',

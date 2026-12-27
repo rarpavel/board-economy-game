@@ -787,6 +787,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return [...MatchRoom.live].some((r) => r.startedCode === code);
   }
 
+  /**
+   * Scenario audit r7 group 3 L-2 (spec §25 З446): the room code the match `roomId` of this process started from;
+   * null for none (a preset, a restored match, another process), so the caller keeps its general answer.
+   */
+  static startedCodeOf(roomId: string): string | null {
+    for (const r of MatchRoom.live) if (r.roomId === roomId) return r.startedCode;
+    return null;
+  }
+
   /** Scenario audit r3 g1 M-4: may a friend still call someone into that match (a bot seat, under half the clock)? */
   static startedCallable(code: string): boolean {
     // A match started on another machine (#72 drain) is not known here: keep the general «Партія вже йде».
@@ -1596,11 +1605,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           },
     );
     // Scenario audit r3 g1 M-3: below five seats the host can add one (З111), so the refused person is told whom to ask.
-    if (seat === null)
+    if (seat === null) {
+      // Scenario audit r5 group 1 L-1 (spec §25 З446): the host hears that someone could not get in (D148 notice).
+      this.notifyHostCannotJoin();
       throw new ServerError(
         403,
         this.lobby.seats < MAX_ROOM_SEATS ? 'room is full, host can add a seat' : 'room is full',
       );
+    }
     if (req.kind === 'code') this.viaCode.add(seat.slot);
     else this.viaCode.delete(seat.slot);
     this.hintPrefs.set(seat.slot, req.hints);
