@@ -105,6 +105,8 @@ const NOTICE: Record<RoomEnd, MessageKey> = {
 export interface HomeProps {
   readonly notice: RoomEnd | null;
   readonly busy: boolean;
+  /** Backlog D09 (З454): the match's server stopped answering; the return card keeps asking for a while. */
+  readonly matchLost?: boolean;
   /** `limitMin` is null while the host keeps the room default (D122). */
   readonly onCreate: (seats: number, limitMin: number | null) => void;
   readonly onJoin: (code: string) => void;
@@ -125,6 +127,7 @@ export interface HomeProps {
 export function Home({
   notice,
   busy,
+  matchLost = false,
   onCreate,
   onJoin,
   onSolo,
@@ -802,6 +805,7 @@ export function Home({
             {onReturn !== undefined && (
               <ReturnBanner
                 busy={busy}
+                followUp={matchLost}
                 {...((notice === 'network' || notice === 'serverBusy') && onReachable !== undefined
                   ? { onReachable }
                   : {})}

@@ -44,6 +44,7 @@ import {
   SHOW_ONLINE_PATH,
   type FriendsDeps,
 } from './friends/http.ts';
+import { tagOf } from './friends/friends.ts';
 import {
   ACHIEVEMENTS_PATH,
   PROGRESS_PATH,
@@ -214,6 +215,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const wardrobeDb = options.db ?? null;
   MatchRoom.appearance =
     wardrobeDb === null ? null : (userId) => appearanceOf(wardrobeDb, catalogue, userId);
+  // Backlog C06 (З452): the tag next to the nick from the first join, not only after the friends list drew it.
+  MatchRoom.drawTag = wardrobeDb === null ? null : (userId) => tagOf(wardrobeDb, userId);
   // Scenario audit r1 group 3 L2: a restored match names its seats before their users come back.
   MatchRoom.people =
     wardrobeDb === null
