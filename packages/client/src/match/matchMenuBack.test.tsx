@@ -76,3 +76,16 @@ it('one already out of the game is not held', () => {
   expect(confirmBox()).toBeNull();
   push.mockRestore();
 });
+
+it('out of the game (surrender, match end): the entry is handed to the hub, and a next match takes it again', () => {
+  const push = vi.spyOn(history, 'pushState');
+  render(true, () => {});
+  expect(push).toHaveBeenCalledTimes(1);
+  render(false, () => {});
+  expect(history.state).toEqual({ rlHubScreen: true, rlMatchSpent: true });
+  render(true, () => {});
+  // No second entry for the next «Назад» to pass through.
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(history.state).toEqual({ rlMatchGuard: true });
+  push.mockRestore();
+});

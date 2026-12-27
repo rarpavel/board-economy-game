@@ -62,6 +62,9 @@ export interface MatchMenuProps {
   readonly onRematchTogether?: () => void;
 }
 
+/** The history entry the match keeps while the player plays (З429). */
+const MATCH_GUARD = { rlMatchGuard: true };
+
 export function MatchMenu({
   config,
   skin = null,
@@ -92,19 +95,24 @@ export function MatchMenu({
   }, [closeSheet]);
   // Scenario audit r5 g3 L-4 (spec §25 З429): the browser's «Назад» mid-match took the player out of the game without a
   // word. While they still play, one history entry of the match's own catches it and asks as «Вийти» does; «Вийти»
-  // there leaves, «Скасувати» stays (the entry is put back for the next «Назад»).
+  // there leaves, «Скасувати» stays (the entry is put back for the next «Назад»). Once they no longer play, the entry
+  // becomes the hub's own (Home's «back to Грати» entry), and a later guard takes it again instead of adding one.
   const guard = running && playing;
   useEffect(() => {
     if (!guard) return;
-    const mark = { rlMatchGuard: true };
-    if ((history.state as { rlMatchGuard?: boolean } | null)?.rlMatchGuard !== true)
-      history.pushState(mark, '');
+    const state = history.state as { rlMatchGuard?: boolean; rlMatchSpent?: boolean } | null;
+    if (state?.rlMatchSpent === true) history.replaceState(MATCH_GUARD, '');
+    else if (state?.rlMatchGuard !== true) history.pushState(MATCH_GUARD, '');
     const onPop = (): void => {
-      history.pushState(mark, '');
+      history.pushState(MATCH_GUARD, '');
       setAsk('leave');
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if ((history.state as { rlMatchGuard?: boolean } | null)?.rlMatchGuard === true)
+        history.replaceState({ rlHubScreen: true, rlMatchSpent: true }, '');
+    };
   }, [guard]);
   const confirm = (): void => {
     const what = ask;

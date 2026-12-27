@@ -2,7 +2,7 @@
 /**
  * Scenario audit r7 group 3 L-1 (spec §25 З428): a friend dropped before «Старт», the match was played with a bot in
  * their place, and they came back after 32 min. The hub said «Кімната закрилася: за 30 хв партію так і не почали»
- * beside the card of that very match. Beside the return card (or the match's result) the notice steps aside.
+ * beside the card of that very match. Beside the return card the notice steps aside.
  */
 import { useEffect } from 'react';
 import { act } from 'react';
