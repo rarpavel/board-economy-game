@@ -904,6 +904,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly friendFirstRolls = new Map<SeatId, { userId: string; inviteId: string }>();
   /** #99 «Реванш разом»: friends who accepted a rematch invite, by user, in accept order. */
   private readonly rematchGuests = new Map<string, RematchGuest>();
+  /** З466: the guests' public names (an alias for a 13–17 player), as far as they could be read. */
+  private readonly guestNicks = new Map<string, string>();
   /** #120: when each guest last asked for their status (polling the page). */
   private readonly guestPolledAt = new Map<string, number>();
   /** #120: the invite each guest came by. */
@@ -1171,6 +1173,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (!open()) return false;
       this.rematchGuests.set(guest.userId, guest);
       if (via !== undefined) this.guestVia.set(guest.userId, via);
+      // Not awaited: the friend's answer does not wait for a name the table sees.
+      void this.nameGuest(guest.userId);
       return true;
     });
     this.codeJoins = turn.then(
@@ -1178,6 +1182,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       () => undefined,
     );
     return turn;
+  }
+
+  /** З466: reads the guest's public name, then tells every seat who joins the rematch (without it when it failed). */
+  private async nameGuest(userId: string): Promise<void> {
+    try {
+      const person = (await MatchRoom.people?.([userId], this.aliasScope))?.get(userId);
+      if (person?.nick != null && person.nick.length > 0 && person.nick.length <= MAX_PLAYER_NICK)
+        this.guestNicks.set(userId, person.nick);
+    } catch (e) {
+      console.error('rematch guest name read failed', (e as Error).message);
+      reportError('rematch guest name read', e);
+    }
+    if (this.shuttingDown || this.disposed) return;
+    for (const c of this.clients) if (this.viewerOf(c)?.kind === 'seat') this.sendRematchGuests(c);
+  }
+
+  private sendRematchGuests(client: Client): void {
+    if (this.rematchGuests.size === 0) return;
+    const nicks = [...this.rematchGuests.keys()].map((id) => this.guestNicks.get(id) ?? null);
+    send(client, { type: 'rematchGuests', nicks });
   }
 
   /** #99 «Реванш разом» preview: seats played by people (and guests already in) and all seats of the started table. */
@@ -1213,6 +1237,24 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       clockMs: Math.max(0, Math.floor(timers.clockMs)),
       limitMs: match.state.settings.matchLimitMin * 60_000,
     };
+  }
+
+  /**
+   * З466: who a «Реванш разом» guest waits for (public names of the people at the table who have not left), and once
+   * the match is over, how long the vote can still run (0 = decided, the rematch room is being made).
+   */
+  rematchGuestTable(): { readonly names: readonly string[]; readonly endsInMs: number | null } {
+    const places = this.rematchPlaces();
+    const names = (this.lobby.startedTable?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human' || places.get(seat as SeatId) === 'left') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const nick = userId === null ? null : (this.people.get(userId)?.nick ?? null);
+      return nick === null ? [] : [nick];
+    });
+    const vote = this.rematch;
+    if (vote === null) return { names, endsInMs: null };
+    const until = vote.done ? 0 : (vote.deadlineAt ?? vote.closeAt) - MatchRoom.now();
+    return { names, endsInMs: Math.max(0, Math.floor(until)) };
   }
 
   /** #99 «Реванш разом»: the rematch room a guest of finished match `matchId` was seated in; null if none. */
@@ -4317,6 +4359,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     this.sendLeague(client);
     this.sendRoleGain(client);
+    if (viewer.kind === 'seat') this.sendRematchGuests(client);
     // Network audit r2 N6: a ready member whose socket was gone when the rematch started follows it now.
     const going = this.rematchRoomFor;
     if (going !== null && slot !== undefined && going.slots.has(slot))

@@ -321,16 +321,24 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink-muted);
   }
-  /* M7: «Покликати друга в реванш» is longer than «Реванш разом» was; on a narrow phone it takes two lines, not clipped. */
+  /* З461: a given vote stays a lit button («Ти в реванші»), not the grey of a switched-off one. */
+  .results-actions > .rl-cta.results-rematch-joined[aria-disabled='true'] {
+    background: color-mix(in srgb, var(--success) 16%, var(--surface-1));
+    color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--success);
+  }
+  .results-rematch-joined .rl-icon {
+    color: var(--success);
+  }
+  /* A long label takes two lines on a narrow phone, not clipped. */
   .results-actions > .results-rematch-together {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* Retention audit r2 M2 (З263): on a 360×640 phone the sticky block covered the whole reward. The explanation goes
-     under the buttons on one line, «Покликати друга в реванш» and «На головну» share a row, the secondary buttons are
+  /* Retention audit r2 M2 (З263): on a 360×640 phone the sticky block covered the whole reward. The explanation
+     is one line right under «Реванш» (З461), «Додати ще друга» and «На головну» share a row, the secondary buttons are
      shorter. */
   .results-actions > [data-testid='rematch-how'] {
-    order: 1;
     flex-basis: 100%;
     margin: -4px 0 0;
     text-align: center;
@@ -442,6 +450,17 @@
   .results[data-sequence='on'] .results-xp .plus {
     display: inline-block;
     animation: rl-results-clack calc(200ms * var(--seq-k)) var(--ease-out) backwards;
+  }
+
+  /* Backlog A18 (З468): who did not win still gets a moment. A new level pops once the sheet is up, its reward after it;
+     like the rest it plays only while data-sequence is on. `--since`: rewards that come late do not wait again. */
+  .results[data-sequence='on'] .results-level-up {
+    animation: rl-results-pop calc(360ms * var(--seq-k)) var(--ease-bounce)
+      max(0ms, calc(1700ms * var(--seq-k) - var(--since, 0ms))) backwards;
+  }
+  .results[data-sequence='on'] .results-level-reward {
+    animation: rl-results-rise calc(260ms * var(--seq-k)) var(--ease-spring)
+      max(0ms, calc(2000ms * var(--seq-k) - var(--since, 0ms))) backwards;
   }
 
   /* Confetti: eight pieces, transform and opacity only */

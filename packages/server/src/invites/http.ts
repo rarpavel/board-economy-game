@@ -112,6 +112,8 @@ export interface InviteRoom {
   rematchGuestStatus?(userId: string): 'waiting' | 'gone' | { readonly roomId: string };
   /** Scenario audit r1 group 4 M8: the match clock and limit for the guest's waiting screen; null = not running. */
   rematchGuestClock?(): { readonly clockMs: number; readonly limitMs: number } | null;
+  /** З466: names at the table and, after the match, how long the rematch vote can still run (null = still playing). */
+  rematchGuestTable?(): { readonly names: readonly string[]; readonly endsInMs: number | null };
   /** #99 «Реванш разом» preview: seats taken by people and all seats. */
   readonly table?: { readonly taken: number; readonly seats: number } | null;
 }
@@ -231,7 +233,14 @@ async function rematchPreview(
 }
 
 type GuestStatus =
-  | { status: 'waiting'; clockMs?: number; limitMs?: number }
+  | {
+      status: 'waiting';
+      clockMs?: number;
+      limitMs?: number;
+      names?: readonly string[];
+      /** Only once the match is over. */
+      endsInMs?: number;
+    }
   | { status: 'ready'; roomId: string }
   | { status: 'gone' };
 
@@ -244,7 +253,13 @@ function guestStatus(
   const s = room?.rematchGuestStatus?.(userId) ?? null;
   if (s === 'waiting') {
     const clock = room?.rematchGuestClock?.() ?? null;
-    return clock === null ? { status: 'waiting' } : { status: 'waiting', ...clock };
+    const table = room?.rematchGuestTable?.() ?? null;
+    return {
+      status: 'waiting',
+      ...clock,
+      ...(table === null || table.names.length === 0 ? {} : { names: table.names }),
+      ...(table === null || table.endsInMs === null ? {} : { endsInMs: table.endsInMs }),
+    };
   }
   if (s !== null && s !== 'gone') return { status: 'ready', roomId: s.roomId };
   const went = deps.rooms.rematchGuestRoom?.(matchId, userId) ?? null;

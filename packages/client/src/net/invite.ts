@@ -225,6 +225,10 @@ export type RematchStatus =
       /** Scenario audit r1 group 4 M8: the friend's match clock and limit, when the server knows them. */
       readonly clockMs?: number;
       readonly limitMs?: number;
+      /** З466: who is at that table, by public name. */
+      readonly names?: readonly string[];
+      /** З466: the match is over; how long the rematch vote can still run. */
+      readonly endsInMs?: number;
     }
   | { readonly status: 'ready'; readonly roomId: string }
   | { readonly status: 'gone' };
@@ -253,15 +257,26 @@ export async function rematchStatus(
       roomId?: unknown;
       clockMs?: unknown;
       limitMs?: unknown;
+      names?: unknown;
+      endsInMs?: unknown;
     } | null;
     if (body?.status === 'waiting') {
-      const { clockMs, limitMs } = body;
+      const { clockMs, limitMs, endsInMs } = body;
+      const names = Array.isArray(body.names)
+        ? body.names.filter((n): n is string => typeof n === 'string' && n !== '')
+        : [];
+      const table = {
+        ...(names.length > 0 ? { names } : {}),
+        ...(Number.isSafeInteger(endsInMs) && (endsInMs as number) >= 0
+          ? { endsInMs: endsInMs as number }
+          : {}),
+      };
       return Number.isSafeInteger(clockMs) &&
         Number.isSafeInteger(limitMs) &&
         (clockMs as number) >= 0 &&
         (limitMs as number) > 0
-        ? { status: 'waiting', clockMs: clockMs as number, limitMs: limitMs as number }
-        : { status: 'waiting' };
+        ? { status: 'waiting', clockMs: clockMs as number, limitMs: limitMs as number, ...table }
+        : { status: 'waiting', ...table };
     }
     if (body?.status === 'ready' && typeof body.roomId === 'string' && ROOM_ID.test(body.roomId)) {
       return { status: 'ready', roomId: body.roomId };

@@ -70,7 +70,11 @@ export function LevelReward({
         const name = item.name?.[locale] ?? item.id;
         const whatId = `results-reward-${item.id}`;
         return (
-          <p key={item.id} className="results-xp-row" data-testid="results-level-reward">
+          <p
+            key={item.id}
+            className="results-xp-row results-level-reward"
+            data-testid="results-level-reward"
+          >
             <span className="what" id={whatId}>
               {tab === null
                 ? t('ui.results.unlockedName', { name })

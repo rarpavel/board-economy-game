@@ -56,6 +56,8 @@ export interface RoomSession {
   readonly stillThere: boolean;
   /** The newest rematch count on the results screen (#93 decision 4); null until someone votes. */
   readonly rematch: Msg<'rematch'> | null;
+  /** З466: friends who join the rematch, by nick (null = not known). */
+  readonly rematchGuests: readonly (string | null)[];
   /** C14 / D243: the other human left early; the card «Грати далі» shows until the player closes it. */
   readonly playOn: Msg<'playOnOffer'> | null;
   /** #96: the newest ledger hint for this seat (only this seat receives it); the hint card times it out. */
@@ -127,6 +129,7 @@ export function emptySession(matchId: string): RoomSession {
     soloPaused: false,
     stillThere: false,
     rematch: null,
+    rematchGuests: [],
     playOn: null,
     hint: null,
     reactions: [],
@@ -271,6 +274,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
         ? s
         : { ...s, closedOffers, tradeWaits, sentOffers };
     }
+    case 'rematchGuests':
+      return { ...s, rematchGuests: msg.nicks };
     case 'rematch':
       return { ...s, rematch: msg };
     case 'playOnOffer':

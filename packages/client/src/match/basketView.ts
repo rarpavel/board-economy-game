@@ -41,3 +41,11 @@ export function keepAboveFoot(basket: Element | null, cell: number): void {
     if (view.scrollTop === before) return;
   }
 }
+
+/** «Майно» from the basket: the list under it comes to the top of the sheet, clear of the sticky buy line (З467). */
+export function showHoldings(list: Element | null): void {
+  const view = list === null ? null : viewOf(list);
+  if (list === null || view === null) return;
+  const line = view.querySelector('.buy-gap')?.getBoundingClientRect().height ?? 0;
+  view.scrollTop += list.getBoundingClientRect().top - view.getBoundingClientRect().top - line - 8;
+}
