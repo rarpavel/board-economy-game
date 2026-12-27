@@ -24,6 +24,12 @@ describe('own roll window ends at the landing (D267 ✎ З448)', () => {
     expect(ownAnimationMs([roll, released, fine, walk(4)])).toBe(900 + 790 + 260);
   });
 
+  it('rent paid on the landing cell adds its coins; a bank payment does not', () => {
+    const rent = ev('MONEY', { from: 0, to: 1, amount: 40, cause: 'rent' });
+    const bank = ev('MONEY', { from: null, to: 0, amount: 200, cause: 'passStart' });
+    expect(ownAnimationMs([roll, walk(5), bank, rent])).toBe(900 + 900 + 260 + 700);
+  });
+
   it('the third double leaps to «Затримка»; a card move stays inside the card', () => {
     expect(ownAnimationMs([roll, ev('JAILED', { seat: 0 })])).toBe(900 + 650);
     const card = ev('CARD_DRAWN', { seat: 0 });

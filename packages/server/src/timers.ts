@@ -140,13 +140,16 @@ export function botAnimationMs(events: readonly DomainEvent[]): number {
  * D267 ✎ З448 (island audit r6 motion L3, postponed E08): how long the player's own client plays the roll before the
  * auto-end (D114) counts its 2 s, so «Хід завершується» runs 2 s from the token's landing. These are the client's
  * «Звичайні» numbers (client motion/timing.ts `TIMING.normal.dice`, `hopTotal`, `LANDING_MS`, `LEAP_MS.normal`; the
- * client cannot be imported here): the dice, then the walk of the MOVED that follows them, then the landing squash.
+ * client cannot be imported here): the dice, then the walk of the MOVED that follows them, then the landing squash,
+ * then the coins of a rent paid on that cell.
  * A fixed 3 s window (the old D267) gave 2,4–3,8 s from the landing. Cards keep their D236 time (a person reads them);
  * human decision timers stay on D236.
  */
 const OWN_ANIM_MS = {
   dice: 900,
   landing: 260,
+  /** Coins between two players (rent where the token landed), the client's `TIMING.normal.rent`. */
+  rent: 700,
   /** The third double: the token leaps to «Затримка». */
   jailLeap: 650,
   card: ANIM.card * 1000,
@@ -171,6 +174,9 @@ export function ownAnimationMs(events: readonly DomainEvent[]): number {
       // A walk by the dice; a move made by a card is a leap inside the card's own time (CARD_DRAWN).
       ms += ownWalkMs(e.payload.steps) + OWN_ANIM_MS.landing;
       rolled = false;
+    } else if (e.type === 'MONEY' && e.payload.from !== null && e.payload.to !== null) {
+      // Rent on the landing cell: the coins fly before the turn may end (client motion/durations.ts `MONEY`).
+      ms += OWN_ANIM_MS.rent;
     } else if (e.type === 'JAILED' && rolled) {
       ms += OWN_ANIM_MS.jailLeap;
       rolled = false;
