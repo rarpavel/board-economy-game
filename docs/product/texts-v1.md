@@ -1628,6 +1628,7 @@ HUD зверху (рішення 4–5): місце в заліку, раунд 
 | `ui.profile.history.title` | Останні партії | Recent matches |
 | `ui.profile.history.bots` | з ботами | with bots |
 | `ui.profile.history.people` | людей: {n} | players: {n} |
+| `ui.profile.history.xpZeroBot` (✎ v1.12, З423: «+0 XP» з причиною, коли понад половину ходів зіграв бот) | +0 XP: здебільшого грав бот | +0 XP: a bot played most turns |
 | `ui.profile.titleLine` | Титул: {title} | Title: {title} |
 | `ui.skins.new` | Нове | New |
 

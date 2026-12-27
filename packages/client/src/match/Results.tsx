@@ -498,6 +498,23 @@ export function Results({
                 </b>
               </p>
             )}
+            {/* Retention audit r2 L2 (З423): a match that finished two goals names both. */}
+            {rewards?.alsoDone !== undefined && (
+              <p className="results-xp-row results-goal" data-testid="results-goal-also">
+                <Icon name="check" size={18} label={t('ui.goals.done')} />
+                <span className="what">
+                  {t('ui.results.goal', {
+                    goal: t(`meta.goal.${rewards.alsoDone.id}` as MessageKey),
+                  })}
+                </span>
+                <b className="num">
+                  {t('ui.goals.progress', {
+                    progress: rewards.alsoDone.progress,
+                    target: rewards.alsoDone.target,
+                  })}
+                </b>
+              </p>
+            )}
           </section>
         )}
         {levelUp && tipLine}
