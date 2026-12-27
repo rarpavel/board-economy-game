@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 import {
   copyFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -313,14 +314,38 @@ const resumed = await openRoom(held.roomId);
 assert.equal(resumed.roomId, held.roomId, 'the match of the stopped slot goes on');
 assert.notEqual(ownerOf(held.roomId), '');
 resumed.ws.close();
-// Only a commit sha and the one flag get through.
+// Only a commit sha and the one flag get through (exit 2, before any pull); the forced command of the deploy key
+// passes the same and nothing else.
+const sha = '0'.repeat(40);
 for (const args of [
-  ['deploy', '0'.repeat(40), '--later'],
+  ['deploy', sha, '--later'],
   ['deploy', 'abc', '--now'],
 ]) {
-  assert.throws(() =>
-    execFileSync('bash', ['deploy/playtest/rollisle-deploy', ...args], { stdio: 'ignore' }),
+  assert.throws(
+    () => execFileSync('bash', ['deploy/playtest/rollisle-deploy', ...args], { stdio: 'ignore' }),
+    (e: { status?: number }) => e.status === 2,
   );
+}
+const fakeBin = `${STATE_DIR}/fake-bin`;
+mkdirSync(fakeBin, { recursive: true });
+writeFileSync(`${fakeBin}/sudo`, '#!/bin/sh\nprintf \'%s\\n\' "$*"\n', { mode: 0o755 });
+const forcedCommand = (command: string): string =>
+  execFileSync('bash', ['deploy/playtest/rollisle-deploy-ssh'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      SSH_ORIGINAL_COMMAND: command,
+      PATH: `${fakeBin}:${process.env['PATH']}`,
+    },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+assert.equal(forcedCommand(`deploy ${sha}`), `-n /usr/local/sbin/rollisle-deploy deploy ${sha}\n`);
+assert.equal(
+  forcedCommand(`deploy ${sha} --now`),
+  `-n /usr/local/sbin/rollisle-deploy deploy ${sha} --now\n`,
+);
+for (const command of [`deploy ${sha} --now;id`, `deploy ${sha}  --now`, `deploy ${sha} --later`]) {
+  assert.throws(() => forcedCommand(command), command);
 }
 
 // A changed compose file waits for an empty server, then restarts everything once.

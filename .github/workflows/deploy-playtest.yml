@@ -13,7 +13,7 @@ on:
       now:
         # Tech-lead audit r3 H1: otherwise a rollback can wait up to 6 h behind the matches of an older version.
         description: >-
-          Rollback only: do not wait for the slot that still finishes older matches; stop it (its matches are saved
+          With image_sha only (a rollback, or an urgent fix: the sha of its merge): do not wait for the slot that still finishes older matches; stop it (its matches are saved
           and resume on the running slot, open tabs reconnect).
         required: false
         type: boolean
@@ -224,11 +224,14 @@ jobs:
           # The key can run only this command on the server; the token goes through stdin and is not stored there.
           printf '%s\n' "$REGISTRY_TOKEN" |
             ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-              "rollisle-deploy@$HOST" "deploy $IMAGE_SHA${NOW:+ $NOW}" | tee "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/deploy.log"
+              "rollisle-deploy@$HOST" "deploy $IMAGE_SHA${NOW:+ $NOW}" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/deploy.log"
           # Tech-lead audit r3 H1: a rollback that only waits has not reached the players; it must not end green.
           if [ -n "$ROLLBACK" ] && grep -q '^deferred: ' "$RUNNER_TEMP/deploy.log"; then
-            echo "::error::The rollback to $IMAGE_SHA waits for older matches (up to 6 h). Run it again with «now» to stop them (docs/ops/playtest.md, «Rollback»)."
+            if grep -q '^deferred: server-' "$RUNNER_TEMP/deploy.log"; then
+              echo "::error::The rollback to $IMAGE_SHA waits for older matches (up to 6 h). Run it again with «now» to stop them (docs/ops/playtest.md, «Rollback»)."
+            else
+              echo "::error::The rollback to $IMAGE_SHA waits (see the line above); it is applied when that ends (docs/ops/playtest.md)."
+            fi
             exit 1
           fi
       - name: Check the site
@@ -258,6 +261,8 @@ jobs:
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CHECKS: ${{ needs.critical.result }}
+          BUILD: ${{ needs.build.result }}
+          DEPLOY: ${{ needs.deploy.result }}
           # Through env, not expressions in the script: image_sha is free text of a manual run (code security r2 L2).
           MAIN_SHA: ${{ github.sha }}
           IMAGE_SHA: ${{ inputs.image_sha || github.sha }}
@@ -266,6 +271,8 @@ jobs:
             what="the rollback to $IMAGE_SHA failed, waits for older matches or was cancelled (the site keeps what it ran)"
           elif [ "$CHECKS" = failure ]; then
             what="main at $MAIN_SHA failed its checks and was not deployed (the site keeps the previous build)"
+          elif [ "$CHECKS" = cancelled ] || [ "$BUILD" = cancelled ] || [ "$DEPLOY" = cancelled ]; then
+            what="the run for $MAIN_SHA timed out or was cancelled (checks $CHECKS, build $BUILD, deploy $DEPLOY)"
           else
             what="the deploy of $IMAGE_SHA failed"
           fi
