@@ -190,6 +190,14 @@ function AuctionView({
   const seatName = useSeatName();
   const me = session.welcome?.seat ?? null;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
+  // Scenario audit r3 group 2 M-1 (D480): a liquidation auction names whose property it is (public state).
+  // A surrendered seat's lots are liquidated too; those keep the plain line rather than say «Банкрутство».
+  const proceeds = auction.proceedsTo;
+  const bankruptSeat =
+    proceeds.kind === 'liquidation' &&
+    state.seats.find((s) => s.seat === proceeds.debtor)?.status === 'bankrupt'
+      ? proceeds.debtor
+      : null;
   /**
    * Only the auctioneer gets `passed` in the projection, so the card remembers its own pass: a pass is final and is
    * rejected only when the seat had passed already (or the auction closed, which unmounts the card).
@@ -409,7 +417,9 @@ function AuctionView({
         {auction.reason === 'cardTrade' && auction.seller !== undefined
           ? t('ui.auction.why.cardTrade', { nick: nick(auction.seller) })
           : auction.reason === 'liquidation'
-            ? t('ui.auction.why.liquidation')
+            ? bankruptSeat !== null
+              ? t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
+              : t('ui.auction.why.liquidation')
             : t('ui.auction.why.free')}
       </p>
       <CardHint hint={session.hint} concept="L02" cardKey={`auction:${auction.cell}`} />

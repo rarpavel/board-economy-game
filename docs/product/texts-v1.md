@@ -743,6 +743,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.results.rematchCount` | {ready} з {of} готові · 0:{sec} | {ready} of {of} ready · 0:{sec} |
 | `ui.results.rematchWaiting` | Чекаємо: {names} | Waiting for: {names} |
 | `ui.results.rematchMissed` | Реванш почався без тебе: час на «Реванш» вийшов | The rematch started without you: time for "Rematch" ran out |
+| `ui.results.rematchCallIn` (сценарний аудит r2 гр. 2 M-4, 23.12, за дорученням Pasha: під `rematchMissed`, бо твоє місце в реванші грає бот) 🔵 | Попроси друзів покликати тебе на місце бота: «Меню» → «Покликати друга» | Ask your friends to call you in to a bot's seat: «Menu» → «Call a friend» |
 | `ui.results.rematchFailed` | Реванш не вийшов: не вдалося створити нову партію | The rematch didn't start: the new game couldn't be created |
 | `ui.playOn.text` | Суперник вийшов: дограй проти бота, щоб партія зарахувалась | Your opponent left: play on against a bot so the game counts |
 | `ui.playOn.continue` | Грати далі | Play on |
@@ -1114,7 +1115,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.friends.remove` | Видалити з друзів | Remove friend |
 | `ui.friends.empty` | Тут будуть друзі. Додай за кодом друга нижче або після спільної партії | Your friends will appear here. Add one by friend code below or after a game together |
 | `ui.friends.add` | Додати | Add |
-| `ui.friends.myCode` | Твій код друга | Your friend code |
+| `ui.friends.myCode` | Мій код для друзів | My code for friends |
 | `ui.friends.copy` | Копіювати | Copy |
 | `ui.friends.copied` | Скопійовано | Copied |
 | `ui.friends.share` | Поділитися | Share |
@@ -1972,6 +1973,16 @@ Desktop і планшет горизонтально (каркас партії 
 | `onb.age.wrongYear` | Якщо рік указано помилково, напиши нам | If the year is wrong, write to us |
 | `onb.age.subject` | Rollisle: рік народження | Rollisle: birth year |
 
+### 4.117 Кімната й друзі: хто вже тут, поле коду, «Старт», вихід, блок ✎ v1.12
+
+Аудит зрозумілості р3 (M13–M16, M22, 26.12). «Покликати друга» в кімнаті більше не пропонує тих, хто вже сидить у ній: сервер на `GET /api/friends?room=` називає друзів із місцем у цій кімнаті, а клієнт перечитує список, коли хтось сів чи вийшов. У «Друзях» поле «Код друга» і відповідь на нього («Запит надіслано») стоять першими, над власним кодом, бо на телефоні обидва ховались під нижнім меню. `ui.friends.myCode` тепер «Мій код для друзів», бо «Твій код друга» читали як «код твого друга». Над «Старт» хост читає `ui.room.callLater`: друзів не обов'язково чекати, бо друга можна покликати на місце бота з меню партії (вікно `ui.call.window`). У вікні «Вийти» під наслідками стоїть, як відійти ненадовго: з людьми `ui.match.leaveAway` (бот ходить після обриву, місце лишається, D125, D161), наодинці з ботами `ui.match.pauseNote`. Підтвердження блоку каже, що людині про це не повідомляють і як блок зняти (`ui.friends.blockNote`; дружба сама не повертається, як і раніше в `ui.friends.unblocked`). Текст «Запит надіслано» закріплено закоміченими тестами, тож ім'я в ньому не з'явилось. Правил не змінено (spec §25 З183, D443–D447). Рекомендоване, прийнято за дорученням Pasha (26.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.callLater` | Друга можна покликати й після «Старт»: у меню партії, на місце бота | You can call a friend after Start too: from the match menu, into a bot seat |
+| `ui.match.leaveAway` | Треба відійти ненадовго? Просто закрий гру: поки тебе нема, ходить бот, а місце лишається твоїм | Need a short break? Just close the game: a bot moves while you're away and the seat stays yours |
+| `ui.friends.blockNote` | Ми не повідомляємо людині про блок. Розблокувати можна внизу «Друзів», а в друзі доведеться додати знову | We don't tell them about the block. You can unblock at the bottom of Friends, then add them as a friend again |
+
 ### 4.113 Тексти, які плутали читачі р2 ✎ v1.12
 
 Аудит зрозумілості р2 (23.12): меню M1, M2, L7; партія M2, M8, L1, L2, L5. Ці рядки були закріплені закоміченими тестами; заміну і зміну тестів та знімків e2e-scripted схвалив Pasha (23.12, картка в треді «Fix confusing debt and trade screens»). Змінено `ui.account.guestBanner` (як кнопка в Профілі), `ui.room.noSuchCode` (код кімнати теж дає друг, тож не відсилати в «Друзі»), `ui.results.role` (гроші ролі вже в капіталі: server role-gains.ts рахує їх як різницю готівки), `ui.turn.toAuction` («На аукціон» читали як «продати моє»), `ui.buy.status` і `ui.build.row` («рівень за 50» читали як вимогу рівня). Нові: `ui.auction.soldYou` (переможець бачить «Ти», а не свій нік), `ui.friends.invitedTo` (з хабу — кого запрошено; у кімнаті очікування лишається `ui.friends.invited` біля імені), `ui.auction.timeEnd` (на картці аукціону, коли вже є ставка). Правил не змінено (spec §25 З135, D395).
@@ -2009,6 +2020,14 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.friends.recentNoNick` | Гравець зі спільної партії | Player from a shared match |
 | `ui.friends.blockConfirmNoNick` | Заблокувати цього гравця? Дружба й запити зникнуть, у кімнати за посиланням ви одне до одного не потрапите | Block this player? Friendship and requests go away, and neither of you can join the other's room by link |
+
+### 4.109 Нік замінила модерація ✎ v1.12
+
+Аудит безпеки гравців р1 (23.12, M4): після заміни ніку модерацією гравцю нічого не пояснювали. Рядок під ніком у «Профілі» показується 30 днів після заміни (spec §25 З75, D335). Рекомендоване, прийнято за дорученням Pasha (23.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.nickReplaced` | Нік замінила модерація: попередній порушував правила гри. Питання й оскарження: {email} | Moderation replaced your nick: the previous one broke the game rules. Questions and appeals: {email} |
 
 ### 4.107 Картка посилання «додай у друзі» ✎ v1.12
 
@@ -2064,6 +2083,18 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.debt.stepSell` | Продати рівень «{name}» · +{amount} | Sell a level of {name} · +{amount} |
 | `ui.debt.more` | Докладніше | More |
 
+### 4.118 Борг очима інших гравців ✎ v1.12
+
+Аудит сценаріїв р3, група 2 (H-1, M-2, 27.12). Поки хтось збирає гроші на борг, решта до хвилини бачила лише «Хід: Соня», навіть той, кому винні: рядок `ui.debt.other` жив у закритому «Моєму майні». Тепер у смузі ходу в усіх, крім боржника, стоїть `ui.debt.watch` («Соня збирає 870 → Юра», кредиторові «→ тобі», банкові «→ банку»), під ним `ui.debt.watchHint` і кільце з часом боргу (`ui.timer.debt`). Сума, кредитор і час боргу і так є в публічному стані й таймерах, нічого прихованого не відкривається. В останньому раунді обміни закриті, тож картка боргу під «Докладніше» каже `ui.debt.howLast` без «або міняйся». Правил не змінено (spec §25 З184, D448; З185, D449). Рекомендоване, прийнято за дорученням Pasha (27.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.debt.watch` | {nick} збирає {amount} → {to} | {nick} is raising {amount} → {to} |
+| `ui.debt.watchYou` | тобі | you |
+| `ui.debt.watchHint` | Гра чекає, доки борг сплатять або оголосять банкрутство | The game waits until the debt is paid or bankruptcy is declared |
+| `ui.timer.debt` | Борг | Debt |
+| `ui.debt.howLast` | Застав або продай рівні в списку нижче, потім натисни «Сплатити» | Mortgage or sell levels in the list below, then tap Pay |
+
 ### 4.110 Обмін: межі суми замість нездійсненної поради ✎ v1.12
 
 Аудит зрозумілості партії р2 (23.12, H2): «Нерівно: попроси ще N» радило поле, яке вимкнено (гроші лише з одного боку, D269), а правила 67 % ніде не було. Тепер під «Нерівно» межі суми для того боку, де гроші, і кнопка, що ставить найближчу дозволену суму. Якщо стара порада нездійсненна, замість неї правило (`{pct}` = мінімальна частка з ядра, 67 %). Межа зверху та сама, що в `ui.trade.cap` (стеля 1,49×). Згода бота не обіцяється: дозволена сума ще не означає «так» (spec §25 З129, D389). Рекомендоване, прийнято за дорученням Pasha (23.12).
@@ -2110,6 +2141,14 @@ Desktop і планшет горизонтально (каркас партії 
 | --- | --- | --- |
 | `ui.build.maxed` | Тут уже максимум рівнів | Every level here is built |
 | `ui.log.newestFirst` | Нове зверху | Newest first |
+
+### 4.119 Хто збанкрутував ✎ v1.12
+
+Аудит сценаріїв р3, група 2 (M-1, 27.12). Решта гравців не знала, хто збанкрутував: одразу починався аукціон «Майно банкрута» без імені, рядок був лише в закритому журналі. Тепер усі, крім самого банкрута, бачать тост `ui.log.bankrupt` («Банкрутство: Мар'яна»), як після здачі, а картка аукціону його майна каже `ui.auction.why.liquidationOf`. Після здачі тост лише «Здача: …» (здача закінчується тим самим BANKRUPT), а аукціон майна того, хто здався, лишає звичайний рядок `ui.auction.why.liquidation`. Хто банкрут, і так є в публічному стані (переривання ліквідації під аукціоном). Правил не змінено (spec §25 З186, D480). Рекомендоване, прийнято за дорученням Pasha (27.12).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.auction.why.liquidationOf` | Банкрутство: {nick}. Ставить кожен, платить лише переможець | Bankrupt: {nick}. Anyone bids, only the winner pays |
 
 ### 4.112 Реванш на хвилину, вихід із видалення акаунта ✎ v1.12
 

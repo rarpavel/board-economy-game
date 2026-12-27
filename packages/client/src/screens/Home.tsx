@@ -724,7 +724,13 @@ export function Home({
             <HubProgress onOpen={() => select('profile')} />
             {notice !== null &&
               !fieldJoin &&
-              !((notice === 'matchStarted' || notice === 'matchStartedRematch') && returnShown) && (
+              // Network audit r3 M2: beside the return card, its own code's «started» or «gone» says nothing new.
+              !(
+                (notice === 'matchStarted' ||
+                  notice === 'matchStartedRematch' ||
+                  notice === 'roomGone') &&
+                returnShown
+              ) && (
                 <>
                   <Banner tone="hint" role="alert" testId="notice">
                     {t(NOTICE[notice], { email: OPERATOR_EMAIL })}

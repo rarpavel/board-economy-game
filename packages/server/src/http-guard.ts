@@ -111,7 +111,7 @@ let uninstall: (() => void) | null = null;
 export function guardMatchmaking(
   store: RateLimitStore | null,
   now: () => number = Date.now,
-  startedWithCode: (code: string) => boolean = () => false,
+  startedWithCode: (code: string) => boolean | Promise<boolean> = () => false,
   recentCode: (code: string) => boolean = () => false,
   callFriendOpen: (code: string) => boolean = () => true,
 ): () => void {
@@ -127,7 +127,10 @@ export function guardMatchmaking(
     } catch (e) {
       if (method === 'join' && NO_ROOM_CODES.includes((e as { code?: unknown }).code)) {
         const byCode = JoinByCodeOptions.safeParse(clientOptions);
-        if (byCode.success && startedWithCode(byCode.data.code))
+        if (
+          byCode.success &&
+          (await Promise.resolve(startedWithCode(byCode.data.code)).catch(() => false))
+        )
           throw matchStarted(callFriendOpen(byCode.data.code));
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();

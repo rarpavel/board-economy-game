@@ -156,6 +156,8 @@ function SeatSafety({
       {mode === 'block' && (
         <span className="person-menu" role="group" data-testid="seat-block-confirm">
           <span>{t('ui.friends.blockConfirm', { nick: name })}</span>
+          {/* Clarity audit r3 M22 (D447): whether they learn of it and how it is undone. */}
+          <span className="block-note">{t('ui.friends.blockNote')}</span>
           <Button aria-disabled={busy} data-testid="seat-block-yes" onClick={() => act('block')}>
             {t('ui.friends.block')}
           </Button>
@@ -631,6 +633,13 @@ export function WaitingRoom({
       )}
 
       <div className={amHost ? 'actions room-actions' : 'actions room-actions guest'}>
+        {/* Clarity audit r3 M16 (D445): the host need not wait for everyone; a friend can take a bot's seat later.
+            Inside the bar, so it stays right above «Старт» on a phone and in the desktop grid. */}
+        {amHost && free > 0 && onInviteFriend !== undefined && (
+          <p className="hint wr-call-later" data-testid="room-call-later">
+            {t('ui.room.callLater')}
+          </p>
+        )}
         {amHost && <ContextButton onClick={onStart}>{t('ui.room.start')}</ContextButton>}
         {/* Re-audit u5 L1: a button beside «Старт», not an underlined link. */}
         <Button onClick={amHost ? () => setLeaveAsk(true) : onLeave}>{t('ui.room.leave')}</Button>

@@ -315,6 +315,18 @@
     color: var(--ink);
   }
 
+  /* Clarity audit r3 M16: the line right above «Старт». */
+  .room-actions:has(> .wr-call-later) {
+    flex-wrap: wrap;
+    background: linear-gradient(transparent, var(--surface-0) var(--space-3));
+  }
+  .wr-call-later {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-label-soft);
+  }
+
   /* «Старт» and «Вийти» in a bar that stays at the bottom while the room scrolls. */
   .room-actions {
     position: sticky;

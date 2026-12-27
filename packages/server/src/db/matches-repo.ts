@@ -363,6 +363,31 @@ export async function routeByCode(db: Db, code: string): Promise<RouteRow | null
 }
 
 /**
+ * Network audit r3 M2: a match in play on another live machine started from a waiting room with this code (a deploy
+ * drains the old slot while the new one takes code joins).
+ */
+export async function codeStartedElsewhere(
+  db: Db,
+  code: string,
+  self: string,
+  now: Date,
+): Promise<boolean> {
+  const [r] = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.code, code),
+        inArray(matches.status, ['playing', 'paused']),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
+      ),
+    )
+    .limit(1);
+  return r !== undefined;
+}
+
+/**
  * Network audit r2 N1: the other live machines that hold a match in play with a seat of `userId` (a deploy drains the
  * old slot while the new one answers the hub). Only machines whose lease is live; this machine is left out.
  */
@@ -382,6 +407,24 @@ export async function ownersOfUserMatches(
         ne(matches.ownerMachine, self),
         gt(matches.leaseUntil, now),
         eq(matchSeats.userId, userId),
+      ),
+    );
+  return rows.map((r) => r.ownerMachine);
+}
+
+/**
+ * Network audit r3 M1: the other live machines with a waiting room. A waiting room keeps no seats in the database
+ * (they are written at the start), so such a machine is asked about the user and answers from its own rooms.
+ */
+export async function ownersOfWaitingRooms(db: Db, self: string, now: Date): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ ownerMachine: matches.ownerMachine })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.status, 'waiting'),
+        ne(matches.ownerMachine, self),
+        gt(matches.leaseUntil, now),
       ),
     );
   return rows.map((r) => r.ownerMachine);

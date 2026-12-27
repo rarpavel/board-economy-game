@@ -293,6 +293,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.room.copy': 'Copy link',
   'ui.room.kick': 'Remove',
   'ui.room.leave': 'Leave',
+  'ui.room.callLater':
+    'You can call a friend after Start too: from the match menu, into a bot seat',
   'ui.room.start': 'Start',
   'ui.room.back': 'Back',
   'ui.room.kicked': 'You were removed from the room',
@@ -301,6 +303,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.title': 'Profile',
   'ui.profile.nickSave': 'Save',
   'ui.profile.nickEdit': 'Change nickname',
+  'ui.profile.nickReplaced':
+    'Moderation replaced your nick: the previous one broke the game rules. Questions and appeals: {email}',
   'ui.profile.nickNew': 'New nickname',
   'ui.appearance.title': 'Appearance',
   'ui.appearance.tab.frame': 'Frame',
@@ -358,6 +362,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.block': 'Block',
   'ui.friends.blockConfirm':
     "Block {nick}? Friendship and requests go away, and neither of you can join the other's room by link",
+  'ui.friends.blockNote':
+    "We don't tell them about the block. You can unblock at the bottom of Friends, then add them as a friend again",
   'ui.friends.blocked': 'Blocked',
   'ui.room.blockedHere': "Blocked. You won't meet in new rooms, and you can leave this one",
   'ui.friends.unblock': 'Unblock',
@@ -578,7 +584,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.friends.empty':
     'Your friends will appear here. Add one by friend code below or after a game together',
   'ui.friends.add': 'Add',
-  'ui.friends.myCode': 'Your friend code',
+  'ui.friends.myCode': 'My code for friends',
   'ui.friends.myCodeHint': 'For adding you as a friend. To join a game, use a room code',
   'ui.friends.copy': 'Copy',
   'ui.friends.copied': 'Copied',
@@ -744,6 +750,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.turn.endWhyRedeem': 'You can redeem a mortgage',
   'ui.timer.turn': 'Turn',
   'ui.timer.buy': 'Buy',
+  'ui.timer.debt': 'Debt',
   'ui.hub.returnText': 'Your match is still on',
   'ui.hub.returnGo': 'Back to the match',
   'ui.hub.returnWaitingText': 'Your room is still waiting',
@@ -765,6 +772,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.unsold': 'No bids, the property stays free',
   'ui.auction.soldBonus': 'Sold for {amount} + bonus {bonus}',
   'ui.auction.why.free': 'Not bought on the turn: anyone bids, only the winner pays',
+  'ui.auction.why.liquidationOf': 'Bankrupt: {nick}. Anyone bids, only the winner pays',
   'ui.auction.why.liquidation': "A bankrupt's property: anyone bids, only the winner pays",
   'ui.auction.why.cardTrade': '{nick} is selling: anyone bids, only the winner pays',
   'ui.auction.passedWait': 'You passed: passing is final, waiting for the others',
@@ -849,12 +857,16 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.debt.cause.globalPay': 'Round event',
   'ui.debt.short': 'You have {cash}, {short} short',
   'ui.debt.how': 'Mortgage or sell levels in the list below, or trade, then tap Pay',
+  'ui.debt.howLast': 'Mortgage or sell levels in the list below, then tap Pay',
   'ui.debt.stepMortgage': 'Mortgage {name} · +{amount}',
   'ui.debt.stepSell': 'Sell a level of {name} · +{amount}',
   'ui.debt.more': 'More',
   'ui.debt.ready': 'You have enough: tap Pay',
   'ui.debt.timeout':
     'If time runs out, the game sells levels and mortgages for you. Still short: bankruptcy',
+  'ui.debt.watch': '{nick} is raising {amount} → {to}',
+  'ui.debt.watchYou': 'you',
+  'ui.debt.watchHint': 'The game waits until the debt is paid or bankruptcy is declared',
   'ui.debt.other': '{nick} is raising {amount}',
   'ui.debt.bankrupt': 'Declare bankruptcy',
   'ui.debt.bankruptWhat': 'Your property goes to auction and you watch the rest of the match',
@@ -865,6 +877,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'You can just close the game: a match with bots waits for you up to 30 min.',
   'ui.match.surrenderInfo': 'Last place, your properties go to auction; 0 XP before round 5',
   'ui.match.leave': 'Leave',
+  'ui.match.leaveAway':
+    "Need a short break? Just close the game: a bot moves while you're away and the seat stays yours",
   'ui.match.leaveInfo': "You can't come back, a bot plays for you, last place",
   'ui.match.leaveOut': "You're already out: your place stays, the game goes on without you",
   'ui.match.cancel': 'Cancel',
@@ -902,6 +916,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
   'ui.results.rematchWaiting': 'Waiting for: {names}',
   'ui.results.rematchMissed': 'The rematch started without you: time for "Rematch" ran out',
+  'ui.results.rematchCallIn':
+    "Ask your friends to call you in to a bot's seat: «Menu» → «Call a friend»",
   'ui.results.rematchFailed': "The rematch didn't start: the new game couldn't be created",
   'ui.goal.title': 'Your goal',
   'ui.goal.text':
