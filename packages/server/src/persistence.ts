@@ -27,6 +27,8 @@ export interface MatchStore {
     code: string | null;
     seats: number;
     settings: unknown;
+    /** D438: a rematch keeps the alias scope of the match it follows; omitted = the room's own id. */
+    aliasScope?: string | null;
   }): Promise<void>;
   /**
    * `matches` → playing and `match_seats`, before the first journal row. Safe to repeat. `settings` = the effective

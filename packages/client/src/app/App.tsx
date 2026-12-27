@@ -953,6 +953,7 @@ export function App({
           paying={session.paying}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           nicks={session.lobbyNicks}
+          selfAlias={session.selfAlias}
           ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
           skin={session.roomSkin}

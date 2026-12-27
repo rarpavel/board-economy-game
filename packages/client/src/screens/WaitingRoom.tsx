@@ -56,6 +56,8 @@ export interface WaitingRoomProps {
   readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
   /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
   readonly ownNick?: string | null;
+  /** Scenario audit r4 g5 H-1 (D438): the alias the others see this 13–17 viewer by (`selfAlias`). */
+  readonly selfAlias?: string | null;
   /** Scenario audit r1 group 4 M7: the room's board skin (`roomSkin`), named in the seats panel. */
   readonly skin?: string;
   /**
@@ -331,6 +333,7 @@ export function WaitingRoom({
   botLevel = null,
   nicks = NO_NICKS,
   ownNick = null,
+  selfAlias = null,
   skin = DEFAULT_ROOM_SKIN,
   onSafety,
   onSeats,
@@ -567,7 +570,8 @@ export function WaitingRoom({
                     nicks.some((n) => n.slot === row.member?.slot && n.nick === null) && (
                       <span className="seat-sub" data-testid="seen-as">
                         {t('ui.room.seenAs', {
-                          name: t('ui.react.player', { nick: `${row.member.slot + 1}` }),
+                          name:
+                            selfAlias ?? t('ui.react.player', { nick: `${row.member.slot + 1}` }),
                         })}
                       </span>
                     )}
