@@ -987,6 +987,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.crash.title': 'Something broke',
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
   'ui.crash.reload': 'Reload',
+  /** Boot splash in index.html, which keeps its own copy (compat r3 M2, З332). */
+  'ui.boot.slow': 'Slow network: the game is still loading',
   'ui.settings.transfer.rate': 'Too many codes, try again in 10 min',
   'onb.claim.open': 'Moving from another device',
   'onb.claim.title': 'Transfer code from your old device',
