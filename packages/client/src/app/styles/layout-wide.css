@@ -792,11 +792,20 @@
   }
   /* With large text the card's art steps aside in the panel too, as in the phone frame (З121): at 1366×650 and 200 %
      the sticky options otherwise lay over the card's own text. */
-  html[data-text-large] .screen.match.side-grid .match-area--panel .event-card.choice .choice-top > .card-art {
+  html[data-text-large]
+    .screen.match.side-grid
+    .match-area--panel
+    .event-card.choice
+    .choice-top
+    > .card-art {
     display: none;
   }
   /* Which option the time takes is one line across both columns, not four in one, under the sticky buttons. */
-  .screen.match.side-grid .panel-body .event-card.choice .choice-options > [data-testid='choice-default'] {
+  .screen.match.side-grid
+    .panel-body
+    .event-card.choice
+    .choice-options
+    > [data-testid='choice-default'] {
     grid-column: 1 / -1;
     margin: 0;
   }

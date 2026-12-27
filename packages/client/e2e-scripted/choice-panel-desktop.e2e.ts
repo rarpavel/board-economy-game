@@ -53,7 +53,9 @@ for (const { width, height, scale, gate } of CASES) {
         .toEqual([]);
       const layout = await page.evaluate(() => {
         const out: string[] = [];
-        for (const o of document.querySelectorAll('.panel-body .event-card.choice .choice-option')) {
+        for (const o of document.querySelectorAll(
+          '.panel-body .event-card.choice .choice-option',
+        )) {
           const note = o.querySelector('.hint')?.getBoundingClientRect();
           const button = o.querySelector('button');
           const b = button?.getBoundingClientRect();
@@ -61,7 +63,8 @@ for (const { width, height, scale, gate } of CASES) {
             out.push('an option without a note or a button');
             continue;
           }
-          if (note.bottom > b.top + 1) out.push(`«${button.textContent}»: its note is not above it`);
+          if (note.bottom > b.top + 1)
+            out.push(`«${button.textContent}»: its note is not above it`);
           // Each word of the label on one line.
           const text = button.firstChild;
           if (text === null || text.nodeType !== Node.TEXT_NODE) continue;
