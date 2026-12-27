@@ -349,8 +349,10 @@ export function ActionBar({
           // Clarity audit r4 M7 (D496): while the player's own trade draft or offer is open, «Кинути» (it moves on and
           // closes the draft) is secondary, so it does not read as the next step after «Надіслати».
           variant={trading ? 'secondary' : 'primary'}
-          // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css).
-          className={offer.again || trading ? undefined : 'turn-go'}
+          // UI redesign G2: the first roll of the own turn flies in and breathes until pressed (match/turn.css). The class
+          // also marks the first roll for the sideways slot queue (slotQueue.ts), so it stays while trading; turn.css
+          // keeps the secondary one still.
+          className={offer.again ? undefined : 'turn-go'}
           aria-disabled={busy}
           // Re-audit r5 u3 L5: held after the roll (the board plays it) it stays pressed down, not greyed out: a newer
           // state is there, so the roll is under way.

@@ -170,7 +170,8 @@ describe('clarity audit r4 M7: «Кинути» while trading', () => {
 
   it('is secondary while a draft is open', () => {
     bar(session('preRoll'), true);
-    expect(rollButton()?.className).toBe('rl-btn2');
+    expect(rollButton()?.className.split(' ')).toContain('rl-btn2');
+    expect(rollButton()?.className).not.toContain('rl-cta');
   });
 
   it("is secondary while the player's own offer waits", () => {
@@ -180,7 +181,8 @@ describe('clarity audit r4 M7: «Кинути» while trading', () => {
       state: { ...s.state, trades: { 7: { id: 7, from: 1, to: 0 } } },
     } as unknown as RoomSession;
     bar(offering);
-    expect(rollButton()?.className).toBe('rl-btn2');
+    expect(rollButton()?.className.split(' ')).toContain('rl-btn2');
+    expect(rollButton()?.className).not.toContain('rl-cta');
   });
 });
 
