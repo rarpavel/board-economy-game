@@ -16,7 +16,7 @@ export function tokenOf(body: unknown): string | null {
 }
 
 /** A refused sign-in or join, with the HTTP status as `code` like the Colyseus SDK's errors. */
-class AuthError extends Error {
+export class AuthError extends Error {
   readonly code: number;
 
   constructor(code: number) {
@@ -133,6 +133,8 @@ async function signIn(
   store: TokenStore,
   fetchFn: typeof fetch,
   options: SignInOptions = {},
+  /** false after the device chose to start over: a refusal never takes the cookie's session back. */
+  restoreOnRefusal = true,
 ): Promise<{ token: string; nick: string | null; restored: CookieSession | null }> {
   const headers: Record<string, string> = {};
   if (options.locale !== undefined) headers['Accept-Language'] = options.locale;
@@ -144,7 +146,8 @@ async function signIn(
   const res = await fetchFn(`${endpoint}/api/auth/sign-in/anonymous`, init);
   if (!res.ok) {
     // З330: the cookie holds a guest's session; that guest is this player, so its session is taken back.
-    const refused = res.status === 400 ? await res.json().catch(() => null) : null;
+    const refused =
+      restoreOnRefusal && res.status === 400 ? await res.json().catch(() => null) : null;
     if ((refused as { code?: unknown } | null)?.code === SIGNED_IN_ALREADY) {
       const back = await cookieSession(endpoint, fetchFn);
       if (back !== null) {
@@ -201,7 +204,7 @@ async function ageStepSignIn(
 ): Promise<{ token: string; nick: string | null; restored: CookieSession | null }> {
   if (cookie === 'drop') {
     await dropCookieSession(endpoint, fetchFn);
-    return signIn(endpoint, store, fetchFn, options);
+    return signIn(endpoint, store, fetchFn, options, false);
   }
   const back = await cookieSession(endpoint, fetchFn);
   if (back === null) return signIn(endpoint, store, fetchFn, options);

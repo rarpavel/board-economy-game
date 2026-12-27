@@ -11,7 +11,7 @@ import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { localeStore } from '../i18n/localeSettings.ts';
-import { signInAfterAgeStep } from '../net/guest.ts';
+import { AuthError, signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
@@ -254,12 +254,11 @@ export function Onboarding({
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
       setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
     } catch (e) {
-      const code = (e as { code?: unknown } | null)?.code;
-      // A thrown fetch has no code: the server was not reached. A server's answer says it could not sign in.
+      // Only a refusal of the server is an AuthError; anything else means the server was not reached.
       setFailed(
-        typeof code !== 'number'
+        !(e instanceof AuthError)
           ? 'ui.hub.noConnection'
-          : code === 429
+          : e.code === 429
             ? 'ui.room.tooManyGuests'
             : 'ui.account.providerFailed',
       );

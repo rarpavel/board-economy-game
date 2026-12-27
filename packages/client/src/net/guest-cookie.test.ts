@@ -114,6 +114,19 @@ describe('З330: the cookie session comes back', () => {
     expect(s.calls).toEqual(['POST /api/auth/sign-out', 'POST /api/auth/sign-in/anonymous']);
   });
 
+  it('a sign-out that fails leaves the cookie session alone, but it never comes back: the refusal stays', async () => {
+    const store = memoryStore();
+    const s = server({ token: 'old', nick: 'Маяк 1234' });
+    const failing = (async (url: string | URL | Request, init?: RequestInit) =>
+      new URL(String(url)).pathname === '/api/auth/sign-out'
+        ? json(null, 503)
+        : s.fetch(url, init)) as typeof fetch;
+    await expect(
+      signInAfterAgeStep('http://srv', store, { cookie: 'drop' }, failing),
+    ).rejects.toMatchObject({ code: 400 });
+    expect(store.value).toBeNull();
+  });
+
   it('an adult by the server record: onRestored gets null', async () => {
     const store = memoryStore();
     const s = server({ token: 'old', nick: 'Маяк 1234', minorUntil: '2001-01-01T00:00:00.000Z' });
