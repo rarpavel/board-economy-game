@@ -949,7 +949,7 @@ export const uk = {
   'ui.results.capital': 'Капітал',
   'ui.results.cash': 'Готівка',
   'ui.results.holdings': 'Майно',
-  'ui.results.levels': 'Рівні',
+  'ui.results.levels': 'Будівлі',
   'ui.results.rematch': 'Реванш',
   'ui.results.rematchHow': 'Реванш можна обрати протягом хвилини після фіналу',
   'ui.results.rematchCount': '{ready} з {of} готові · 0:{sec}',

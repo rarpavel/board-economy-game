@@ -948,7 +948,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.capital': 'Net worth',
   'ui.results.cash': 'Cash',
   'ui.results.holdings': 'Properties',
-  'ui.results.levels': 'Levels',
+  'ui.results.levels': 'Buildings',
   'ui.results.rematch': 'Rematch',
   'ui.results.rematchHow': 'Rematch is open for a minute after the end',
   'ui.results.rematchCount': '{ready} of {of} ready · 0:{sec}',
