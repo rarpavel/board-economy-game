@@ -767,6 +767,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.auction.unsold': 'No bids, the property stays free',
   'ui.auction.soldBonus': 'Sold for {amount} + bonus {bonus}',
   'ui.auction.why.free': 'Not bought on the turn: anyone bids, only the winner pays',
+  'ui.auction.why.liquidationOf': 'Bankrupt: {nick}. Anyone bids, only the winner pays',
   'ui.auction.why.liquidation': "A bankrupt's property: anyone bids, only the winner pays",
   'ui.auction.why.cardTrade': '{nick} is selling: anyone bids, only the winner pays',
   'ui.auction.passedWait': 'You passed: passing is final, waiting for the others',

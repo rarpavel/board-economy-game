@@ -542,6 +542,10 @@ export function MatchScreen({
       // Scenario audit r2 group 2 M-2: on a phone the journal is closed, so the others are told here too. The line
       // is already in the journal: only the toast.
       pushToast(text.current.t('ui.log.surrendered', { nick: text.current.name(e.payload.seat) }));
+    } else if (e.type === 'BANKRUPT' && e.payload.seat !== seatRef.current) {
+      // Scenario audit r3 group 2 M-1 (D480): like a surrender, the others learn who went bankrupt before the auctions
+      // of that property start. The line is already in the journal: only the toast.
+      pushToast(text.current.t('ui.log.bankrupt', { nick: text.current.name(e.payload.seat) }));
     } else if (e.type === 'TRADE_REJECTED' && e.payload.from === seatRef.current) {
       // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
       const maxed = maxedOffer.current.has(e.payload.to);
