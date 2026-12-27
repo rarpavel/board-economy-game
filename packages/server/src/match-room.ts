@@ -985,7 +985,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Scenario audit r7 group 3 (spec §25 З406): a match just claimed for «Повернутися в партію» applies what fell due
+   * Scenario audit r7 group 3 (spec §25 З407): a match just claimed for «Повернутися в партію» applies what fell due
    * while nobody held it (a pause that ran out ends it) before the answer names it.
    */
   static settleRestored(matchId: string): void {

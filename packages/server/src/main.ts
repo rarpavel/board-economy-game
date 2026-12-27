@@ -188,7 +188,7 @@ const vapid = vapidEnv
 if (db === null || vapid === null)
   console.warn('web push off: no database or VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT');
 const pushTransport = db === null || vapid === null ? null : webPushTransport(vapid);
-// Two requests for the same orphaned match must not build two rooms (#72 routing, and З406 «Повернутися в партію»).
+// Two requests for the same orphaned match must not build two rooms (#72 routing, and З407 «Повернутися в партію»).
 const claiming = new Map<string, Promise<ClaimOutcome>>();
 const claimOrphan =
   db === null
@@ -230,7 +230,7 @@ const server = createGameServer({
   relayInvite: slots.relayInvite,
   peerInviteCodes: slots.peerInviteCodes,
   seatElsewhere: slots.seatElsewhere,
-  // Scenario audit r7 group 3 (spec §25 З406): a match nobody holds is claimed when its player looks for it.
+  // Scenario audit r7 group 3 (spec §25 З407): a match nobody holds is claimed when its player looks for it.
   claimOrphansOf:
     db === null || claimOrphan === null
       ? null

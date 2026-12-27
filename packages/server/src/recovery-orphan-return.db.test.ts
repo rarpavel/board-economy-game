@@ -1,5 +1,5 @@
 /**
- * Scenario audit r7 group 3 (spec §25 З406): an urgent rollout took the old slot down after the new one had booted, so
+ * Scenario audit r7 group 3 (spec §25 З407): an urgent rollout took the old slot down after the new one had booted, so
  * a match in play (paused for a closed tab, or not) has an expired lease and no machine answers for it. The player
  * who comes back first asks `GET /api/me/match` on the new slot: the match is claimed there and named; two at once
  * get one room; a pause that ran out meanwhile ends the match instead of bringing it back.
@@ -205,7 +205,7 @@ async function oldSlotGone(s: Slot): Promise<void> {
   await new Promise((r) => setTimeout(r, 20));
 }
 
-describe('a match nobody holds after an urgent rollout (З406)', () => {
+describe('a match nobody holds after an urgent rollout (З407)', () => {
   it('solo paused for a closed tab: the new slot claims it on «Повернутися», still paused, the pause counted on', async () => {
     const old = await slot(OLD);
     const token = await guest(old.endpoint);

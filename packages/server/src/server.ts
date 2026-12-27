@@ -174,7 +174,7 @@ export interface GameServerOptions {
   /** Network audit r7 M2 (spec §25 З393): a seat of this session on the other server container. */
   readonly seatElsewhere?: SeatElsewhere | null;
   /**
-   * Scenario audit r7 group 3 (spec §25 З406): claims the matches of a user that nobody holds (recovery.ts
+   * Scenario audit r7 group 3 (spec §25 З407): claims the matches of a user that nobody holds (recovery.ts
    * `claimOrphansOf`); true = look again. Null = only the rooms of this process and the peer count.
    */
   readonly claimOrphansOf?: ((userId: string) => Promise<boolean>) | null;

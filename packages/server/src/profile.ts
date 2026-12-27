@@ -222,7 +222,7 @@ export const ME_MATCH_PATH = '/api/me/match';
  * Handles `GET /api/me/match` → `{ matchId: string | null, waiting?: true }` (null = nothing to come back to; `waiting`
  * for a waiting room before its start, network audit r2 N10); 401 without a session. `returnMatchOf` answers from the
  * rooms of this process; `elsewhere` (network audit r2 N1) asks the other server container that still holds matches
- * during a deploy, unless the request came from it; `orphans` (spec §25 З406) claims the matches of this session
+ * during a deploy, unless the request came from it; `orphans` (spec §25 З407) claims the matches of this session
  * that nobody holds. Never throws.
  */
 export async function handleMyMatch(
@@ -252,7 +252,7 @@ export async function handleMyMatch(
         : null;
     let matchId = returnMatchOf(userId, suspended);
     let peer = matchId === null ? await peerOf() : null;
-    // Scenario audit r7 group 3 (spec §25 З406): a match nobody holds is claimed here, then looked for again (here,
+    // Scenario audit r7 group 3 (spec §25 З407): a match nobody holds is claimed here, then looked for again (here,
     // or on the machine that claimed it first). Never for a request a peer forwarded: that one answers for its rooms.
     if (
       matchId === null &&

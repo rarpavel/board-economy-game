@@ -131,7 +131,7 @@ export async function restoreMatch(
 }
 
 /**
- * Scenario audit r7 group 3 (spec §25 З406): `GET /api/me/match` found nothing in play here or on a live peer, so the
+ * Scenario audit r7 group 3 (spec §25 З407): `GET /api/me/match` found nothing in play here or on a live peer, so the
  * matches of `userId` that nobody holds are claimed now through `claim` (the routing's, which builds one room per
  * match however many ask). The restored room counts the pause on from its snapshot and ends one that ran out. True when
  * one was restored here or another machine took it first: the caller looks again. A draining machine claims nothing.
