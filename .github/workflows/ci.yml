@@ -214,7 +214,8 @@ jobs:
       - run: pnpm --filter @rollisle/server db:migrate
       - run: pnpm --filter @rollisle/server test:kill9
       # #64: the grey client in two tabs across a kill -9 of the server.
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:restart
         env:
           CI: 'true'
@@ -236,7 +237,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
       # The pixel baselines are compared here too: the scripted project renders text with the UI kit's pinned fonts
       # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
       # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
@@ -275,7 +277,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -284,7 +286,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:kit
         env:
           CI: 'true'
@@ -318,7 +321,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # #128: firefox and webkit run the @release smoke (playwright.config.ts projects).
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium firefox webkit
+      - run: bash scripts/playwright-install.sh chromium firefox webkit
+        timeout-minutes: 18
+        env:
+          PW_INSTALL_SEC: 240
       - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/3
         env:
           CI: 'true'
@@ -372,7 +378,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rollisle/server db:migrate
-      - run: pnpm --filter @rollisle/client exec playwright install --with-deps chromium
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
       - run: pnpm --filter @rollisle/client e2e:db
         env:
           CI: 'true'
@@ -461,8 +468,9 @@ jobs:
   nightly-report:
     # A red nightly run opens (or comments on) one issue labelled `ci-nightly` (the record) and goes to the ops channel
     # (deploy/playtest/rollisle-alert, Sentry tag `ops`), since nobody watches scheduled runs.
-    needs: [check, db, recovery, e2e, e2e-kit, e2e-db, playtest-images, golden]
-    if: failure() && github.event_name == 'schedule'
+    # Tech-lead audit r3: e2e-scripted too (L2), and a job that hit its timeout, which ends `cancelled` (M1).
+    needs: [check, db, recovery, e2e-scripted, e2e, e2e-kit, e2e-db, playtest-images, golden]
+    if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -479,14 +487,14 @@ jobs:
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          bash deploy/playtest/rollisle-alert ops.nightly "nightly CI failed on main: $RUN"
+          bash deploy/playtest/rollisle-alert ops.nightly "nightly CI failed or timed out on main: $RUN"
       - env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          body="Nightly CI failed on main: $RUN"
+          body="Nightly CI failed or timed out on main: $RUN"
           issue=$(gh api "repos/$REPO/issues?labels=ci-nightly&state=open&per_page=1" --jq '.[0].number // empty')
           if [ -n "$issue" ]; then
             gh api "repos/$REPO/issues/$issue/comments" -f body="$body" > /dev/null
