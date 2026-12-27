@@ -4,7 +4,7 @@
  * match against bots (UI redesign S10: one tap each instead of two, persona playtest H6). Invite-link players skip it
  * (D129). On the hub, not between the steps, so the hub stays one tap away.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { EventProps } from '@rollisle/protocol';
 import { createRulesetConfig } from '@rollisle/engine';
 import { deviceStorage } from '../app/storage.ts';
@@ -81,12 +81,15 @@ export function Fork({
   onDone,
   onClose,
   track = () => undefined,
+  diffCard = null,
 }: {
   readonly onDone: (next: ForkResult) => void;
   /** Menus clarity audit r1 M9: «✕» answers nothing; the hub's «Грати» stays the way to play. */
   readonly onClose?: () => void;
   /** issue 100: the fork's `onboarding_step` events. */
   readonly track?: (e: EventProps<'onboarding_step'>) => void;
+  /** Counts «3 відмінності» as read (CardSeen), drawn inside that card. */
+  readonly diffCard?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [step, setStep] = useState<ForkStep>(() => forkStep(deviceStorage()));
@@ -146,6 +149,7 @@ export function Fork({
       aria-labelledby="onb-diff"
       data-testid="onb-diff"
     >
+      {diffCard}
       <h2 id="onb-diff">{t('onb.diff.title')}</h2>
       <ol className="rl-fork-diffs">
         {DIFFS.map((n) => (

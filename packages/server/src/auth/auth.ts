@@ -19,6 +19,7 @@ import { accounts, sessions, users, verifications } from '../db/auth-schema.ts';
 import { generateNick, nickLocale } from './nick.ts';
 import { previousSecret } from './previous-secret.ts';
 import { sameHost } from './session-cookie.ts';
+import { LinkMethod, mergeMethodOf, type OnLinked } from '../accounts/linked.ts';
 import { mergeGuestInto } from '../accounts/merge.ts';
 import type { EmailSender, SocialLogins } from './logins.ts';
 import { isMinor } from '../accounts/minor.ts';
@@ -115,6 +116,8 @@ export interface AuthOptions {
    * KNOWN_SESSIONS), so a signed-out token cannot come back to a seat while storage is down.
    */
   readonly forgetUser?: (userId: string) => void;
+  /** #109 decision 8: a login was linked, or a guest merged into its account (`account_linked`, #100). */
+  readonly onLinked?: OnLinked;
 }
 
 /** #109: sign-ins that merge the signed-in guest into an existing account. */
@@ -412,6 +415,9 @@ export function createAuth(options: AuthOptions) {
           // #109 decision 2: a login linked to a guest makes it an account with the same id (seats, ledger, ladder
           // and history stay); the nick stays too (D90).
           after: async (account, ctx) => {
+            const method = LinkMethod.safeParse(account.providerId);
+            if (method.success)
+              options.onLinked?.(account.userId, { method: method.data, merged_guest: false });
             if (ctx === null || ctx === undefined) return;
             const user = await ctx.context.internalAdapter.findUserById(account.userId);
             if (user === null || (user as { isAnonymous?: unknown }).isAnonymous !== true) return;
@@ -451,7 +457,7 @@ export function createAuth(options: AuthOptions) {
         disableDeleteAnonymousUser: true,
         // #109 decision 2 (D165): a guest signed in with a login that already has an account: the account absorbs
         // the guest. Only guest → account; an account is never merged (merge.ts refuses).
-        onLinkAccount: async ({ anonymousUser, newUser }) => {
+        onLinkAccount: async ({ anonymousUser, newUser, ctx }) => {
           if (db === null) return;
           // З331: on one address the guest's session cookie reaches the provider's callback, so the plugin merges here,
           // before `done` (accounts/social.ts) can refuse a guest in a room. The same rule holds here: no merge; `done`
@@ -461,6 +467,9 @@ export function createAuth(options: AuthOptions) {
           if (result !== 'merged' && result !== 'same') {
             console.warn('guest merge refused', result);
           }
+          const method = mergeMethodOf(ctx.path, ctx.params, ctx.body);
+          if (result === 'merged' && method !== null)
+            options.onLinked?.(newUser.user.id, { method, merged_guest: true });
         },
         generateName: (ctx) =>
           generateNick(nickLocale(ctx.request?.headers.get('accept-language'))),

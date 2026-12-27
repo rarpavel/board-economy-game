@@ -113,6 +113,8 @@ export interface ActionBarProps {
   readonly leaving?: boolean;
   /** Clarity audit r4 M7 (D496): a trade draft is open; «Кинути» is secondary so a slip off «Надіслати» is unlikely. */
   readonly tradeDraft?: boolean;
+  /** Counts the goal card as read (analytics CardSeen), drawn inside that card. */
+  readonly goalSeen?: ReactNode;
 }
 
 /** The first game's own card over the main button, if any. */
@@ -159,6 +161,7 @@ export function ActionBar({
   held = false,
   leaving = false,
   tradeDraft = false,
+  goalSeen = null,
 }: ActionBarProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -285,6 +288,7 @@ export function ActionBar({
           label={t('ui.goal.title')}
           title={t('ui.goal.title')}
         >
+          {goalSeen}
           <p>{t('ui.goal.text', { limit: config.limitMin })}</p>
           {/* Re-audit r5 u3 L4: the role card stood only ~2.7 s before this one (the bots pick fast), too short for
               the Builder's discount; it is said again here, under the goal. */}
