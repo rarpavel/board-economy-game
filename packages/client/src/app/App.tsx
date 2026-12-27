@@ -236,7 +236,9 @@ export function App({
         rematchUntil.current =
           me !== null && msg.ready.some((s) => s === me) ? Date.now() + msg.msLeft : null;
       }
-      if (msg.type === 'notice' && msg.notice.kind === 'rematchFailed') rematchUntil.current = null;
+      // A vote belongs to one results screen: a new room's welcome (the rematch, a solo match) starts without it.
+      if (msg.type === 'welcome' || (msg.type === 'notice' && msg.notice.kind === 'rematchFailed'))
+        rematchUntil.current = null;
       if (!inRoom.current) {
         early.current.push(msg);
         return;
