@@ -50,6 +50,7 @@ import { ManagePanel } from '../match/ManagePanel.tsx';
 import { MatchSheet, placeOf, type SheetTabId } from '../match/MatchSheet.tsx';
 import { useSlotQueue } from '../match/slotQueue.ts';
 import { MatchDock, pressKey } from '../match/MatchDock.tsx';
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { cellTap, setScreen } from '../analytics/taps.ts';
 import { MatchMenu } from '../match/MatchMenu.tsx';
@@ -1456,6 +1457,7 @@ export function MatchScreen({
       send={sendFromBar}
       skin={skin ?? (state?.status === 'rolePick' ? (earlySkin?.manifest ?? null) : null)}
       firstGame={firstGame}
+      goalSeen={<CardSeen card="goal" />}
       tradeDraft={tradeDraft}
     />
   );

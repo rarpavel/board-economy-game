@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
+import { CardSeen } from '../analytics/CardSeen.tsx';
 import { playerOfSeat, type Config, type State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -14,6 +15,7 @@ import { clockText } from './results.ts';
 import { situationOf } from './situation.ts';
 
 const CARDS = 3;
+const CARD_IDS = ['situation_1', 'situation_2', 'situation_3'] as const;
 
 export function Situation({
   state,
@@ -67,6 +69,7 @@ export function Situation({
       aria-labelledby="situation-h"
       data-testid="situation"
     >
+      <CardSeen card={CARD_IDS[card - 1] ?? 'situation_1'} />
       <p className="meta" aria-hidden="true">
         {card} / {CARDS}
       </p>

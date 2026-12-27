@@ -168,6 +168,10 @@ const auth = createAuth({
   holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
   seatElsewhere: slots.seatElsewhere,
   forgetUser: forgetUserSessions,
+  // #109 decision 8; `analytics` is made below, before the server takes a request.
+  onLinked: (userId, props) => {
+    void analytics?.track(userId, 'account_linked', props);
+  },
 });
 MatchRoom.auth = auth;
 // #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
