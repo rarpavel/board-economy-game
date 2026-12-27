@@ -436,16 +436,44 @@ export function MatchScreen({
     });
   /**
    * UI re-audit r9 M2 (З426): the queue fell behind (a hidden tab) and dropped events without playing them; their
-   * lines still go into the journal, in order, without sound, toasts or announcements.
+   * lines still go into the journal, in order, the same lines a reload writes (`historyJournal`: the spoken line and
+   * the event's own), without sound, toasts or announcements.
    */
   const journalDropped = (dropped: readonly DroppedEvent[]): void => {
+    // A move said before the jump goes in first: it happened before the dropped events.
+    sayMove();
+    previous.current = null;
+    // The doubles count belongs to a turn the jump skipped.
+    doubles.current = NO_DOUBLES;
+    if (dropped.length === 0) return;
+    const batches: { seq: number; events: GameEvent[] }[] = [];
     for (const { seq, event: e } of dropped) {
-      playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
-      const line = journalOf(e, false);
-      if (line !== null) log(line, { seat: journalSeat(e), round: e.type === 'ROUND_STARTED' });
+      const last = batches.at(-1);
+      if (last?.seq === seq) last.events.push(e);
+      else batches.push({ seq, events: [e] });
       if (e.type === 'SURRENDERED') surrenderedSeats.current.add(e.payload.seat);
     }
-    previous.current = null;
+    playedSeq.current = Math.max(playedSeq.current ?? 0, batches.at(-1)?.seq ?? 0);
+    const { t: tr, locale: loc, name: nm } = text.current;
+    const lines = historyJournal(
+      batches,
+      {
+        me: seatRef.current,
+        t: tr,
+        locale: loc,
+        name: nm,
+        cellName: (cell) => skinCellName(skinRef.current, cell, loc) ?? cellName(tr, cell),
+        tradeGot: (seat, from) => tradeGot(latest.current, seat, from),
+        substitute: (seat) => presenceRef.current.get(seat)?.control === 'substitute',
+      },
+      JOURNAL_MAX,
+    );
+    if (lines.length === 0) return;
+    setJournal((j) => {
+      const all = [...lines, ...j].slice(0, JOURNAL_MAX);
+      const top = j.reduce((m, l) => Math.max(m, l.id), 0);
+      return all.map((l, k) => ({ ...l, id: top + all.length - k }));
+    });
   };
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {

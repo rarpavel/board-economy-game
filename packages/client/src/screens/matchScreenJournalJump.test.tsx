@@ -164,15 +164,18 @@ it('the turns a jump skipped are written into the journal, oldest first', () => 
   expect(resync.current).not.toBeNull();
   act(() =>
     resync.current?.([
+      dropped(9, 'DICE_ROLLED', { seat: 1, dice: [1, 2] }),
+      dropped(9, 'MOVED', { seat: 1, from: 0, to: 3, steps: 3 }),
       dropped(10, 'PROPERTY_BOUGHT', { seat: 1, cell: 3, price: 60 }),
       dropped(11, 'MORTGAGED', { seat: 2, cell: 9 }),
     ]),
   );
   const lines = journal();
-  expect(lines).toHaveLength(2);
-  // Newest first: the mortgage came after the purchase.
+  // Newest first: the move (a spoken line live), then the purchase, then the mortgage.
+  expect(lines).toHaveLength(3);
   expect(lines[0]).toContain('Застава');
   expect(lines[1]).toContain('Купівля');
+  expect(lines[2]).toContain('Соня');
 });
 
 it('a full state (nothing dropped) adds no line', () => {
