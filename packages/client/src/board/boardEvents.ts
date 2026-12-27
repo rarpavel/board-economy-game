@@ -182,6 +182,9 @@ function showFinale(view: BoardView, s: State, shown: { current: boolean }): boo
   return true;
 }
 
+/** A second tap on the cell a tap has just picked, this soon, is a slow double tap, not a close (re-audit r6 i2 L3). */
+const SLOW_DOUBLE_TAP_MS = 600;
+
 /** Page controls that stand over the board's names (re-audit r2 i2 L6). */
 const LABEL_BLOCKER_SELECTOR = '[data-testid=zoom-buttons], [data-testid=zoom-controls]';
 
@@ -362,10 +365,29 @@ export function useBoardEvents({
   const skipRef = useRef<(() => void) | null>(null);
   /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
+  /** The cell the last tap picked and when, for a slow double tap (re-audit r6 i2 L3). */
+  const tapPicked = useRef<{ readonly cell: number; readonly at: number } | null>(null);
+  /** The kind of the last press on the board: a mouse's two clicks stay pick and close. */
+  const lastPointer = useRef('mouse');
   const onBoardTap = useCallback(
     (x: number, y: number): void => {
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
+      // Re-audit r6 i2 L3: a double tap slower than the gesture's 300 ms came as two taps, and the second closed the
+      // card the first had opened. A second tap of a finger on the cell just picked keeps it.
+      const now = performance.now();
+      const picked = tapPicked.current;
+      if (
+        lastPointer.current === 'touch' &&
+        cell !== null &&
+        cell === view.selectedCell &&
+        picked !== null &&
+        picked.cell === cell &&
+        now - picked.at < SLOW_DOUBLE_TAP_MS
+      ) {
+        tapPicked.current = null;
+        return;
+      }
       // Island plan I-G4 (audit H6): a tap on a cell always picks it, also while the board plays (others' turns are
       // when players look around); a tap on water or the plaza fast-forwards what plays (issue 88 decision 5).
       if (cell === null && debug.current?.getAttribute('data-motion') === 'busy') {
@@ -374,6 +396,7 @@ export function useBoardEvents({
       }
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
+      tapPicked.current = next === null ? null : { cell: next, at: now };
       pickCell(next);
       if (next !== null) tapFeedbackRef.current?.(next);
     },
@@ -1152,6 +1175,7 @@ export function useBoardEvents({
       // anywhere in the wrap («−», «Центрувати», a card button) and ate it. Any new press starts clean.
       swallowClick = false;
       if (slotOf(e.target) === null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      lastPointer.current = e.pointerType;
       // A first finger: pointers still held from before lost their pointerup (unmount mid-touch, a stopped event).
       if (e.isPrimary) tracker.reset();
       tracker.down(e.pointerId, { x: e.clientX, y: e.clientY });
