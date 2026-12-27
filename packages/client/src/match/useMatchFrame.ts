@@ -156,6 +156,8 @@ export function useMatchFrame(
     let last: SafeArea | null = null;
     let lastBand = -1;
     let lastVars = '';
+    let lastToastTop = -1;
+    const banners = (): Element | null => el.querySelector(':scope > .match-banners');
     /**
      * Re-audit r6 i2 M1: the role cards stood over the island; the first new area after they go is taken at once.
      * Eased, the island slid under «Кинути» for up to 1.4 s on a slow phone and a tap took the cell beside.
@@ -207,13 +209,21 @@ export function useMatchFrame(
         root.style.setProperty('--rl-rail-w', railW);
         el.style.setProperty('--rl-slots-h', slotsH);
       }
+      // Postponed Low B19 (scenario audit r5 g2 L-12, spec §25 З483): «Ти поза грою» stays for the rest of the match
+      // under the HUD, where the toasts start too; held upright the toasts start under it instead of covering it.
+      const out = sideways ? null : (banners()?.querySelector('.out-banner') ?? null);
+      const outBottom = out === null ? 0 : out.getBoundingClientRect().bottom - frameBox.top;
+      const toastTop = Math.round(Math.max(area.top, outBottom) + 8);
+      if (toastTop !== lastToastTop) {
+        lastToastTop = toastTop;
+        root.style.setProperty('--rl-toast-top', `${toastTop}px`);
+      }
       const band = dockBand ?? area.bottom;
       if (last !== null && same(last, area) && band === lastBand) return;
       last = area;
       lastBand = band;
       el.style.setProperty('--rl-hud-h', `${area.top}px`);
       el.style.setProperty('--rl-dock-h', `${band}px`);
-      root.style.setProperty('--rl-toast-top', `${area.top + 8}px`);
       root.style.setProperty('--rl-sheet-bottom', `${band}px`);
       // Every step of the area in the window snaps: the dock may settle in two (the button's entrance re-measures).
       if (performance.now() < snapUntil) setSafeArea(area, true);
@@ -222,7 +232,7 @@ export function useMatchFrame(
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
-    for (const e of [hud.current, dock.current, rail(), topRow(), panel()]) {
+    for (const e of [hud.current, dock.current, rail(), topRow(), panel(), banners()]) {
       if (e !== null) watch.observe(e);
     }
     // A card that takes the place of another of the same height (the slot queue) resizes nothing.
