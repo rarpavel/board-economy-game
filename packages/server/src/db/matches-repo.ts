@@ -510,6 +510,29 @@ export async function releaseLeases(db: Db, machineId: string, now: Date): Promi
   return r.length;
 }
 
+/**
+ * Network audit r5 M1 review: on exit this machine's finished matches stop being routed here (their results rooms
+ * close with it): `routedUntil` is the lease past which the routing no longer trusts the owner of a finished match.
+ */
+export async function releaseFinished(
+  db: Db,
+  machineId: string,
+  routedUntil: Date,
+): Promise<number> {
+  const r = await db
+    .update(matches)
+    .set({ leaseUntil: routedUntil })
+    .where(
+      and(
+        eq(matches.ownerMachine, machineId),
+        eq(matches.status, 'finished'),
+        gt(matches.leaseUntil, routedUntil),
+      ),
+    )
+    .returning({ id: matches.id });
+  return r.length;
+}
+
 /** Live status change (playing ⇄ paused) by the owner. */
 export async function setLiveStatus(
   db: Db,

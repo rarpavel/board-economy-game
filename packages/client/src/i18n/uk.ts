@@ -876,6 +876,7 @@ export const uk = {
   'ui.debt.hopelessLast': 'Навіть з усім майном вийде {total} з {amount}. Лишається банкрутство',
   'ui.debt.dockShort': 'Бракує {short}',
   'ui.debt.dockReady': 'Суми досить',
+  'ui.debt.back': 'До боргу',
   'ui.debt.bankruptConfirm': 'Так, банкрутство',
   'ui.match.surrender': 'Здатися',
   'ui.match.pauseNote': 'Можна просто закрити гру: партія з ботами почекає тебе до 30 хв.',
