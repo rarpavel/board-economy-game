@@ -43,6 +43,7 @@ import { restoreMatch, restoreMatches, shutdown, startLeaseRenewal } from './rec
 import {
   codeStartedElsewhere,
   ownersOfUserMatches,
+  ownersOfWaitingRooms,
   routeByCode,
   routeById,
 } from './db/matches-repo.ts';
@@ -61,7 +62,8 @@ import {
   parseRematchBody,
 } from './deploy/rematch-elsewhere.ts';
 import {
-  askPeerMatch,
+  askPeerReturn,
+  type PeerReturn,
   forwardMatchmaking,
   INSTANCE_ID,
   peersFromEnv,
@@ -208,25 +210,29 @@ const pushTransport = db === null || vapid === null ? null : webPushTransport(va
  * player who closed the tab is looked up in the other container too (only the VPS proxy relay; Fly has no peers).
  */
 function elsewhereMatchOf():
-  ((userId: string, authorization: string) => Promise<string | null>) | null {
+  ((userId: string, authorization: string) => Promise<PeerReturn | null>) | null {
   if (db === null || vpsInstance === null) return null;
   const peers = peersFromEnv(env('INSTANCE_PEERS'));
   if (peers.length === 0) return null;
   const gameDb = db.db;
   const self = vpsInstance;
-  const ask = askPeerMatch(port);
+  const ask = askPeerReturn(port);
   return async (userId, authorization) => {
     let owners: string[];
     try {
-      owners = await ownersOfUserMatches(gameDb, userId, self, new Date());
+      const now = new Date();
+      owners = await ownersOfUserMatches(gameDb, userId, self, now);
+      // Network audit r3 M1: a waiting room of the other slot is asked about too, after the matches.
+      for (const o of await ownersOfWaitingRooms(gameDb, self, now))
+        if (!owners.includes(o)) owners.push(o);
     } catch (e) {
       // Without the database the hub answers as before: nothing to come back to here.
       console.error('looking up matches on other slots failed', (e as Error).message);
       return null;
     }
     for (const owner of owners.filter((o) => peers.includes(o))) {
-      const matchId = await ask(owner, authorization);
-      if (matchId !== null) return matchId;
+      const found = await ask(owner, authorization);
+      if (found !== null) return found;
     }
     return null;
   };

@@ -42,9 +42,17 @@ export interface ResultRow {
   readonly out: boolean;
 }
 
-/** Rows in the server's ranking order (the engine ranks; the client only explains). */
-export function resultRows(state: State, config: Config): ResultRow[] {
-  const ranking = state.result?.ranking ?? [];
+/**
+ * Rows in the server's ranking order (the engine ranks; the client only explains). D158, scenario audit r2 group 2
+ * M-3: seats left with «Вийти» (`left`) go last, as the meta step places them.
+ */
+export function resultRows(
+  state: State,
+  config: Config,
+  left: ReadonlySet<number> = new Set(),
+): ResultRow[] {
+  const engine = state.result?.ranking ?? [];
+  const ranking = [...engine.filter((x) => !left.has(x)), ...engine.filter((x) => left.has(x))];
   const lead = ranking[0] === undefined ? 0 : capitalOf(state, config, ranking[0]).total;
   return ranking.map((seat, i) => {
     const capital = capitalOf(state, config, seat);
@@ -54,7 +62,7 @@ export function resultRows(state: State, config: Config): ResultRow[] {
       seat,
       capital,
       gap: Math.max(0, lead - capital.total),
-      out: status !== 'active',
+      out: status !== 'active' || left.has(seat),
     };
   });
 }

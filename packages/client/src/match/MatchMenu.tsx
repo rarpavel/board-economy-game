@@ -199,9 +199,20 @@ export function MatchMenu({
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         description={
-          ask === 'leave'
-            ? t(out ? 'ui.match.leaveOut' : 'ui.match.leaveInfo')
-            : t('ui.match.surrenderInfo')
+          ask === 'leave' ? (
+            out || !playing ? (
+              t(out ? 'ui.match.leaveOut' : 'ui.match.leaveInfo')
+            ) : (
+              // Clarity audit r3 M15 (D444): «Вийти» is for good; a short break is just closing the game.
+              <>
+                {t('ui.match.leaveInfo')}
+                <br />
+                {t(soloPause === true ? 'ui.match.pauseNote' : 'ui.match.leaveAway')}
+              </>
+            )
+          ) : (
+            t('ui.match.surrenderInfo')
+          )
         }
         confirmLabel={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         cancelLabel={t('ui.match.cancel')}

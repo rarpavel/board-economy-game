@@ -172,13 +172,23 @@ export async function handleFriends(
 
     if (path === '/api/friends' && method === 'GET') {
       const { code, tag } = await codeOf(db, me);
+      const friends = await friendsOf(db, me, now, deps.connected);
+      // Clarity audit r3 M13 (D443): `?room=` names the friends already seated in a room the caller sits in, so
+      // «Покликати друга» does not offer them; any other room answers nothing extra.
+      const roomId = new URLSearchParams((req.url ?? '').split('?')[1] ?? '').get('room');
+      const room = roomId === null ? null : (deps.rooms?.byId(roomId) ?? null);
+      const seated =
+        room !== null && room.holdsSeat(me)
+          ? friends.filter((f) => room.holdsSeat(f.userId)).map((f) => f.userId)
+          : undefined;
       return send(res, 200, {
         code,
         tag,
         requestsFrom: await requestsFromFor(db, me, now),
-        friends: await friendsOf(db, me, now, deps.connected),
+        friends,
         incoming: await incomingOf(db, me, now),
         blocked: await blockedOf(db, me, now),
+        ...(seated === undefined ? {} : { seated }),
       });
     }
     if (path === '/api/friends/requests-from' && method === 'PUT') {
