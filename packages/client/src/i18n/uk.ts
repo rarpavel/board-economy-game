@@ -160,6 +160,10 @@ export const uk = {
   'ui.room.seats': 'Місця',
   'ui.room.limit': 'Годинник партії',
   'ui.room.clockMoved': 'Годинник партії тепер {limit} хв',
+  'ui.room.startAwayAsk': "Не на зв'язку: {nicks}",
+  'ui.room.startAwayWhy':
+    'Якщо почати зараз, на їхнє місце може сісти бот. Можна трохи зачекати, поки вони повернуться',
+  'ui.room.startWait': 'Зачекати',
   'ui.room.linkAsk': 'Перейти до кімнати друга?',
   'ui.room.linkAskWhy': 'У твоїй кімнаті вже хтось чекає. Якщо перейдеш, ти з неї вийдеш',
   'ui.room.linkGo': 'Перейти',

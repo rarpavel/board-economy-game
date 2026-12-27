@@ -54,9 +54,15 @@ import {
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
-import { REMATCH_WINDOW_MS, RESULTS_WINDOW_MS, RematchVote } from './rematch.ts';
+import {
+  REMATCH_WINDOW_MS,
+  RESULTS_WINDOW_MS,
+  RematchVote,
+  rematchSets,
+  type RematchPlace,
+} from './rematch.ts';
 import type { PushPayload } from './push/push.ts';
-import { isNewcomer, Lobby, type StartedTable } from './lobby.ts';
+import { hashToken, isNewcomer, Lobby, type StartedTable } from './lobby.ts';
 import { CHECKOUT_HOLD_MS, CHECKOUTS, type CheckoutRegistry } from './shop/checkout-registry.ts';
 import { RoomSettingsModel } from './room-settings.ts';
 import { Match, recentEvents } from './match.ts';
@@ -755,7 +761,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return true;
     }
     if (slot === null)
-      return new ServerError(403, userId === null ? 'unknown seat token' : 'no seat');
+      return (
+        this.releasedRefusal(userId, req.seatToken) ??
+        new ServerError(403, userId === null ? 'unknown seat token' : 'no seat')
+      );
     const owner = this.lobby.member(slot)?.userId ?? null;
     if (userId !== null && owner !== null && owner !== userId)
       return new ServerError(403, 'seat of another user');
@@ -1211,6 +1220,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private payingWake: Delayed | null = null;
   /** D275: users the host removed from this waiting room; their code joins are refused (scenario audit r1 M-7). */
   private readonly kickedUsers = new Set<string>();
+  /**
+   * Scenario audit r5 g1 C-1: members whose seats went to bots at the start (away from the waiting room). Coming back,
+   * they hear that the match runs (409), not that the room is gone.
+   */
+  private readonly releasedAtStart = { users: new Set<string>(), tokens: new Set<string>() };
   /** Before the start: a dropped member turns away after the match window (its seat stays held for the lobby window). */
   private readonly awayWakes = new Map<number, Delayed>();
   private payingOff: (() => void) | null = null;
@@ -3293,49 +3307,33 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /**
-   * Network audit r2 N6, r5 H1: the seats present for the rematch vote: the connected ones, and those (voted or not, r6
-   * H1) that lost their socket less than a reconnect window ago and did not go home. A start needs a ready seat among them.
+   * Tech-lead audit r4 M4 (spec §25 З356): where each person of the match is for the rematch vote. Left = «На головну»
+   * on the results (until a new vote of theirs) or «Вийти» during the match; dropped = lost the socket less than a
+   * reconnect window ago.
    */
-  private rematchPresent(now: number = MatchRoom.now()): Set<SeatId> {
-    const out = this.connectedSeats();
-    const vote = this.rematch;
-    if (vote === null) return out;
+  private rematchPlaces(now: number = MatchRoom.now()): Map<SeatId, RematchPlace> {
+    const connected = this.connectedSeats();
     const graceMs = MatchRoom.reconnectWindowSec * 1000;
-    // Network audit r6 H1 (spec §25 З348): a seat that has not voted yet gets the same grace, so a blip or a reload
-    // of a friend still reading the results does not start the rematch without them.
+    const out = new Map<SeatId, RematchPlace>();
     for (const seat of this.humanSeats()) {
       const at = this.seatDroppedAt.get(seat);
-      if (at !== undefined && now - at < graceMs && !this.rematchQuit.has(seat)) out.add(seat);
+      out.set(
+        seat,
+        this.rematchQuit.has(seat) || this.leftSeats.has(seat)
+          ? 'left'
+          : connected.has(seat)
+            ? 'here'
+            : at !== undefined && now - at < graceMs
+              ? 'dropped'
+              : 'away',
+      );
     }
     return out;
   }
 
-  /**
-   * Network audit r5 H1 (spec §25 З345): the seats the rematch vote counts: the present ones and every seat that voted
-   * and did not leave for the hub on purpose, however long it is away. Its seat in the rematch waits for it (a
-   * substitute plays meanwhile, as after any drop), so friends who agree while it is away do not start without it.
-   */
+  /** The seats the rematch vote counts: everyone who did not leave on purpose (rematchSets). */
   private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
-    const out = this.rematchPresent(now);
-    const vote = this.rematch;
-    if (vote === null) return out;
-    for (const seat of vote.readyOf(new Set(this.humanSeats())))
-      if (!this.rematchQuit.has(seat)) out.add(seat);
-    return out;
-  }
-
-  /** Network audit r2 N6: when the next dropped seat's grace ends (who is present may change); null = none. */
-  private rematchGraceEnd(now: number): number | null {
-    const vote = this.rematch;
-    if (vote === null) return null;
-    const graceMs = MatchRoom.reconnectWindowSec * 1000;
-    let next: number | null = null;
-    for (const seat of this.humanSeats()) {
-      const at = this.seatDroppedAt.get(seat);
-      if (at === undefined || now - at >= graceMs) continue;
-      next = next === null ? at + graceMs : Math.min(next, at + graceMs);
-    }
-    return next;
+    return rematchSets(this.rematchPlaces(now)).counted;
   }
 
   /** #100 `game_start` for every person at the table (texts-v1 §10). */
@@ -3557,18 +3555,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (vote === null || this.shuttingDown) return;
     const now = MatchRoom.now();
     if (!vote.done) {
-      // Network audit r6 H2 (spec §25 З349): before the first vote nobody on the line is no reason to close it: every
-      // seat that did not go to the hub may still come back within the results window.
-      const connected =
-        vote.deadlineAt === null
-          ? new Set(
-              this.humanSeats().filter((x) => !this.rematchQuit.has(x) && !this.leftSeats.has(x)),
-            )
-          : this.rematchSeats(now);
-      const outcome = vote.decide(now, connected, this.rematchPresent(now));
+      const { counted: connected, present } = rematchSets(this.rematchPlaces(now));
+      const outcome = vote.decide(now, connected, present);
       // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
-      // Analytics count the seats on the line as before (not the ones the open vote waits for).
-      if (outcome.kind === 'none' && vote.of(this.rematchSeats(now)) > 0) {
+      // Analytics report a vote that closed with someone on the line.
+      if (outcome.kind === 'none' && vote.of(present) > 0) {
         try {
           this.reportRematch(vote, connected, false);
         } catch (e) {
@@ -3590,13 +3581,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       });
       return;
     }
-    const grace = vote.done ? null : this.rematchGraceEnd(now);
-    const due = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
-    const next = grace === null ? due : Math.min(due, grace);
+    // Who is counted no longer changes with time (only with sockets and votes, which step again themselves): wake at
+    // the deadline or the close.
+    const next = vote.done ? vote.closeAt : (vote.deadlineAt ?? vote.closeAt);
     this.rematchWake = this.clock.setTimeout(
       () => {
-        // A dropped voter's grace may have ended: the others see the new count.
-        if (!vote.done) this.broadcastRematch();
         this.rematchStep();
       },
       Math.max(1, (next - now) * MatchRoom.timeScale),
@@ -3963,6 +3952,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     });
   }
 
+  /** A member whose seat went to a bot at the start (away): the match runs, as for its room code (409). */
+  private releasedRefusal(userId: string | null, seatToken: string | null): ServerError | null {
+    const { users, tokens } = this.releasedAtStart;
+    const released =
+      (userId !== null && users.has(userId)) ||
+      (seatToken !== null && tokens.size > 0 && tokens.has(hashToken(seatToken)));
+    if (!released) return null;
+    return new ServerError(
+      409,
+      this.callFriendOpen() ? 'match started' : 'match started, rematch only',
+    );
+  }
+
   /**
    * The seat a rejoin takes: the session's own seat, else the seat token's (the fallback for tests and «Покликати
    * друга», D19). A seat that belongs to another user is 403, so is a session with no seat here.
@@ -3973,6 +3975,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (own !== null) return own;
     }
     const slot = seatToken === null ? null : this.lobby.slotOfToken(seatToken);
+    if (slot === null) {
+      const released = this.releasedRefusal(user?.userId ?? null, seatToken);
+      if (released !== null) throw released;
+    }
     if (slot === null) throw new ServerError(403, user === null ? 'unknown seat token' : 'no seat');
     const owner = this.lobby.member(slot)?.userId ?? null;
     if (user !== null && owner !== null && owner !== user.userId) {
@@ -4024,6 +4030,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    */
   private releaseAway(): void {
     for (const slot of this.lobby.awaySlots) {
+      const m = this.lobby.member(slot);
+      if (m !== undefined) {
+        this.releasedAtStart.tokens.add(m.tokenHash);
+        if (m.userId !== null) this.releasedAtStart.users.add(m.userId);
+      }
       this.lobby.leave(slot);
       this.unbindSlot(slot, null, REPLACED_CLOSE_CODE);
     }
