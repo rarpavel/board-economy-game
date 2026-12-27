@@ -128,11 +128,20 @@ export function ManagePanel({
     session.state !== null && activeDebt(session.state)?.debtor === (session.welcome?.seat ?? null);
   useEffect(() => {
     const el = debtActions.current;
+    if (!debtOpen) {
+      // A debt that ended (paid, timed out) leaves no window or armed button for the next one.
+      setBankruptAskAt(null);
+      setBankruptArmed(false);
+    }
     if (!debtOpen || el === null || typeof IntersectionObserver !== 'function') {
       setDebtActionsSeen(false);
       return;
     }
-    const io = new IntersectionObserver(([e]) => setDebtActionsSeen(e?.isIntersecting === true));
+    // Only a fully visible row of the card's buttons hides the bottom row: at a scroll edge one of them shows.
+    const io = new IntersectionObserver(
+      ([e]) => setDebtActionsSeen(e !== undefined && e.intersectionRatio >= 0.9),
+      { threshold: [0, 0.9, 1] },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [debtOpen]);
@@ -373,7 +382,7 @@ export function ManagePanel({
               </Button>
             )}
             <Button
-              variant={quick === null || hopeless ? 'primary' : 'secondary'}
+              variant={quick === null && !hopeless ? 'primary' : 'secondary'}
               aria-disabled={busy || mine.cash < ownDebt.amount}
               onClick={() => mine.cash >= ownDebt.amount && act({ type: 'DEBT_PAY' })}
             >
