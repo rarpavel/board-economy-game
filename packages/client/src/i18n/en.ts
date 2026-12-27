@@ -651,6 +651,18 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.report.behavior': 'Behaviour in the game',
   'ui.report.other': 'Something else',
   'ui.friends.reportRequest': 'Report request',
+  'ui.suspended.until':
+    "Your account is suspended until {date}. Reason: {reason}. Until then you can't join new matches or send friend requests and invites",
+  'ui.suspended.reason.nick': 'a nickname that breaks the game rules',
+  'ui.suspended.reason.contact': 'unwanted friend requests or invites',
+  'ui.suspended.reason.behavior': 'behaviour in a match',
+  'ui.suspended.reason.other': 'breaking the game rules',
+  'ui.suspended.appeal':
+    'If this is a mistake, write to {email} with your nickname and tag. A person will review the decision',
+  'ui.report.actioned':
+    'We reviewed your report: the rules were broken and we took action. Thank you! Questions: {email}',
+  'ui.report.dismissed':
+    'We reviewed your report and found no broken rules. If you disagree, write to {email}',
   'ui.account.suspended':
     'Your account is suspended by moderation. If this is a mistake, write to {email} with your nickname and tag',
   'onb.nick.locked':

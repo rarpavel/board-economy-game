@@ -3,7 +3,7 @@
  * suspend an account, close a report. Every decision writes a `moderation_log` row (who, when, whom, what, why, which
  * report), so an appeal to the support address can be answered.
  */
-import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import {
   friendRequests,
@@ -285,4 +285,75 @@ export async function nickReplacedAt(db: Db, userId: string, now: Date): Promise
     .orderBy(desc(moderationLog.at))
     .limit(1);
   return row?.at ?? null;
+}
+
+/** D770: the reporter sees the outcome of a report for this long after it was closed. */
+export const REPORT_OUTCOME_NOTICE_MS = 30 * 86_400_000;
+
+/** Which rule a suspension answers, for the player; never who reported, how many did or what the operator typed. */
+export type SuspensionReason = 'nick' | 'contact' | 'behavior' | 'other';
+
+const REASON_OF: Readonly<Record<string, SuspensionReason>> = {
+  nick: 'nick',
+  request: 'contact',
+  invite: 'contact',
+  behavior: 'behavior',
+};
+
+export interface ModerationNotices {
+  readonly suspension?: { readonly until: string; readonly reason: SuspensionReason };
+  readonly reportOutcome?: { readonly at: string; readonly status: 'actioned' | 'dismissed' };
+}
+
+/** D769, D770: what moderation decided that concerns this player: their own suspension and their last closed report. */
+export async function moderationNotices(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<ModerationNotices> {
+  const [u] = await db
+    .select({ until: users.suspendedUntil })
+    .from(users)
+    .where(eq(users.id, userId));
+  const until = u?.until != null && u.until > now ? u.until : null;
+  const [decision] =
+    until === null
+      ? []
+      : await db
+          .select({ kind: reports.kind })
+          .from(moderationLog)
+          .leftJoin(reports, eq(reports.id, moderationLog.reportId))
+          .where(and(eq(moderationLog.targetUser, userId), eq(moderationLog.action, 'suspend')))
+          .orderBy(desc(moderationLog.at))
+          .limit(1);
+  const [closed] = await db
+    .select({ at: reports.closedAt, status: reports.status })
+    .from(reports)
+    .where(
+      and(
+        eq(reports.reporter, userId),
+        inArray(reports.status, ['actioned', 'dismissed']),
+        gt(reports.closedAt, new Date(now.getTime() - REPORT_OUTCOME_NOTICE_MS)),
+      ),
+    )
+    .orderBy(desc(reports.closedAt))
+    .limit(1);
+  return {
+    ...(until === null
+      ? {}
+      : {
+          suspension: {
+            until: until.toISOString(),
+            reason: REASON_OF[decision?.kind ?? ''] ?? 'other',
+          },
+        }),
+    ...(closed?.at == null
+      ? {}
+      : {
+          reportOutcome: {
+            at: closed.at.toISOString(),
+            status: closed.status === 'actioned' ? ('actioned' as const) : ('dismissed' as const),
+          },
+        }),
+  };
 }
