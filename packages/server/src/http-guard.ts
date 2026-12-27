@@ -123,7 +123,11 @@ export function guardMatchmaking(
     } catch (e) {
       if (method === 'join' && NO_ROOM_CODES.includes((e as { code?: unknown }).code)) {
         const byCode = JoinByCodeOptions.safeParse(clientOptions);
-        if (byCode.success && (await startedWithCode(byCode.data.code))) throw matchStarted();
+        if (
+          byCode.success &&
+          (await Promise.resolve(startedWithCode(byCode.data.code)).catch(() => false))
+        )
+          throw matchStarted();
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }
