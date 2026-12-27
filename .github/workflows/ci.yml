@@ -222,11 +222,17 @@ jobs:
   e2e-scripted:
     # The scripted Playwright suite (every roll 1 + 2): the match on phone, tablet and desktop, text-large 320×568
     # and 360×640@200 % (no horizontal scroll, nothing clipped), hints. It runs on every pull request that touches the client or what it
-    # renders, so parallel UI work cannot merge a red baseline; the full e2e stays nightly. About 3 minutes.
+    # renders, so parallel UI work cannot merge a red baseline; the full e2e stays nightly.
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
-    # The suite takes 9–14 minutes on a runner; 15 left no room for a retry (a retried test was cut off at 15:02 on
+    # 27.12: one runner took 17–22 minutes (94 tests and their retries) and held every pull request that long; four
+    # shards, tests spread one by one (fullyParallel in the scripted project), take about a quarter each. Auto-merge waits for every check of the head commit, so every shard must be green.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # The whole suite took 9–14 minutes on one runner (23.12); 15 left no room for a retry (a retried test was cut off at 15:02 on
     # 23.12 and the job cancelled).
     timeout-minutes: 25
     steps:
@@ -247,7 +253,7 @@ jobs:
       # runs them all (spec §25 З337); each size plays a match of two to round 6, about 2.5 minutes.
       - run: |
           set -o pipefail
-          pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep-invert @matrix 2>&1 | tee "$RUNNER_TEMP/e2e-scripted.log"
+          pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep-invert @matrix --shard=${{ matrix.shard }}/4 2>&1 | tee "$RUNNER_TEMP/e2e-scripted.log"
         env:
           CI: 'true'
           E2E_SCRIPTED_ONLY: '1'
@@ -256,12 +262,12 @@ jobs:
         run: |
           log="$RUNNER_TEMP/e2e-scripted.log"
           [ -f "$log" ] || exit 0
-          { echo '### e2e-scripted'; echo '```'; sed -n '/^ *[0-9]\+ \(failed\|flaky\)$/,$p' "$log" | grep -E '^ *([0-9]+ (failed|flaky|passed|skipped)|\[scripted\])' || grep -E '^ *[0-9]+ passed' "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if grep -qE '^ *[0-9]+ flaky$' "$log"; then echo "::warning title=e2e-scripted::$(grep -E '^ *[0-9]+ flaky$' "$log" | xargs) (passed on retry), see the job summary"; fi
+          { echo '### e2e-scripted ${{ matrix.shard }}/4'; echo '```'; sed -n '/^ *[0-9]\+ \(failed\|flaky\)$/,$p' "$log" | grep -E '^ *([0-9]+ (failed|flaky|passed|skipped)|\[scripted\])' || grep -E '^ *[0-9]+ passed' "$log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qE '^ *[0-9]+ flaky$' "$log"; then echo "::warning title=e2e-scripted ${{ matrix.shard }}/4::$(grep -E '^ *[0-9]+ flaky$' "$log" | xargs) (passed on retry), see the job summary"; fi
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-scripted-results
+          name: e2e-scripted-results-${{ matrix.shard }}
           path: packages/client/test-results/
           retention-days: 7
       - if: failure()
