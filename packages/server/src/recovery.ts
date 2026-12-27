@@ -13,6 +13,7 @@ import {
   finishMatch,
   listRecoverable,
   loadForRecovery,
+  orphanMatchesOfUser,
   ownerOfVersion,
   releaseFinished,
   releaseLeases,
@@ -21,7 +22,7 @@ import {
 import { MatchRoom, pendingRestores, SHUTDOWN_FLUSH_MS } from './match-room.ts';
 import { MATCH_ROOM } from './server.ts';
 import { LEASE_MS } from './db/pg-store.ts';
-import { FINISHED_ROUTE_MS } from './deploy/routing.ts';
+import { FINISHED_ROUTE_MS, type ClaimOutcome } from './deploy/routing.ts';
 
 /** D81: a lease lasts 10 s (LEASE_MS, the store's) and is renewed every 3 s. */
 export { LEASE_MS };
@@ -127,6 +128,37 @@ export async function restoreMatch(
     reportOps('match.abandoned');
     return 'failed';
   }
+}
+
+/**
+ * Scenario audit r7 group 3 (spec §25 З407): `GET /api/me/match` found nothing in play here or on a live peer, so the
+ * matches of `userId` that nobody holds are claimed now through `claim` (the routing's, which builds one room per
+ * match however many ask). The restored room counts the pause on from its snapshot and ends one that ran out. True when
+ * one was restored here or another machine took it first: the caller looks again. A draining machine claims nothing.
+ */
+export async function claimOrphansOf(
+  db: Db,
+  userId: string,
+  machineId: string,
+  claim: (matchId: string) => Promise<ClaimOutcome>,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  if (MatchRoom.draining || MatchRoom.deployDraining) return false;
+  let ids: string[];
+  try {
+    ids = await orphanMatchesOfUser(db, userId, machineId, new Date(now()));
+  } catch (e) {
+    console.error('looking up matches nobody holds failed', (e as Error).message);
+    return false;
+  }
+  let found = false;
+  for (const id of ids) {
+    if (MatchRoom.draining || MatchRoom.deployDraining) break;
+    const r = await claim(id);
+    if (r === 'restored') MatchRoom.settleRestored(id);
+    if (r !== 'gone') found = true;
+  }
+  return found;
 }
 
 /** Renews this machine's leases every LEASE_RENEW_MS; returns a stop function. */
