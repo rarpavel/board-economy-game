@@ -129,36 +129,40 @@ function jailScenario(matchId: string): string {
 /**
  * UI re-audit r9 M3 (spec §25 З416): seat 0, before its roll, three cells short of the event cell 18 with card 2 (a
  * choice) on top of the deck. The scripted dice (1 + 2) take it there, so the card and its timer come as in play.
+ * Backlog A03 (spec §25 З419): /e2e/choice-pay does the same with card 5 («Заплатиш банку …» or «Пропускаєш …»).
  */
-function choiceScenario(matchId: string): string {
-  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
-  const match = room?.match ?? null;
-  if (room === undefined || match === null) return `no match ${matchId}`;
-  if (match.state.status !== 'playing' || match.state.round !== 1) return 'not in its first round';
-  const s = structuredClone(match.current);
-  s.interrupts = [];
-  s.cardChoice = null;
-  s.globalTurn += 1;
-  s.turn = {
-    seat: 0,
-    phase: 'preRoll',
-    rollsThisTurn: 0,
-    lastRoll: null,
-    pendingExtraRoll: false,
-    turnId: s.globalTurn,
+const choiceScenario =
+  (card: string) =>
+  (matchId: string): string => {
+    const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+    const match = room?.match ?? null;
+    if (room === undefined || match === null) return `no match ${matchId}`;
+    if (match.state.status !== 'playing' || match.state.round !== 1)
+      return 'not in its first round';
+    const s = structuredClone(match.current);
+    s.interrupts = [];
+    s.cardChoice = null;
+    s.globalTurn += 1;
+    s.turn = {
+      seat: 0,
+      phase: 'preRoll',
+      rollsThisTurn: 0,
+      lastRoll: null,
+      pendingExtraRoll: false,
+      turnId: s.globalTurn,
+    };
+    for (const seat of s.seats) {
+      seat.doublesInTurn = 0;
+      if (seat.seat === 0) Object.assign(seat, { position: 15, jail: null });
+    }
+    s.deck = {
+      drawPile: [card, ...s.deck.drawPile.filter((c) => c !== card)],
+      discard: s.deck.discard.filter((c) => c !== card),
+    };
+    match.current = s;
+    room.afterChange([]);
+    return 'ok';
   };
-  for (const seat of s.seats) {
-    seat.doublesInTurn = 0;
-    if (seat.seat === 0) Object.assign(seat, { position: 15, jail: null });
-  }
-  s.deck = {
-    drawPile: ['2', ...s.deck.drawPile.filter((c) => c !== '2')],
-    discard: s.deck.discard.filter((c) => c !== '2'),
-  };
-  match.current = s;
-  room.afterChange([]);
-  return 'ok';
-}
 
 /**
  * Scenario audit r7 group 7 H-2 (spec §25 З417): seat 0, before its roll, three cells short of cell 13, whose name in
@@ -195,7 +199,8 @@ function longNameScenario(matchId: string): string {
 const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/debt': debtScenario,
   '/e2e/jail': jailScenario,
-  '/e2e/choice': choiceScenario,
+  '/e2e/choice': choiceScenario('2'),
+  '/e2e/choice-pay': choiceScenario('5'),
   '/e2e/long-name': longNameScenario,
 };
 
