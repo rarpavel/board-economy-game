@@ -36,6 +36,20 @@
       transform: translateY(12px) scale(0.98);
     }
   }
+  /* Scenario audit r5 group 7 M-3 (spec §25 З374): with large text on a phone «Обери роль» took two lines of display
+     type, and held sideways at 200 % no role was left in view under the title and the hints; the title stays the size
+     it has at 125 %, as the role names do. */
+  html[data-text-large] .screen.match.frame:not(.tablet) .role-pick-card > .rib h3 {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+    overflow-wrap: normal;
+  }
+  /* Held sideways the two hints over the roles no larger than at 150 %, so the first role starts on the screen. */
+  html[data-text-large]
+    .screen.match.frame.phoneLandscape
+    .role-pick
+    :is(.role-pick-holdings, .role-pick-note) {
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
   .role-pick-card > .rib .timer {
     flex: none;
     border-radius: 50%;
