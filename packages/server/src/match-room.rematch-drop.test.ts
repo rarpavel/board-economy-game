@@ -204,7 +204,7 @@ describe('rematch after a short drop (network audit r2 N6)', () => {
     for (const p of [back, b, a2, b2]) await p.room.leave();
   });
 
-  it('a voter gone longer than a reconnect window is not waited for', async () => {
+  it('a voter gone longer than a reconnect window keeps its vote and its seat (network audit r5 H1)', async () => {
     MatchRoom.resultsWindowMs = 10_000;
     MatchRoom.rematchWindowMs = 8_000;
     MatchRoom.reconnectWindowSec = 1;
@@ -217,12 +217,15 @@ describe('rematch after a short drop (network audit r2 N6)', () => {
     b.room.send('rematch', { type: 'rematch' });
     await until(() => (last(c, 'rematch')?.ready.length === 2 ? true : undefined), '2 ready');
     await a.room.leave(false);
-    // After A's window the vote counts B and C only; C's vote then starts at once without waiting for the deadline.
-    await until(() => (last(b, 'rematch')?.of === 2 ? true : undefined), 'of = 2', 400);
+    // After A's window the vote still counts A; C's vote then starts at once, with A's seat in the rematch.
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect(last(b, 'rematch')?.of).toBe(3);
     c.room.send('rematch', { type: 'rematch' });
-    await until(() => last(c, 'rematchRoom'), 'rematchRoom C');
+    const room = await until(() => last(c, 'rematchRoom'), 'rematchRoom C');
     expect(last(b, 'rematchRoom')).toBeDefined();
-    for (const p of [b, c]) await p.room.leave();
+    const a2 = await rejoin(a, room.roomId);
+    expect((await until(() => last(a2, 'welcome'), 'welcome A2')).seat).not.toBeNull();
+    for (const p of [b, c, a2]) await p.room.leave();
   });
 });
 

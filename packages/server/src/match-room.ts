@@ -185,6 +185,8 @@ const rematchGuestRooms = new Map<
   { readonly roomId: string; readonly guests: ReadonlySet<string>; readonly at: number }
 >();
 const REMATCH_GUEST_KEEP_MS = 5 * 60_000;
+/** Network audit r5 H2: time a draining machine gives a decided rematch to get its room on the other slot. */
+export const REMATCH_CREATE_ALLOWANCE_MS = 15_000;
 
 /** A friend who accepted a «Реванш разом» invite: what the rematch room seats them with. */
 export interface RematchGuest {
@@ -1216,6 +1218,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * «Реванш» and dropped still counts for the vote for one reconnect window.
    */
   private readonly seatDroppedAt = new Map<SeatId, number>();
+  /** Network audit r5 H1: seats that left the results screen on purpose (to the hub): their vote no longer counts. */
+  private readonly rematchQuit = new Set<SeatId>();
+  /** Network audit r5 H2: when the results screen opened (the first vote's window, before any failed rematch). */
+  private resultsOpenedAt: number | null = null;
   /** Network audit r2 N6: the rematch room and the slots that go there; a member who comes back later is told. */
   private rematchRoomFor: { readonly roomId: string; readonly slots: ReadonlySet<number> } | null =
     null;
@@ -1772,6 +1778,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
     if (code === CloseCode.CONSENTED && seat !== null) {
       this.seatDroppedAt.delete(seat);
+      // Network audit r5 H1: «На головну» withdraws a vote that was given; a drop or a closed tab does not.
+      if (state?.status === 'finished') this.rematchQuit.add(seat);
       if (this.rematch !== null && !this.rematch.done) {
         this.broadcastRematch();
         this.rematchStep();
@@ -3245,8 +3253,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   deadlineAt(): number | null {
     const match = this.match;
     if (match === null) return null;
-    // A finished match only waits for its results screen: it must not hold a draining machine.
-    if (match.state.status === 'finished') return 0;
+    // Network audit r5 H2: a finished match holds a draining machine for its results room and rematch vote only,
+    // never past the longest window from the end (60 s + 45 s) and the time to make the rematch room elsewhere.
+    if (match.state.status === 'finished') {
+      const vote = this.rematch;
+      if (vote === null || this.resultsOpenedAt === null) return 0;
+      if (vote.done && !this.rematchCreating) return 0;
+      const longest = this.resultsOpenedAt + MatchRoom.resultsWindowMs + MatchRoom.rematchWindowMs;
+      return Math.min(vote.closeAt, longest) + REMATCH_CREATE_ALLOWANCE_MS;
+    }
     return drainDeadline(this.startedAtMs, match.state.settings.matchLimitMin);
   }
 
@@ -3271,7 +3286,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
    * Network audit r2 N6: the seats the rematch vote counts: the connected ones, and those that already voted and lost
    * their socket less than a reconnect window ago (a 4 s blip must not leave them out of the rematch).
    */
-  private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
+  private rematchPresent(now: number = MatchRoom.now()): Set<SeatId> {
     const out = this.connectedSeats();
     const vote = this.rematch;
     if (vote === null) return out;
@@ -3280,6 +3295,20 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const at = this.seatDroppedAt.get(seat);
       if (at !== undefined && now - at < graceMs) out.add(seat);
     }
+    return out;
+  }
+
+  /**
+   * Network audit r5 H1 (spec §25 З345): the seats the rematch vote counts: the present ones and every seat that voted
+   * and did not leave for the hub on purpose, however long it is away. Its seat in the rematch waits for it (a
+   * substitute plays meanwhile, as after any drop), so friends who agree while it is away do not start without it.
+   */
+  private rematchSeats(now: number = MatchRoom.now()): Set<SeatId> {
+    const out = this.rematchPresent(now);
+    const vote = this.rematch;
+    if (vote === null) return out;
+    for (const seat of vote.readyOf(new Set(this.humanSeats())))
+      if (!this.rematchQuit.has(seat)) out.add(seat);
     return out;
   }
 
@@ -3395,9 +3424,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: the match ended; the room stays for the results and the rematch vote (60 s, longer while a vote runs). */
   private openResults(): void {
     if (this.rematch !== null) return;
+    this.resultsOpenedAt = MatchRoom.now();
     this.rematch = new RematchVote(
       this.humanSeats(),
-      MatchRoom.now(),
+      this.resultsOpenedAt,
       MatchRoom.resultsWindowMs,
       MatchRoom.rematchWindowMs,
     );
@@ -3482,7 +3512,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const now = MatchRoom.now();
     if (!vote.done) {
       const connected = this.rematchSeats(now);
-      const outcome = vote.decide(now, connected);
+      const outcome = vote.decide(now, connected, this.rematchPresent(now));
       // A start is reported once its room exists (network audit r2 N5: a failed one reopens the vote).
       if (outcome.kind === 'none' && vote.of(connected) > 0) {
         try {
