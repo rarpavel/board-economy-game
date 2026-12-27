@@ -1016,7 +1016,7 @@
   /* Scenario audit r6 group 7 C-1 (spec §25 З406): the banners stand in one column under the HUD, the first one on top
      («Бот грає за тебе · Я тут»), instead of each at the same spot over the one before. The column lies over the card
      slot and the dock (MatchScreen renders it after them, outside the board's layer, on the panel's level): a banner with
-     a button is never under a card; a banner that only tells lets taps through to what is under it, as the toasts do.
+     a button is never under a card; a banner that only tells lies under the card (З412) and lets taps through.
      An open player card (the HUD rises over the column) and a sheet the player opened stay over it; the sheet that
      own debt holds open does not, since «Я тут» must stay reachable while the bot pays. */
   .screen.match.frame > .match-banners {
@@ -1024,16 +1024,26 @@
     top: calc(var(--rl-hud-h, 0px) + var(--space-2));
     left: var(--space-3);
     right: var(--space-3);
-    z-index: var(--z-hud);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     pointer-events: none;
   }
+  /* Scenario audit r7 group 7 (spec §25 З412): the column makes no layer of its own, so each banner takes its own
+     place. One that only tells («Запас», the pause) lies under the card slot: over the island, but never over a
+     card's title («Збери 144», the lot, who offers a trade). One with a button («Я тут», «На головну») stays over
+     the card and the dock. */
+  .screen.match.frame > .match-banners > * {
+    position: relative;
+    z-index: calc(var(--z-hud) - 1);
+  }
   .screen.match.frame > .match-banners > :has(button) {
+    z-index: var(--z-hud);
     pointer-events: auto;
   }
-  .screen.match.frame:has(.match-sheet.framed:not([hidden], [data-must-open])) > .match-banners {
+  .screen.match.frame:has(.match-sheet.framed:not([hidden], [data-must-open]))
+    > .match-banners
+    > :has(button) {
     z-index: calc(var(--z-hud) - 1);
   }
 
