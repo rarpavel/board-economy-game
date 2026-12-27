@@ -211,7 +211,17 @@ export function ManagePanel({
         })}
       </p>
     ) : null;
-  if (mine === undefined || mine.status !== 'active') return otherDebt;
+  if (mine === undefined) return otherDebt;
+  // Clarity audit r4 M4 (D493): an empty «Майно» after a bankruptcy or a surrender says why.
+  if (mine.status !== 'active')
+    return (
+      <>
+        {otherDebt}
+        <p className="hint" data-testid="manage-out">
+          {t('ui.banner.outBankrupt')}
+        </p>
+      </>
+    );
 
   const groups = buildGroups(state, config, me);
   const maxed = allLevelsMax(state, config, me);
