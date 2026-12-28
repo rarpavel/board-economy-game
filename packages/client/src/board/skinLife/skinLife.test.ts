@@ -4,12 +4,14 @@ import { COSMETICS } from '@rollisle/skins';
 import { Container, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { boardIsland } from '../boardView.ts';
+import { inside } from '../life.ts';
 import { dragonAt, fireflyHomes } from './fantasy.ts';
 import { hasSkinLife, loadSkinLife } from './index.ts';
 import { Rare, type SkinStage } from './kit.ts';
+import { meteorPaths, planetAt } from './space.ts';
 
 /** Skins with their own life; a new one joins the checks below with its id. */
-const SKINS = ['fantasy'] as const;
+const SKINS = ['fantasy', 'space'] as const;
 const W = 600;
 const H = 390;
 
@@ -126,6 +128,33 @@ describe('«Мерехтливий острів»', () => {
       expect(p.x).toBeLessThan(Math.max(...xs));
       expect(p.y).toBeGreaterThan(Math.min(...ys));
       expect(p.y).toBeLessThan(Math.max(...ys));
+    }
+  });
+});
+
+describe('«Далека колонія»', () => {
+  it('the planet floats whole and the greenhouse under it stands', () => {
+    const [a, b] = [planetAt(200, 93, 3000), planetAt(320, 93, 3000)];
+    expect((a.y + b.y) / 2).toBeCloseTo(-9);
+    for (const t of [500, 3000, 7000]) expect(planetAt(260, 200, t)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('meteors fall in the sky only, on a wide and on a tall canvas', () => {
+    for (const [w, h] of [
+      [600, 390],
+      [390, 560],
+    ] as const) {
+      const land = boardIsland(w, h).shoal[0] ?? [];
+      const paths = meteorPaths(land, w, h);
+      expect(paths.length).toBeGreaterThan(1);
+      for (const { from, to } of paths)
+        for (let k = 0; k <= 20; k++)
+          expect(
+            inside(land, {
+              x: from.x + ((to.x - from.x) * k) / 20,
+              y: from.y + ((to.y - from.y) * k) / 20,
+            }),
+          ).toBe(false);
     }
   });
 });

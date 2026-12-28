@@ -147,7 +147,7 @@ export function gullGap(k: number): number {
 }
 
 /** Point-in-polygon (even-odd). */
-function inside(poly: readonly Point[], p: Point): boolean {
+export function inside(poly: readonly Point[], p: Point): boolean {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i] as Point;
