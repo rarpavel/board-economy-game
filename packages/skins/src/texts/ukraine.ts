@@ -164,8 +164,13 @@ function cards(md: string, out: Out): void {
 }
 
 /** texts-v1 §9.1 «Значення `terms`»: column 1 is the «Україна» skin, column 2 the island. */
-export function terms(md: string, out: Out, column: 1 | 2 = 1): void {
-  const rows = tableAfter(md, '**Значення `terms` для обох скінів.**');
+export function terms(
+  md: string,
+  out: Out,
+  column: 1 | 2 = 1,
+  heading = '**Значення `terms` для обох скінів.**',
+): void {
+  const rows = tableAfter(md, heading);
   for (const k of TERM_KEYS) {
     const row = rows.find((r) => r[0] === `\`${k}\``);
     if (row === undefined) throw new Error(`texts: §9.1 has no ${k}`);
