@@ -38,7 +38,7 @@ final class GameTests: XCTestCase {
     /// An invite link opens the app at that room.
     func test2InviteLink() throws {
         app.launch()
-        app.open(try XCTUnwrap(URL(string: "com.ralevio.rollisle://open/r/ZZZZZZ")))
+        app.open(try XCTUnwrap(URL(string: "com.ralevio.rollisle://open/r/ABCDEF")))
         sleep(10)
         shot("5-link")
     }
@@ -46,11 +46,25 @@ final class GameTests: XCTestCase {
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
     func test3OldAppNewServer() {
         app.launch()
+        see(button("Грати"), within: slow)
+        startMatchWithBots()
+        // The app's own client is refused here, so the match can only come from the site's.
+        see(button("Грати").exists ? button("Грати") : button("Меню"), within: slow)
         sleep(15)
-        shot("6-new-server")
+        shot("6-moved-to-site")
+        XCTAssertFalse(button("Українська").exists, "the same player on the site's client")
+        if button("Грати").exists { startMatchWithBots() }
+        see(button("Меню"), within: slow)
+        shot("7-match-on-site")
     }
 
     // MARK: - Steps
+
+    private func startMatchWithBots() {
+        press("Грати")
+        shot("play-sheet")
+        press("Почати")
+    }
 
     private func button(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch

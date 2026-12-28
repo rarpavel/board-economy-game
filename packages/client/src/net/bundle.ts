@@ -115,7 +115,7 @@ export async function followMatchBuild(
 }
 
 /** How long the app waits for the site's page before it says that the game was updated. */
-const SITE_WAIT_MS = 20_000;
+const SITE_WAIT_MS = 60_000;
 
 /**
  * ADR 0011: the client inside an app cannot be replaced by a deploy, so once the server speaks another protocol version

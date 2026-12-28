@@ -7,8 +7,8 @@
 
   const areas = { local: window.localStorage, session: window.sessionStorage };
   const { setItem, removeItem, clear } = Storage.prototype;
-  if (saved === null) {
-    // The first start: what the page has is what there is to keep.
+  if (saved == null) {
+    // The first start (Swift leaves the empty option out): what the page has is what there is to keep.
     post({ op: 'all', local: { ...areas.local }, session: { ...areas.session } });
   } else {
     for (const [name, area] of Object.entries(areas)) {

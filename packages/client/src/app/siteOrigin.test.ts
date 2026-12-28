@@ -46,7 +46,7 @@ describe('a 426 in the app', () => {
     expect(storage.setItem).toHaveBeenCalled();
     expect(noFetch).not.toHaveBeenCalled();
     // The site did not open: the hub says why instead of staying busy.
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(await left).toBe(false);
   });
 

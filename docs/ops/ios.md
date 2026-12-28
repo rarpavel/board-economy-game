@@ -44,6 +44,6 @@ open apps/ios/xcode/App/App.xcodeproj
 
 ## Нова версія
 
-Підняти `MARKETING_VERSION` і `CURRENT_PROJECT_VERSION` у проєкті, а клієнт зібрати з `APP_VERSION=<версія>`, щоб звіти про
-збої її називали. Після підняття `PROTOCOL_VERSION` нову версію варто подати одразу: до її виходу гравці
+Підняти `MARKETING_VERSION` і `CURRENT_PROJECT_VERSION` у проєкті. Клієнт зібрати з `APP_VERSION=<версія>` і
+`VITE_SENTRY_DSN` (значення змінної репозиторію `SENTRY_CLIENT_DSN`): без нього звітів про збої не буде. Після підняття `PROTOCOL_VERSION` нову версію варто подати одразу: до її виходу гравці
 грають на клієнті сайту.
