@@ -157,6 +157,24 @@
     font: 800 1.5rem/1.1 var(--font-display);
   }
 
+  /* З590 «Поділитися»: under the podium with its word; a short screen has no row to give, so there it is the icon in the
+     moment's corner (its name stays in the label), beside a kicker that leaves it room. */
+  .results-share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--control-sm);
+    margin-top: var(--space-3);
+  }
+  .results-share-picture {
+    display: block;
+    align-self: center;
+    max-width: 100%;
+    max-height: 50dvh;
+    border-radius: var(--r-md);
+  }
+
   /* The sheet */
   .results-body {
     display: flex;
@@ -484,6 +502,23 @@
 
   /* Round 2 (u2 M8): a short screen keeps the moment smaller, so the sheet starts on the first screen. */
   @media (max-height: 760px) {
+    .results-share {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: var(--control-sm);
+      height: var(--control-sm);
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+    }
+    .results-share-label {
+      display: none;
+    }
+    .results-kicker {
+      box-sizing: border-box;
+      max-width: calc(100% - 2 * var(--control-sm) - 2 * var(--space-2));
+    }
     .results-heading {
       margin-top: 6px;
       font-size: 1.75rem;
@@ -499,6 +534,47 @@
     }
     .results-pod.first .step {
       min-height: 4.75rem;
+    }
+  }
+  /* З590: from 150 % text the moment alone filled an upright phone and «Реванш» was under it. The podium goes after the
+     sheet there (the DOM keeps its order), so the sheet starts on the first screen with its actions at its foot. */
+  @media (max-width: 599px) {
+    html[data-text-large] .results-stage {
+      display: contents;
+    }
+    html[data-text-large] .results-heading,
+    html[data-text-large] .results-gap {
+      margin: 0;
+      text-align: center;
+    }
+    html[data-text-large] .results-heading {
+      color: var(--ink-inverse);
+    }
+    html[data-text-large] .results-podium {
+      order: 1;
+      box-sizing: border-box;
+      width: min(100%, 36rem);
+    }
+    html[data-text-large] .results-podium-rest {
+      order: 1;
+    }
+    html[data-text-large] .results-share {
+      position: absolute;
+      top: max(env(safe-area-inset-top), 18px);
+      right: 14px;
+      width: var(--control-sm);
+      height: var(--control-sm);
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+    }
+    html[data-text-large] .results-share-label {
+      display: none;
+    }
+    html[data-text-large] .results-kicker {
+      box-sizing: border-box;
+      max-width: calc(100% - 2 * var(--control-sm) - 2 * var(--space-2));
+      text-align: center;
     }
   }
   /* Held sideways the moment and the sheet stand side by side; the sheet scrolls on its own, its actions at its foot. */

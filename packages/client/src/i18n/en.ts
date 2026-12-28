@@ -1286,6 +1286,18 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.placeTitle':
     '{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} place',
   'ui.results.won': 'Victory',
+  'ui.results.share': 'Share',
+  'ui.results.shareA11y': 'Share a picture of your result',
+  'ui.results.shareText': 'My Rollisle match: {result}. Try it too: {link}',
+  'ui.results.shareField': 'Field: {skin}',
+  'ui.results.sharePlayers': 'Players',
+  'ui.results.shareClock': 'Match time',
+  'ui.results.shareSaved': 'Your picture is ready: send it to your friends',
+  'ui.results.shareFailed': 'The picture did not work. Try again',
+  'ui.results.shareShowTitle': 'Your result',
+  'ui.results.shareShow':
+    'The picture can’t be sent from here: take a screenshot and add the game link to it',
+  'ui.results.shareLink': 'Send the link',
   'ui.results.gap': '{amount} short of the leader',
   'ui.results.yourCapital': 'Your net worth',
   'ui.results.other':

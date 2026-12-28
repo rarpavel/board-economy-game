@@ -4,7 +4,8 @@
  * message passes the protocol schema before the UI sees it (AGENTS.md: Zod for every room message).
  */
 import { watchSilence, type SilenceWatch } from './silence.ts';
-import { Client, type Room } from '@colyseus/sdk';
+import type { Client, Room } from '@colyseus/sdk';
+import { roomSdk } from './roomSdk.ts';
 import {
   ACTION_MESSAGE,
   ActionEnvelope,
@@ -31,7 +32,8 @@ import {
 import { hintsOn } from '../settings/hints.ts';
 
 /** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
-function roomClient(endpoint: string, sessionToken: string | null): Client {
+async function roomClient(endpoint: string, sessionToken: string | null): Promise<Client> {
+  const { Client } = await roomSdk();
   const client = new Client(endpoint);
   if (sessionToken !== null) client.auth.token = sessionToken;
   return client;
@@ -327,7 +329,8 @@ export class RoomConnection {
     handlers: RoomHandlers,
     sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.create(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       seats,
       ...(limitMin === null ? {} : { limitMin }),
@@ -346,7 +349,8 @@ export class RoomConnection {
     handlers: RoomHandlers,
     sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).create(MATCH_ROOM, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.create(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       seats: 4,
       preset: 'firstGame',
@@ -362,7 +366,8 @@ export class RoomConnection {
     handlers: RoomHandlers,
     sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).join(MATCH_ROOM, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.join(MATCH_ROOM, {
       protocolVersion: PROTOCOL_VERSION,
       code,
       hints: hintsOn(),
@@ -377,7 +382,8 @@ export class RoomConnection {
     handlers: RoomHandlers,
     sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).joinById(seat.matchId, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.joinById(seat.matchId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: seat.matchId,
       ...(seat.seatToken === null ? {} : { seatToken: seat.seatToken }),
@@ -398,7 +404,8 @@ export class RoomConnection {
     handlers: RoomHandlers,
     sessionToken: string | null = null,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).joinById(matchId, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.joinById(matchId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId,
       invite,
@@ -420,7 +427,8 @@ export class RoomConnection {
     sessionToken: string | null = null,
     wanted: () => boolean = () => true,
   ): Promise<RoomConnection> {
-    const room = await roomClient(endpoint, sessionToken).joinById(roomId, {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.joinById(roomId, {
       protocolVersion: PROTOCOL_VERSION,
       matchId: roomId,
       hints: hintsOn(),
