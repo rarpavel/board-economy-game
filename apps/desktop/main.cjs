@@ -46,14 +46,22 @@ function signInFragment(url) {
   return error === 'cancelled' || error === 'failed' ? `app-error=${error}` : null;
 }
 
+/**
+ * Windows starts the app with the address as an argument (windows.nsh).
+ * @param {string[]} argv
+ */
+const addressIn = (argv) => argv.find((a) => a.startsWith('com.ralevio.rollisle:')) ?? '';
+
+/** @param {string} fragment */
+const startWith = (fragment) => `${SITE}/auth-return.html#${fragment}`;
+
 /** @param {string} url */
 async function signInReturn(url) {
   const fragment = signInFragment(url);
   if (fragment === null) return;
   await app.whenReady();
   const open = BrowserWindow.getAllWindows()[0];
-  const cold = `${SITE}/auth-return.html#${fragment}`;
-  if (open === undefined) return createWindow(cold);
+  if (open === undefined) return createWindow(startWith(fragment));
   if (open.isMinimized()) open.restore();
   open.show();
   app.focus({ steal: true });
@@ -65,7 +73,7 @@ async function signInReturn(url) {
       )
       .catch(() => false));
   // The page is not the game right now (offline, still loading): it starts with the code.
-  if (taken !== true) void open.loadURL(cold).catch(() => undefined);
+  if (taken !== true) void open.loadURL(startWith(fragment)).catch(() => undefined);
 }
 
 function createWindow(url = SITE) {
@@ -76,6 +84,8 @@ function createWindow(url = SITE) {
     minWidth: 380,
     minHeight: 600,
     backgroundColor: '#fbf6ee',
+    // Windows: the menu shows on Alt, its shortcuts always work.
+    autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const page = win.webContents;
@@ -128,11 +138,15 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   // The game knows its shells by this mark (packages/client/src/app/nativeApp.ts).
   app.userAgentFallback = `${app.userAgentFallback} RollisleApp/1.1`;
-  app.on('second-instance', () => {
+  // The taskbar takes the running app and its shortcut for one (electron-builder.yml `appId`); only Windows has this.
+  app.setAppUserModelId('com.ralevio.rollisle');
+  app.on('second-instance', (_e, argv) => {
     const win = BrowserWindow.getAllWindows()[0];
-    if (win === undefined) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
+    if (win !== undefined) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+    void signInReturn(addressIn(argv));
   });
   // macOS hands over the address the player's browser opened, also the one that started the app.
   app.on('open-url', (e, url) => {
@@ -154,6 +168,7 @@ if (!app.requestSingleInstanceLock()) {
       (_page, permission, origin) => GRANTED.has(permission) && isSite(origin),
     );
     setMenu();
-    createWindow();
+    const fragment = signInFragment(addressIn(process.argv));
+    createWindow(fragment === null ? SITE : startWith(fragment));
   });
 }
