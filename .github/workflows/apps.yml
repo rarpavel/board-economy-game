@@ -122,6 +122,7 @@ jobs:
       - run: |
           mkdir -p apps/shots
           pnpm --dir apps test:mac-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
+          pnpm --dir apps test:desktop-notice 2>&1 | tee apps/shots/notice.log || { echo "::error::$(tail -c 900 apps/shots/notice.log | tr '\n' ' ')"; exit 1; }
           pnpm --dir apps test:mac 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
         shell: bash # with pipefail
       - if: always()

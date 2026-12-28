@@ -29,7 +29,9 @@ release; that stays.
   began. Another app that takes the address gets a code it cannot use.
 - Shell 1.0 has no way back, so it shows no Google button and keeps the line about the session code (texts §4.220, З515).
 - No payment in the shells: the purchase card sends the player to a browser, as in a messenger's browser.
-- No push in the shells.
+- No push in the shells: Electron has no web push and shows no notice of a service worker, Android needs a Firebase
+  project. The desktop shell shows the page's own «Твій хід» while its window is minimized (З680): it grants
+  `notifications`, and a window opened under the name `rollisle-front` brings the game back.
 - Android opens invite links in the app because `/.well-known/assetlinks.json` names the trial certificate.
 
 - Windows uses the same `apps/desktop` shell. electron-builder makes its installer (NSIS): one file to send, where a zip

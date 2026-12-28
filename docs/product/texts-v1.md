@@ -1300,7 +1300,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.55 Сповіщення: налаштування і push ✎ v1.4
 
-Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). На iPhone поза встановленим застосунком на місці кнопки стоять кроки `ui.push.ask.install*` з §4.56, у застосунках для Android і Mac рядок §4.250. Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
+Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). На iPhone поза встановленим застосунком на місці кнопки стоять кроки `ui.push.ask.install*` з §4.56, у застосунку для Android рядок §4.250, для Mac і Windows §4.310. Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -2494,6 +2494,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.settings.push.app` | У застосунку сповіщень поки немає. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни їх там у Налаштуваннях | The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there |
+
+### 4.310 Сповіщення: застосунки Mac і Windows ✎ v1.12
+
+Рядок під перемикачем `ui.settings.push.yourTurn` у групі «Сповіщення», лише в застосунку для Mac і Windows від версії 0.3.0 (spec §25 З680, D940, 28.12): «Твій хід» він показує сам, а push туди не доходить. Android і старіші версії мають рядок §4.250. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.push.appTurn` | Застосунок сповіщає лише про твій хід, коли вікно згорнуте. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни сповіщення там у Налаштуваннях | The app only tells you about your turn while its window is minimized. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn on notifications in Settings there |
 
 ### 4.265 Картинка з результатом партії ✎ v1.12
 
