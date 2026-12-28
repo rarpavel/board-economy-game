@@ -25,7 +25,9 @@
     "cost-check": "node scripts/cost-check.ts",
     "moderation": "node scripts/moderation.ts",
     "support": "node scripts/support.ts",
-    "metrics": "node scripts/metrics.ts"
+    "metrics": "node scripts/metrics.ts",
+    "collusion": "node scripts/collusion.ts",
+    "collusion:sim": "node scripts/collusion-sim.ts"
   },
   "dependencies": {
     "@colyseus/core": "0.18.30",

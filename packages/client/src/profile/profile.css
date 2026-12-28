@@ -135,6 +135,36 @@
     gap: 2px;
     font-variant-numeric: tabular-nums;
   }
+  /* З650: «Твоя статистика», a number over its name, two in a row. */
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .profile-stats-empty {
+    margin: 0;
+  }
+  .profile-stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-3);
+    border-radius: var(--r-md);
+    background: var(--surface-1);
+  }
+  .profile-stats dt {
+    font: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .profile-stats dd {
+    margin: 0;
+    font: var(--text-title);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
   .profile-panel {
     display: flex;
     flex-direction: column;
