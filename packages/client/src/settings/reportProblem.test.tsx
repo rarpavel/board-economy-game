@@ -89,12 +89,27 @@ describe('the letter', () => {
     for (const secret of ['K7M2QX', 'a@b.co', 'abc', TOKEN]) expect(text).not.toContain(secret);
   });
 
+  it('never throws on the crash screen: an emoji at the cut, half an emoji, an object without text', () => {
+    for (let n = 90; n < 512; n++) {
+      const text = reportText(createTranslator('uk'), {
+        ...FACTS,
+        error: new Error(`${'! '.repeat(n)}😀`.replaceAll(' ', '')),
+      });
+      expect(() => reportMailto('x', text)).not.toThrow();
+    }
+    for (const error of ['\uD83D', Object.create(null) as unknown, undefined, null, 7]) {
+      const text = reportText(createTranslator('uk'), { ...FACTS, error });
+      expect(() => reportMailto('x', text)).not.toThrow();
+    }
+  });
+
   it('stays short enough for Windows even with the longest device and error', () => {
     for (const locale of ['uk', 'en'] as const) {
-      const text = reportText(createTranslator(locale), FACTS);
-      expect(
-        reportMailto(createTranslator(locale)('ui.problem.subject'), text).length,
-      ).toBeLessThan(2000);
+      const t = createTranslator(locale);
+      for (const letter of ['м', '木', '😀']) {
+        const text = reportText(t, { ...FACTS, error: new Error(letter.repeat(400)) });
+        expect(reportMailto(t('ui.problem.subject'), text).length).toBeLessThan(2000);
+      }
     }
   });
 });
@@ -150,6 +165,8 @@ describe('«Повідомити про проблему»', () => {
     await tap('report-copy-text');
     expect(selected).toEqual([byId<HTMLTextAreaElement>('report-text')?.value]);
     expect(byId('report-copy-text')?.textContent).toBe('Скопійовано');
+    expect(document.activeElement).toBe(byId('report-copy-text'));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Скопійовано');
     works = false;
     await tap('report-copy-text');
     expect(byId('report-copy')?.textContent).toContain('Не вдалося скопіювати');

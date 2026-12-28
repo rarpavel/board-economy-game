@@ -683,8 +683,8 @@
   .rl-report p {
     margin: 0;
   }
-  .rl-report p:empty {
-    display: none;
+  .rl-report-status {
+    position: relative;
   }
   .rl-report-text {
     box-sizing: border-box;

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyText } from '../app/copyText.ts';
 import { tabStorage } from '../app/storage.ts';
+import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import { CLIENT_BUILD } from '../net/bundle.ts';
@@ -40,12 +41,21 @@ export function ReportProblem({ error }: { readonly error?: unknown }) {
       error,
     });
   const text = textAt(at);
-  const copy = async (what: 'text' | 'address'): Promise<void> => {
+  const copy = async (what: 'text' | 'address', button: HTMLButtonElement): Promise<void> => {
     const ok =
       what === 'text'
         ? await copyText(text, field.current)
         : await copyText(OPERATOR_EMAIL, address.current);
+    // The selection took the focus; on a failure it stays there, for the player's own «Copy».
+    if (ok) button.focus({ preventScroll: true });
     setCopied(ok ? what : 'failed');
+  };
+
+  const said: Readonly<Record<Copied, MessageKey>> = {
+    none: 'ui.problem.fallback',
+    text: 'ui.friends.copied',
+    address: 'ui.friends.copied',
+    failed: 'ui.problem.copyFailed',
   };
 
   return (
@@ -65,9 +75,15 @@ export function ReportProblem({ error }: { readonly error?: unknown }) {
       >
         <SettingName icon="alert" label={t('ui.problem.title')} />
       </a>
+      {/* Always there, so a screen reader hears each change. */}
+      <div className="rl-report-status">
+        <p role="status" className="visually-hidden">
+          {tapped ? t(said[copied]) : ''}
+        </p>
+      </div>
       {tapped && (
         <div ref={help} className="rl-report" data-testid="report-copy">
-          <p role="status">{t('ui.problem.fallback')}</p>
+          <p>{t('ui.problem.fallback')}</p>
           <textarea
             ref={address}
             className="rl-report-text"
@@ -76,7 +92,10 @@ export function ReportProblem({ error }: { readonly error?: unknown }) {
             value={OPERATOR_EMAIL}
             aria-label={t('ui.problem.address')}
           />
-          <Button data-testid="report-copy-address" onClick={() => void copy('address')}>
+          <Button
+            data-testid="report-copy-address"
+            onClick={(e) => void copy('address', e.currentTarget)}
+          >
             {t(copied === 'address' ? 'ui.friends.copied' : 'ui.problem.copyAddress')}
           </Button>
           <textarea
@@ -88,10 +107,13 @@ export function ReportProblem({ error }: { readonly error?: unknown }) {
             aria-label={t('ui.problem.text')}
             data-testid="report-text"
           />
-          <Button data-testid="report-copy-text" onClick={() => void copy('text')}>
+          <Button
+            data-testid="report-copy-text"
+            onClick={(e) => void copy('text', e.currentTarget)}
+          >
             {t(copied === 'text' ? 'ui.friends.copied' : 'ui.problem.copyText')}
           </Button>
-          <p role="status">{copied === 'failed' ? t('ui.problem.copyFailed') : ''}</p>
+          {copied === 'failed' && <p>{t('ui.problem.copyFailed')}</p>}
         </div>
       )}
     </>

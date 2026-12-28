@@ -22,12 +22,29 @@ export interface ReportFacts {
 
 type T = (key: MessageKey, params?: Readonly<Record<string, string>>) => string;
 
-const cut = (s: string, max: number): string => (s.length > max ? `${s.slice(0, max)}…` : s);
+/**
+ * At most `max` characters of a `mailto:` address (a Cyrillic letter takes 6): Windows opens none above about 2,000.
+ * Whole characters only, as half of an emoji makes `encodeURIComponent` throw.
+ */
+function cut(s: string, max: number): string {
+  let out = '';
+  let size = 0;
+  for (const ch of s.replace(/\p{Surrogate}/gu, '\uFFFD')) {
+    size += encodeURIComponent(ch).length;
+    if (size > max) return `${out}…`;
+    out += ch;
+  }
+  return out;
+}
 
-/** One line without personal data, short: Windows opens no `mailto:` address above about 2,000 characters. */
+/** One line without personal data. Never throws: the crash screen shows it. */
 function errorLine(error: unknown): string {
-  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  return cut(scrubText(text).replace(/\s+/g, ' '), 100);
+  try {
+    const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    return cut(scrubText(text).replace(/\s+/g, ' '), 500);
+  } catch {
+    return typeof error; // An object that has no text.
+  }
 }
 
 export function reportText(t: T, facts: ReportFacts): string {
@@ -38,7 +55,7 @@ export function reportText(t: T, facts: ReportFacts): string {
     '',
     t('ui.problem.details'),
     t('ui.problem.version', { value: build.slice(0, 12) }),
-    t('ui.problem.device', { value: cut(userAgent, 220) }),
+    t('ui.problem.device', { value: cut(userAgent, 300) }),
     t('ui.problem.screen', { value: `${width}×${height}, ×${Number(pixelRatio.toFixed(2))}` }),
     ...(matchId === null ? [] : [t('ui.problem.match', { value: matchId })]),
     t('ui.problem.time', { value: `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC` }),
