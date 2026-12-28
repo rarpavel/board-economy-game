@@ -80,10 +80,10 @@ async function openDraft(page: Page): Promise<boolean> {
   return true;
 }
 
-const tap = (l: Locator): Promise<void> =>
+const tap = (l: Locator, timeout = 1000): Promise<void> =>
   l
     .first()
-    .click({ timeout: 1000 })
+    .click({ timeout })
     .catch(() => undefined);
 
 for (const size of SIZES) {
@@ -164,7 +164,9 @@ for (const size of SIZES) {
               const line = checkEnd
                 ? blockedWhileShown(host, '[data-testid=auto-end]', SETTLED)
                 : null;
-              await tap(buyNow);
+              // A second is not enough for the click on a busy runner (CI 28.12, shards of 15–22 min): it was given up in
+              // silence, and the wait below for the end of a turn that never bought missed every time («nothing»).
+              await tap(buyNow, SETTLED.timeout);
               if (p !== host) continue;
               bought = true;
               if (line !== null) {

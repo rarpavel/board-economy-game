@@ -4,6 +4,7 @@
  * camera back to the whole board; it used to stay zoomed in (board-pick 360×640 on a loaded CI).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
 import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
@@ -38,6 +39,7 @@ test('phone: after the board is resized, closing a picked cell’s card zooms ba
     timeout: 20_000,
   });
 
+  await cameraAtRest(page);
   const at = await hook<Point>(page, 'cellOnPage(9)');
   await page.mouse.click(at.x, at.y);
   const card = page.getByTestId('cell-card');
