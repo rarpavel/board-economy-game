@@ -116,6 +116,16 @@ import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSpot } from './spots.t
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
+import {
+  CORNER_ANCHOR,
+  CORNER_PLAQUE_SHARE,
+  cornerPiece,
+  FAIR,
+  PAWN_FRAME,
+  pawnPiece,
+  type PieceName,
+} from './pieceArt.ts';
+import type { Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
 import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
@@ -154,6 +164,15 @@ function drawCloth(g: Graphics, owner: number): void {
 const NAMES_UNDER_DICE = 0.75;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
+/** Where the dark copies of a clay pawn stand around it to make its edge. */
+const PIECE_EDGE = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+/** Width of a clay corner sign's plaque, in board units. */
+const CORNER_PIECE = 21;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
 const MARGIN = 12;
 const MARGIN_WIDE = 34;
@@ -288,11 +307,15 @@ export class BoardView {
   private readonly env = new Container();
   /** Island and tiles; redrawn in the skin's colours when a pack with its own board attaches (issue 117). */
   private readonly base = new Graphics();
+  /** The clay fair on the base board's plaza (`drawPlaza`); empty on a board with its own centre piece. */
+  private readonly fair = new Container();
   /** Cell icons over the tiles; a cell with a building of the pack has none. */
   private readonly icons = new Container();
   /** `base` and `icons`, cached as one texture. */
   private readonly ground = new Container();
   private skin: SkinManifest | null = null;
+  /** The clay pictures of pawns, dice, corners and the fair; null until they load (the vector shapes stand in). */
+  private pieces: Pieces | null = null;
   /** The loaded pack's textures, kept to lay the pack out again after a resize. */
   private skinTexture: ((id: string) => Texture | undefined) | null = null;
   /** What the board last showed, kept to draw it again at a new size (`resize`). */
@@ -450,7 +473,7 @@ export class BoardView {
     // The island never changes between frames: one texture instead of some two hundred polygons per frame. Sharper
     // than the canvas, because the camera zooms into it. No MSAA (island audit H1): the texture is already denser than
     // the canvas, and Pixi keeps a 4-sample renderbuffer of 35–47 MB alive for as long as the cache lives.
-    this.ground.addChild(this.base, this.icons);
+    this.ground.addChild(this.base, this.fair, this.icons);
     this.cacheGround();
     this.world.addChild(
       this.ground,
@@ -590,12 +613,7 @@ export class BoardView {
     this.shadeEdges();
     if (this.skin !== null && this.skinTexture !== null)
       this.attachSkin(this.skin, this.skinTexture);
-    else {
-      this.base.clear();
-      this.drawBase(this.base);
-      this.drawIcons();
-      this.ground.updateCacheTexture();
-    }
+    else this.drawGroundArt();
     this.setNames(this.cellNames);
     if (this.state !== null) this.render(this.state);
     for (const [player, g] of this.tokens) this.drawToken(g, player);
@@ -1701,14 +1719,33 @@ export class BoardView {
     this.skin = skin;
     this.applyMipmapFilter();
     this.select(this.selected);
-    this.base.clear();
-    this.drawBase(this.base, skinGroups(skin) ?? undefined, skin.environment);
-    this.drawIcons();
-    this.ground.updateCacheTexture();
+    this.drawGroundArt();
     this.drawEnvironment(skin.environment, texture);
     // The pack's group colours go into the names' dots too.
     if (this.cellNames.length > 0) this.setNames(this.cellNames);
     this.redraw();
+  }
+
+  /** The clay pictures arrived (`pieces.ts`): they take the place of the vector pawns, dice, corners and fair. */
+  attachPieces(pieces: Pieces): void {
+    if (this.gone) return;
+    this.pieces = pieces;
+    this.dice.setPieces(pieces);
+    this.drawGroundArt();
+    for (const [player, g] of this.tokens) this.drawToken(g, player);
+    this.redraw();
+  }
+
+  /** The island, its tiles and icons again in the colours of the attached pack, into their cached texture. */
+  private drawGroundArt(): void {
+    this.base.clear();
+    this.drawBase(
+      this.base,
+      this.skin === null ? undefined : (skinGroups(this.skin) ?? undefined),
+      this.skin?.environment,
+    );
+    this.drawIcons();
+    this.ground.updateCacheTexture();
   }
 
   /** The attached pack's other files arrived: its buildings take their textures (re-audit r2 i4 M6). */
@@ -2418,6 +2455,7 @@ export class BoardView {
     g.poly(flat(geo.plaza), true)
       .fill({ color: pal.plaza })
       .stroke({ width: Math.max(1, 0.4 * u), color: mix(pal.sand, pal.cliff, 0.5) });
+    for (const c of this.fair.removeChildren()) c.destroy();
     if (env === undefined) {
       // Meadow tufts along the plaza's edge; the middle stays sand (not a green board).
       for (let k = 0; k < geo.plaza.length; k += 9) {
@@ -2435,6 +2473,15 @@ export class BoardView {
   private drawPlaza(g: Graphics, pal: Palette): void {
     const { x, y } = this.geo.centre;
     const u = this.geo.unit;
+    if (this.pieces !== null) {
+      const s = new Sprite(this.pieces.fair);
+      s.label = 'fair';
+      s.anchor.set(FAIR.anchorX, FAIR.anchorY);
+      s.scale.set((FAIR.width * u) / this.pieces.fair.width);
+      s.position.set(x, y + 6 * u);
+      this.fair.addChild(s);
+      return;
+    }
     const wood = colorNumber('line-strong');
     // Island plan I-V3: the fair stands on a raised round table, its edge lit from the left like the cliff.
     const table = 2.4 * u;
@@ -2506,6 +2553,15 @@ export class BoardView {
       const color = colors[i] ?? null;
       const p = this.cellCenter(i);
       const plaque = cornerPlaque(def.kind);
+      const sign = this.skin === null ? null : cornerPiece(this.skin.id, def.kind);
+      if (plaque !== null && sign !== null && this.pieces !== null) {
+        const s = new Sprite(this.pieces.texture(sign));
+        s.anchor.set(CORNER_ANCHOR.x, CORNER_ANCHOR.y);
+        s.scale.set((CORNER_PIECE * this.geo.unit) / (s.texture.width * CORNER_PLAQUE_SHARE));
+        s.position.set(p.x, p.y);
+        this.icons.addChild(s);
+        return;
+      }
       if (plaque !== null) {
         // Island plan I-V3: a corner stands out, its sign bigger and cream on a raised plaque of its own colour.
         const big = size * CORNER_SIGN;
@@ -2645,6 +2701,17 @@ export class BoardView {
       .stroke({ width: Math.max(1, 0.35 * s), color: clayEdge(seat) });
   }
 
+  /** A near-white clay picture in `color` with its feet at the origin, over an edge in a dark tone of that colour. */
+  private drawPiece(g: Graphics, pieces: Pieces, name: PieceName, color: number, s: number): void {
+    const texture = pieces.texture(name);
+    const [x, y] = [-PAWN_FRAME.footX * s, -PAWN_FRAME.footY * s];
+    const [w, h] = [PAWN_FRAME.width * s, PAWN_FRAME.height * s];
+    const edge = Math.max(0.6, 0.3 * s);
+    for (const [dx, dy] of PIECE_EDGE)
+      g.texture(texture, clayEdge(color), x + dx * edge, y + dy * edge, w, h);
+    g.texture(texture, color, x, y, w, h);
+  }
+
   /**
    * The base always in the seat's colour (D170); the figure in the pawn colour the player wears, and the figure of
    * their pawn set if they wear one (issue 112).
@@ -2656,6 +2723,13 @@ export class BoardView {
     const fill = colorNumber(look?.pawn ?? `player-${player}`);
     // Island plan I-V1: clay figurines, outlined in a dark tone of their own colour (not black), lit from the left.
     const ink = { width: Math.max(1, 0.45 * s), color: clayEdge(fill) };
+    if (this.pieces !== null) {
+      g.clear();
+      this.drawPiece(g, this.pieces, 'pawns-base', seat, s);
+      this.drawPiece(g, this.pieces, pawnPiece(look?.pawnSet ?? null, player), fill, s);
+      if (player === this.viewer) this.drawMine(g, player, s);
+      return;
+    }
     g.clear()
       .ellipse(0, 0, 5 * s, 2.6 * s)
       .fill({ color: seat })

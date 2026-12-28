@@ -7,6 +7,7 @@ import { createRulesetConfig } from '@rollisle/engine';
 import { BoardView, boardIsland } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
 import type { Point } from '../src/board/path.ts';
+import { loadPieces } from '../src/board/pieces.ts';
 import { createBoardApp } from '../src/board/pixiApp.ts';
 import { colorNumber } from '../src/design/tokens.ts';
 import { loadSkin } from '../src/skin/loadSkin.ts';
@@ -15,6 +16,8 @@ import { packUrl } from '../src/skin/roomSkin.ts';
 const q = new URLSearchParams(location.search);
 const width = Number(q.get('w') ?? '600');
 const height = Number(q.get('h') ?? '390');
+/** `&still=1&w=720&h=460` at 2× is the hub's still (src/screens/hub): the built-up board without seat marks. */
+const still = q.has('still');
 const out = document.getElementById('result') as HTMLPreElement;
 const config = createRulesetConfig(40, 4) as unknown as Config;
 const app = await createBoardApp({ width, height, background: colorNumber('surface-2') });
@@ -23,13 +26,15 @@ const view = new BoardView(app, config);
 const levels = [0, 1, 0, 2, 3, 0, 0, 0, 0, 1, 2, 3, 0, 3, 2, 1, 0, 1, 0, 2, 3, 0, 0, 0, 0, 3, 2, 1];
 const state = {
   cells: config.board.map((_, i) => ({
-    owner: i % 3 === 0 ? 0 : 1,
+    owner: still ? null : i % 3 === 0 ? 0 : 1,
     level: levels[i] ?? 0,
     mortgage: null,
   })),
   seats: [],
 } as unknown as State;
 view.render(state);
+const pieces = await loadPieces();
+if (pieces !== null) view.attachPieces(pieces);
 const key = __SKIN_DEV_KEY__;
 if (key !== null) {
   const skin = await loadSkin({

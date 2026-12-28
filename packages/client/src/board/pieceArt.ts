@@ -1,0 +1,78 @@
+/**
+ * The final clay art of the small things every skin shares or the client draws itself (issues 86, 87, 210, 211): pawns
+ * and their base, dice materials, corner signs and the fair in the middle of the base board. Rendered in Blender by
+ * tools/skin-art/pieces.py and packed by export_pieces.py into one sheet. Pawns are near-white clay: the board
+ * multiplies them by the seat's or the pawn's colour. This file is their names and frames, without PixiJS: the «Скіни»
+ * previews use it too. The board loads the textures with `pieces.ts`.
+ */
+import fairUrl from './pieces/fair.webp';
+import sheet from './pieces/sheet.json';
+import sheetUrl from './pieces/sheet.webp';
+import { PAWN_SETS } from './pawnShapes.ts';
+
+export type PieceName = keyof typeof sheet.frames;
+
+/** A frame of the sheet: x, y, width and height in its pixels. */
+export interface PieceFrame {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export { fairUrl };
+
+export const SHEET = { url: sheetUrl, width: sheet.width, height: sheet.height } as const;
+
+function isPiece(name: string): name is PieceName {
+  return Object.hasOwn(sheet.frames, name);
+}
+
+export function pieceFrame(name: PieceName): PieceFrame {
+  const [x = 0, y = 0, width = 0, height = 0] = sheet.frames[name];
+  return { x, y, width, height };
+}
+
+/** A pawn's frame in units of the board's pawn scale `s`: 16 × 24, its feet at (8, 20.6) (pieces.py `frame`). */
+export const PAWN_FRAME = { width: 16, height: 24, footX: 8, footY: 20.6 } as const;
+/** Where a corner sign stands in its frame, and the share of the frame's width its plaque takes. */
+export const CORNER_ANCHOR = { x: 0.5, y: 0.758 } as const;
+export const CORNER_PLAQUE_SHARE = 9.6 / 11.5;
+/** The fair's width in board units, and where the middle of its round table is in the picture. */
+export const FAIR = { width: 96, anchorX: 0.5, anchorY: 0.573 } as const;
+
+/** Figures of each set by item id, in the order of `PAWN_SETS` (meta-game §3). */
+const SET_PIECES: Readonly<Record<string, readonly PieceName[]>> = {
+  'pawnSet.island-crafts': [
+    'pawns-jug',
+    'pawns-lantern',
+    'pawns-windmill',
+    'pawns-turtle',
+    'pawns-basket',
+  ],
+  'pawnSet.towers-and-lights': [
+    'pawns-lighthouse',
+    'pawns-water-tower',
+    'pawns-bell-tower',
+    'pawns-mill',
+    'pawns-observatory',
+  ],
+};
+
+/** The figure of `player` (1–5) in the set `id`; the base pawn without a set or for one this bundle does not know. */
+export function pawnPiece(id: string | null, player: number): PieceName {
+  const set = id === null || PAWN_SETS[id] === undefined ? undefined : SET_PIECES[id];
+  return set?.[(Math.max(1, player) - 1) % set.length] ?? 'pawns-pawn';
+}
+
+/** The die of a material by its face token (`looks.ts`). */
+export function diePiece(faceToken: string): PieceName {
+  const name = `dice-${faceToken.replace(/^cosmetic-dice-/, '')}`;
+  return isPiece(name) ? name : 'dice-base';
+}
+
+/** The corner sign of a skin; null for a cell that is not a corner or a skin without its own signs. */
+export function cornerPiece(skin: string, kind: string): PieceName | null {
+  const name = `corners-${skin}-${kind}`;
+  return isPiece(name) ? name : null;
+}
