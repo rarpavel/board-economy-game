@@ -39,6 +39,7 @@ import { historyJournal, olderBatches } from '../match/historyJournal.ts';
 import { rematchVoters } from '../match/rematchVoters.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
+import { MatchStory } from '../match/MatchStory.tsx';
 import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
@@ -1810,6 +1811,18 @@ export function MatchScreen({
             xpZero={session.xpZero}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
+            {...(matchId !== '' && session.welcome?.seat != null
+              ? {
+                  story: (
+                    <MatchStory
+                      matchId={matchId}
+                      you={session.welcome.seat}
+                      cellLabel={(cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell)}
+                      groupLabel={(g) => skinGroupName(skin, g, locale) ?? g}
+                    />
+                  ),
+                }
+              : {})}
             share={{
               skin: session.roomSkin,
               look: looks.get(playerOfSeat(session.welcome?.seat ?? 0)),

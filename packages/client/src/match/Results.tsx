@@ -130,6 +130,8 @@ export interface ResultsProps {
   readonly newcomerRoom?: boolean;
   /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
   readonly goalsBefore?: GoalsView | null;
+  /** З640: «Як складалася партія», under the viewer's capital. */
+  readonly story?: ReactNode;
   /** З590: «Поділитися» with a picture of the player's own result; without it (tests) there is no button. */
   readonly share?: Pick<ShareResultProps, 'skin' | 'look' | 'say'>;
 }
@@ -243,6 +245,7 @@ export function Results({
   xpCut,
   goalsBefore = null,
   share,
+  story,
   left,
 }: ResultsProps) {
   const { t, locale } = useI18n();
@@ -633,6 +636,7 @@ export function Results({
             </dl>
           </section>
         )}
+        {story}
         <div className="results-chips">
           {roleGain !== null && (
             <p role="status" className="results-chip honey" data-testid="results-role">

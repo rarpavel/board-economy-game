@@ -4,12 +4,37 @@
  * no I/O. The result is small integer-only JSON, stored in `match_results.facts` so later meta rules can be
  * recomputed after the journal is gone (#122).
  */
-import { reduce } from '@rollisle/engine';
-import type { CellIndex, GroupId, MatchState, RoleId, SeatId } from '@rollisle/engine';
+import { capitalOf, reduce } from '@rollisle/engine';
+import type { CellIndex, GroupId, MatchState, Money, RoleId, SeatId } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
 
 /** How a seat's match ended (D150, D176). */
 export type ExitKind = 'finished' | 'bankrupt' | 'bankruptLeft' | 'surrender' | 'leave';
+
+/** One rent payment (`other` = who paid it or who got it). */
+export interface RentFact {
+  readonly round: number;
+  readonly cell: CellIndex;
+  readonly amount: Money;
+  readonly other: SeatId;
+}
+
+/** Spec §25 З640: what the results' «Як складалася партія» shows about a seat. Integers and seats only. */
+export interface SeatStory {
+  /** Capital at the start (index 0) and at the end of each round; the last one is the match's end. */
+  readonly capital: readonly Money[];
+  /** The largest rent the seat got and paid. */
+  readonly rentGot: RentFact | null;
+  readonly rentPaid: RentFact | null;
+  /** The whole group that brought the seat the most rent, the round it was first whole, and that rent. */
+  readonly group: {
+    readonly group: GroupId;
+    readonly round: number;
+    readonly rent: Money;
+  } | null;
+  /** The round the seat went bankrupt or surrendered. */
+  readonly outRound: number | null;
+}
 
 export interface SeatFacts {
   readonly seat: SeatId;
@@ -42,6 +67,8 @@ export interface SeatFacts {
   readonly fairLevelsBuilt: number;
   readonly rentReceived: number;
   readonly mortgages: number;
+  /** З640. Absent in older facts. */
+  readonly story?: SeatStory;
 }
 
 export interface MatchFacts {
@@ -78,6 +105,11 @@ interface Acc {
   fairLevelsBuilt: number;
   rentReceived: number;
   mortgages: number;
+  capital: Money[];
+  rentGot: RentFact | null;
+  rentPaid: RentFact | null;
+  /** Per group once whole: the round it first was, and the rent it brought while whole. */
+  groupRent: Map<GroupId, { readonly round: number; rent: Money }>;
   /** seq and round of BANKRUPT / SURRENDERED. */
   out: {
     readonly kind: 'bankrupt' | 'surrender';
@@ -103,6 +135,10 @@ const newAcc = (): Acc => ({
   fairLevelsBuilt: 0,
   rentReceived: 0,
   mortgages: 0,
+  capital: [],
+  rentGot: null,
+  rentPaid: null,
+  groupRent: new Map(),
   out: null,
 });
 
@@ -126,6 +162,7 @@ function holdings(s: MatchState, acc: readonly Acc[], traded: ReadonlySet<SeatId
         full++;
         fullNow.add(g);
         a.groupsCompleted.add(g);
+        if (!a.groupRent.has(g)) a.groupRent.set(g, { round: s.round, rent: 0 });
         if (!a.fullNow.has(g) && traded.has(seat as SeatId)) a.tradeCompletedGroups.add(g);
         if (cells.every((i) => at(s.cells, i).level === 3)) a.maxedGroups.add(g);
       }
@@ -137,6 +174,29 @@ function holdings(s: MatchState, acc: readonly Acc[], traded: ReadonlySet<SeatId
     ).length;
     a.maxInfra = Math.max(a.maxInfra, infra);
   });
+}
+
+/** Notes a rent payment for both sides. The payer stands on the cell it pays for, a debt paid later included. */
+function rentPaid(s: MatchState, acc: readonly Acc[], from: SeatId, to: SeatId, amount: Money) {
+  const cell = at(s.seats, from).position;
+  const payer = at(acc, from);
+  const owner = at(acc, to);
+  if (amount > (payer.rentPaid?.amount ?? 0))
+    payer.rentPaid = { round: s.round, cell, amount, other: to };
+  if (amount > (owner.rentGot?.amount ?? 0))
+    owner.rentGot = { round: s.round, cell, amount, other: from };
+  const def = at(s.config.board, cell);
+  if (def.kind !== 'property' || !owner.fullNow.has(def.group)) return;
+  const g = owner.groupRent.get(def.group);
+  if (g !== undefined) g.rent += amount;
+}
+
+/** The whole group with the most rent; null when no whole group brought any. */
+function bestGroup(a: Acc): SeatStory['group'] {
+  let best: SeatStory['group'] = null;
+  for (const [group, g] of a.groupRent)
+    if (g.rent > (best?.rent ?? 0)) best = { group, round: g.round, rent: g.rent };
+  return best;
 }
 
 /** Throws if the journal does not replay or the match did not finish. */
@@ -155,7 +215,8 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
     const r = reduce(prev as MatchState, e.action);
     if (!r.ok) throw new Error(`journal seq ${e.seq} rejected on replay: ${r.error}`);
     const next = r.state;
-    if (acc.length === 0) acc = next.seats.map(() => newAcc());
+    if (acc.length === 0)
+      acc = next.seats.map((s) => ({ ...newAcc(), capital: [capitalOf(next, s.seat)] }));
 
     // D263: an action of the seat whose turn is running makes that turn its own.
     if (
@@ -206,8 +267,11 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
           break;
         }
         case 'MONEY':
-          if (ev.payload.cause === 'rent' && ev.payload.to !== null)
+          if (ev.payload.cause === 'rent' && ev.payload.to !== null) {
             at(acc, ev.payload.to).rentReceived++;
+            if (ev.payload.from !== null)
+              rentPaid(next, acc, ev.payload.from, ev.payload.to, ev.payload.amount);
+          }
           break;
         case 'MORTGAGED':
           at(acc, ev.payload.seat).mortgages++;
@@ -225,6 +289,9 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
     }
     holdings(next, acc, traded);
     roundAt.set(e.seq, next.round);
+    // З640: a round is over once the next one starts, the last one when the match ends.
+    if (prev !== null && (next.round > prev.round || next.status === 'finished'))
+      acc.forEach((a, seat) => a.capital.push(capitalOf(next, seat as SeatId)));
     state = next;
   }
 
@@ -272,6 +339,13 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
       fairLevelsBuilt: a.fairLevelsBuilt,
       rentReceived: a.rentReceived,
       mortgages: a.mortgages,
+      story: {
+        capital: a.capital,
+        rentGot: a.rentGot,
+        rentPaid: a.rentPaid,
+        group: bestGroup(a),
+        outRound: a.out?.round ?? null,
+      },
     };
   });
   // D158, scenario audit r2 group 2 M-3: who left with «Вийти» is last in the statistics, below everyone who played
