@@ -1,0 +1,106 @@
+/**
+ * The debug APK on an emulator against the live site (.github/workflows/apps.yml): a guest starts a match, leaves the
+ * app and comes back, restarts it, opens an invite link and loses the network. It leaves one guest on the server.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { _android } from 'playwright-core';
+import { check, startFirstMatch, until } from './play.mjs';
+
+const PKG = 'com.ralevio.rollisle';
+const MAIN = `${PKG}/.MainActivity`;
+const SITE = 'https://play.rollisle.com';
+const shots = join(import.meta.dirname, '../shots');
+mkdirSync(shots, { recursive: true });
+
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024 });
+const sh = (cmd) => adb('shell', cmd).toString();
+const shot = (name) => writeFileSync(join(shots, name), adb('exec-out', 'screencap', '-p'));
+const inFront = () =>
+  /topResumedActivity=.*com\.ralevio\.rollisle/.test(sh('dumpsys activity activities'));
+const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const [device] = await _android.devices();
+check(device !== undefined, 'an emulator is running');
+device.setDefaultTimeout(60_000);
+const open = async () => (await device.webView({ pkg: PKG })).page();
+
+try {
+  sh(`am start -W -n ${MAIN}`);
+  let page = await open();
+  await page.waitForURL(`${SITE}/**`, { timeout: 60_000 });
+  const ua = await page.evaluate(() => navigator.userAgent);
+  console.log(ua);
+  check(/\bRollisleApp\/1\b/.test(ua), 'the page can tell the app');
+  check(
+    await page.evaluate(() => 'share' in navigator && 'wakeLock' in navigator),
+    'share and wake lock are there',
+  );
+  await settle(3000);
+  shot('1-start.png');
+
+  await startFirstMatch(page);
+  await settle(5000);
+  shot('2-match.png');
+  const seat = () => page.evaluate(() => localStorage.getItem('rollisle.seat'));
+  const mine = await seat();
+  check(mine !== null, 'the match has a seat');
+
+  sh('input keyevent KEYCODE_HOME');
+  await until(() => !inFront(), 'Home leaves the app');
+  await settle(20_000);
+  sh(`am start -W -n ${MAIN}`);
+  await until(inFront, 'the app is back');
+  await settle(5000);
+  check((await seat()) === mine, 'the same match after 20 s in the background');
+  check((await page.getByTestId('board-slot').locator('canvas').count()) === 1, 'the board is on');
+  shot('3-back-from-background.png');
+
+  sh('input keyevent KEYCODE_BACK');
+  await settle(2000);
+  shot('4-back-key.png');
+  check(inFront(), 'Back in a match does not close the app');
+  check((await seat()) === mine, 'Back in a match does not leave it');
+
+  sh(`am force-stop ${PKG}`);
+  await settle(2000);
+  sh(`am start -W -n ${MAIN}`);
+  page = await open();
+  await page.waitForLoadState();
+  await settle(8000);
+  shot('5-restart.png');
+  check((await page.getByTestId('onboarding').count()) === 0, 'the guest is kept after a restart');
+
+  sh(`am start -W -a android.intent.action.VIEW -d '${SITE}/r/ZZZZZZ' ${PKG}`);
+  await until(() => page.url().includes('ZZZZZZ'), 'an invite link opens in the app').catch(
+    async (e) => {
+      shot('6-link-failed.png');
+      console.log(`url: ${page.url()}`);
+      throw e;
+    },
+  );
+  await settle(4000);
+  shot('6-link.png');
+
+  sh(`am force-stop ${PKG}`);
+  sh('svc wifi disable; svc data disable');
+  await settle(4000);
+  sh(`am start -W -n ${MAIN}`);
+  await settle(8000);
+  shot('7-offline.png');
+  page = await open();
+  await page.locator('#again').waitFor();
+  console.log('ok: without a network the app says so');
+  sh('svc wifi enable; svc data enable');
+  await settle(10_000);
+  await page.locator('#again').click();
+  await page.waitForURL(`${SITE}/**`);
+  console.log('ok: «Спробувати ще» opens the game');
+} catch (e) {
+  shot('failed.png');
+  writeFileSync(join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '2000'));
+  throw e;
+} finally {
+  await device.close();
+}

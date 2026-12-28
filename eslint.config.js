@@ -176,4 +176,15 @@ export default tseslint.config(
     files: ['packages/server/**/*.ts', '*.js', '*.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
+  {
+    // The app shells (ADR 0010): Electron's main process, build and test scripts.
+    files: ['apps/**/*.{mjs,cjs}'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    // Runs inside the page on Android.
+    files: ['apps/mobile/android/app/src/main/assets/shell.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
 );

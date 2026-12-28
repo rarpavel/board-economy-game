@@ -1,0 +1,17 @@
+{
+  "appId": "com.ralevio.rollisle",
+  "appName": "Rollisle",
+  "webDir": "shell",
+  "appendUserAgent": "RollisleApp/1",
+  "backgroundColor": "#fbf6ee",
+  "server": {
+    "url": "https://play.rollisle.com",
+    "errorPath": "offline.html"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
