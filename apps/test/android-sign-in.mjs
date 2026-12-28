@@ -56,7 +56,7 @@ try {
   comeBack('error=cancelled');
   await until(async () => (await taken())?.length === 2, 'the page gets the error');
   check((await taken())[1] === 'app-error=cancelled', 'the error is named');
-  comeBack("code=x');alert(1)//");
+  comeBack('code=x%27)%3Balert(1)//'); // The device's shell takes no bare quote; the app decodes it.
   comeBack('error=other');
   await new Promise((r) => setTimeout(r, 2000));
   check((await taken())?.length === 2, 'anything else goes no further');
