@@ -685,6 +685,8 @@ export class BoardView {
     this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
+    this.dice.release();
+    this.badge.release();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
@@ -828,7 +830,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
+      this.watch = new FrameWatch({ capAware: true, again: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;

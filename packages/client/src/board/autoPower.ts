@@ -34,10 +34,19 @@ export interface PowerWindow {
   readonly capped: boolean;
 }
 
+/**
+ * З711: a phone that kept up at the start may not later (it heats up, the board fills with buildings), so a match's
+ * board looks again this long after a window that kept up. Then two slow windows in a row are needed for a step: over a
+ * whole match one busy window is chance.
+ */
+export const AUTO_POWER_REST_MS = 60_000;
+
 export interface FrameWatchOptions {
+  /** Look again after `AUTO_POWER_REST_MS` instead of ending with the first window that keeps up; off by default. */
+  readonly again?: boolean;
   /** Tell a browser's frame cap from a slow device (`CAP_MIN_MS`, `CAP_SPREAD`); off keeps the plain p95 rule. */
   readonly capAware?: boolean;
-  /** Called once per window that decided something (a step, a cap, or a window that keeps up). */
+  /** Called for the first window and for every step after it, not for each later window that keeps up. */
   readonly onWindow?: (w: PowerWindow) => void;
 }
 
@@ -129,14 +138,19 @@ export function resetPowerStep(): void {
 
 /**
  * Collects the gaps between animation frames and steps the session down when a window is slow. `frame(gap)` on every
- * animation frame while the island lives (never across a pause: the clock starts counting again after one). Done after
- * a window that keeps up or at the last step.
+ * animation frame while the island lives (never across a pause: the clock starts counting again after one). Done at the
+ * last step or after a window that keeps up; with `again` such a window is only followed by a rest.
  */
 export class FrameWatch {
   private gaps: number[] = [];
   private sum = 0;
   private warm = 0;
   private done = sessionStep === 2;
+  /** Frame time left to rest before the next window (`again`). */
+  private rest = 0;
+  /** The first window has kept up: from here on a step takes two slow windows in a row. */
+  private kept = false;
+  private slowBefore = false;
   private readonly options: FrameWatchOptions;
 
   constructor(options: FrameWatchOptions = {}) {
@@ -149,6 +163,10 @@ export class FrameWatch {
 
   frame(gap: number): void {
     if (this.done || !(gap > 0) || gap >= PAUSE_MS) return;
+    if (this.rest > 0) {
+      this.rest -= gap;
+      return;
+    }
     if (this.warm < AUTO_POWER_WARMUP_MS) {
       this.warm += gap;
       return;
@@ -170,10 +188,18 @@ export class FrameWatch {
         capped,
       });
     if (!slow || capped) {
-      this.done = true;
-      report();
+      if (!this.kept) report();
+      this.kept = true;
+      this.slowBefore = false;
+      this.rest = AUTO_POWER_REST_MS;
+      this.done = this.options.again !== true;
       return;
     }
+    if (this.kept && !this.slowBefore) {
+      this.slowBefore = true;
+      return;
+    }
+    this.slowBefore = false;
     stepDown();
     report();
     // The new step settles (a new resolution caches the island again) before the next window counts.
