@@ -65,6 +65,48 @@
     padding: 0 var(--space-3);
   }
 
+  /* З660: always dark on white, also in high contrast and in a browser that darkens pages itself: a phone's camera
+     reads an inverted code badly or not at all. */
+  .room-qr-code {
+    flex: none;
+    display: block;
+    width: min(100%, 320px, 60dvh);
+    margin: 0 auto;
+    border-radius: var(--r-md);
+    color-scheme: only light;
+    forced-color-adjust: none;
+  }
+  .room-qr-paper {
+    fill: var(--ink-inverse);
+  }
+  .room-qr-ink {
+    fill: var(--ink);
+  }
+  .room-qr-count {
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-label-soft);
+    text-align: center;
+  }
+  /* A phone on its side: the words beside the code, so the whole code is on the screen. */
+  @media (orientation: landscape) and (max-height: 479.98px) {
+    .rl-modal:has(> .room-qr-code) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--space-6);
+      width: min(100%, 36rem);
+    }
+    .rl-modal > .room-qr-code {
+      grid-row: 1 / span 3;
+      grid-column: 1;
+      width: 62dvh;
+    }
+    .rl-modal > .room-qr-count {
+      text-align: start;
+    }
+  }
+
   /* Cream panels: seats and settings. */
   .wr-panel {
     display: flex;
