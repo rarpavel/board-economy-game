@@ -1330,9 +1330,24 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
 | `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
 | `ui.push.ask.installGuest` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends |
-| `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
+| `ui.push.ask.step1` | 1. Натисни «Поширити» в Safari. Якщо кнопки не видно, спершу натисни «•••» біля адреси | 1. Tap Share in Safari. If you can’t see it, first tap ••• next to the address |
 | `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
 | `ui.push.ask.ok` | Зрозуміло | Got it |
+
+### 4.350 Гра на екрані телефона чи комп'ютера ✎ v1.12
+
+Картка на хабі після першої дограної партії й рядок у Налаштуваннях (spec §25 З800, D1040, 28.12). `text` і `add` там, де браузер сам уміє встановлювати (Android, комп'ютер); `textSteps`, `how`, `stepsTitle` і `guest` у Safari на iPhone та iPad, самі кроки спільні з §4.56 (`ui.push.ask.step1`, `step2`). `guest` бачить лише гість. «Не зараз» і «Зрозуміло» ті самі, що в картці сповіщень. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.install.title` | Додати Rollisle на екран? | Add Rollisle to your screen? |
+| `ui.install.text` | Гра відкриватиметься з іконки, як застосунок. Магазин не потрібен | The game will open from its icon, like an app. No app store needed |
+| `ui.install.textSteps` | Відкривай гру з іконки, як застосунок, і отримуй сповіщення | Open the game from its icon, like an app, and get notifications |
+| `ui.install.add` | Додати | Add |
+| `ui.install.how` | Як додати | See how |
+| `ui.install.stepsTitle` | Як додати гру на екран | How to add the game to your screen |
+| `ui.install.guest` | Спершу прив'яжи вхід у Профілі: гра з екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | Link a sign-in in Profile first: the game on your screen may start as a new player, and the sign-in brings back your level and friends |
+| `ui.install.settings` | Додати Rollisle на екран | Add Rollisle to your screen |
 
 ### 4.57 Кімната очікування: «в оплаті» ✎ v1.4
 
@@ -2563,6 +2578,29 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.room.qrTitle` | QR-код кімнати | Room QR code |
 | `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
 | `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
+
+### 4.305 Повідомити про проблему ✎ v1.12
+
+Рядок у «Допомозі» Налаштувань, у меню партії й на екрані збою (spec §25 З670, D930, 28.12). Дотик відкриває лист у пошті гравця з темою `ui.problem.subject`; тіло листа складають рядки від `ui.problem.what` до `ui.problem.error` (`ui.problem.match` лише коли в цій вкладці була партія, `ui.problem.error` лише на екрані збою). Після дотику під рядком видно `ui.problem.fallback`, адресу й той самий текст із кнопками копіювання; після копіювання кнопка каже `ui.friends.copied`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.problem.title` | Повідомити про проблему | Report a problem |
+| `ui.problem.subject` | Rollisle: проблема | Rollisle: problem |
+| `ui.problem.what` | Що сталося: | What happened: |
+| `ui.problem.details` | Дані для підтримки: | Details for support: |
+| `ui.problem.version` | Версія гри: {value} | Game version: {value} |
+| `ui.problem.device` | Пристрій: {value} | Device: {value} |
+| `ui.problem.screen` | Екран: {value} | Screen: {value} |
+| `ui.problem.match` | Партія: {value} | Match: {value} |
+| `ui.problem.time` | Час: {value} | Time: {value} |
+| `ui.problem.error` | Помилка: {value} | Error: {value} |
+| `ui.problem.fallback` | Лист не відкрився? Скопіюй адресу й текст і надішли зі своєї пошти | No email opened? Copy the address and the text and send them from your own email |
+| `ui.problem.address` | Адреса підтримки | Support address |
+| `ui.problem.text` | Текст листа | Email text |
+| `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
+| `ui.problem.copyText` | Скопіювати текст | Copy the text |
+| `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
 
 ### 4.335 Минула партія в профілі ✎ v1.12
 
