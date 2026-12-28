@@ -1273,6 +1273,10 @@ export const uk = {
   'ui.dock.label': 'Дії ходу',
   'ui.panel.tabs': 'Панель ходу',
   'ui.panel.turn': 'Хід',
+  // texts-v1 §4.315 Чужий хід у бічній панелі
+  'ui.panel.next': 'Далі: {names}',
+  'ui.panel.nextThenYou': 'Далі: {names}, потім ти',
+  'ui.panel.nextIsYou': 'Далі твій хід',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Бот {n}',
   'ui.player.holdings':

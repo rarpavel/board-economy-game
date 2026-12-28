@@ -132,6 +132,7 @@ import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
+import { TurnWait } from '../match/TurnWait.tsx';
 import { cellName, drawnCardText } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
@@ -1371,6 +1372,18 @@ export function MatchScreen({
     if (!sideGrid) return;
     return onHintAction((a) => setPanelTab(a.kind === 'trade' ? 'trade' : 'property'));
   }, [sideGrid]);
+  /** Spec §25 З701: an answered or closed trade leaves an empty tab; the panel goes back to the turn (or the own debt). */
+  const leaveTradeTab = (byPlayer: boolean): void => {
+    const to: PanelTab = ownDebt ? 'property' : 'turn';
+    setPanelTab(to);
+    // Closed by the other side or its time, it takes no focus: Enter still presses the turn's main button.
+    if (!byPlayer) return;
+    // The pressed button went with the card: the keyboard goes on from the tab now open, not from the page's top.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      document.getElementById(tabId(PANEL_ID, to))?.focus({ preventScroll: true });
+    });
+  };
   const sheetControl = frame
     ? {
         open: sheetTab !== null,
@@ -1396,7 +1409,6 @@ export function MatchScreen({
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
-    frame &&
     shownState !== null &&
     config !== null &&
     me !== null &&
@@ -1529,6 +1541,7 @@ export function MatchScreen({
         else maxedOffer.current.delete(to);
       }}
       onDraft={setTradeDraft}
+      {...(sideGrid ? { tab: { shown: panelTab === 'trade', onRest: leaveTradeTab } } : {})}
     />
   );
   const hintCard = (
@@ -1556,6 +1569,23 @@ export function MatchScreen({
       skin={skin}
       you={me}
       atTop={false}
+    />
+  );
+  /** Spec §25 З702: in others' turn the tab says who moves next and shows the cell of the one who moves now. */
+  const turnWait = turnOffer?.kind === 'otherTurn' && shownState !== null && config !== null && (
+    <TurnWait
+      state={shownState}
+      config={config}
+      me={me}
+      skin={skin}
+      place={
+        placeLine === null ? null : (
+          <p className="rl-chip" data-testid="turn-place">
+            <span aria-hidden="true">{placeLine}</span>
+            <span className="visually-hidden">{placeSaid}</span>
+          </p>
+        )
+      }
     />
   );
   const situation = session.calledIn &&
@@ -1596,6 +1626,7 @@ export function MatchScreen({
       onBuild={closeAfterBuild}
       closeBasketAfterBuild={frame}
       onBasket={setBasketOpen}
+      whoseList={sideGrid}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -2081,6 +2112,7 @@ export function MatchScreen({
                 {hintCard}
                 {situation}
                 {turnCell}
+                {turnWait}
               </div>
               <div
                 role="tabpanel"
