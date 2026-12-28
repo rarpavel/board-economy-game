@@ -91,6 +91,8 @@ export function drawOwnership(
   config: Config,
   viewer: number | null,
   unit: number,
+  /** The colour number of a player (`BoardView.setColours`). */
+  colourOf: (player: number) => number = (player) => player,
 ): void {
   const ink = colorNumber('ink');
   for (const c of cells) {
@@ -98,7 +100,7 @@ export function drawOwnership(
     if (c.owner === null || shape === undefined) continue;
     const strip = ownerCant(shape.top);
     g.poly(flat(strip), true)
-      .fill({ color: colorNumber(`player-${c.owner}`) })
+      .fill({ color: colorNumber(`player-${colourOf(c.owner)}`) })
       .moveTo(strip[0].x, strip[0].y)
       .lineTo(strip[1].x, strip[1].y)
       .stroke({ width: Math.max(1, 0.4 * unit), color: ink, alpha: 0.7 });
@@ -124,7 +126,7 @@ export function drawOwnership(
       .poly(outline, true)
       .stroke({
         width: Math.max(1.6, 0.9 * unit),
-        color: colorNumber(run.owner === viewer ? 'honey' : `player-${run.owner}`),
+        color: colorNumber(run.owner === viewer ? 'honey' : `player-${colourOf(run.owner)}`),
         join: 'round',
       });
   }

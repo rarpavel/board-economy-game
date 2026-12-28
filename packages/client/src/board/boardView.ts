@@ -152,13 +152,13 @@ function drawPole(g: Graphics, x: number, y: number): void {
     .stroke({ width: 1.6, color: colorNumber('ink') });
 }
 
-/** A player's flag cloth (its shape and colour), hanging from its origin at the pole top. */
-function drawCloth(g: Graphics, owner: number): void {
+/** The flag cloth of colour number `colour` (its shape and colour), hanging from its origin at the pole top. */
+function drawCloth(g: Graphics, colour: number): void {
   const s = FLAG_SCALE;
-  const shape = flagShape(owner).flatMap((q) => [(q.x - 1) * s, q.y * s]);
+  const shape = flagShape(colour).flatMap((q) => [(q.x - 1) * s, q.y * s]);
   g.clear()
     .poly(shape, true)
-    .fill({ color: colorNumber(`player-${owner}`) })
+    .fill({ color: colorNumber(`player-${colour}`) })
     .stroke({ width: 1.4, color: colorNumber('ink') });
 }
 /** How much the names and chips fade while the dice are out (0 none, 1 gone). */
@@ -360,6 +360,8 @@ export class BoardView {
   private labelBlockers: readonly Placed[] = [];
   /** Issue 112: what each player (1–5) wears on the board; absent = the base look. */
   private looks: ReadonlyMap<number, BoardLook> = new Map();
+  /** Backlog C01 (З570): the colour and flag number of each player; absent = the player's own number. */
+  private colours: ReadonlyMap<number, number> = new Map();
   private readonly tokenLayer = new Container({ sortableChildren: true });
   /**
    * Island plan I-M2: under every token its ground (a soft shadow that stays down while the token hops, and the ring in
@@ -1156,6 +1158,25 @@ export class BoardView {
     this.redraw();
   }
 
+  /** The colour and flag number of `player` (design tokens `player-N`, `flags.ts`). */
+  private readonly colourOf = (player: number): number => this.colours.get(player) ?? player;
+
+  /**
+   * Backlog C01 (spec §25 З570): the players' colours and flags, where they are not their seat's. Pawns and ownership
+   * marks are redrawn in place; their motion and positions stay.
+   */
+  setColours(colours: ReadonlyMap<number, number>): void {
+    const same = [...new Set([...this.colours.keys(), ...colours.keys()])].every(
+      (p) => (this.colours.get(p) ?? p) === (colours.get(p) ?? p),
+    );
+    this.colours = colours;
+    if (same) return;
+    for (const [player, g] of this.tokens) this.drawToken(g, player);
+    for (const [player, g] of this.grounds) this.drawGround(g, player);
+    if (this.state !== null) this.render(this.state);
+    this.redraw();
+  }
+
   /**
    * Dice of a roll on the plaza, on the side of `player`'s token (island plan I-M4): they tumble in `durationMs` with
    * changing faces (a sequence from `seed`, the event's number), the thrown faces last, then the sum `label` on its
@@ -1612,7 +1633,7 @@ export class BoardView {
   markLanding(cell: number, player: number): void {
     if (this.gone || this.shapes[cell] === undefined) return;
     for (const [c, f] of this.flashes) if (f.player === player) this.flashes.delete(c);
-    this.flashes.set(cell, { color: colorNumber(`player-${player}`), player });
+    this.flashes.set(cell, { color: colorNumber(`player-${this.colourOf(player)}`), player });
     this.drawHighlightLayers();
     this.redraw();
   }
@@ -1705,7 +1726,15 @@ export class BoardView {
           .poly(flat(shape.top), true)
           .fill({ color: colorNumber('surface-2'), alpha: 0.72 });
     }
-    drawOwnership(this.marks, this.shapes, cells, this.config, this.viewer, this.geo.unit);
+    drawOwnership(
+      this.marks,
+      this.shapes,
+      cells,
+      this.config,
+      this.viewer,
+      this.geo.unit,
+      this.colourOf,
+    );
     this.flagless = new Set(
       heldRuns(cells, this.config).flatMap((r) =>
         r.cells.filter((_, k) => k !== Math.floor((r.cells.length - 1) / 2)),
@@ -1848,7 +1877,7 @@ export class BoardView {
    */
   propertyTaken(cell: number, player: number, group: readonly number[] = []): void {
     if (this.mode === 'none') return;
-    const color = colorNumber(`player-${player}`);
+    const color = colorNumber(`player-${this.colourOf(player)}`);
     this.fx.flash(this.tile(cell), color, 0, PURCHASE_FLASH_MS);
     if (this.mode !== 'reduced') {
       this.fx.dust(this.buildingSpotOf(cell), 5, colorNumber('island-sand'));
@@ -1878,7 +1907,12 @@ export class BoardView {
   arrived(cell: number, player: number): void {
     this.markLanding(cell, player);
     if (this.mode === 'none') return;
-    this.fx.outline(this.tile(cell), colorNumber(`player-${player}`), 0, ARRIVAL_OUTLINE_MS);
+    this.fx.outline(
+      this.tile(cell),
+      colorNumber(`player-${this.colourOf(player)}`),
+      0,
+      ARRIVAL_OUTLINE_MS,
+    );
     // Island plan I-M2: a puff of dust where the token lands (motion: not in «Менше руху»).
     if (this.mode !== 'reduced') {
       this.fx.dust(
@@ -2034,7 +2068,7 @@ export class BoardView {
     if (this.mode === 'none') return;
     const grow = this.mode !== 'reduced';
     const at = { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
-    const color = colorNumber(`player-${player}`);
+    const color = colorNumber(`player-${this.colourOf(player)}`);
     for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
       this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
     this.wakeFrame();
@@ -2359,7 +2393,7 @@ export class BoardView {
     g.ellipse(0, 0, 7.4 * s, 3.6 * s)
       .stroke({ width: 1.6 * s, color: colorNumber('focus-inner'), alpha: 0.9 })
       .ellipse(0, 0, 7.4 * s, 3.6 * s)
-      .stroke({ width: 0.9 * s, color: colorNumber(`player-${player}`) });
+      .stroke({ width: 0.9 * s, color: colorNumber(`player-${this.colourOf(player)}`) });
   }
 
   private cellCenter(i: number): Point {
@@ -2718,7 +2752,7 @@ export class BoardView {
       drawPole(pole, ox + FLAG_SCALE, oy);
       pole.visible = true;
       // The cloth hangs from the pole's top (its origin), so the life layer can sway it there.
-      drawCloth(cloth, c.owner);
+      drawCloth(cloth, this.colourOf(c.owner));
       cloth.position.set(ox + FLAG_SCALE, oy);
       this.flagTops.set(c.index, oy);
       this.flagXs.set(c.index, ox + FLAG_SCALE);
@@ -2773,9 +2807,12 @@ export class BoardView {
     const k = 0.7 * s;
     const [x0, y0] = [4.4 * s, -0.4 * s];
     const top = -19 * s;
-    const seat = colorNumber(`player-${player}`);
+    const seat = colorNumber(`player-${this.colourOf(player)}`);
     // A light edge first, so the pole and flag read against the figure and the ownership flags around.
-    const shape = flagShape(player).flatMap((q) => [x0 + (q.x - 1) * k, top + q.y * k]);
+    const shape = flagShape(this.colourOf(player)).flatMap((q) => [
+      x0 + (q.x - 1) * k,
+      top + q.y * k,
+    ]);
     g.moveTo(x0, y0)
       .lineTo(x0, top)
       .stroke({ width: Math.max(2, 1.3 * s), color: colorNumber('focus-inner') })
@@ -2796,14 +2833,20 @@ export class BoardView {
   private drawToken(g: Graphics, player: number): void {
     const s = this.geo.unit * PAWN * this.pawnSize(player);
     const look = this.looks.get(player);
-    const seat = colorNumber(`player-${player}`);
-    const fill = colorNumber(look?.pawn ?? `player-${player}`);
+    const seat = colorNumber(`player-${this.colourOf(player)}`);
+    const fill = colorNumber(look?.pawn ?? `player-${this.colourOf(player)}`);
     // Island plan I-V1: clay figurines, outlined in a dark tone of their own colour (not black), lit from the left.
     const ink = { width: Math.max(1, 0.45 * s), color: clayEdge(fill) };
     if (this.pieces !== null) {
       g.clear();
       drawPawnPiece(g, this.pieces, 'pawns-base', seat, s);
-      drawPawnPiece(g, this.pieces, pawnPiece(look?.pawnSet ?? null, player), fill, s);
+      drawPawnPiece(
+        g,
+        this.pieces,
+        pawnPiece(look?.pawnSet ?? null, this.colourOf(player)),
+        fill,
+        s,
+      );
       if (player === this.viewer) this.drawMine(g, player, s);
       return;
     }
@@ -2813,7 +2856,10 @@ export class BoardView {
       .stroke({ ...ink, color: clayEdge(seat) })
       .ellipse(1.2 * s, 0.5 * s, 3.4 * s, 1.5 * s)
       .fill({ color: clayEdge(seat), alpha: 0.35 });
-    if (look?.pawnSet != null && drawSetFigure(g, look.pawnSet, player, s, { fill, ink })) {
+    if (
+      look?.pawnSet != null &&
+      drawSetFigure(g, look.pawnSet, this.colourOf(player), s, { fill, ink })
+    ) {
       if (player === this.viewer) this.drawMine(g, player, s);
       return;
     }
