@@ -6,6 +6,7 @@ import { listPacks } from '@rollisle/skins/pack';
 // #128 decision 3: one list of browser floors for the build and the old-browser banner.
 import { BUILD_TARGET } from './src/app/browser-support.ts';
 import { thirdPartyNotices } from './scripts/notices.ts';
+import { warmFilesList } from './scripts/warmFiles.ts';
 
 const SKINS = join(import.meta.dirname, '..', 'skins');
 /**
@@ -129,7 +130,7 @@ function serviceWorker(): Plugin {
  * host that served the page (`pnpm --filter @rollisle/server start`).
  */
 export default defineConfig({
-  plugins: [skinsDev(), serviceWorker(), thirdPartyNotices()],
+  plugins: [skinsDev(), serviceWorker(), thirdPartyNotices(), warmFilesList()],
   // Replaced by skinsDev() on the dev server; null elsewhere: a build loads published packs from VITE_SKINS_URL.
   define: { __SKIN_DEV_KEY__: 'null' },
   // #74: the deploy builds hidden source maps (no sourceMappingURL) only to upload them to Sentry; it deletes them

@@ -2502,6 +2502,24 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.settings.push.app` | У застосунку сповіщень поки немає. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни їх там у Налаштуваннях | The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there |
 
+### 4.265 Картинка з результатом партії ✎ v1.12
+
+Кнопка «Поділитися» на підсумках і слова на картинці (spec §25 З590, D850, 28.12). На картинці немає жодного ніка, і свого теж. `{result}` = `ui.results.won` або `ui.results.placeTitle`, `{link}` = адреса гри. `ui.results.shareShow` бачить лише той, у кого не працює ні меню «Поділитися» з файлом, ні завантаження (застосунок Android до версії 0.3.0, вбудовані браузери месенджерів). Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.share` | Поділитися | Share |
+| `ui.results.shareA11y` | Поділитися картинкою з результатом | Share a picture of your result |
+| `ui.results.shareText` | Моя партія в Rollisle: {result}. Спробуй і ти: {link} | My Rollisle match: {result}. Try it too: {link} |
+| `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
+| `ui.results.sharePlayers` | Гравців | Players |
+| `ui.results.shareClock` | Час партії | Match time |
+| `ui.results.shareSaved` | Картинка готова: надішли її друзям | Your picture is ready: send it to your friends |
+| `ui.results.shareFailed` | Картинка не вийшла. Спробуй ще раз | The picture did not work. Try again |
+| `ui.results.shareShowTitle` | Твій результат | Your result |
+| `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
+| `ui.results.shareLink` | Надіслати посилання | Send the link |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

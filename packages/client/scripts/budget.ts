@@ -34,6 +34,26 @@ let failed = clientBytes > CLIENT_CEILING;
 if (failed)
   console.error(`error: client is ${clientBytes} bytes, above the ${CLIENT_CEILING} ceiling`);
 
+// З600: what the page itself asks for before the hub shows (its scripts and styles). PixiJS once came in with a one-line
+// import and made this a third larger, unseen, because the total above stayed the same. 28.12: 253 kB. Code that only a
+// room or a match needs belongs behind a dynamic import (app/App.tsx, net/roomSdk.ts), not under a raised ceiling.
+const FIRST_LOAD_CEILING = 275_000;
+const html = readFileSync(join(dist, 'index.html'), 'utf8');
+const firstFiles = [
+  ...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="\/(assets\/[^"]+)"/g),
+].map((m) => m[1] ?? '');
+const firstLoad = ['index.html', ...firstFiles].reduce(
+  (sum, file) => sum + transferSize(file, readFileSync(join(dist, file))),
+  0,
+);
+console.log(`first load: ${firstLoad} of ${FIRST_LOAD_CEILING} bytes transferred`);
+if (firstFiles.length === 0 || firstLoad > FIRST_LOAD_CEILING) {
+  console.error(
+    `error: the page asks for ${firstLoad} bytes in ${firstFiles.length} files at first`,
+  );
+  failed = true;
+}
+
 const out = mkdtempSync(join(tmpdir(), 'client-budget-'));
 try {
   const key = throwawayKeys().privateKey;
