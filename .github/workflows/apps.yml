@@ -77,7 +77,7 @@ jobs:
         shell: bash # with pipefail
         env:
           RELEASE_APK: /tmp/release.apk
-      # Last: it starts Chrome, whose first run keeps the emulator busy enough to spoil the match above.
+      # Last: it starts Chrome, whose first run keeps the emulator busy.
       - name: Back from Google on the emulator
         run: |
           adb uninstall com.ralevio.rollisle
