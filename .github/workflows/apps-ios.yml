@@ -23,7 +23,8 @@ env:
   SITE: http://localhost:4173
 jobs:
   iphone:
-    runs-on: xcode-27
+    # The App Store takes Xcode 27 builds, but GitHub rarely has a free Mac with it; the code is the same for 26.
+    runs-on: macos-26
     timeout-minutes: 45
     outputs:
       shots: ${{ steps.shots.outputs.shots }} # none when GitHub had no Mac and dropped the job
