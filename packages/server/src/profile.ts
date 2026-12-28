@@ -8,7 +8,7 @@ import type { PeerReturn } from './deploy/forward.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
-import { nickReplacedAt } from './friends/moderation.ts';
+import { moderationNotices, nickReplacedAt } from './friends/moderation.ts';
 import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { eq, sql } from 'drizzle-orm';
@@ -118,7 +118,8 @@ export const ME_PATH = '/api/me';
 
 /**
  * Handles `GET /api/me` → `{ policy }` (MinorPolicy), plus `nickReplacedAt` (ISO) while moderation replaced the
- * player's nick in the last 30 days (safety audit r1 M4, D335), so the profile can say why. Never throws.
+ * player's nick in the last 30 days (safety audit r1 M4, D335), so the profile can say why, and `suspension` and
+ * `reportOutcome` (D769, D770) for the hub. Never throws.
  */
 export async function handleMe(
   auth: GameAuth,
@@ -134,10 +135,17 @@ export async function handleMe(
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
     const now = new Date();
-    const replaced = db === null ? null : await nickReplacedAt(db, session.user.id, now);
+    const [replaced, notices] =
+      db === null
+        ? [null, {}]
+        : await Promise.all([
+            nickReplacedAt(db, session.user.id, now),
+            moderationNotices(db, session.user.id, now),
+          ]);
     return send(res, 200, {
       policy: minorPolicy(session.user, now),
       ...(replaced === null ? {} : { nickReplacedAt: replaced.toISOString() }),
+      ...notices,
     });
   } catch (e) {
     console.error('me request failed', (e as Error).message);

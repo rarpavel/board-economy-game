@@ -8,7 +8,7 @@ import type { SkinManifest } from '@rollisle/skins';
 import { verifiedManifest } from './verify.ts';
 
 /** The Ukrainian pack the dev server serves (vite.config.ts skinsDev): the release pack with the rendered building art. */
-export const DEV_SKIN_URL = '/skins/ua/1.1.0/';
+export const DEV_SKIN_URL = '/skins/ua/1.1.1/';
 
 export interface LoadedSkin {
   readonly manifest: SkinManifest;
