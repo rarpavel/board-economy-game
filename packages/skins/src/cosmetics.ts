@@ -133,6 +133,7 @@ export const BASE_ITEMS: readonly CosmeticItem[] = [
   item('skin', 'ua', null, null, base),
   item('skin', 'island', null, null, base),
   item('skin', 'fantasy', null, null, base),
+  item('skin', 'space', null, null, base),
 ];
 
 export const COSMETICS: readonly CosmeticItem[] = [
