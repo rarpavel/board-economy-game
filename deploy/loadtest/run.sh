@@ -12,8 +12,9 @@
 #     installed /usr/local/sbin/rollisle-loadtest (deploy/playtest/rollisle-deploy-ssh). LOAD_SSH_OPTS = its ssh
 #     options (key, port).
 # CLOUDALERT_UNIT, LOAD_PORT, LOAD_MAX_SEC: see rollisle-loadtest (admin SSH only; the installed one keeps its own).
-# The release run (LOAD_* in seconds from the soak's start): LOAD_MATCHES 100, LOAD_SOAK_SEC 7200, LOAD_SPIKE 50,
-# LOAD_SPIKE_AT 600, LOAD_DEPLOY_AT 2700, LOAD_RESTART_AT 6300, LOAD_STEP_SEC 420, LOAD_STEP_MAX 100, and
+# The release run (LOAD_* in seconds from the soak's start): LOAD_MATCHES 100, LOAD_RAMP_SEC 1200 (the first matches
+# arrive evenly over one 20-minute time limit, so that their ends stay spread), LOAD_SOAK_SEC 7200, LOAD_SPIKE 50,
+# LOAD_SPIKE_AT 1500, LOAD_DEPLOY_AT 2400, LOAD_RESTART_AT 6300, LOAD_STEP_SEC 420, LOAD_STEP_MAX 100, and
 # LOAD_SOAK_CPUS 2: the CPU quota of a server slot in the second half (the first half measures the live quota, 1).
 set -euo pipefail
 ssh_host=$1 vps=$2
@@ -182,8 +183,8 @@ code=$failed
   LOAD_DEPLOY_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote roll" \
   LOAD_RESTART_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote restart" \
   pnpm --filter @rollisle/server load:release --vm-mb 1024 --matches "${LOAD_MATCHES:-100}" \
-  --seconds "${LOAD_SOAK_SEC:-7200}" --spike "${LOAD_SPIKE:-50}" --spike-at "${LOAD_SPIKE_AT:-600}" \
-  --deploy-at "${LOAD_DEPLOY_AT:-2700}" --restart-at "${LOAD_RESTART_AT:-6300}") || code=$?
+  --seconds "${LOAD_SOAK_SEC:-7200}" --ramp "${LOAD_RAMP_SEC:-1200}" --spike "${LOAD_SPIKE:-50}" \
+  --spike-at "${LOAD_SPIKE_AT:-1500}" --deploy-at "${LOAD_DEPLOY_AT:-2400}" --restart-at "${LOAD_RESTART_AT:-6300}") || code=$?
 mkdir -p "$out/release"
 cp "$repo"/packages/server/load/out/release/* "$out/release/" 2> /dev/null || echo 'no report of the release run' >&2
 down "quota-$soak_cpus" || code=1
