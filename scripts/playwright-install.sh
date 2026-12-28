@@ -15,6 +15,12 @@ try() { # try <what> <command…>
     [ "$rc" -ne 0 ] || return 0
     echo "playwright $what: try $n failed (exit $rc$([ "$rc" -eq 124 ] && echo ', timed out'))" >&2
     [ "$n" -eq 2 ] && return 1
+    # `timeout` cannot signal apt-get, which runs as root: it goes on and holds the dpkg lock, so the retry would
+    # fail at once (PR 955). Let it finish, up to 2 min.
+    for _ in $(seq 24); do
+      pgrep -x apt-get > /dev/null || break
+      sleep 5
+    done
     # An apt run cut off mid-install leaves dpkg half done; the retry would stop on it at once.
     sudo dpkg --configure -a || true
     sleep 10
