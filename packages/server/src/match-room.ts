@@ -73,6 +73,7 @@ import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapsh
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
 import { deviceHash } from './device.ts';
 import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
+import { seatRef } from './friends/seat-ref.ts';
 import type { NickLocale } from './auth/nick.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
@@ -2414,6 +2415,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return { type: 'seatSlots', seats };
   }
 
+  /** D771: who sits where in the running match; the seat rows of the DB come a little later (friends/seat-ref.ts). */
+  seatedUsers(): { seat: number; userId: string }[] {
+    const lobby = this.lobby as Lobby | undefined;
+    return (lobby?.startedTable?.participants ?? []).flatMap((p, seat) => {
+      const userId = p.kind === 'human' ? (lobby?.member(p.slot)?.userId ?? null) : null;
+      return userId === null ? [] : [{ seat, userId }];
+    });
+  }
+
   /** #110 decision 9: the people at the human seats whose user this room knows. */
   private playersMessage(viewer: string | null): Extract<Outgoing, { type: 'players' }> {
     const table = this.lobby.startedTable;
@@ -2427,7 +2437,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return [
         {
           seat: seat as SeatId,
-          userId,
+          // D771: never the permanent id of another player (seat-ref.ts); the viewer knows their own.
+          userId: userId === viewer ? userId : seatRef(this.roomId, seat),
           nick: own ? null : person.nick,
           tag: own ? null : person.tag,
         },

@@ -370,7 +370,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
    * #110 decision 9: who sits at each human seat, for «Додати в друзі», «Заблокувати», «Поскаржитися» on the player
    * card and the results. Only to members with a seat (never to spectators); sent on join and whenever it changes.
    * Seats whose person is not known yet (no session, or not back after a restart) are absent. `nick` is null for a
-   * 13–17 player (D191); `tag` is null until the user has a friend code (#110 decision 2).
+   * 13–17 player (D191); `tag` is null until the user has a friend code (#110 decision 2). `userId` is the viewer's own
+   * id at their seat and a seat reference of this match at the others (D771); the friends API takes it like an id.
    */
   z.strictObject({
     type: z.literal('players'),

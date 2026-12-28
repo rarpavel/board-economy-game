@@ -107,6 +107,7 @@ it('a guest with no tag has one in `players` from the start, the one stored for 
   const cb = new Client(ENDPOINT);
   cb.auth.token = b.token;
   const roomB = await cb.join(MATCH_ROOM, { protocolVersion: PROTOCOL_VERSION, code: lobby.code });
+  const inboxB = inboxOf(roomB);
   await until(
     () => inboxA.find((m) => m.type === 'lobby' && m.members.length === 2),
     'two members',
@@ -117,9 +118,11 @@ it('a guest with no tag has one in `players` from the start, the one stored for 
     'players',
   );
   if (players.type !== 'players') throw new Error('players');
+  const welcomeB = await until(() => inboxB.find((m) => m.type === 'welcome'), 'welcome B');
+  if (welcomeB.type !== 'welcome') throw new Error('welcome');
   const stored = await tagInDb(b.id);
   expect(stored).not.toBeNull();
-  expect(players.seats.find((s) => s.userId === b.id)?.tag).toBe(stored);
+  expect(players.seats.find((s) => s.seat === welcomeB.seat)?.tag).toBe(stored);
   expect(players.seats.find((s) => s.userId === a.id)?.tag).toBe(42);
   // The friend code still comes with the friends list, not with a match.
   expect(await codeInDb(b.id)).toBeNull();

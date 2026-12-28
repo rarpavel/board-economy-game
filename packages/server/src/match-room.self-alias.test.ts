@@ -111,9 +111,10 @@ function act(p: Player, seat: number, action: unknown): void {
 
 const minorBody = (): object => ({ minorUntil: `${new Date().getUTCFullYear() + 3}-07-01` });
 
-/** The nick `p`'s `players` gives the user `id`. */
-function seenBy(p: Player, id: string): string | null | undefined {
-  return last(p, 'players')?.seats.find((s) => s.userId === id)?.nick;
+/** The nick `p`'s `players` gives `other`, found by the seat (others' user ids are not sent, D771). */
+function seenBy(p: Player, other: Player): string | null | undefined {
+  const seat = last(other, 'welcome')?.seat;
+  return last(p, 'players')?.seats.find((s) => s.seat === seat)?.nick;
 }
 
 describe('selfAlias (D438)', () => {
@@ -163,7 +164,7 @@ describe('selfAlias (D438)', () => {
       const st = await until(() => last(p, 'state'), 'state');
       act(p, seat, { type: 'PICK_ROLE', role: st.state.rolePick?.offers[seat]?.[0] });
     }
-    const alias = await until(() => seenBy(a, minor.id) ?? undefined, 'alias in the match');
+    const alias = await until(() => seenBy(a, b) ?? undefined, 'alias in the match');
     expect(alias).not.toBe(minor.nick);
 
     const [, minorSeat] = seats as [number, number];
@@ -180,9 +181,7 @@ describe('selfAlias (D438)', () => {
         .joinById(next, { protocolVersion: PROTOCOL_VERSION, matchId: next })
         .then((r) => track(p.token, r));
     const [a2, b2] = await Promise.all([join(a), join(b)]);
-    expect(await until(() => seenBy(a2, minor.id) ?? undefined, 'alias in the rematch')).toBe(
-      alias,
-    );
+    expect(await until(() => seenBy(a2, b2) ?? undefined, 'alias in the rematch')).toBe(alias);
     for (const p of [a, b, a2, b2]) await p.room.leave();
   });
 });

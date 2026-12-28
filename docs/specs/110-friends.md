@@ -76,6 +76,7 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 - The room sends `players` {seats: [{seat, userId, nick|null, tag|null}]} to members with a seat only (never to spectators): at the start, on each member's join or rejoin, and to the others when someone (re)joins. A seat whose person the room has not seen with a session (a restored match before the rejoin) is absent.
 - (прийнято за дорученням Pasha) A 13–17 player's nick is null for the other players, as in the #99 previews (D191 conservative defaults; #121 owns the minor rules); «Додати в друзі», «Заблокувати», «Поскаржитися» still work by `userId`.
+- D771: `userId` of the others in `players` and in `GET /api/friends/recent` is `seat:{matchId}:{seat}`, not the permanent id; the after-game request, blocks and reports take it from someone who sat in that match. `GET /api/friends?match={matchId}` adds `refs: [{userId, ref}]` for friends, request senders and blocked players seated there.
 
 ## Implementation notes (decision 7, server)
 - `POST /api/friends/{userId}/invite {roomId}`: the caller must sit in that waiting room (the client creates one first when there is none, with the host defaults) → `{id}`; 403 `notMember`; 409 `{refused: 'notFriends' | 'inMatch' | 'notWaiting'}` (a block reads as `notFriends`). The same pair and room again returns the open invite. 20 a minute per user.

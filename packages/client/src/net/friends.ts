@@ -158,6 +158,43 @@ export function parseFriends(body: unknown): FriendsView | null {
   return { code, tag: tagOf(b['tag']), requestsFrom, friends, incoming, blocked, seated };
 }
 
+/** D771: who of the user's friends, request senders and blocked players sits in the match, by any name it uses. */
+export interface KnownInMatch {
+  readonly friends: ReadonlySet<string>;
+  readonly incoming: ReadonlySet<string>;
+  readonly blocked: ReadonlySet<string>;
+}
+
+/**
+ * The ids of the friends list and, for those seated in the match, the seat references the room's `players` names
+ * them by (`refs`). An older server sends no `refs` and names players by the id itself.
+ */
+export function parseKnownInMatch(body: unknown): KnownInMatch | null {
+  const view = parseFriends(body);
+  if (view === null) return null;
+  const refs = new Map<string, string>();
+  const list = (body as { refs?: unknown }).refs;
+  for (const x of Array.isArray(list) ? (list as unknown[]) : []) {
+    const r = (x ?? {}) as Record<string, unknown>;
+    const userId = str(r['userId']);
+    const ref = str(r['ref']);
+    if (userId !== null && ref !== null) refs.set(userId, ref);
+  }
+  const named = (ids: readonly (string | null)[]): ReadonlySet<string> =>
+    new Set(
+      ids.flatMap((id) => {
+        if (id === null) return [];
+        const ref = refs.get(id);
+        return ref === undefined ? [id] : [id, ref];
+      }),
+    );
+  return {
+    friends: named(view.friends.map((f) => f.userId)),
+    incoming: named(view.incoming.map((r) => r.fromUserId)),
+    blocked: named(view.blocked.map((b) => b.userId)),
+  };
+}
+
 /** The invites of `GET /api/inbox`; null for any other answer. Requests are read on the «Друзі» screen. */
 export function parseInbox(body: unknown): InboxInvite[] | null {
   const invites = (body as { invites?: unknown } | null)?.invites;
@@ -237,6 +274,13 @@ export class FriendsApi {
     );
     if (res === null || !res.ok) return null;
     return parseFriends(await res.json().catch(() => null));
+  }
+
+  /** D771: the people this user knows, as the match `matchId` names them. */
+  async knownInMatch(matchId: string): Promise<KnownInMatch | null> {
+    const res = await this.call(`/api/friends?match=${encodeURIComponent(matchId)}`);
+    if (res === null || !res.ok) return null;
+    return parseKnownInMatch(await res.json().catch(() => null));
   }
 
   /** D310: stores who may send requests; false on any failure. */
