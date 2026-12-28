@@ -42,6 +42,8 @@ RUN --mount=type=secret,id=skin_signing_key \
     else \
       echo "No skin signing key: the image has no skin packs"; \
     fi
+# З601: brotli copies of the text files for `precompressed` in the Caddyfile, the per-build copy and the packs included.
+RUN node packages/client/scripts/precompress.ts packages/client/dist
 
 # Node 22 runs the TypeScript sources directly (type stripping), so there is no server build step.
 FROM node:22-trixie-slim AS server
