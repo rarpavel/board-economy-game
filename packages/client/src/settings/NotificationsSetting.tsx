@@ -157,10 +157,12 @@ export function NotificationsSetting() {
             <p className="rl-set-row">
               {t(view.guest ? 'ui.push.ask.installGuest' : 'ui.push.ask.install')}
             </p>
-            <ol className="push-steps">
-              <li>{t('ui.push.ask.step1')}</li>
-              <li>{t('ui.push.ask.step2')}</li>
-            </ol>
+            <div className="rl-set-row">
+              <ol className="push-steps">
+                <li>{t('ui.push.ask.step1')}</li>
+                <li>{t('ui.push.ask.step2')}</li>
+              </ol>
+            </div>
           </div>
         ) : view.note === 'blocked' ? (
           <p className="rl-set-row rl-set-note" data-testid="push-blocked">
