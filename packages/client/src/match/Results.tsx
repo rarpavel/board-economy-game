@@ -259,7 +259,7 @@ export function Results({
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
   const moving = mode === 'normal' || mode === 'fast';
-  // G5: a tap or a key ends the sequence at once, the count-up included (the buttons work from the first frame anyway).
+  // G5: a tap outside a button or a key ends the sequence at once, the count-up included (buttons work once seen, З712).
   const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.

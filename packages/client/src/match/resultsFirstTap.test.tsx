@@ -71,6 +71,13 @@ describe('the first tap on the results (З712)', () => {
     expect(playing()).toBe(true);
   });
 
+  it('a press on the story slider leaves it playing too', () => {
+    const range = document.createElement('input');
+    host.querySelector('[data-testid="results"]')?.append(range);
+    press(range);
+    expect(playing()).toBe(true);
+  });
+
   it('a press anywhere else still skips it', () => {
     press(host.querySelector('[data-testid="results-heading"]'));
     expect(playing()).toBe(false);
