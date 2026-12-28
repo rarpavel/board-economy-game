@@ -1026,6 +1026,11 @@ export class BoardView {
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
+  /** CSS px per canvas px (the page scales the canvas to its slot). */
+  get cssPerCanvasPx(): number {
+    return this.display;
+  }
+
   /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
   get cellStepCss(): number {
     return this.geo.cellLength * this.display * this.world.scale.x;
@@ -1129,6 +1134,11 @@ export class BoardView {
     const { zoom } = this.camera.aim;
     if (zoom > 1.01 && !fromPick) this.overview();
     else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
+  }
+
+  /** Whether the camera has left for the picked cell: under a finger the board is no longer what it tapped. */
+  get leftForPick(): boolean {
+    return this.focusFrom !== null;
   }
 
   /** The zoom the camera is at or heading to (1 = the whole board). */

@@ -11,13 +11,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { anonymous, bearer, emailOTP } from 'better-auth/plugins';
-import {
-  CLIENT_IP_HEADER,
-  isLoopback,
-  LIMITS,
-  MemoryRateLimitStore,
-  type RateLimitStore,
-} from '../rate-limit.ts';
+import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
 import type { BotLevel } from '@rollisle/bots';
 import type { Db } from '../db/client.ts';
 import { botLevelView } from '../profile.ts';
@@ -138,27 +132,45 @@ export function trustedOrigins(webOrigin: string | null, env = process.env['NODE
   return env === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'];
 }
 
-/** Past this many requests the auth routes' counters drop the windows that ended (their longest rule is an hour). */
+/** The auth routes' counters drop ended windows every so many requests and hold at most this many, oldest out first. */
 const PRUNE_EVERY = 1_000;
-const LONGEST_WINDOW_MS = 60 * 60_000;
+const MAX_WINDOWS = 100_000;
 
 /**
  * Counters of Better Auth's own limits (100 requests in 10 s per address and route, 3 for the sign-ins). Its memory
  * storage restarts a count only after a pause as long as the window, so a steady trickle from one address (a mobile
- * carrier, a dorm) added up to 100 and `/get-session` answered 429. Here a window ends on time.
+ * carrier, a dorm) added up to 100 and `/get-session` answered 429. Here a window ends on time. The key holds the path
+ * as the client sent it, so ended windows go soon and the number of them is capped, as in the library's storage.
  */
-export function fixedWindows() {
-  const store = new MemoryRateLimitStore();
+export function fixedWindows(maxWindows = MAX_WINDOWS) {
+  const windows = new Map<string, { count: number; readonly end: number }>();
   let hits = 0;
+  const prune = (now: number): void => {
+    for (const [key, w] of windows) if (now >= w.end) windows.delete(key);
+    for (const key of windows.keys()) {
+      if (windows.size <= maxWindows) break;
+      windows.delete(key);
+    }
+  };
   return {
-    consume: async (key: string, rule: { readonly window: number; readonly max: number }) => {
+    /** Counters held now. */
+    size: (): number => windows.size,
+    consume: (key: string, rule: { readonly window: number; readonly max: number }) => {
       const now = Date.now();
-      if (++hits % PRUNE_EVERY === 0) store.prune(now, LONGEST_WINDOW_MS);
-      const r = await store.hit(key, rule.window * 1000, rule.max, now);
-      return {
-        allowed: r.allowed,
-        retryAfter: r.allowed ? null : Math.ceil(r.retryAfterMs / 1000),
-      };
+      let w = windows.get(key);
+      if (w === undefined || now >= w.end) {
+        // Deleted first: the map's order is then the order the windows began in.
+        windows.delete(key);
+        w = { count: 0, end: now + rule.window * 1000 };
+        windows.set(key, w);
+      }
+      w.count += 1;
+      if (++hits % PRUNE_EVERY === 0) prune(now);
+      const allowed = w.count <= rule.max;
+      return Promise.resolve({
+        allowed,
+        retryAfter: allowed ? null : Math.ceil((w.end - now) / 1000),
+      });
     },
   };
 }

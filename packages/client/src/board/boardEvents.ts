@@ -383,13 +383,15 @@ export function useBoardEvents({
       // card the first had opened. A second tap of a finger on the cell just picked, or on the same spot of a board
       // that has begun to move to it, keeps it.
       const now = performance.now();
+      const css = view.cssPerCanvasPx;
+      const at = { x: x * css, y: y * css };
       const picked = tapPicked.current;
       if (
         lastPointer.current === 'touch' &&
         x >= 0 &&
         picked !== null &&
         picked.cell === view.selectedCell &&
-        isSlowDoubleTap(picked, { cell, t: now, at: { x, y } })
+        isSlowDoubleTap(picked, { cell, t: now, at }, view.leftForPick)
       ) {
         tapPicked.current = null;
         return;
@@ -403,7 +405,7 @@ export function useBoardEvents({
       }
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
-      tapPicked.current = next === null ? null : { cell: next, t: now, at: { x, y } };
+      tapPicked.current = next === null ? null : { cell: next, t: now, at };
       pickCell(next);
       if (next !== null) tapFeedbackRef.current?.(next);
     },

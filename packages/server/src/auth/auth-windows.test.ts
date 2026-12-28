@@ -37,4 +37,13 @@ describe('auth route limits', () => {
     vi.advanceTimersByTime(6_000);
     expect((await store.consume('a', RULE)).allowed).toBe(true);
   });
+
+  it('made-up paths do not pile up: ended windows go, and live ones are capped', async () => {
+    const store = fixedWindows(500);
+    for (let i = 0; i < 3_000; i++) await store.consume(`ip|/random-${i}`, RULE);
+    expect(store.size()).toBeLessThanOrEqual(500);
+    vi.advanceTimersByTime(10_000);
+    for (let i = 0; i < 1_000; i++) await store.consume('ip|/get-session', RULE);
+    expect(store.size()).toBe(1);
+  });
 });

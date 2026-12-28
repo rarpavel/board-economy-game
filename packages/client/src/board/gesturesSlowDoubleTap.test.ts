@@ -8,19 +8,26 @@ describe('isSlowDoubleTap', () => {
 
   it('the same spot keeps the pick, whatever the moving board shows there', () => {
     const at = { x: 335, y: 408 };
-    expect(isSlowDoubleTap(picked, { cell: null, t: 1_313, at })).toBe(true);
-    expect(isSlowDoubleTap(picked, { cell: 10, t: 1_313, at })).toBe(true);
+    expect(isSlowDoubleTap(picked, { cell: null, t: 1_313, at }, true)).toBe(true);
+    expect(isSlowDoubleTap(picked, { cell: 10, t: 1_313, at }, true)).toBe(true);
   });
 
   it('the picked cell itself keeps the pick anywhere on it', () => {
-    expect(isSlowDoubleTap(picked, { cell: 9, t: 1_400, at: { x: 290, y: 350 } })).toBe(true);
+    expect(isSlowDoubleTap(picked, { cell: 9, t: 1_400, at: { x: 290, y: 350 } }, true)).toBe(true);
+  });
+
+  it('a neighbour tapped before the board moves is a new pick', () => {
+    const at = { x: 350, y: 410 };
+    expect(isSlowDoubleTap(picked, { cell: 10, t: 1_250, at }, false)).toBe(false);
   });
 
   it('another cell elsewhere is a new pick', () => {
-    expect(isSlowDoubleTap(picked, { cell: 10, t: 1_313, at: { x: 290, y: 350 } })).toBe(false);
+    expect(isSlowDoubleTap(picked, { cell: 10, t: 1_313, at: { x: 290, y: 350 } }, true)).toBe(
+      false,
+    );
   });
 
   it('a later tap closes the card again', () => {
-    expect(isSlowDoubleTap(picked, { cell: 9, t: 1_600, at: picked.at })).toBe(false);
+    expect(isSlowDoubleTap(picked, { cell: 9, t: 1_600, at: picked.at }, true)).toBe(false);
   });
 });

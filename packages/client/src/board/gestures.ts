@@ -30,7 +30,7 @@ export interface GestureOptions {
 /** Slop and double tap as browsers and native maps use them, in CSS px and ms. */
 export const DEFAULT_GESTURES: GestureOptions = { slop: 8, doubleTapMs: 300, doubleTapPx: 24 };
 
-/** The tap that has just picked a cell: which, when (ms) and where. */
+/** The tap that has just picked a cell: which, when (ms) and where (CSS px). */
 export interface PickTap {
   readonly cell: number;
   readonly t: number;
@@ -41,15 +41,17 @@ export interface PickTap {
 const SLOW_DOUBLE_TAP_MS = 600;
 
 /**
- * Whether a finger's tap is the slow second half of a double tap on the cell `picked` chose. The board may already
- * move to that cell under the finger, so the same spot counts too, whatever tile (or water) lies there now.
+ * Whether a finger's tap is the slow second half of a double tap on the cell `picked` chose. Once the
+ * board has `moved` to that cell under the finger, the same spot counts too, whatever tile (or water) lies there now.
  */
 export function isSlowDoubleTap(
   picked: PickTap,
   tap: { readonly cell: number | null; readonly t: number; readonly at: GesturePoint },
+  moved: boolean,
 ): boolean {
   if (tap.t - picked.t >= SLOW_DOUBLE_TAP_MS) return false;
-  return tap.cell === picked.cell || dist(picked.at, tap.at) <= DEFAULT_GESTURES.doubleTapPx;
+  if (tap.cell === picked.cell) return true;
+  return moved && dist(picked.at, tap.at) <= DEFAULT_GESTURES.doubleTapPx;
 }
 
 interface Pointer {
