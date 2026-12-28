@@ -34,7 +34,7 @@ const PATHS: Readonly<Record<string, string>> = {
     '<path d="M4 14h16v-3l-4-4H8l-4 4z"/><circle cx="8" cy="17" r="2.5"/><circle cx="16" cy="17" r="2.5"/>',
   mushroom: '<path d="M4 12a8 7 0 0 1 16 0z"/><path d="M10 12l-1 8h6l-1-8"/>',
   crystal: '<path d="M12 3l5 6-5 12L7 9z"/><path d="M7 9h10"/>',
-  balloon: '<circle cx="12" cy="9" r="6"/><path d="M12 15v6M9 21h6"/>',
+  balloon: '<circle cx="12" cy="9" r="6"/><path d="M12 15l-2 2h4zM12 17c-3 2 3 3 0 5"/>',
   planet:
     '<circle cx="12" cy="12" r="5"/><path d="M7.5 14.5c-4 3-5 5-2 5 4 0 15-9 15-13 0-2-2-1.5-5 .5"/>',
   panel: '<path d="M6 4h12l3 11H3z"/><path d="M12 4v16M4.5 9.5h15M8 20h8"/>',

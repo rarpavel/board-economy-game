@@ -500,7 +500,9 @@ export class LifeLayer {
     }
     // Over the far water, left to right on odd flights and back on even ones, with a slow bob.
     const ltr = this.gulls % 2 === 0;
-    const x = -20 + (this.width + 40) * (ltr ? k : 1 - k);
+    // A comet leaves with its whole tail (34 units), not only its head.
+    const off = this.shape?.sky === true ? 40 * this.shape.unit : 20;
+    const x = -off + (this.width + 2 * off) * (ltr ? k : 1 - k);
     const y = this.height * (0.08 + 0.04 * (this.gulls % 3)) + 6 * Math.sin(k * TAU);
     this.gull.position.set(x, y);
     if (this.shape?.sky === true) {

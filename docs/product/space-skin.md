@@ -66,7 +66,7 @@
 | 27 | E3 | Музей комет | Музей комет | Comet Museum | Comet Museum | Зала з кометою на даху / Hall with a comet on its roof |
 | 28 | Інфра 4 | Дронова пошта | Дронова пошта | Drone Post | Drone Post | Дрон з пакунком / Drone with a parcel |
 | 29 | F1 | Театр двох місяців | Театр місяців | Two Moons Theatre | Moons Theatre | Мушля сцени під двома кулями / Stage shell under two globes |
-| 30 | F2 | Літаючі сади | Літаючі сади | Floating Gardens | Sky Gardens | Зелені острівці в повітрі / Green islets in the air |
+| 30 | F2 | Летючі сади | Летючі сади | Floating Gardens | Sky Gardens | Зелені острівці в повітрі / Green islets in the air |
 | 31 | F3 | Вежа світанку | Вежа світанку | Dawn Tower | Dawn Tower | Висока вежа з кільцем / Tall tower with a ring |
 
 **Стадії покращень** (D204, третя названа за колонією): 1 — Оновлення / Refresh, 2 — Розквіт / In Bloom, 3 — Перлина колонії / Colony Gem. Третю стадію, як у всіх скінах, позначає зірка над будівлею.
@@ -81,7 +81,7 @@
 | --- | --- | --- |
 | 1 | **Камінець у черевику.** Геолог не повірив своїм очам і купив його. | **Pebble in Your Boot.** A geologist couldn't believe it and bought it. |
 | 2 | **Капсула в піску.** У капсулі подарунок і записка: «Десь поруч ще одна». · «Взяти {amount}» / «Шукати наступну» | **Capsule in the Sand.** Inside: a gift and a note, "There's another one nearby." · "Take {amount}" / "Find the next one" |
-| 3 | **Зоряний пил.** Художниця забрала цілу банку твого пилу. | **Stardust.** A painter took your whole jar of it. |
+| 3 | **Зоряний пил.** Художниця купила цілу банку твого пилу. | **Stardust.** A painter bought your whole jar of it. |
 | 4 | **Голодний робот.** Робот-прибиральник з'їв твій гайковий ключ. | **Hungry Robot.** The cleaning robot ate your spanner. |
 | 5 | **Батарея на нулі.** Ровер заснув посеред кратера. · «Викликати підмогу {amount}» / «Чекати сонця (пропустиш хід)» | **Flat Battery.** Your rover fell asleep in a crater. · "Call for help {amount}" / "Wait for the sun (skip a turn)" |
 | 6 | **Тріщина в куполі.** Купол свистить. Час його латати. | **Cracked Dome.** The dome is whistling. Time to patch it. |
@@ -116,11 +116,11 @@
 | RoleId | UK | EN |
 | --- | --- | --- |
 | builder | Віта, монтажниця · «Ще болт, і тримається!» | Vita the Rigger · "One more bolt!" |
-| negotiator | Орест, зв'язковий · «Є контакт!» | Orest the Signaller · "We have contact!" |
+| negotiator | Орест, радист · «Є контакт!» | Orest the Radio Operator · "We have contact!" |
 | auctioneer | Ада, ведуча торгів · «Три, два, один, продано!» | Ada the Auctioneer · "Three, two, one, sold!" |
 | logist | Бруно, пілот вантажівки · «Вантаж на орбіті.» | Bruno the Cargo Pilot · "Cargo in orbit." |
 | financier | Мія, зоряна лічильниця · «Зійшлось до зірочки.» | Mia the Star Counter · "It adds up to the last star." |
-| traveler | Лео, розвідник · «Гайда за обрій!» | Leo the Pathfinder · "Over the horizon!" |
+| traveler | Лео, мандрівник · «Гайда за обрій!» | Leo the Explorer · "Over the horizon!" |
 
 ## 7. Терміни скіна
 
@@ -142,4 +142,4 @@
 ## 8. Перевірка
 
 - Заборонені слова: `packages/skins/src/forbidden-words.test.ts` і `test/texts/forbidden-names.test.ts`.
-- Назви описові. Повну перевірку назв юристом, як і для інших скінів, лишено в #123.
+- Назви описові. 28.12 пошуком у вебі перевірено назву скіна (UK і EN) і п'ять незвичних: Featherweight Town, Ringview Terraces, Two Moons Theatre, Robot Clinic, Meteor Smithy. Гри чи бренду з такою назвою не знайдено. Решту назв окремо не шукали. Повну перевірку назв юристом, як і для інших скінів, лишено в #123.
