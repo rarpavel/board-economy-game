@@ -3,7 +3,7 @@
  * people). `GET /api/profile/matches` → `{ matches }`. Only the player's own seats; other players are a count, never a
  * nick or an id.
  */
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { matchResults, matchSeats, matches } from '../db/schema.ts';
 
@@ -25,6 +25,15 @@ export interface HistoryEntry {
   readonly zero?: 'byBot';
 }
 
+/** The player's finished matches (joined with `matches`), without those they left. Shared with stats.ts (З650). */
+export const playedToEnd = (userId: string): SQL | undefined =>
+  and(
+    eq(matchResults.userId, userId),
+    isNotNull(matches.finishedAt),
+    // A match the player left with «Вийти» (or surrendered early) is not one they played to the end.
+    sql`coalesce(${matchResults.xpBreakdown}->>'zero', '') not in ('leave', 'earlySurrender')`,
+  );
+
 export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise<HistoryEntry[]> {
   const people = db
     .select({ n: sql<number>`count(*)::int` })
@@ -41,14 +50,7 @@ export async function historyOf(db: Pick<Db, 'select'>, userId: string): Promise
     })
     .from(matchResults)
     .innerJoin(matches, eq(matches.id, matchResults.matchId))
-    .where(
-      and(
-        eq(matchResults.userId, userId),
-        isNotNull(matches.finishedAt),
-        // A match the player left with «Вийти» (or surrendered early) is not one they played to the end.
-        sql`coalesce(${matchResults.xpBreakdown}->>'zero', '') not in ('leave', 'earlySurrender')`,
-      ),
-    )
+    .where(playedToEnd(userId))
     .orderBy(desc(matches.finishedAt))
     .limit(HISTORY_LIMIT);
   return rows.flatMap((r) => {
