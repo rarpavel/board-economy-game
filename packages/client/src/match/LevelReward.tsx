@@ -1,7 +1,7 @@
 /**
  * Retention audit H4: «Новий рівень» names what the level opened and lets the player wear it at once (D182 slots
- * of «Профіль → Вигляд»), instead of a line that sends them to look for it. Pawn sets are chosen in «Скіни», and an
- * item whose art is a draft has nothing to show yet, so those get their name only.
+ * of «Профіль → Вигляд»), instead of a line that sends them to look for it. Pawn sets are chosen in «Скіни»,
+ * so they get their name only.
  */
 import { levelRewardsBetween, type CosmeticItem } from '@rollisle/skins';
 import { useState } from 'react';
@@ -64,9 +64,7 @@ export function LevelReward({
   return (
     <>
       {items.map((item) => {
-        const tab = tabOf(item);
-        // Draft art has nothing to show on the face yet: the name only.
-        const slot = item.artDraft === true ? null : tab;
+        const slot = tabOf(item);
         const name = item.name?.[locale] ?? item.id;
         const whatId = `results-reward-${item.id}`;
         return (
@@ -76,10 +74,10 @@ export function LevelReward({
             data-testid="results-level-reward"
           >
             <span className="what" id={whatId}>
-              {tab === null
+              {slot === null
                 ? t('ui.results.unlockedName', { name })
                 : t('ui.results.unlocked', {
-                    kind: t(`ui.appearance.tab.${tab}` as MessageKey),
+                    kind: t(`ui.appearance.tab.${slot}` as MessageKey),
                     name,
                   })}
             </span>

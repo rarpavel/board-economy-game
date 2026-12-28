@@ -12,6 +12,8 @@ import type { DiceRoll } from '../motion/dice.ts';
 import { DICE_FACE_MS, DICE_FINAL_MS } from '../motion/timing.ts';
 import { BASE_DICE, type DiceLook } from './looks.ts';
 import type { Point } from './path.ts';
+import { diePiece } from './pieceArt.ts';
+import type { Pieces } from './pieces.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
 const DIE = DIE_PX;
@@ -82,6 +84,7 @@ export class IslandDice {
   private look: DiceLook = BASE_DICE;
   private faces: [number, number] = [1, 1];
   private shown: [number, number] = [0, 0];
+  private pieces: Pieces | null = null;
 
   /** Radius of a ring around both dice, in canvas px. */
   static readonly SPAN = DIE * 1.45;
@@ -141,6 +144,12 @@ export class IslandDice {
     this.sumText.style.fill = colorNumber(double ? 'ink-inverse' : 'ink');
   }
 
+  /** The clay dice arrived: the next face takes them. */
+  setPieces(pieces: Pieces): void {
+    this.pieces = pieces;
+    this.shown = [0, 0];
+  }
+
   /** Faces at `elapsedMs` of a tumble of `durationMs` from event `seed`; the thrown faces with no time. */
   showFaces(seed: number, elapsedMs: number, durationMs: number): void {
     for (const k of [0, 1] as const) {
@@ -148,7 +157,7 @@ export class IslandDice {
         durationMs <= 0 ? this.faces[k] : tumbleFace(seed, k, elapsedMs, durationMs, this.faces[k]);
       if (v !== this.shown[k]) {
         this.shown[k] = v;
-        drawDie(this.dice[k], v, this.look);
+        drawDie(this.dice[k], v, this.look, this.pieces);
       }
     }
   }
@@ -171,13 +180,21 @@ export class IslandDice {
   }
 }
 
-function drawDie(g: Graphics, value: number, look: DiceLook): void {
+function drawDie(g: Graphics, value: number, look: DiceLook, pieces: Pieces | null): void {
   const half = DIE / 2;
   const cell = DIE / 4;
-  g.clear()
-    .roundRect(-half, -half, DIE, DIE, DIE / 6)
-    .fill({ color: colorNumber(look.face) })
-    .stroke({ width: 3, color: colorNumber('ink') });
+  g.clear().roundRect(-half, -half, DIE, DIE, DIE / 6);
+  if (pieces === null)
+    g.fill({ color: colorNumber(look.face) }).stroke({ width: 3, color: colorNumber('ink') });
+  else
+    g.stroke({ width: 3, color: colorNumber('ink') }).texture(
+      pieces.texture(diePiece(look.face)),
+      undefined,
+      -half,
+      -half,
+      DIE,
+      DIE,
+    );
   for (const i of PIPS[value] ?? []) {
     g.circle(((i % 3) - 1) * cell, (Math.floor(i / 3) - 1) * cell, DIE / 12).fill({
       color: colorNumber(look.pip),

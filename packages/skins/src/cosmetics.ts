@@ -36,8 +36,6 @@ export const CosmeticItem = z.strictObject({
   /** Final UK/EN text (texts-v1 §8); absent where the name lives elsewhere (a skin's own manifest) or is not shown. */
   name: Name.optional(),
   source: CosmeticSource,
-  /** #112 decision 6: placeholder art until the final art lands (Pasha + AI). */
-  artDraft: z.boolean().optional(),
   /** #119: price tier of the store, set later (D26); absent = not for sale. */
   price: z.strictObject({ tier: z.string().min(1) }).optional(),
 });
@@ -49,38 +47,35 @@ const item = (
   uk: string | null,
   en: string | null,
   source: z.infer<typeof CosmeticSource>,
-  extra: { artDraft?: boolean } = {},
 ): CosmeticItem => ({
   id: `${cls}.${slug}`,
   class: cls,
   nameKey: `cosmetic.${cls}.${slug}`,
   ...(uk === null || en === null ? {} : { name: { uk, en } }),
   source,
-  ...extra,
 });
 const level = (n: number) => ({ kind: 'level' as const, level: n });
 const base = { kind: 'base' as const };
-const draft = { artDraft: true };
 
 /** #112 decision 2: the 19 level rewards (meta-game §3 with the texts-v1 §8.3 names); level 30 gives two items. */
 export const LEVEL_REWARDS: readonly CosmeticItem[] = [
   item('frame', 'first-shore', 'Перший берег', 'First Shore', level(2)),
   item('pawnColor', 'mint', "М'ята", 'Mint', level(3)),
   item('title', 'housewarming', 'Новосілля', 'Housewarming', level(4)),
-  item('pawnSet', 'island-crafts', 'Ремесла острова', 'Island Crafts', level(5), draft),
+  item('pawnSet', 'island-crafts', 'Ремесла острова', 'Island Crafts', level(5)),
   item('pawnColor', 'moss', 'Мох', 'Moss', level(6)),
   item('frame', 'rope', 'Мотузка', 'Rope', level(7)),
   item('title', 'good-deal', 'Вдала угода', 'Good Deal', level(8)),
   item('pawnColor', 'graphite', 'Графіт', 'Graphite', level(9)),
-  item('diceMaterial', 'painted-ceramic', 'Розписна кераміка', 'Painted Ceramic', level(10), draft),
+  item('diceMaterial', 'painted-ceramic', 'Розписна кераміка', 'Painted Ceramic', level(10)),
   item('frame', 'surf', 'Прибій', 'Surf', level(12)),
   item('title', 'golden-deal', 'Золота угода', 'Golden Deal', level(14)),
-  item('diceMaterial', 'oak', 'Дуб', 'Oak', level(16), draft),
+  item('diceMaterial', 'oak', 'Дуб', 'Oak', level(16)),
   item('pawnColor', 'amber', 'Бурштин', 'Amber', level(18)),
-  item('pawnSet', 'towers-and-lights', 'Маяки й вежі', 'Towers & Lights', level(20), draft),
+  item('pawnSet', 'towers-and-lights', 'Маяки й вежі', 'Towers & Lights', level(20)),
   item('frame', 'ornament', 'Орнамент', 'Ornament', level(22)),
   item('title', 'island-time', 'Острівний час', 'Island Time', level(24)),
-  item('diceMaterial', 'river-glass', 'Річкове скло', 'River Glass', level(26), draft),
+  item('diceMaterial', 'river-glass', 'Річкове скло', 'River Glass', level(26)),
   item('pawnColor', 'silver', 'Срібло', 'Silver', level(28)),
   item('frame', 'island-crown', 'Корона острова', 'Island Crown', level(30)),
   item('title', 'keys-to-the-island', 'Ключі від острова', 'Keys to the Island', level(30)),

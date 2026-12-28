@@ -20,6 +20,7 @@ import { OTHERS_FACTOR, TIMING } from '../motion/timing.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
+import { loadPieces } from './pieces.ts';
 import { cellNumbers } from './chips.ts';
 import { GestureTracker, type GestureIntent } from './gestures.ts';
 import type { Highlights } from './highlights.ts';
@@ -244,6 +245,13 @@ export function useBoardEvents({
     [config],
   );
   useEffect(() => () => view?.destroy(), [view]);
+  useEffect(() => {
+    // The view ignores pictures that arrive after it is gone.
+    if (view !== null)
+      void loadPieces().then((pieces) => {
+        if (pieces !== null) view.attachPieces(pieces);
+      });
+  }, [view]);
   useEffect(() => {
     pickedNow.current = null;
     setPicked(null);

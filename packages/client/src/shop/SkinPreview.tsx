@@ -1,19 +1,24 @@
 /**
  * Previews of the «Скіни» tiles (UI redesign S8, plan H10; mockup «Скіни»): a field shows a small island with its
  * water, shore, meadow and a tile per cell in its group's colour; a pawn set shows its five figures on seat-coloured
- * bases; dice show two dice of the material. Drawn as inline SVG from the same sources the board uses (the engine's
- * board, the pack's colours, the design tokens, `board/pawnShapes.ts`), so no pack has to load for the list.
+ * bases; dice show two dice of the material. Inline SVG from the same sources the board uses (the engine's board, the
+ * pack's colours, the design tokens, the pictures of `board/pieceArt.ts`), so no pack has to load for the list.
  * Decorative: the tile's name and button say everything.
  */
 import { createRulesetConfig, MIN_SEATS } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
 import type { CosmeticItem } from '@rollisle/skins';
+import { useId } from 'react';
 import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
-import type { Graphics } from 'pixi.js';
 import { diceLook } from '../board/looks.ts';
-import { drawSetFigure } from '../board/pawnShapes.ts';
-import { colorNumber } from '../design/tokens.ts';
-import { SvgPen, type SvgShape } from './svgPen.ts';
+import {
+  diePiece,
+  PAWN_FRAME,
+  type PieceName,
+  pieceFrame,
+  pawnPiece,
+  SHEET,
+} from '../board/pieceArt.ts';
 import { fieldStill } from '../screens/HubStage.tsx';
 
 type GroupId = keyof typeof groups;
@@ -124,53 +129,64 @@ const FIGURES = 5;
 const PAWN_SCALE = 2.7;
 const PAWN_GAP = 30;
 
-/** One figure of a set (or the base pawn) for player `n`, as on the board (boardView `drawToken`). */
-function pawnShapes(set: string, n: number): SvgShape[] {
-  const s = PAWN_SCALE;
-  const pen = new SvgPen();
-  const seat = colorNumber(`player-${n}`);
-  const ink = { width: Math.max(1, 0.45 * s), color: colorNumber('ink') };
-  pen
-    .ellipse(0, 0, 5 * s, 2.6 * s)
-    .fill({ color: seat })
-    .stroke(ink);
-  // The board's figures take a PixiJS Graphics; SvgPen records the part of its path API they use (skinPreview.test.tsx).
-  if (!drawSetFigure(pen as unknown as Graphics, set, n, s, { fill: seat, ink }))
-    pen
-      .moveTo(-3.2 * s, -1 * s)
-      .quadraticCurveTo(-3.6 * s, -10 * s, 0, -11 * s)
-      .quadraticCurveTo(3.6 * s, -10 * s, 3.2 * s, -1 * s)
-      .closePath()
-      .fill({ color: seat })
-      .stroke(ink)
-      .circle(0, -13.5 * s, 3.2 * s)
-      .fill({ color: seat })
-      .stroke(ink)
-      .ellipse(-1.1 * s, -14.6 * s, 1 * s, 0.7 * s)
-      .fill({ color: colorNumber('focus-inner'), alpha: 0.6 });
-  return pen.shapes;
+/** A picture of the board's sheet (`board/pieceArt.ts`) at `x`, `y`, `width` across. */
+function PieceImage({
+  name,
+  x,
+  y,
+  width,
+  filter,
+}: {
+  name: PieceName;
+  x: number;
+  y: number;
+  width: number;
+  filter?: string;
+}) {
+  const f = pieceFrame(name);
+  return (
+    <svg
+      x={x}
+      y={y}
+      width={width}
+      height={(width * f.height) / f.width}
+      viewBox={`${f.x} ${f.y} ${f.width} ${f.height}`}
+    >
+      <image href={SHEET.url} width={SHEET.width} height={SHEET.height} filter={filter} />
+    </svg>
+  );
 }
 
+/** Multiplies near-white clay by a seat's colour, as the board's tint does. */
+function SeatTint({ id, n }: { id: string; n: number }) {
+  return (
+    <filter id={id} colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1">
+      <feFlood floodColor={`var(--player-${n})`} result="seat" />
+      <feBlend in="SourceGraphic" in2="seat" mode="multiply" />
+      <feComposite in2="SourceGraphic" operator="in" />
+    </filter>
+  );
+}
+
+/** The set's five figures (or the base pawn) on seat-coloured bases, as on the board (boardView `drawToken`). */
 function PawnSetPreview({ set }: { set: string }) {
+  const id = useId();
+  const [w, y] = [PAWN_FRAME.width * PAWN_SCALE, H * 0.78 - PAWN_FRAME.footY * PAWN_SCALE];
   return (
     <svg className="skin-preview" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
       <rect width={W} height={H} fill="var(--island-sand)" />
-      {Array.from({ length: FIGURES }, (_, i) => (
-        <g key={i} transform={`translate(${W / 2 + (i - 2) * PAWN_GAP} ${H * 0.78})`}>
-          {pawnShapes(set, i + 1).map((p, j) => (
-            <path
-              key={j}
-              d={p.d}
-              fill={p.fill}
-              fillOpacity={p.fillOpacity}
-              stroke={p.stroke}
-              strokeWidth={p.strokeWidth}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-        </g>
-      ))}
+      {Array.from({ length: FIGURES }, (_, i) => {
+        const x = W / 2 + (i - 2) * PAWN_GAP - PAWN_FRAME.footX * PAWN_SCALE;
+        const tint = `${id}-${i}`;
+        return (
+          <g key={i}>
+            <SeatTint id={tint} n={i + 1} />
+            {(['pawns-base', pawnPiece(set, i + 1)] as const).map((name) => (
+              <PieceImage key={name} name={name} x={x} y={y} width={w} filter={`url(#${tint})`} />
+            ))}
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -188,13 +204,13 @@ const PIPS: Readonly<Record<number, readonly number[]>> = {
 function Die({
   x,
   y,
-  face,
+  piece,
   pip,
   n,
 }: {
   x: number;
   y: number;
-  face: string;
+  piece: PieceName;
   pip: string;
   n: number;
 }) {
@@ -202,7 +218,8 @@ function Die({
   const step = size / 4;
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect width={size} height={size} rx={10} fill={face} stroke="var(--ink)" strokeWidth={1.5} />
+      <rect width={size} height={size} rx={8} fill="none" stroke="var(--ink)" strokeWidth={2} />
+      <PieceImage name={piece} x={0} y={0} width={size} />
       {(PIPS[n] ?? []).map((p) => (
         <circle
           key={p}
@@ -218,13 +235,13 @@ function Die({
 
 function DicePreview({ material }: { material: string }) {
   const look = diceLook(material);
-  const face = `var(--${look.face})`;
+  const piece = diePiece(look.face);
   const pip = `var(--${look.pip})`;
   return (
     <svg className="skin-preview" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
       <rect width={W} height={H} fill="var(--island-water)" />
-      <Die x={W / 2 - 50} y={H / 2 - 26} face={face} pip={pip} n={5} />
-      <Die x={W / 2 + 6} y={H / 2 - 18} face={face} pip={pip} n={3} />
+      <Die x={W / 2 - 50} y={H / 2 - 26} piece={piece} pip={pip} n={5} />
+      <Die x={W / 2 + 6} y={H / 2 - 18} piece={piece} pip={pip} n={3} />
     </svg>
   );
 }

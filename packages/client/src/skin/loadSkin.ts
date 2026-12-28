@@ -64,7 +64,7 @@ let decodePreferenceSet = false;
  * the page it is always whole. Seen in WebKitGTK, not yet confirmed on a real Safari, so only WebKit decodes in the
  * page (still `createImageBitmap`, asynchronous); other engines keep Pixi's worker.
  */
-function preferPageDecodeOnWebKit(): void {
+export function preferPageDecodeOnWebKit(): void {
   if (decodePreferenceSet) return;
   decodePreferenceSet = true;
   if (typeof navigator !== 'undefined' && isWebKitEngine(navigator.userAgent)) {

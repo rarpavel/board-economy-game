@@ -8,72 +8,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COSMETICS } from '@rollisle/skins';
 import { environment } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
-import type { Graphics } from 'pixi.js';
-import { PAWN_SETS } from '../board/pawnShapes.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { Skins } from '../screens/Skins.tsx';
 import { packUrl } from '../skin/roomSkin.ts';
 import { fieldColors } from './SkinPreview.tsx';
 import { skinRows, type ShopView } from './skinRows.ts';
-import { SvgPen } from './svgPen.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-describe('SvgPen', () => {
-  it('paints a path once filled and strokes the same path right after (PixiJS v8)', () => {
-    const pen = new SvgPen();
-    pen
-      .rect(0, 0, 4, 2)
-      .fill({ color: 0x102030 })
-      .stroke({ width: 1, color: 0 })
-      .moveTo(0, 0)
-      .lineTo(3, 3)
-      .stroke({ width: 2, color: 0 });
-    expect(pen.shapes).toEqual([
-      { d: 'M0 0h4v2h-4Z', fill: '#102030' },
-      { d: 'M0 0h4v2h-4Z', fill: 'none', stroke: '#000000', strokeWidth: 1 },
-      { d: 'M0 0L3 3', fill: 'none', stroke: '#000000', strokeWidth: 2 },
-    ]);
-  });
-
-  it('draws an upper half arc clockwise on screen from π to 0', () => {
-    const pen = new SvgPen();
-    pen.moveTo(-4, 0).arc(0, 0, 4, Math.PI, 0).closePath().fill({ color: 1 });
-    expect(pen.shapes[0]?.d).toBe('M-4 0L-4 0A4 4 0 0 1 4 0Z');
-  });
-
-  it('starts the next path at the last point after a paint, never with a bare curve', () => {
-    const pen = new SvgPen();
-    pen
-      .moveTo(0, 0)
-      .lineTo(2, 0)
-      .stroke({ width: 1, color: 0 })
-      .lineTo(2, 2)
-      .stroke({ width: 1, color: 0 })
-      .circle(5, 5, 1)
-      .fill({ color: 0 })
-      .quadraticCurveTo(1, 1, 2, 2)
-      .stroke({ width: 1, color: 0 });
-    expect(pen.shapes.map((p) => p.d)).toEqual([
-      'M0 0L2 0',
-      'M2 0L2 2',
-      'M4 5A1 1 0 1 0 6 5A1 1 0 1 0 4 5Z',
-      'M1 1Q1 1 2 2',
-    ]);
-  });
-
-  it('draws every figure of every pawn set of the board', () => {
-    const ink = { width: 1, color: 0 };
-    for (const [id, figures] of Object.entries(PAWN_SETS)) {
-      for (const figure of figures) {
-        const pen = new SvgPen();
-        figure(pen as unknown as Graphics, 3, { fill: 0xffffff, ink });
-        expect(pen.shapes.length, id).toBeGreaterThan(0);
-        for (const s of pen.shapes) expect(s.d, id).not.toMatch(/NaN|undefined/);
-      }
-    }
-  });
-});
 
 describe('field previews', () => {
   it('take the island pack the client loads, and the design tokens for the rest', () => {
