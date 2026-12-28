@@ -102,6 +102,14 @@ export function withOffer(
   ];
 }
 
+/** The catalogue without what the player could only buy: a store build sells nothing (З850). Bought items stay. */
+export function withoutSales(
+  catalogue: readonly CosmeticItem[],
+  owned: readonly string[],
+): readonly CosmeticItem[] {
+  return catalogue.filter((i) => i.price === undefined || owned.includes(i.id));
+}
+
 /** Owned first, then for sale, then the locked ones by the level that opens them (catalogue order within each). */
 export function skinRows(
   tab: SkinTab,

@@ -1,0 +1,155 @@
+/* «Як складалася партія» on the results (З640). The plot is stretched; its strokes and marks keep their size. */
+@layer features {
+  .story {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    background: var(--card);
+    box-shadow: var(--e1);
+  }
+  .story-title {
+    margin: 0;
+    font: var(--text-caption-strong);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+  .story-moments {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font: var(--text-label-soft);
+    overflow-wrap: anywhere;
+  }
+  .story-moments b {
+    font-weight: 800;
+  }
+  .story-chart {
+    position: relative;
+    /* Room for half a mark at the lines' ends. */
+    padding: 1.375rem 0.75rem 1.375rem 0.25rem;
+  }
+  .story-top {
+    position: absolute;
+    top: 0;
+    left: 0.25rem;
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+  .story-plot {
+    position: relative;
+    height: 9rem;
+  }
+  .story-plot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .story-plot :is(.grid, .moment, .at, .edge, .line) {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .story-plot .grid {
+    stroke: var(--line);
+    stroke-width: 1px;
+  }
+  .story-plot .moment {
+    stroke: var(--ink-muted);
+    stroke-width: 1px;
+    stroke-dasharray: 3 4;
+  }
+  .story-plot .at {
+    stroke: var(--ink);
+    stroke-width: 2px;
+  }
+  .story-plot .edge {
+    stroke: var(--ink);
+    stroke-width: 3.5px;
+  }
+  .story-plot .line {
+    stroke: var(--pc);
+    stroke-width: 2px;
+  }
+  .story-plot .me .edge {
+    stroke-width: 6px;
+  }
+  .story-plot .me .line {
+    stroke-width: 4px;
+  }
+  .story-mark {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    background: var(--pc);
+    color: var(--pc-on);
+    font: var(--text-caption-strong);
+  }
+  .story-mark.on-line {
+    position: absolute;
+    transform: translate(-50%, -50%);
+  }
+  .story-ticks {
+    position: absolute;
+    inset: auto 0.75rem 0 0.25rem;
+    height: 1rem;
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+  .story-ticks span {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+  }
+  .story-ticks span:first-child {
+    transform: none;
+  }
+  .story-at {
+    margin: 0;
+    font: var(--text-caption);
+    color: var(--ink-muted);
+  }
+  .story-legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: var(--space-1) var(--space-4);
+    font: var(--text-label-soft);
+  }
+  .story-legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .story-legend .me {
+    font-weight: 800;
+  }
+  .story-legend .nick {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .story-legend .num {
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -20,6 +20,7 @@ import {
 } from '@rollisle/protocol';
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { initialsOf } from './League.tsx';
+import { RoomQr } from './RoomQr.tsx';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
@@ -481,6 +482,7 @@ export function WaitingRoom({
           <Icon name="share" size={20} />
           {t('ui.room.share')}
         </Button>
+        <RoomQr link={link} code={lobby.code} people={people} seats={rows.length} />
         <Button onClick={() => void copy()} data-testid="room-copy">
           <Icon name={copied ? 'check' : 'copy'} size={20} />
           <span aria-live="polite">{t(copied ? 'ui.room.copied' : 'ui.room.copy')}</span>
