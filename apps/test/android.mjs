@@ -19,6 +19,7 @@ const sh = (cmd) => adb('shell', cmd).toString();
 const shot = (name) => writeFileSync(join(shots, name), adb('exec-out', 'screencap', '-p'));
 const inFront = () =>
   /topResumedActivity=.*com\.ralevio\.rollisle/.test(sh('dumpsys activity activities'));
+const noCrash = () => check(!sh('logcat -b crash -d').includes(PKG), 'the app has not crashed');
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const [device] = await _android.devices();
@@ -43,18 +44,33 @@ try {
   await startFirstMatch(page);
   await settle(5000);
   shot('2-match.png');
-  const seat = () => page.evaluate(() => sessionStorage.getItem('rollisle.seat'));
+  const seat = () =>
+    page.evaluate(() => JSON.parse(sessionStorage.getItem('rollisle.seat') ?? '{}').matchId);
   const mine = await seat();
-  check(mine !== null, 'the match has a seat');
+  check(mine !== undefined, 'the match has a seat');
 
+  const pid = () => sh(`pidof ${PKG} || true`).trim();
+  const before = pid();
   sh('input keyevent KEYCODE_HOME');
   await until(() => !inFront(), 'Home leaves the app');
   await settle(20_000);
   sh(`am start -W -n ${MAIN}`);
   await until(inFront, 'the app is back');
   await settle(5000);
+  if (pid() !== before) {
+    // A busy emulator may close any app in the background, and a phone may too: the game then offers the match again.
+    console.log('note: Android closed the app in the background');
+    console.log(
+      sh(`logcat -b events -d | grep -E 'am_(kill|proc_died|crash)' | grep ${PKG} || true`),
+    );
+    noCrash();
+    page = await open();
+    await page.getByTestId('return-match').getByRole('button').first().click();
+    await page.getByTestId('match').waitFor();
+  }
   check((await seat()) === mine, 'the same match after 20 s in the background');
-  check((await page.getByTestId('board-slot').locator('canvas').count()) === 1, 'the board is on');
+  await page.getByTestId('board-slot').locator('canvas').waitFor();
+  console.log('ok: the board is on');
   shot('3-back-from-background.png');
 
   sh('input keyevent KEYCODE_BACK');
@@ -98,18 +114,14 @@ try {
   // The file people get is the release build, shrunk by R8 and closed to a debugger: see that it starts and stays up.
   adb('uninstall', PKG);
   adb('install', process.env.RELEASE_APK);
-  adb('logcat', '-c');
   sh(`am start -W -n ${MAIN}`);
   await settle(20_000);
   shot('8-release.png');
   check(inFront(), 'the release build starts');
-  check(
-    !adb('logcat', '-d').toString().includes('FATAL EXCEPTION'),
-    'the release build has no crash',
-  );
+  noCrash();
 } catch (e) {
   shot('failed.png');
-  writeFileSync(join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '2000'));
+  writeFileSync(join(shots, 'logcat.txt'), adb('logcat', '-b', 'main,system,crash,events', '-d'));
   throw e;
 } finally {
   await device.close();
