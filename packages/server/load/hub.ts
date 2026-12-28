@@ -6,15 +6,26 @@
 import { randomUUID } from 'node:crypto';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
 
+/** One call: when it was sent (performance.now()), what, how long and how it ended (status 0 = no answer). */
+export interface HttpCall {
+  readonly at: number;
+  readonly method: string;
+  readonly path: string;
+  readonly ms: number;
+  readonly status: number;
+}
+
 export interface HttpStats {
   /** Request → answer, ms, every call. */
   readonly httpMs: number[];
   /** Error answers (4xx, 5xx) and failed requests, by path: the scenario sends only valid calls. */
   readonly httpErrors: Map<string, number>;
+  /** Every call with its time and path, in the order they ended: the slow ones can be placed (#127). */
+  readonly calls: HttpCall[];
 }
 
 export function newHttpStats(): HttpStats {
-  return { httpMs: [], httpErrors: new Map() };
+  return { httpMs: [], httpErrors: new Map(), calls: [] };
 }
 
 async function call(
@@ -27,6 +38,7 @@ async function call(
 ): Promise<void> {
   const t0 = performance.now();
   let failed: boolean;
+  let status = 0;
   try {
     const res = await fetch(`${endpoint}${path}`, {
       method,
@@ -37,11 +49,14 @@ async function call(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     await res.arrayBuffer();
+    status = res.status;
     failed = res.status >= 400;
   } catch {
     failed = true;
   }
-  stats.httpMs.push(performance.now() - t0);
+  const ms = performance.now() - t0;
+  stats.httpMs.push(ms);
+  stats.calls.push({ at: t0, method, path, ms, status });
   if (failed) stats.httpErrors.set(path, (stats.httpErrors.get(path) ?? 0) + 1);
 }
 

@@ -10,9 +10,9 @@
 import { exec } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type HttpStats, newHttpStats, visitHub } from './hub.ts';
+import { type HttpCall, type HttpStats, newHttpStats, visitHub } from './hub.ts';
 import { drained, type RunningMatch, scrape, sleep, startMatch } from './match.ts';
-import { LoadPlayer, newStats, type PlayerStats } from './player.ts';
+import { type DropRecord, LoadPlayer, newStats, type PlayerStats } from './player.ts';
 import { HTTP_P95_LIMIT_MS, NON_GAME_REJECTS, percentile } from './report.ts';
 
 const SAMPLE_MS = 5_000;
@@ -34,6 +34,12 @@ export interface ReleaseArgs {
   readonly metrics: readonly string[];
   readonly matches: number;
   readonly seconds: number;
+  /**
+   * The first `matches` matches arrive evenly over this many seconds. Over a whole time limit, their ends and the
+   * new matches after them stay spread like players' are; started together, all of them end and start again in the
+   * same minute every time limit (27.12 run: the loop-lag peaks, docs/ops/release-capacity.md).
+   */
+  readonly rampS?: number;
   readonly thinkMs: readonly [number, number];
   /** Time limit of every match, minutes: the short mode, so that seats cycle and a drained slot empties (#127). */
   readonly limitMin: number;
@@ -63,6 +69,8 @@ export interface Row {
   readonly dropped: number;
   readonly rejoined: number;
   readonly lostSeats: number;
+  /** Drops of sockets whose match had not started (part of `dropped`). */
+  readonly lobbyDrops?: number;
   readonly nonGameRejects: number;
   readonly latency: number;
   readonly http: number;
@@ -85,6 +93,8 @@ export interface ReleaseData {
   readonly rows: readonly Row[];
   readonly latencyMs: readonly number[];
   readonly httpMs: readonly number[];
+  /** Every HTTP call with its time: the verdicts place them (quiet soak or an event's window). Absent = all quiet. */
+  readonly httpCalls?: readonly TimedCall[];
   readonly rejoinMs: readonly number[];
   readonly deploy: (CommandResult & { probes: number; probesFailed: number }) | null;
   readonly restart: CommandResult | null;
@@ -92,6 +102,19 @@ export interface ReleaseData {
   readonly networkMs: number | null;
   /** The run ended early because no slot answered any more. */
   readonly stackGone: boolean;
+  /** Every counted drop of a socket and what came of it; `t` = seconds of the run. */
+  readonly drops?: readonly TimedDrop[];
+}
+
+export type TimedDrop = Omit<DropRecord, 'at'> & { readonly t: number };
+
+/** An HTTP call, `t` = seconds of the run when it was sent. */
+export interface TimedCall {
+  readonly t: number;
+  readonly method: string;
+  readonly path: string;
+  readonly ms: number;
+  readonly status: number;
 }
 
 export interface PhaseResult {
@@ -102,6 +125,8 @@ export interface PhaseResult {
 }
 
 const QUIET_AFTER_EVENT_S = 180;
+/** After a match's time limit the round in play is finished (the spike's end uses the same 2 min). */
+const LAST_ROUND_S = 120;
 
 /** Decision 3 of #127, as far as a client and the server's gauges can see it. */
 export function judgeRelease(d: ReleaseData): PhaseResult[] {
@@ -110,7 +135,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
   if (last === undefined) return [];
   const at = (t: number): Row => rows.findLast((r) => r.t <= t) ?? (rows[0] as Row);
   const delta = (k: keyof Omit<Row, 'slots'>, from: number, to: number): number =>
-    at(to)[k] - at(from)[k];
+    (at(to)[k] ?? 0) - (at(from)[k] ?? 0);
   const lat = (from: number, to: number): number | null =>
     percentile(d.latencyMs.slice(at(from).latency, at(to).latency), 95);
   const events = [d.deploy?.at, d.restart?.at].filter((x): x is number => x !== undefined);
@@ -124,6 +149,46 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     out.push({ name, pass: failures.length === 0, failures, numbers });
   };
   const end = last.t;
+  // What happens in the minutes after a deploy or a restart is that event's: its phase judges it, the soak does not.
+  // Windows that overlap count once.
+  const eventWindows = [...events]
+    .sort((x, y) => x - y)
+    .reduce<[number, number][]>((w, e) => {
+      const prev = w[w.length - 1];
+      const until = Math.min(end, e + QUIET_AFTER_EVENT_S);
+      if (prev !== undefined && e <= prev[1]) prev[1] = Math.max(prev[1], until);
+      else w.push([e, until]);
+      return w;
+    }, []);
+  const inEvents = (k: keyof Omit<Row, 'slots'>): number =>
+    eventWindows.reduce((s, [from, to]) => s + delta(k, from, to), 0);
+  const calls = d.httpCalls;
+  const httpP95 = (keep: (t: number) => boolean): number | null =>
+    calls === undefined
+      ? percentile(d.httpMs, 95)
+      : percentile(
+          calls.filter((c) => keep(c.t)).map((c) => c.ms),
+          95,
+        );
+  const within = (from: number, to: number) => (t: number) => t >= from && t <= to;
+  // The slot that held the matches before the deploy, and when its process was gone (null: never seen gone).
+  const oldSlotOf = (dep: CommandResult): number =>
+    at(dep.at).slots.reduce((b, s, i, a) => (s.matches > (a[b]?.matches ?? -1) ? i : b), 0);
+  const oldGoneAt = (dep: CommandResult, old: number): number | null => {
+    // The drain is the command's last step: what the old slot took before it is not counted against it.
+    const after = rows.filter((r) => r.t > (dep.doneAt ?? dep.at) + ROUTE_PROBE_AFTER_S);
+    // Three samples in a row without an answer: the old slot's process is gone.
+    return (
+      after.find(
+        (r, i) =>
+          r.slots[old]?.up === false &&
+          after[i + 1]?.slots[old]?.up === false &&
+          after[i + 2]?.slots[old]?.up === false,
+      )?.t ?? null
+    );
+  };
+  /** One generation of matches: the time limit and the last round after it. */
+  const generationS = d.args.limitMin * 60 + LAST_ROUND_S;
 
   {
     const f: string[] = [];
@@ -136,12 +201,23 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     );
     const rss = Math.max(0, ...rows.flatMap((r) => r.slots.map((s) => s.rssBytes ?? 0)));
     const p95 = percentile(d.latencyMs, 95);
-    const http = percentile(d.httpMs, 95);
+    const http = httpP95(quiet);
+    const startFailures = last.startFailures - inEvents('startFailures');
+    const httpErrors = last.httpErrors - inEvents('httpErrors');
     const gen = Math.max(0, ...rows.map((r) => r.generatorCpu));
-    // One process over the quiet part of the soak: from 30 min after the deploy (its matches have moved to the new
-    // slot by then) to the restart, which replaces the process. The spec's «minute 30 to minute 120» fits a run
-    // without them.
-    const from = Math.max(1800, d.deploy === null ? 0 : d.deploy.at + 1800);
+    // One warm process over the quiet part of the soak, up to the restart, which replaces the process. A process
+    // grows while its first generation of matches plays and then stays (27.12: 263–267 MB over the next
+    // generation), so the window starts one generation after the process got its matches: after the ramp, and after
+    // the old slot is gone when there is a deploy (30 min after the command was inside the new slot's warm-up).
+    // Never before minute 30 (spec: «minute 30 to minute 120»).
+    const gone = d.deploy === null ? null : oldGoneAt(d.deploy, oldSlotOf(d.deploy));
+    const warm =
+      d.deploy === null
+        ? (d.args.rampS ?? 0) + generationS
+        : gone === null
+          ? d.deploy.at + 1800
+          : gone + generationS;
+    const from = Math.max(1800, warm);
     const to = Math.min(end, d.restart === null ? end : d.restart.at - SAMPLE_MS / 1000);
     let growth: number | null = null;
     if (to - from >= 600) {
@@ -156,16 +232,20 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     if (d.stackGone) f.push('the stack stopped answering: the run ended early');
     if (growth !== null && growth > MEMORY_GROWTH_LIMIT)
       f.push(`server memory grew ${(growth * 100).toFixed(0)}% from ${from} s to ${to} s`);
+    // A release run (with a deploy, an hour or more) must judge memory: a late drain or an early restart that leaves
+    // less than 10 min of warm process would otherwise switch the check off without a word.
+    if (growth === null && d.deploy !== null && end >= 3600)
+      f.push(`server memory not judged: warm window ${from}–${to} s is under 10 min`);
     if (last.latency === 0) f.push('no actions accepted');
     if (last.nonGameRejects > 0) f.push(`non-game rejects ${last.nonGameRejects}`);
-    if (last.startFailures > 0) f.push(`matches not started ${last.startFailures}`);
+    if (startFailures > 0) f.push(`matches not started ${startFailures}`);
     if (last.stalled > 0) f.push(`stalled matches ${last.stalled}`);
     if (drops > 0) f.push(`dropped sockets outside the restart ${drops}`);
     if (lag > 50) f.push(`event-loop lag p99 ms ${lag.toFixed(1)} > 50`);
     if (p95 !== null && p95 > 250) f.push(`client p95 ms ${p95.toFixed(1)} > 250`);
     if (http !== null && http > HTTP_P95_LIMIT_MS)
       f.push(`HTTP p95 ms ${http.toFixed(1)} > ${HTTP_P95_LIMIT_MS}`);
-    if (last.httpErrors > 0) f.push(`HTTP errors ${last.httpErrors}`);
+    if (httpErrors > 0) f.push(`HTTP errors ${httpErrors}`);
     if (rss > d.args.vmMemoryBytes * 0.75)
       f.push(`server memory ${(rss / 2 ** 20).toFixed(0)} MB > 75%`);
     phase('soak', f, {
@@ -178,6 +258,8 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       lagPeakMs: lag,
       serverMemoryPeakMb: rss / 2 ** 20,
       serverMemoryGrowthPct: growth === null ? null : growth * 100,
+      memoryFromS: from,
+      memoryToS: to,
       generatorCpuPeak: gen,
       networkMs: d.networkMs,
     });
@@ -190,7 +272,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     const p95 = lat(s.at, to);
     const before = lat(Math.max(0, s.at - 600), s.at);
     // The spike ends when its matches do (they are not replaced): their time limit and the last round after it.
-    const over = s.at + SPIKE_RAMP_S + d.args.limitMin * 60 + 120;
+    const over = s.at + SPIKE_RAMP_S + generationS;
     const after = over + 300 <= end ? lat(over, over + 300) : null;
     const rejects = delta('nonGameRejects', s.at, to);
     const failed = delta('startFailures', s.at, to);
@@ -218,10 +300,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       if (dep.code !== 0) f.push(`deploy command exited ${dep.code}`);
       const before = at(dep.at);
       // The slot that held the matches before the command is the old one; the new one comes up after it.
-      const old = before.slots.reduce(
-        (b, s, i, a) => (s.matches > (a[b]?.matches ?? -1) ? i : b),
-        0,
-      );
+      const old = oldSlotOf(dep);
       // The drain is the command's last step: what the old slot took before it is not counted against it.
       const drained = (dep.doneAt ?? dep.at) + ROUTE_PROBE_AFTER_S;
       // A sample without an answer has no number of matches.
@@ -242,14 +321,17 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         0,
         ...after.flatMap((r) => r.slots.filter((_, i) => i !== old).map((s) => s.matches)),
       );
-      // Three samples in a row without an answer: the old slot's process is gone.
-      const goneAt = after.find(
-        (r, i) =>
-          r.slots[old]?.up === false &&
-          after[i + 1]?.slots[old]?.up === false &&
-          after[i + 2]?.slots[old]?.up === false,
-      )?.t;
+      const goneAt = oldGoneAt(dep, old) ?? undefined;
+      const window = Math.min(end, dep.at + QUIET_AFTER_EVENT_S);
+      const failedStarts = delta('startFailures', dep.at, window);
+      const errors = delta('httpErrors', dep.at, window);
+      // Both slots are up during the switch: its calls keep the soak's limit (the restart's cannot, nothing answers).
+      const depHttp = httpP95(within(dep.at, window));
       if (drops > 0) f.push(`dropped sockets ${drops}`);
+      if (failedStarts > 0) f.push(`matches not started ${failedStarts}`);
+      if (errors > 0) f.push(`HTTP errors ${errors}`);
+      if (calls !== undefined && depHttp !== null && depHttp > HTTP_P95_LIMIT_MS)
+        f.push(`HTTP p95 ms ${depHttp.toFixed(1)} > ${HTTP_P95_LIMIT_MS}`);
       if (lost > 0) f.push(`seats lost ${lost}`);
       if (stalled > 0) f.push(`stalled matches ${stalled}`);
       if (grew > 0) f.push(`${grew} new matches on the draining slot`);
@@ -268,6 +350,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         oldSlotGoneAfterS: goneAt === undefined ? null : goneAt - dep.at,
         matchesOnNewSlotPeak: newPeak,
         clientP95Ms: lat(dep.at, dep.at + QUIET_AFTER_EVENT_S),
+        httpP95Ms: depHttp,
       });
     }
     if (dep === null) phase('deploy', f, {});
@@ -285,11 +368,20 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       const back = delta('rejoined', r.at, to);
       const lost = delta('lostSeats', r.at, end);
       const stalled = delta('stalled', r.at, Math.min(end, r.at + STALL_MS / 1000 + 60));
+      // A socket in a room whose match had not started has no seat to come back to: its match is a start failure,
+      // which fails this phase on its own.
+      const lobby = delta('lobbyDrops', r.at, to);
+      const inMatch = drops - lobby;
+      const failedStarts = delta('startFailures', r.at, to);
+      const errors = delta('httpErrors', r.at, to);
       const times = d.rejoinMs.slice(at(r.at).rejoined, at(to).rejoined);
       const p95 = percentile(times, 95);
       if (r.code !== 0) f.push(`restart command exited ${r.code}`);
       if (drops === 0) f.push('no socket dropped: the restart did not reach the clients');
-      if (back < drops) f.push(`${drops - back} of ${drops} clients not back in ${to - r.at} s`);
+      if (back < inMatch)
+        f.push(`${inMatch - back} of ${inMatch} clients not back in ${to - r.at} s`);
+      if (failedStarts > 0) f.push(`matches not started ${failedStarts}`);
+      if (errors > 0) f.push(`HTTP errors ${errors}`);
       if (lost > 0) f.push(`seats lost ${lost}`);
       if (stalled > 0) f.push(`stalled matches ${stalled}`);
       if (p95 !== null && p95 > 20_000)
@@ -301,8 +393,10 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         backP50S: ((x) => (x === null ? null : x / 1000))(percentile(times, 50)),
         backP95S: p95 === null ? null : p95 / 1000,
         backMaxS: times.length === 0 ? null : Math.max(...times) / 1000,
+        lobbyDrops: lobby,
         liveBefore: at(r.at).live,
         liveAfter: at(to).live,
+        httpP95Ms: httpP95(within(r.at, to)),
       });
     }
   }
@@ -334,8 +428,84 @@ export function releaseMarkdown(d: ReleaseData, phases: readonly PhaseResult[]):
     '',
     'Client numbers are seen from the generator and include the network (networkMs = median of plain calls before the load).',
     '',
+    ...httpLines(d),
+    ...dropLines(d),
   ];
   return lines.join('\n');
+}
+
+const failedCall = (c: TimedCall): boolean => c.status === 0 || c.status >= 400;
+
+/** Where the HTTP time went: by part of the run, by path, and the slowest calls with their time (http.tsv: all). */
+export function httpLines(d: ReleaseData): string[] {
+  const calls = d.httpCalls ?? [];
+  if (calls.length === 0) return [];
+  const events: [string, number][] = [];
+  if (d.deploy !== null) events.push(['deploy', d.deploy.at]);
+  if (d.restart !== null) events.push(['restart', d.restart.at]);
+  const eventOf = (t: number): string | null =>
+    events.find(([, e]) => t >= e && t <= e + QUIET_AFTER_EVENT_S)?.[0] ?? null;
+  const row = (name: string, cs: readonly TimedCall[]): string => {
+    const ms = cs.map((c) => c.ms);
+    return `| ${name} | ${cs.length} | ${n(percentile(ms, 50))} | ${n(percentile(ms, 95))} | ${n(ms.length === 0 ? null : Math.max(...ms))} | ${cs.filter(failedCall).length} |`;
+  };
+  const quiet = calls.filter((c) => eventOf(c.t) === null);
+  const paths = [...new Set(quiet.map((c) => `${c.method} ${c.path}`))].sort();
+  const slowest = [...calls].sort((x, y) => y.ms - x.ms).slice(0, 10);
+  return [
+    '## HTTP calls',
+    '',
+    `Seen from the generator: each includes the network (networkMs ${n(d.networkMs)}, a call on a warm connection).`,
+    '',
+    '| Part | Calls | p50 ms | p95 ms | Max ms | Errors |',
+    '| --- | --- | --- | --- | --- | --- |',
+    row('soak outside the events', quiet),
+    ...events.map(([name, e]) =>
+      row(
+        `${name} (${e.toFixed(0)}–${(e + QUIET_AFTER_EVENT_S).toFixed(0)} s)`,
+        calls.filter((c) => eventOf(c.t) === name),
+      ),
+    ),
+    ...paths.map((p) =>
+      row(
+        `${p}, outside the events`,
+        quiet.filter((c) => `${c.method} ${c.path}` === p),
+      ),
+    ),
+    '',
+    `Slowest calls (sent at, s · path · ms · status): ${slowest
+      .map((c) => `${c.t.toFixed(0)} · ${c.method} ${c.path} · ${c.ms.toFixed(0)} · ${c.status}`)
+      .join('; ')}`,
+    '',
+  ];
+}
+
+/** The drops that did not end with the client back in its place (drops.tsv: all). */
+export function dropLines(d: ReleaseData): string[] {
+  const drops = d.drops ?? [];
+  if (drops.length === 0) return [];
+  const notBack = drops.filter((x) => x.outcome !== 'back');
+  const count = (o: TimedDrop['outcome']): number => drops.filter((x) => x.outcome === o).length;
+  return [
+    '## Dropped sockets',
+    '',
+    `${drops.length} drops: back ${count('back')}, lost ${count('lost')}, closed by the run while coming back ${count('closed')}, ` +
+      `never back ${count('open')}; in a room whose match had not started ${drops.filter((x) => x.role === 'lobby').length}.`,
+    '',
+    ...(notBack.length === 0
+      ? []
+      : [
+          '| At, s | Role | Match | Outcome | Tries | Last error |',
+          '| --- | --- | --- | --- | --- | --- |',
+          ...notBack
+            .slice(0, 30)
+            .map(
+              (x) =>
+                `| ${x.t.toFixed(0)} | ${x.role} | ${x.matchId ?? '–'} | ${x.outcome} | ${x.tries} | ${(x.lastError ?? '–').replaceAll(/\s+/g, ' ').replaceAll('|', '/')} |`,
+            ),
+          '',
+        ]),
+  ];
 }
 
 function timelineTsv(rows: readonly Row[]): string {
@@ -387,6 +557,32 @@ function timelineTsv(rows: readonly Row[]): string {
     ].join('\t'),
   );
   return [head.join('\t'), ...body, ''].join('\n');
+}
+
+function timed(c: HttpCall, t0: number): TimedCall {
+  return { t: (c.at - t0) / 1000, method: c.method, path: c.path, ms: c.ms, status: c.status };
+}
+
+function httpTsv(calls: readonly TimedCall[]): string {
+  const body = [...calls]
+    .sort((x, y) => x.t - y.t)
+    .map((c) => [c.t.toFixed(1), c.method, c.path, c.ms.toFixed(0), c.status].join('\t'));
+  return ['t\tmethod\tpath\tms\tstatus', ...body, ''].join('\n');
+}
+
+function dropsTsv(drops: readonly TimedDrop[]): string {
+  const body = drops.map((x) =>
+    [
+      x.t.toFixed(1),
+      x.role,
+      x.matchId ?? '',
+      x.outcome,
+      x.backMs === null ? '' : x.backMs.toFixed(0),
+      x.tries,
+      (x.lastError ?? '').replaceAll(/\s+/g, ' '),
+    ].join('\t'),
+  );
+  return ['t\trole\tmatch\toutcome\tback_ms\ttries\tlast_error', ...body, ''].join('\n');
 }
 
 function run(cmd: string): Promise<{ code: number; output: string }> {
@@ -466,8 +662,8 @@ export async function release(a: ReleaseArgs): Promise<number> {
   /** The seats' clients (host, guest); spectators come after them in the list. */
   const seats = (m: Live): LoadPlayer[] => m.players.slice(0, 2);
 
-  // Ramp: the first minute, like the capacity steps.
-  const rampS = Math.min(60, a.seconds / 3);
+  // Ramp: evenly over `rampS` (default the first minute, like the capacity steps).
+  const rampS = a.rampS ?? Math.min(60, a.seconds / 3);
   for (let i = 0; i < a.matches; i++)
     track(sleep(((rampS * i) / a.matches) * 1000).then(() => open(false)));
 
@@ -585,6 +781,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
         dropped: stats.dropped,
         rejoined: stats.rejoinMs.length,
         lostSeats: stats.lostSeats,
+        lobbyDrops: stats.lobbyDrops,
         nonGameRejects: [...stats.rejects].reduce(
           (s, [code, c]) => (NON_GAME_REJECTS.has(code) ? s + c : s),
           0,
@@ -615,6 +812,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
       seconds: a.seconds,
       thinkMs: a.thinkMs,
       limitMin: a.limitMin,
+      rampS,
       spike: a.spike,
       deploy: a.deploy,
       restart: a.restart,
@@ -623,11 +821,13 @@ export async function release(a: ReleaseArgs): Promise<number> {
     rows,
     latencyMs: stats.latencyMs,
     httpMs: http.httpMs,
+    httpCalls: http.calls.map((c) => timed(c, t0)),
     rejoinMs: stats.rejoinMs,
     deploy,
     restart,
     networkMs,
     stackGone,
+    drops: stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 })),
   };
   const phases = judgeRelease(data);
   mkdirSync(a.out, { recursive: true });
@@ -637,6 +837,8 @@ export async function release(a: ReleaseArgs): Promise<number> {
   );
   writeFileSync(join(a.out, 'report.md'), releaseMarkdown(data, phases));
   writeFileSync(join(a.out, 'timeline.tsv'), timelineTsv(rows));
+  writeFileSync(join(a.out, 'http.tsv'), httpTsv(data.httpCalls ?? []));
+  writeFileSync(join(a.out, 'drops.tsv'), dropsTsv(data.drops ?? []));
   console.log(releaseMarkdown(data, phases));
   if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
   console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));

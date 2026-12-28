@@ -25,6 +25,24 @@ const MESSAGE_TYPES = [
 /** The room's bots fall back to the safe option after this many answers to one decision (room-bots.ts). */
 const MAX_REPEAT = 40;
 
+/**
+ * One drop of a socket and what came of it (#127: who did not come back after the restart, and why).
+ * `lobby`: the socket was in a room whose match had not started, so there is no match to come back to.
+ * `closed`: the run closed the client while it was still trying (its match ended, or its start was given up).
+ */
+export interface DropRecord {
+  /** performance.now() of the drop. */
+  readonly at: number;
+  readonly matchId: string | null;
+  readonly role: 'seat' | 'spectator' | 'lobby';
+  outcome: 'open' | 'back' | 'lost' | 'closed';
+  /** Drop → the seat's state again, ms. */
+  backMs: number | null;
+  tries: number;
+  /** The last failed join's message. */
+  lastError: string | null;
+}
+
 export interface PlayerStats {
   /** Send → accepted, ms. */
   readonly latencyMs: number[];
@@ -34,6 +52,10 @@ export interface PlayerStats {
   readonly rejoinMs: number[];
   /** Seats that did not come back within REJOIN_GIVE_UP_MS. */
   lostSeats: number;
+  /** Drops of sockets in a room whose match had not started (they are in `dropped` too). */
+  lobbyDrops: number;
+  /** Every counted drop with its outcome. */
+  readonly drops: DropRecord[];
   policyErrors: number;
   /** The first policy error, for the report. */
   firstPolicyError: string | null;
@@ -46,6 +68,8 @@ export function newStats(): PlayerStats {
     dropped: 0,
     rejoinMs: [],
     lostSeats: 0,
+    lobbyDrops: 0,
+    drops: [],
     policyErrors: 0,
     firstPolicyError: null,
   };
@@ -107,6 +131,8 @@ export class LoadPlayer {
   /** When the socket dropped, until the seat's state arrives again. */
   private droppedAt: number | null = null;
   private rejoining = false;
+  /** The drop being recovered from, for its record. */
+  private drop: DropRecord | null = null;
   /**
    * Spec 76 decision 1 asks for clients that buy with a reserve, build, bid and offer trades now and then: the
    * medium bot does all of it (the easy bot never builds or trades), so writes and trade traffic are in the load.
@@ -170,6 +196,7 @@ export class LoadPlayer {
 
   async leave(): Promise<void> {
     this.closing = true;
+    if (this.drop?.outcome === 'open') this.drop.outcome = 'closed';
     if (this.timer !== null) clearTimeout(this.timer);
     await this.room?.leave().catch(() => undefined);
   }
@@ -181,7 +208,22 @@ export class LoadPlayer {
       // A socket replaced by a rejoin is not the seat's socket any more.
       if (this.closing || this.finished || room !== this.room) return;
       // A socket that drops again before its state came back is still the one drop the client recovers from.
-      if (this.droppedAt === null) this.opts.stats.dropped += 1;
+      if (this.droppedAt === null) {
+        const s = this.opts.stats;
+        s.dropped += 1;
+        const role = this.matchId === null ? 'lobby' : this.spectator ? 'spectator' : 'seat';
+        if (role === 'lobby') s.lobbyDrops += 1;
+        this.drop = {
+          at: performance.now(),
+          matchId: this.matchId,
+          role,
+          outcome: 'open',
+          backMs: null,
+          tries: 0,
+          lastError: null,
+        };
+        s.drops.push(this.drop);
+      }
       if (this.opts.rejoin === true && this.matchId !== null) void this.comeBack();
     });
     for (const t of MESSAGE_TYPES) {
@@ -208,6 +250,7 @@ export class LoadPlayer {
         setTimeout(r, REJOIN_RETRY_MS[Math.min(i, REJOIN_RETRY_MS.length - 1)]),
       );
       if (this.closing) return;
+      if (this.drop !== null) this.drop.tries += 1;
       try {
         const room = this.spectator
           ? await new Client(this.opts.endpoint).joinById(matchId, {
@@ -224,11 +267,14 @@ export class LoadPlayer {
         if (this.closing) void room.leave().catch(() => undefined);
         else this.attach(room);
         return;
-      } catch {
+      } catch (e) {
         // the server is not back yet, or the match is still being restored
+        if (this.drop !== null) this.drop.lastError = (e as Error).message.slice(0, 200);
       }
     }
     this.opts.stats.lostSeats += 1;
+    if (this.drop !== null) this.drop.outcome = 'lost';
+    this.drop = null;
     this.rejoining = false;
     this.droppedAt = null;
   }
@@ -250,8 +296,14 @@ export class LoadPlayer {
         this.lastStateAt = performance.now();
         if (this.config === null) return;
         if (this.droppedAt !== null) {
-          this.opts.stats.rejoinMs.push(performance.now() - this.droppedAt);
+          const ms = performance.now() - this.droppedAt;
+          this.opts.stats.rejoinMs.push(ms);
           this.droppedAt = null;
+          if (this.drop !== null) {
+            this.drop.outcome = 'back';
+            this.drop.backMs = ms;
+          }
+          this.drop = null;
         }
         this.state = probeState(m.state as ProjectedState, this.config);
         if (this.auctionCell() !== this.passedAuction) this.passedAuction = null;

@@ -10,6 +10,20 @@
 import site.Caddyfile
 
 :8081 {
+	# Access log with Caddy's duration per request (#127: where a slow HTTP call spent its time). No headers, no
+	# client address; `rollisle-loadtest collect` takes the path token out. The metrics scrapes stay out of it.
+	log {
+		output stdout
+		format filter {
+			request>headers delete
+			request>remote_ip delete
+			request>client_ip delete
+			request>remote_port delete
+			resp_headers delete
+		}
+	}
+	log_skip /{$LOAD_PATH_TOKEN}/metrics/*
+
 	route {
 		# The slots' metrics, for the load client.
 		@metrics_a path /{$LOAD_PATH_TOKEN}/metrics/server-a

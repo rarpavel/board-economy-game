@@ -261,6 +261,8 @@ const { positionals, values } = parseArgs({
     'restart-at': { type: 'string' },
     think: { type: 'string', default: '2000-8000' },
     'limit-min': { type: 'string', default: '20' },
+    // release: the first matches arrive evenly over this many seconds (default: the first minute)
+    ramp: { type: 'string' },
   },
 });
 const mode = positionals[0];
@@ -296,6 +298,7 @@ if (mode === 'smoke') {
   const deployAt = second(values['deploy-at']);
   const restartAt = second(values['restart-at']);
   const spikeAt = second(values['spike-at']);
+  const rampS = second(values.ramp);
   const deployCmd = process.env['LOAD_DEPLOY_CMD'] ?? '';
   const restartCmd = process.env['LOAD_RESTART_CMD'] ?? '';
   if (target === undefined || target === '') throw new Error('LOAD_TARGET is not set');
@@ -307,6 +310,7 @@ if (mode === 'smoke') {
   if (restartAt !== null && restartCmd === '') throw new Error('LOAD_RESTART_CMD is not set');
   if ([deployAt, restartAt, spikeAt].some((v) => v !== null && !(v >= 0)))
     throw new Error('--spike-at, --deploy-at, --restart-at take seconds from the start');
+  if (rampS !== null && !(rampS >= 0)) throw new Error('--ramp takes seconds');
   code = await release({
     target: target.replace(/^ws(s?):/, 'http$1:'),
     metrics,
@@ -314,6 +318,7 @@ if (mode === 'smoke') {
     seconds: Number(values.seconds ?? '7200'),
     thinkMs: [lo, hi],
     limitMin: Number(values['limit-min']),
+    ...(rampS === null ? {} : { rampS }),
     spike: spikeAt === null ? null : { at: spikeAt, matches: Number(values.spike) },
     deploy: deployAt === null ? null : { at: deployAt, cmd: deployCmd },
     restart: restartAt === null ? null : { at: restartAt, cmd: restartCmd },
@@ -323,7 +328,7 @@ if (mode === 'smoke') {
 } else {
   console.error(
     'usage: run.ts smoke|steps|release [--max N] [--seconds S] [--vm-mb MB] [--scenario play|release] [--keep-going]\n' +
-      '  release: [--matches N] [--spike N --spike-at S] [--deploy-at S] [--restart-at S] [--think MIN-MAX] [--limit-min M]',
+      '  release: [--matches N] [--ramp S] [--spike N --spike-at S] [--deploy-at S] [--restart-at S] [--think MIN-MAX] [--limit-min M]',
   );
   code = 2;
 }
