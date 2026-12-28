@@ -26,7 +26,10 @@ test('declining a purchase runs an auction to a result', async ({ browser }) => 
 
   const card = page.getByTestId('auction');
   const toast = page.getByTestId('toast');
-  const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
+  // «Карантин» on the way: without its roll each of the three attempts waits out the turn's whole clock.
+  const turnButton = page.getByRole('button', {
+    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід)$/,
+  });
   const toAuction = page.getByRole('button', { name: 'Не купувати' });
   // An event card with a choice («Взяти 50» / «Тягнути ще картку») holds the turn until an option is taken.
   const choice = page

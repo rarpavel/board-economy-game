@@ -21,7 +21,10 @@ test('mortgage and redeem from «Моє майно», then leave the match', asy
   await page.locator('.role-card').first().click();
 
   const buy = page.getByRole('button', { name: /^Купити за / });
-  const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
+  // «Карантин» on the way: without its roll each of the three attempts waits out the turn's whole clock.
+  const turnButton = page.getByRole('button', {
+    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід)$/,
+  });
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
   const property = page.getByTestId('property');
   const mortgage = property.getByRole('button', { name: /^Заставити · \+/ });
