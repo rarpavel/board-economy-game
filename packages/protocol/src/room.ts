@@ -116,7 +116,7 @@ export const MAX_SPECTATORS = 5;
 /** Colyseus message type of host commands. */
 export const HOST_MESSAGE = 'host';
 
-/** A board skin of the cosmetics catalogue (`skin.ua`, `skin.island`; #112, #117). */
+/** A board skin of the cosmetics catalogue (`skin.ua`, `skin.island`, `skin.space`; #112, #117). */
 export const RoomSkinId = z.string().regex(/^skin\.[a-z0-9_-]{1,32}$/);
 export type RoomSkinId = z.infer<typeof RoomSkinId>;
 
