@@ -3,16 +3,19 @@
  * and turning push on and off for this browser. Only the root build registers the worker: the copies at
  * `/b/<build>/` (#72) are for finishing a match on an old machine and never ask for push.
  */
+import { isNativeApp } from '../app/nativeApp.ts';
 import type { Translate } from '../i18n/i18n.ts';
 import type { PushApi } from '../net/push.ts';
 import { NICK, TEXTS_CACHE, TEXTS_URL, type PushTexts } from './notice.ts';
 
 const AT_ROOT = import.meta.env.BASE_URL === '/';
 
+/** The trial app shells have no push service behind the page (ADR 0010), even where the API is present. */
 export function pushSupported(): boolean {
   return (
     AT_ROOT &&
     typeof navigator !== 'undefined' &&
+    !isNativeApp(navigator.userAgent) &&
     'serviceWorker' in navigator &&
     typeof window !== 'undefined' &&
     'PushManager' in window &&
@@ -69,6 +72,35 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   }
 }
 
+/** Whether the subscription was made with this server key; one made with an older key gets no push any more. */
+export function madeWith(sub: PushSubscription, publicKey: string): boolean {
+  const own = (sub.options as PushSubscriptionOptions | undefined)?.applicationServerKey;
+  if (own === undefined || own === null) return true;
+  const have = new Uint8Array(own);
+  const want = keyBytes(publicKey);
+  return have.length === want.length && have.every((b, i) => b === want[i]);
+}
+
+/** How long starting over waits for the browser's push service; the reload must come without a network too. */
+const FORGET_WAIT_MS = 2_000;
+
+/**
+ * This device leaves its player (signed out, deleted, moved): the browser drops its subscription, so the next person
+ * here does not see that player's invites (spec §25 З561). The server deletes its row on the push service's 410.
+ */
+export async function forgetPush(): Promise<void> {
+  const drop = async (): Promise<void> => {
+    // Not `currentSubscription`: a copy at `/b/<build>/` shares the root's subscription and may end the session too.
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  };
+  await Promise.race([
+    drop().catch(() => undefined),
+    new Promise<void>((r) => setTimeout(r, FORGET_WAIT_MS)),
+  ]);
+}
+
 /** UX v2 §4.1 / texts-v1 §10 `push_permission.result`, plus `failed` when the browser or the server refused. */
 export type EnableResult = 'granted' | 'denied' | 'dismissed' | 'failed';
 
@@ -86,8 +118,14 @@ export async function enablePush(api: PushApi, publicKey: string): Promise<Enabl
   try {
     registerWorker();
     const reg = await navigator.serviceWorker.ready;
+    let old = await reg.pushManager.getSubscription();
+    if (old !== null && !madeWith(old, publicKey)) {
+      // The browser refuses a second subscription with another key until the first is gone.
+      await old.unsubscribe();
+      old = null;
+    }
     const sub =
-      (await reg.pushManager.getSubscription()) ??
+      old ??
       (await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: keyBytes(publicKey),

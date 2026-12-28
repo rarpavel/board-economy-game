@@ -688,7 +688,7 @@ export const pushPrefs = pgTable('push_prefs', {
 export const PUSH_KINDS = ['friendInvite', 'rematch', 'weekly'] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
-/** #120 decision 5: pushes sent, for the one-a-day limit (D77); kept 30 days (retention `oldPushLog`). */
+/** #120 decision 5: pushes sent, for the day limits (D77); kept 30 days (retention `oldPushLog`). */
 export const pushLog = pgTable(
   'push_log',
   {

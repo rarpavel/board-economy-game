@@ -161,7 +161,7 @@ const oldInvites = (now: Date, limit: number | null): SQL =>
     where coalesce(used_at, expires_at) < ${before(now, INVITE_KEEP_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
-/** #120: the push log only serves the one-a-day limit; rows go after 30 days (docs/privacy/retention.md). Subscriptions go with their user. */
+/** #120: the push log only serves the day limits; rows go after 30 days (docs/privacy/retention.md). Subscriptions go with their user. */
 export const PUSH_LOG_KEEP_MS = 30 * DAY_MS;
 
 const oldPushLog = (now: Date, limit: number | null): SQL =>

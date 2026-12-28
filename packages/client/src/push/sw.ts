@@ -64,12 +64,15 @@ async function showPush(data: unknown): Promise<void> {
     return;
   }
   const n = noticeOf(payload, await storedTexts());
-  await sw.registration.showNotification(n.title, {
+  // `renotify`: the next friend's invite takes the place of an unread one and still sounds (spec §25 З560).
+  const options: NotificationOptions & { readonly renotify: boolean } = {
     body: n.body,
     tag: n.tag,
+    renotify: true,
     icon: '/icon-192.png',
     data: { url: n.url },
-  });
+  };
+  await sw.registration.showNotification(n.title, options);
 }
 
 /** A tab already on that page is focused (the match tab for «Твій хід»); else a tab of the app goes there; else a new one. */

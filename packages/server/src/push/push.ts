@@ -1,7 +1,7 @@
 /**
  * #120: sending a push to a user (decisions 2, 4, 5). The switch of the kind must be on and the user must have a
- * subscription; the one-a-day limit and quiet hours decide in `policy.ts`. The day's push is claimed in a
- * transaction (the prefs row locked) before sending, so two pushes at once never both go; when no browser takes it,
+ * subscription; the day's limits and quiet hours decide in `policy.ts`. The push is claimed in a
+ * transaction (the prefs row locked) before sending, so pushes at once never pass the limit; when no browser takes it,
  * the claim is taken back. 404/410 deletes the subscription, so do 5 failures in a row.
  */
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -9,7 +9,7 @@ import type { Db } from '../db/client.ts';
 import { pushLog, pushPrefs, pushSubscriptions, users, type PushKind } from '../db/schema.ts';
 import { effectiveTimeZone } from '../accounts/time-zone.ts';
 import { dayKey } from '../meta/time.ts';
-import { decidePush, URGENT_KINDS, type PushDecision } from './policy.ts';
+import { decidePush, limitUsed, URGENT_KINDS, type PushDecision } from './policy.ts';
 import type { PushTransport } from './transport.ts';
 
 export const MAX_FAILURES = 5;
@@ -29,7 +29,7 @@ export type PushOutcome =
   /** The switch is off or the user has no subscription. */
   | { readonly kind: 'none' }
   | Exclude<PushDecision, { readonly kind: 'send' }>
-  /** Every browser failed; the day's push stays unused. */
+  /** Every browser failed; the push does not count. */
   | { readonly kind: 'failed' };
 
 const PREF_OF: Record<PushKind, 'friends' | 'weekly'> = {
@@ -69,7 +69,7 @@ export async function sendPush(
   if (subs.length === 0) return { kind: 'none' };
 
   const claim = await db.transaction(async (tx) => {
-    // The prefs row is the per-user lock of the day's push (created with its defaults if missing).
+    // The prefs row is the per-user lock of the day's pushes (created with its defaults if missing).
     await tx.insert(pushPrefs).values({ userId }).onConflictDoNothing();
     const [prefs] = await tx
       .select()
@@ -90,7 +90,7 @@ export async function sendPush(
     const today = dayKey(now, zone);
     // A local day is at most 26 h long (DST); older rows cannot be today's.
     const recent = await tx
-      .select({ sentAt: pushLog.sentAt })
+      .select({ kind: pushLog.kind, sentAt: pushLog.sentAt })
       .from(pushLog)
       .where(
         and(
@@ -98,8 +98,8 @@ export async function sendPush(
           gt(pushLog.sentAt, new Date(now.getTime() - 26 * 60 * 60 * 1000)),
         ),
       );
-    const sentToday = recent.some((r) => dayKey(r.sentAt, zone) === today);
-    const decision = decidePush(payload.kind, now, zone, sentToday);
+    const sent = recent.filter((r) => dayKey(r.sentAt, zone) === today).map((r) => r.kind);
+    const decision = decidePush(payload.kind, now, zone, limitUsed(payload.kind, sent));
     if (decision.kind !== 'send') return decision;
     const [row] = await tx
       .insert(pushLog)
@@ -135,7 +135,6 @@ export async function sendPush(
     }
   }
   if (ok > 0) return { kind: 'sent', browsers: ok };
-  // An urgent push that came while this one was being sent was dropped as `daily`; it is not sent again.
   if (claim.logId !== null) await db.delete(pushLog).where(eq(pushLog.id, claim.logId));
   return { kind: 'failed' };
 }
