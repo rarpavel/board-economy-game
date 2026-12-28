@@ -4,6 +4,9 @@
   "webDir": "../../packages/client/dist-app",
   "appendUserAgent": "RollisleApp/1.0 RollisleStore/1",
   "backgroundColor": "#fbf6ee",
+  "server": {
+    "allowNavigation": ["play.rollisle.com"]
+  },
   "ios": {
     "path": "xcode"
   },
