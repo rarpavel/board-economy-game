@@ -46,7 +46,7 @@ def cut_out(src, asset, size):
 
 if len(sys.argv) > 5 and os.path.exists(os.path.join(sys.argv[5], f'{SKIN}-centre.png')):
     for field, size in (('centre', (520, 400)), ('ornament', (240, 120))):
-        manifest['environment'][field] = f'environment/{field}.webp'
+        manifest.setdefault('environment', {})[field] = f'environment/{field}.webp'
         cut_out(f'{SKIN}-{field}', manifest['environment'][field], size)
     for name, cells in OWN.items():
         part, size = ('cell', (184, 192)) if name in ('event', 'tax') else ('corner', (276, 288))  # the client sheet's sizes
@@ -55,6 +55,13 @@ if len(sys.argv) > 5 and os.path.exists(os.path.join(sys.argv[5], f'{SKIN}-centr
             manifest['cells'][str(n)].update(asset=f'pieces/{name}.webp', silhouette=f'pieces/{name}.webp')
     manifest['firstFrame'] = sorted({f for f in manifest['firstFrame'] if not f.startswith(('placeholder/', 'environment/', 'pieces/'))}
                                     | {f'environment/{f}.webp' for f in ('centre', 'ornament')} | {f'pieces/{n}.webp' for n in OWN})
+    named = json.dumps({k: v for k, v in manifest.items() if k != 'legal'})
+    for folder in ('placeholder', 'environment'):  # what the copied pack had and nothing names any more
+        there = os.path.join(PACK, 'assets', folder)
+        for f in os.listdir(there) if os.path.isdir(there) else ():
+            if f'"{folder}/{f}"' not in named:
+                os.remove(os.path.join(there, f))
+    manifest['legal']['sources'] = [s for s in manifest['legal']['sources'] if not s.startswith('placeholder/')]
     NOTE = NOTE.replace('roles/*.webp:', 'roles/*.webp, environment/*.webp, pieces/*.webp:').replace('cards.py and portraits.py', f'cards.py, portraits.py and pieces.py from {SKIN}_pictures.py')
 elif len(sys.argv) > 5 and 'environment' in manifest:
     for field, name, size in (('centre', 'volcano', (520, 400)), ('ornament', 'ornament', (240, 120))):
