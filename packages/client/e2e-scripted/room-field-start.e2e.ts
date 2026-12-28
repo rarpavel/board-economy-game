@@ -1,0 +1,43 @@
+/**
+ * Spec §25 З630: a room on another field starts with that field's names, not the Ukrainian ones, while the pack's
+ * pictures are still on their way. З631: a role's name stays whole on a 412 px phone.
+ */
+import { expect, test } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
+
+test('the field’s own names come before its pictures; a role’s name is one line', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 839 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    await context.addInitScript(() => localStorage.setItem('rl.roomSkin', 'skin.fantasy'));
+    const page = await context.newPage();
+    // The pictures never come during the test.
+    await page.route('**/skins/**/*.webp', () => undefined);
+    await page.goto('/');
+    await openPlay(page);
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    await expect(page.getByTestId('room-field')).toHaveText('Поле: Мерехтливий острів');
+    await page.getByRole('button', { name: 'Старт' }).click();
+    const names = page.getByTestId('role-pick').locator('.role-name');
+    await expect(names).toHaveCount(2, { timeout: 30_000 });
+    const lines = await names.evaluateAll((all) =>
+      all.map((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return text.getClientRects().length;
+      }),
+    );
+    expect(lines).toEqual([1, 1]);
+    const plan = page.getByTestId('plan-field');
+    await expect(plan).toContainText('Сонний туман');
+    await expect(plan).not.toContainText('Карантин документів');
+  } finally {
+    await context.close();
+  }
+});

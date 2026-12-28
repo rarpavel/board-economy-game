@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
-import { loadSkin } from '../skin/loadSkin.ts';
+import { loadManifest, loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
 import { packUrl } from '../skin/roomSkin.ts';
 import { retrySkinLoad } from '../skin/retryLoad.ts';
@@ -188,13 +188,11 @@ export function MatchScreen({
   const [skin, setSkin] = useState<SkinManifest | null>(null);
   const layout = useLayoutClass();
   const landscape = useLandscape();
-  /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
+  /**
+   * Card art and portraits of the pack for the DOM panels (#79 decision 1). Set with `skin` as soon as the manifest
+   * verifies (C19, spec §25 З482, З630): the pictures of the board may still be loading.
+   */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
-  // Postponed Low C19 (spec §25 З482): the pack's manifest and art before the board's first frame, for the role pick.
-  const [earlySkin, setEarlySkin] = useState<{
-    readonly manifest: SkinManifest;
-    readonly imageUrl: SkinImageUrl;
-  } | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
@@ -877,6 +875,26 @@ export function MatchScreen({
   const [skinAttempt, setSkinAttempt] = useState(0);
   // A new pack (or a new board) has its own retries.
   useEffect(() => setSkinAttempt(0), [view, skinUrl]);
+  // З630: the board takes a second to start on a weak phone; the cards beside it speak the room's field meanwhile.
+  useEffect(() => {
+    const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
+    if (view !== null || source === null) return;
+    let cancelled = false;
+    void loadManifest({ ...source, allowDraft: import.meta.env.DEV }).then(
+      (manifest) => {
+        if (!cancelled && manifest !== null) setSkin(manifest);
+      },
+      // `loadSkin` below asks again and reports.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [view, skinUrl]);
+  // Before the effect that attaches the pack: on a board with its pictures this does nothing.
+  useEffect(() => {
+    if (view !== null && skin !== null) view.showColours(skin);
+  }, [view, skin]);
   // #79: the diorama layer from a verified skin pack (skin/source.ts: the dev server's own, or a published one).
   useEffect(() => {
     const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
@@ -892,7 +910,10 @@ export function MatchScreen({
         if (cancelled) return;
         // The portraits start loading now, beside the board's atlases.
         for (const role of Object.values(early.manifest.roles)) void early.imageUrl(role.portrait);
-        setEarlySkin({ manifest: early.manifest, imageUrl: early.imageUrl });
+        // З630: the names, texts and colours of the room's own field at once, not the default field's until the
+        // pictures come. They stay if the pictures never do.
+        setSkin(early.manifest);
+        setSkinImage(() => early.imageUrl);
       },
     })
       .then(async (skin) => {
@@ -904,14 +925,12 @@ export function MatchScreen({
         }
         view.attachSkin(skin.manifest, skin.texture);
         attached = true;
-        setSkin(skin.manifest);
-        setSkinImage(() => skin.imageUrl);
         await skin.rest;
         if (!cancelled) view.refreshSkinTextures();
       })
       .catch((e: unknown) => {
         console.error('skin failed to load', e);
-        // Only a pack that never reached the board: one already on it (names, prices) stays as it is.
+        // Only a pack that never reached the board: one already on it stays as it is.
         if (!cancelled && !attached)
           stopRetry = retrySkinLoad(skinAttempt, () => setSkinAttempt((n) => n + 1));
       });
@@ -921,7 +940,6 @@ export function MatchScreen({
       unload?.();
       setSkin(null);
       setSkinImage(null);
-      setEarlySkin(null);
     };
   }, [view, skinUrl, skinAttempt]);
 
@@ -1468,7 +1486,7 @@ export function MatchScreen({
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
       send={sendFromBar}
-      skin={skin ?? (state?.status === 'rolePick' ? (earlySkin?.manifest ?? null) : null)}
+      skin={skin}
       firstGame={firstGame}
       goalSeen={<CardSeen card="goal" />}
       tradeDraft={tradeDraft}
@@ -2111,7 +2129,7 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage ?? earlySkin?.imageUrl ?? null}>
+      <SkinArtProvider imageUrl={skinImage}>
         <SeatNamesProvider value={name}>
           <SeatColoursProvider value={colourOf}>
             <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
