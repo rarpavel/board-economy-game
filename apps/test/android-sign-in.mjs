@@ -89,7 +89,6 @@ try {
   await page.waitForURL(`${SITE}/r/ZZZZZZ`, { timeout: 60_000 });
   console.log('ok: an invite link opens a closed app');
   check(!sh('logcat -b crash -d').includes(PKG), 'the app has not crashed');
-  sh(`pm clear ${PKG}`); // The next test starts as a new player, not on this link.
 } catch (e) {
   shot('s-failed.png');
   throw e;

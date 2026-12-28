@@ -66,10 +66,6 @@ jobs:
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not boot: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Back from Google on the emulator
-        run: |
-          pnpm --dir apps test:android-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
-        shell: bash # with pipefail
       - name: Sign the release build with the runner's own debug key, for the test only
         run: |
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
@@ -81,6 +77,13 @@ jobs:
         shell: bash # with pipefail
         env:
           RELEASE_APK: /tmp/release.apk
+      # Last: it starts Chrome, whose first run keeps the emulator busy enough to spoil the match above.
+      - name: Back from Google on the emulator
+        run: |
+          adb uninstall com.ralevio.rollisle
+          adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          pnpm --dir apps test:android-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
       - if: always()
         uses: actions/upload-artifact@v7
         with:
