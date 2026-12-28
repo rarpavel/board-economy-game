@@ -75,4 +75,30 @@ describe('match story facts (З640)', () => {
     expect(f.seats[out]?.story?.outRound).toBeGreaterThan(0);
     expect(f.seats[out]?.story?.capital).toHaveLength(f.rounds + 1);
   });
+
+  it('one action that passes a skipped round still leaves a value for every round', () => {
+    const m = playOut(25, 3, 900, undefined, { seat: 2, step: 65 });
+    let s = null as unknown as MatchState;
+    let jumps = 0;
+    for (const e of m.journal) {
+      const r = reduce(s, e.action);
+      if (!r.ok) throw new Error(r.error);
+      if (s !== null && r.state.round > s.round + 1) jumps++;
+      s = r.state;
+    }
+    // The match does have such an action, so the check is not vacuous.
+    expect(jumps).toBeGreaterThan(0);
+    const f = extractFacts(m.journal, { left: [] });
+    for (const x of f.seats) expect(must(x.story).capital).toHaveLength(f.rounds + 1);
+  });
+
+  it('a friend who took the seat late has only the rents since then', () => {
+    const m = playOut(14);
+    const seq = must(m.journal.at(-1)).seq;
+    const f = extractFacts(m.journal, { left: [], joined: [{ seat: 2, seq }] });
+    const plain = extractFacts(m.journal, { left: [] });
+    expect(must(plain.seats[2]?.story).rentPaid).not.toBeNull();
+    expect(must(f.seats[2]?.story).rentPaid).toBeNull();
+    expect(must(f.seats[2]?.story).capital).toEqual(must(plain.seats[2]?.story).capital);
+  });
 });

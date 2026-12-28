@@ -21,11 +21,19 @@ export type Moment =
 
 export const MAX_MOMENTS = 3;
 
-/** The round from whose end `seat` stays strictly richest to the match's end; null when it does not end richest. */
+/**
+ * The round from whose end `seat` stays strictly richest of those still in to the match's end; null when it does not end
+ * richest. A seat that surrendered keeps its money, but is no longer a rival.
+ */
 export function leadRound(story: Story, seat: number): number | null {
   const mine = story.seats.find((s) => s.seat === seat)?.capital ?? [];
   const ahead = (r: number): boolean =>
-    story.seats.every((s) => s.seat === seat || (s.capital[r] ?? 0) < (mine[r] ?? 0));
+    story.seats.every(
+      (s) =>
+        s.seat === seat ||
+        (s.outRound !== null && r >= s.outRound) ||
+        (s.capital[r] ?? 0) < (mine[r] ?? 0),
+    );
   let from: number | null = null;
   for (let r = mine.length - 1; r >= 1 && ahead(r); r--) from = r;
   return from;
@@ -65,7 +73,8 @@ export function storyMoments(story: Story, you: number): Moment[] {
   } else {
     const paid = me.rentPaid;
     const out: Moment[] =
-      me.outRound === null
+      // «Вийти» has a substitute play on: what happened to the seat then is not the player's.
+      me.outRound === null || me.exit === 'leave'
         ? []
         : [
             {

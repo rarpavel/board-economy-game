@@ -68,6 +68,21 @@ describe('leadRound', () => {
     const level = { seats: [seat(0, 1, [5, 9, 9]), seat(1, 2, [5, 1, 9])] };
     expect(leadRound(level, 0)).toBeNull();
   });
+
+  it('a seat that surrendered with more money is no rival any more', () => {
+    const quit = {
+      seats: [
+        seat(0, 1, [5, 3, 6, 7]),
+        seat(1, 2, [5, 9, 9, 9], { exit: 'surrender', outRound: 2 }),
+      ],
+    };
+    expect(leadRound(quit, 0)).toBe(2);
+  });
+
+  it('who left with «Вийти» is not told of the bankruptcy the substitute had', () => {
+    const left = { seats: story.seats.map((s) => (s.seat === 2 ? { ...s, exit: 'leave' } : s)) };
+    expect(storyMoments(left, 2).map((m) => m.kind)).not.toContain('bankrupt');
+  });
 });
 
 describe('the chart', () => {

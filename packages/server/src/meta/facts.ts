@@ -115,6 +115,8 @@ interface Acc {
     readonly kind: 'bankrupt' | 'surrender';
     readonly seq: number;
     readonly round: number;
+    /** The round it happened in: going out can itself open the next one. */
+    readonly during: number;
   } | null;
 }
 
@@ -278,10 +280,20 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
           break;
         // The first way out counts: lots of a surrendered seat can still end in a BANKRUPT event later.
         case 'BANKRUPT':
-          at(acc, ev.payload.seat).out ??= { kind: 'bankrupt', seq: e.seq, round: next.round };
+          at(acc, ev.payload.seat).out ??= {
+            kind: 'bankrupt',
+            seq: e.seq,
+            round: next.round,
+            during: (prev ?? next).round,
+          };
           break;
         case 'SURRENDERED':
-          at(acc, ev.payload.seat).out ??= { kind: 'surrender', seq: e.seq, round: next.round };
+          at(acc, ev.payload.seat).out ??= {
+            kind: 'surrender',
+            seq: e.seq,
+            round: next.round,
+            during: (prev ?? next).round,
+          };
           break;
         default:
           break;
@@ -290,8 +302,16 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
     holdings(next, acc, traded);
     roundAt.set(e.seq, next.round);
     // З640: a round is over once the next one starts, the last one when the match ends.
-    if (prev !== null && (next.round > prev.round || next.status === 'finished'))
+    // One action can pass a whole skipped round, so a value goes in for each round that is over.
+    const over = prev === null ? 0 : next.round - prev.round + (next.status === 'finished' ? 1 : 0);
+    for (let i = 0; i < over; i++)
       acc.forEach((a, seat) => a.capital.push(capitalOf(next, seat as SeatId)));
+    // A friend who took the seat over from a bot did not pay or get the bot's rents.
+    for (const j of room.joined ?? [])
+      if (j.seq === e.seq) {
+        at(acc, j.seat).rentGot = null;
+        at(acc, j.seat).rentPaid = null;
+      }
     state = next;
   }
 
@@ -344,7 +364,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
         rentGot: a.rentGot,
         rentPaid: a.rentPaid,
         group: bestGroup(a),
-        outRound: a.out?.round ?? null,
+        outRound: a.out?.during ?? null,
       },
     };
   });
