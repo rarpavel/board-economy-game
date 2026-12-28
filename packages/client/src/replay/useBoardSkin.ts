@@ -35,7 +35,16 @@ export function useBoardSkin(
     let unload: (() => void) | null = null;
     let stopRetry: (() => void) | null = null;
     let attached = false;
-    void loadSkin({ ...source, allowDraft: import.meta.env.DEV })
+    void loadSkin({
+      ...source,
+      allowDraft: import.meta.env.DEV,
+      // З630: the names and colours of the match's own field at once, not the default field's until the pictures come.
+      onManifest: (early) => {
+        if (cancelled) return;
+        setSkin({ manifest: early.manifest, imageUrl: early.imageUrl });
+        view.showColours(early.manifest);
+      },
+    })
       .then(async (pack) => {
         if (pack === null) return;
         unload = pack.unload;
@@ -45,7 +54,6 @@ export function useBoardSkin(
         }
         view.attachSkin(pack.manifest, pack.texture);
         attached = true;
-        setSkin({ manifest: pack.manifest, imageUrl: pack.imageUrl });
         await pack.rest;
         if (!cancelled) view.refreshSkinTextures();
       })

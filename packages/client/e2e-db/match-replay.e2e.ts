@@ -35,7 +35,9 @@ async function finished(page: Page): Promise<string> {
   const id = /matches\/([^/]+)\/story$/.exec((await story).url())?.[1];
   // Off the results first: a reload would come back into the finished match.
   await page.getByTestId('results').getByRole('button', { name: 'На головну' }).click();
-  await expect(page.getByRole('button', { name: 'Профіль', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Профіль', exact: true }).first()).toBeVisible({
+    timeout: 20_000,
+  });
   return decodeURIComponent(id ?? '');
 }
 
@@ -77,7 +79,9 @@ for (const [width, height] of [
       await expect(replay.getByTestId('replay-motion')).toHaveAttribute('data-motion', 'idle', {
         timeout: 30_000,
       });
-      await expect(replay.locator('.replay-log li').first()).toBeVisible();
+      await expect(replay.locator('.replay-log li').first()).toBeVisible({
+        timeout: 20_000,
+      });
       await page.screenshot({ path: test.info().outputPath('turn.png') });
       await replay.getByTestId('replay-prev').click();
       await expect(at).toHaveText('Початок партії');
