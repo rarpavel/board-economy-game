@@ -19,6 +19,12 @@ public class MainActivity extends BridgeActivity {
     /** Android restores the activity with the intent that first started it: that link was used already. */
     private boolean restoring;
 
+    /** The page is there. A load cut off by another one ends on the «No connection» page, so the sign-in waits for it. */
+    private boolean pageLoaded;
+
+    /** A return from Google that came while the page was loading. */
+    private String waitingReturn;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         restoring = savedInstanceState != null;
@@ -50,6 +56,19 @@ public class MainActivity extends BridgeActivity {
 
         bridge.addWebViewListener(
             new WebViewListener() {
+                @Override
+                public void onPageStarted(WebView view) {
+                    pageLoaded = false;
+                }
+
+                @Override
+                public void onPageLoaded(WebView view) {
+                    pageLoaded = true;
+                    String fragment = waitingReturn;
+                    waitingReturn = null;
+                    if (fragment != null) handOver(fragment);
+                }
+
                 @Override
                 public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                     // Android took the page's memory while the app was in the background: open the game again.
@@ -91,11 +110,16 @@ public class MainActivity extends BridgeActivity {
         if (code != null && code.matches("[A-Za-z0-9]{32}")) fragment = "app=" + code;
         else if ("cancelled".equals(error) || "failed".equals(error)) fragment = "app-error=" + error;
         else return;
+        if (pageLoaded) handOver(fragment);
+        else waitingReturn = fragment;
+    }
+
+    private void handOver(String fragment) {
         WebView view = bridge.getWebView();
         view.evaluateJavascript(
             "typeof rollisleSignInReturn === 'function' && rollisleSignInReturn('" + fragment + "')",
             (taken) -> {
-                // Android closed the game meanwhile: the page is not there yet, so it starts with the code.
+                // Not the game (the «No connection» page): the game starts with the code.
                 if (!"true".equals(taken)) view.loadUrl("https://" + SITE_HOST + "/auth-return.html#" + fragment);
             }
         );

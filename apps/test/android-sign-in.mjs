@@ -1,4 +1,4 @@
-/* global window */
+/* global window, location, document, history */
 /**
  * The debug APK's part of the Google sign-in (docs/specs/109-app-google-sign-in.md) on an emulator: Google's address
  * leaves for the browser, and the way back reaches the page. No Google account and no player on the server: the page's
@@ -65,10 +65,29 @@ try {
   await new Promise((r) => setTimeout(r, 2000));
   comeBack(`code=${CODE}`);
   page = await open();
-  // auth-return.html keeps the fragment for the game and goes to the start page.
-  await page.waitForURL(`${SITE}/`, { timeout: 60_000 });
-  console.log('ok: a closed app starts with the code and opens the game');
+  // The page of the game takes the code itself, or (a site older than the shell) is opened again with it.
+  await until(
+    () =>
+      page
+        .evaluate(
+          (site) =>
+            location.href === `${site}/` &&
+            document.readyState === 'complete' &&
+            (typeof window.rollisleSignInReturn === 'function' || history.length > 1),
+          SITE,
+        )
+        .catch(() => false),
+    'a closed app opens the game with the code',
+    60_000,
+  );
   shot('s2-cold.png');
+
+  sh(`am force-stop ${PKG}`);
+  await new Promise((r) => setTimeout(r, 2000));
+  sh(`am start -W -a android.intent.action.VIEW -d '${SITE}/r/ZZZZZZ' ${PKG}`);
+  page = await open();
+  await page.waitForURL(`${SITE}/r/ZZZZZZ`, { timeout: 60_000 });
+  console.log('ok: an invite link opens a closed app');
   check(!sh('logcat -b crash -d').includes(PKG), 'the app has not crashed');
 } catch (e) {
   shot('s-failed.png');
