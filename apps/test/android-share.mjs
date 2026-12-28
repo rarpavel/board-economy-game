@@ -20,6 +20,9 @@ const sh = (cmd) => adb('shell', cmd).toString();
 const shot = (name) => writeFileSync(join(shots, name), adb('exec-out', 'screencap', '-p'));
 const inFront = () =>
   /topResumedActivity=.*com\.ralevio\.rollisle/.test(sh('dumpsys activity activities'));
+/** The system's menu itself: «not in front» is also true while the game only pauses. */
+const menuUp = () =>
+  /topResumedActivity=.*(Chooser|Resolver)/.test(sh('dumpsys activity activities'));
 const kept = () =>
   sh(`run-as ${PKG} find cache/shared -name '*.png' 2> /dev/null || true`)
     .split('\n')
@@ -68,7 +71,7 @@ try {
     });
 
   const hash = await share();
-  await until(() => !inFront(), 'the share menu opens over the game');
+  await until(menuUp, 'the share menu opens over the game');
   await new Promise((r) => setTimeout(r, 4000));
   shot('p1-share-picture.png');
   check(kept().length === 1, 'one picture is kept');
@@ -83,13 +86,13 @@ try {
   await until(inFront, 'Back returns to the game');
 
   await share();
-  await until(() => !inFront(), 'the menu opens again');
+  await until(menuUp, 'the menu opens again');
   check(kept().length === 2, 'the next picture does not replace the one an app may still read');
   sh('input keyevent KEYCODE_BACK');
   await until(inFront, 'the game is back');
 
   await page.evaluate(() => navigator.share({ text: 'Rollisle test', url: location.origin }));
-  await until(() => !inFront(), 'text alone still opens the menu');
+  await until(menuUp, 'text alone still opens the menu');
   await new Promise((r) => setTimeout(r, 3000));
   shot('p2-share-text.png');
   sh('input keyevent KEYCODE_BACK');
