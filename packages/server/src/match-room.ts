@@ -2397,6 +2397,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return { type: 'seatSlots', seats };
   }
 
+  /** D771: who sits where in the running match; the seat rows of the DB come a little later (friends/seat-ref.ts). */
+  seatedUsers(): { seat: number; userId: string }[] {
+    const lobby = this.lobby as Lobby | undefined;
+    return (lobby?.startedTable?.participants ?? []).flatMap((p, seat) => {
+      const userId = p.kind === 'human' ? (lobby?.member(p.slot)?.userId ?? null) : null;
+      return userId === null ? [] : [{ seat, userId }];
+    });
+  }
+
   /** #110 decision 9: the people at the human seats whose user this room knows. */
   private playersMessage(viewer: string | null): Extract<Outgoing, { type: 'players' }> {
     const table = this.lobby.startedTable;

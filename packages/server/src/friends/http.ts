@@ -52,7 +52,7 @@ import {
   touch,
   unblock,
 } from './friends.ts';
-import { seatRefsOf, userOfRef } from './seat-ref.ts';
+import { refFitsMatch, seatRefsOf, userOfRef, type SeatedUser } from './seat-ref.ts';
 import { answerInvite, inviteFriend, invitesTo } from './room-invites.ts';
 import { INVITE_ID } from '../invites/invites.ts';
 import type { PushPayload } from '../push/push.ts';
@@ -144,6 +144,8 @@ export interface FriendsDeps {
       holdsSeat(userId: string): boolean;
       /** D314: the user in a seat of this room, for a block or a report from its waiting room. */
       userOfSlot?(slot: number): string | null;
+      /** D771: the people at the seats of the running match, for seat references. */
+      seatedUsers?(): readonly SeatedUser[];
       /** D431, D638: what scopes the 13–17 aliases of this room; a block from it keeps that name. */
       readonly aliasScope?: string;
     } | null;
@@ -207,6 +209,7 @@ export async function handleFriends(
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
     const me = user.id;
     const { db } = deps;
+    const live = (matchId: string) => deps.rooms?.byId(matchId)?.seatedUsers?.() ?? null;
     await touch(db, me, now);
     // Network audit r3 M3: counted once, on the slot the client reached (only where relaying is set up).
     const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
@@ -239,6 +242,7 @@ export async function handleFriends(
           ? undefined
           : await seatRefsOf(
               db,
+              live,
               me,
               matchId,
               new Set([...known, ...incoming.map((r) => r.fromUserId)]),
@@ -314,7 +318,9 @@ export async function handleFriends(
       }
       let input = body;
       if (body.source === 'after_game') {
-        const toUserId = await userOfRef(db, me, body.toUserId);
+        const toUserId = refFitsMatch(body.toUserId, body.matchId)
+          ? await userOfRef(db, live, me, body.toUserId)
+          : null;
         if (toUserId === null) return send(res, 409, { refused: 'notShared' });
         input = { ...body, toUserId };
       }
@@ -460,7 +466,7 @@ export async function handleFriends(
       if (body === null) return send(res, 400, { error: 'invalid' });
       if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other =
-        'userId' in body ? await userOfRef(db, me, body.userId) : userInRoom(deps, me, body);
+        'userId' in body ? await userOfRef(db, live, me, body.userId) : userInRoom(deps, me, body);
       if (other === me) return send(res, 400, { error: 'invalid' });
       if (other === null) return send(res, 404);
       const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, other));
@@ -474,7 +480,7 @@ export async function handleFriends(
     }
     if (path === BLOCKS_PATH && method === 'DELETE') {
       const body = await json(req, UserBody);
-      const other = body === null ? null : await userOfRef(db, me, body.userId);
+      const other = body === null ? null : await userOfRef(db, live, me, body.userId);
       if (body === null || other === me) return send(res, 400, { error: 'invalid' });
       if (other !== null) await unblock(db, me, other);
       // The same answer whether a row went: nothing is learned about blocks from the other side.
@@ -486,7 +492,7 @@ export async function handleFriends(
       if (body === null) return send(res, 400, { error: 'invalid' });
       if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
       const other =
-        'userId' in body ? await userOfRef(db, me, body.userId) : userInRoom(deps, me, body);
+        'userId' in body ? await userOfRef(db, live, me, body.userId) : userInRoom(deps, me, body);
       if (other === null) return send(res, 404);
       const matchId = 'matchId' in body ? (body.matchId ?? null) : null;
       const ok = await report(db, me, other, body.kind, matchId, now);

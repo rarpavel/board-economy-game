@@ -22,6 +22,7 @@ import {
 import { handleFriends } from './http.ts';
 
 let h: DbHandle;
+const live = new Map<string, { seat: number; userId: string }[]>();
 let server: Server;
 let base = '';
 const auth = {
@@ -44,6 +45,14 @@ beforeAll(async () => {
         auth,
         db: h.db,
         limits: null,
+        rooms: {
+          byId: (id) => {
+            const seats = live.get(id);
+            return seats === undefined
+              ? null
+              : { waitingRoom: null, holdsSeat: () => true, seatedUsers: () => seats };
+          },
+        },
       },
       req,
       res,
@@ -144,6 +153,28 @@ describe('seat references (D771)', () => {
     }
     const own = { userId: `seat:${m}:0` };
     expect((await call(a, 'POST', '/api/blocks', own)).status).toBe(400);
+  });
+
+  it('a request naming the seat of one match and the id of another does not tell the same person sat in both', async () => {
+    const [me, other] = [await user(), await user()];
+    const [first, second] = [await match([me, other], true), await match([me, other], true)];
+    const ask = { source: 'after_game', toUserId: `seat:${first}:1`, matchId: second };
+    const res = await call(me, 'POST', '/api/friends/requests', ask);
+    expect([res.status, await res.json()]).toEqual([409, { refused: 'notShared' }]);
+  });
+
+  it('a match that just started answers from its room, before its seat rows are written', async () => {
+    const [me, other, outsider] = [await user(), await user(), await user()];
+    const m = randomUUID();
+    live.set(m, [
+      { seat: 0, userId: other },
+      { seat: 1, userId: me },
+    ]);
+    const body = { userId: `seat:${m}:0` };
+    expect((await call(outsider, 'POST', '/api/blocks', body)).status).toBe(404);
+    expect((await call(me, 'POST', '/api/blocks', body)).status).toBe(200);
+    const view = (await (await call(me, 'GET', `/api/friends?match=${m}`)).json()) as object;
+    expect(view).toMatchObject({ refs: [{ userId: other, ref: `seat:${m}:0` }] });
   });
 
   it('`?match=` ties a reference only to people the caller already knows', async () => {

@@ -37,7 +37,12 @@ function session(match: string): RoomSession {
     type: 'players',
     seats: [
       { seat: 0, userId: 'me', nick: 'Я', tag: 1 },
-      ...[1, 2, 3, 4].map((seat) => ({ seat, userId: ref(match, seat), nick: `Г${seat}`, tag: 7 })),
+      ...([1, 2, 3, 4] as const).map((seat) => ({
+        seat,
+        userId: ref(match, seat),
+        nick: `Г${seat}`,
+        tag: 7,
+      })),
     ],
   });
 }
@@ -90,6 +95,23 @@ describe('people named by a seat reference', () => {
       toUserId: ref(MATCH, 4),
       matchId: MATCH,
     });
+  });
+
+  it('a block holds when the server that took the match over names people anew', async () => {
+    let refs: object[] = [];
+    const f: typeof fetch = async () => Response.json({ ...answer(MATCH), refs });
+    const named = session(MATCH);
+    const byId = applyMessage(named, {
+      type: 'players',
+      seats: named.players.map((p) => (p.seat === 3 ? { ...p, userId: 'b' } : p)),
+    });
+    act(() => root.render(<Probe s={byId} fetchFn={f} />));
+    await settle();
+    expect(people().blocked('b')).toBe(true);
+    refs = [{ userId: 'b', ref: ref(MATCH, 3) }];
+    act(() => root.render(<Probe s={named} fetchFn={f} />));
+    await settle();
+    expect(people().blocked(ref(MATCH, 3))).toBe(true);
   });
 
   it('a rematch asks again, and nobody can be added before its answer', async () => {

@@ -85,10 +85,11 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
   const [incoming, setIncoming] = useState<ReadonlySet<string>>(new Set());
   /** Taps faster than a render must not send twice. */
   const inFlight = useRef(false);
-  const named = bySeat.size > 0;
+  /** The names of the others: they change when someone takes a seat or another server takes the match over (D771). */
+  const names = [...bySeat.values()].map((p) => p.userId).join(' ');
 
   useEffect(() => {
-    if (!named) return;
+    if (names === '') return;
     let live = true;
     void TOKENS.get().then(async (token) => {
       if (token === null || !live) return;
@@ -104,10 +105,10 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     });
     return () => {
       live = false;
-      // Another match names the same people anew: nobody is «not a friend» until its own answer.
+      // Other names of the same people: nobody is «not a friend» until its own answer.
       setFriends(null);
     };
-  }, [named, fetchFn, matchId]);
+  }, [names, fetchFn, matchId]);
 
   // Scenario audit r2 group 4 M-2: a request sent during the match is seen in the match, not only on the hub after it.
   useEffect(() => {
