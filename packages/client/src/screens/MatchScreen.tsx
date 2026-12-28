@@ -875,6 +875,8 @@ export function MatchScreen({
   const [skinAttempt, setSkinAttempt] = useState(0);
   // A new pack (or a new board) has its own retries.
   useEffect(() => setSkinAttempt(0), [view, skinUrl]);
+  // Only another field takes the names away: a pack asked for again after a failed picture keeps them.
+  useEffect(() => () => setSkin(null), [skinUrl]);
   // З630: the board takes a second to start on a weak phone; the cards beside it speak the room's field meanwhile.
   useEffect(() => {
     const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
@@ -938,7 +940,6 @@ export function MatchScreen({
       cancelled = true;
       stopRetry?.();
       unload?.();
-      setSkin(null);
       setSkinImage(null);
     };
   }, [view, skinUrl, skinAttempt]);

@@ -41,3 +41,33 @@ test('the field’s own names come before its pictures; a role’s name is one l
     await context.close();
   }
 });
+
+test('the names stay while a pack whose pictures failed is asked for again', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    await context.addInitScript(() => localStorage.setItem('rl.roomSkin', 'skin.fantasy'));
+    const page = await context.newPage();
+    let manifests = 0;
+    await page.route('**/skins/**/*.webp', (route) => route.fulfill({ status: 404 }));
+    // Every manifest asked for after the pictures failed never comes.
+    let failed = false;
+    page.on('console', (m) => (failed ||= m.text().includes('skin failed to load')));
+    await page.route('**/skins/fantasy/*/manifest.json', (route) => {
+      if (!failed) return route.continue();
+      manifests += 1;
+      return undefined;
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
+    await page.getByRole('button', { name: 'Старт' }).click();
+    const plan = page.getByTestId('plan-field');
+    await expect(plan).toContainText('Сонний туман', { timeout: 30_000 });
+    await expect.poll(() => manifests, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(plan).toContainText('Сонний туман');
+  } finally {
+    await context.close();
+  }
+});
