@@ -37,7 +37,8 @@ import {
 } from '../db/schema.ts';
 import { DELETION_GRACE_MS } from './account-http.ts';
 import { pidKeyFromEnv, userPid } from '../analytics/analytics.ts';
-import { deleteUsersIn } from './delete.ts';
+import { ageCodeOf, dropAgeCodes, userOfAgeCode } from './age-code.ts';
+import { deleteUsersIn, type Tx } from './delete.ts';
 import { isMinor } from './minor.ts';
 
 export interface FoundUser {
@@ -54,20 +55,26 @@ export const FIND_LIMIT = 20;
 
 /**
  * `who` is an email, `nick#1234` (the tag the player sees next to the nick), a friend code, a user id, or a nick
- * alone. Nick matching ignores case.
+ * alone. Nick matching ignores case. `AGE-…` is a code from «Вказано не той вік» (D1080) and finds only its player.
  */
-export async function findUsers(db: Db, who: string): Promise<FoundUser[]> {
-  const q = who.trim();
+export async function findUsers(db: Db, who: string, now: Date = new Date()): Promise<FoundUser[]> {
+  const ageCode = ageCodeOf(who);
+  const byCode = ageCode === null ? null : await userOfAgeCode(db, ageCode, now);
+  if (ageCode !== null && byCode === null) return [];
+  const q = byCode ?? who.trim();
   const tagged = /^(.+)#(\d{1,4})$/u.exec(q);
-  const where = q.includes('@')
-    ? eq(sql`lower(${users.email})`, q.toLowerCase())
-    : tagged !== null
-      ? and(ilike(users.nick, escapeLike(tagged[1] ?? '')), eq(users.tag, Number(tagged[2])))
-      : or(
-          eq(users.id, q),
-          eq(users.friendCode, q.toUpperCase()),
-          ilike(users.nick, escapeLike(q)),
-        );
+  const where =
+    byCode !== null
+      ? eq(users.id, byCode)
+      : q.includes('@')
+        ? eq(sql`lower(${users.email})`, q.toLowerCase())
+        : tagged !== null
+          ? and(ilike(users.nick, escapeLike(tagged[1] ?? '')), eq(users.tag, Number(tagged[2])))
+          : or(
+              eq(users.id, q),
+              eq(users.friendCode, q.toUpperCase()),
+              ilike(users.nick, escapeLike(q)),
+            );
   return db
     .select({
       id: users.id,
@@ -352,49 +359,118 @@ export async function scheduleDeletion(
   });
 }
 
-export type AgeCorrection = 'corrected' | 'missing' | 'guest' | 'notMinor' | 'already';
+export type AgeCorrection =
+  'corrected' | 'missing' | 'guest' | 'notMinor' | 'already' | 'badCode' | 'email';
 
 /** `moderation_log.action` of a corrected age: who and when, no letter and no birth date. */
 const AGE_CORRECTED = 'correct-age';
 
 /**
+ * Who a wrong age is corrected for: a user id (the letter was confirmed from the account's own address), or a live code
+ * from the game (D1080), the only way for a guest. A code is used up by the correction.
+ */
+async function ageTarget(tx: Tx, who: string, now: Date) {
+  const code = ageCodeOf(who);
+  const userId = code === null ? who : await userOfAgeCode(tx, code, now);
+  if (userId === null) return 'badCode';
+  const [u] = await tx
+    .select({
+      id: users.id,
+      minorUntil: users.minorUntil,
+      isAnonymous: users.isAnonymous,
+      emailVerified: users.emailVerified,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for('update');
+  if (u === undefined) return code === null ? 'missing' : 'badCode';
+  if (code === null) return u.isAnonymous ? 'guest' : u;
+  // Asked again under the lock: of two runs with one code the second finds it used.
+  if ((await userOfAgeCode(tx, code, now)) !== u.id) return 'badCode';
+  // An account with its own address is still confirmed from that address (D768), so a code alone is not enough.
+  return !u.isAnonymous && u.emailVerified ? 'email' : u;
+}
+
+/**
  * D768 (GDPR art. 16): an adult who picked a wrong year at the age step leaves the 13–17 mode after a statement from the
- * account's own address (docs/ops/support.md, template 7). Accounts only, since a guest cannot be recognised in a
- * letter, and once per account.
+ * account's own address, or a letter with a code from the game for a player without one (D1080, docs/ops/support.md,
+ * template 7). Once per player: the log line follows a merge.
  */
 export async function correctToAdult(
   db: Db,
-  userId: string,
+  who: string,
   actor: string,
   now: Date,
 ): Promise<AgeCorrection> {
   return db.transaction(async (tx) => {
-    const [u] = await tx
-      .select({ minorUntil: users.minorUntil, isAnonymous: users.isAnonymous })
-      .from(users)
-      .where(eq(users.id, userId))
-      .for('update');
-    if (u === undefined) return 'missing';
-    if (u.isAnonymous) return 'guest';
+    const u = await ageTarget(tx, who, now);
+    if (typeof u === 'string') return u;
     if (!isMinor(u, now)) return 'notMinor';
     const [before] = await tx
       .select({ id: moderationLog.id })
       .from(moderationLog)
-      .where(and(eq(moderationLog.targetUser, userId), eq(moderationLog.action, AGE_CORRECTED)))
+      .where(and(eq(moderationLog.targetUser, u.id), eq(moderationLog.action, AGE_CORRECTED)))
       .limit(1);
     if (before !== undefined) return 'already';
     // The consent of the 13–17 time (if any) must not start counting now (D765).
     await tx
       .update(users)
       .set({ minorUntil: null, analyticsConsentAt: null, updatedAt: now })
-      .where(eq(users.id, userId));
+      .where(eq(users.id, u.id));
     await tx.insert(moderationLog).values({
       at: now,
       actor,
-      targetUser: userId,
+      targetUser: u.id,
       action: AGE_CORRECTED,
-      reason: 'statement from the account email',
+      reason:
+        ageCodeOf(who) === null
+          ? 'statement from the account email'
+          : 'statement with a code from the game',
     });
+    await dropAgeCodes(tx, [u.id]);
+    return 'corrected';
+  });
+}
+
+export type TeenCorrection =
+  | 'corrected'
+  | 'missing'
+  | 'guest'
+  | 'badCode'
+  | 'email'
+  | 'badMonth'
+  | 'under13'
+  | 'adult'
+  | 'already';
+
+/**
+ * D1081: the other way, a 13–17 player the game takes for an adult. `birth` is `YYYY-MM`; only the month the 13–17 mode
+ * ends is stored, as the age step does. It only adds protection, so it has no «once»; a player already in the mode keeps
+ * their month.
+ */
+export async function correctToTeen(
+  db: Db,
+  who: string,
+  birth: string,
+  now: Date,
+): Promise<TeenCorrection> {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(birth);
+  if (m === null) return 'badMonth';
+  // The first day of the month after the birth month, `years` later (client onboarding/age.ts).
+  const reached = (years: number): Date =>
+    new Date(Date.UTC(Number(m[1]) + years, Number(m[2]), 1));
+  if (reached(13) > now) return 'under13';
+  const minorUntil = reached(18);
+  if (minorUntil <= now) return 'adult';
+  return db.transaction(async (tx) => {
+    const u = await ageTarget(tx, who, now);
+    if (typeof u === 'string') return u;
+    if (isMinor(u, now)) return 'already';
+    await tx
+      .update(users)
+      .set({ minorUntil, showOnline: false, analyticsConsentAt: null, updatedAt: now })
+      .where(eq(users.id, u.id));
+    await dropAgeCodes(tx, [u.id]);
     return 'corrected';
   });
 }

@@ -20,6 +20,9 @@ export type LinkVerify =
   'linked' | 'accountExists' | 'invalidOtp' | 'taken' | 'rateLimited' | 'failed';
 export type MergeResult = 'merged' | 'invalidOtp' | 'inMatch' | 'rateLimited' | 'failed';
 
+export type AgeCode =
+  { readonly code: string; readonly until: Date } | { readonly refused: 'rateLimited' | 'failed' };
+
 /** What the browser autocompletes and the server accepts (z.email().max(254)); the server has the last word. */
 export function plausibleEmail(value: string): boolean {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -148,6 +151,19 @@ export class AccountApi {
     const res = await this.call('/api/account/export', 'GET');
     if (res === null || !res.ok) return null;
     return res.blob().catch(() => null);
+  }
+
+  /** «Вказано не той вік» (D1080): a one-use code for the letter to support; it tells nothing about the stored age. */
+  async ageCode(): Promise<AgeCode> {
+    const res = await this.call('/api/account/age-code', 'POST');
+    if (res === null) return { refused: 'failed' };
+    if (res.status === 429) return { refused: 'rateLimited' };
+    const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const code = body?.['code'];
+    const until = new Date(String(body?.['expiresAt']));
+    return res.ok && typeof code === 'string' && !Number.isNaN(until.getTime())
+      ? { code, until }
+      : { refused: 'failed' };
   }
 
   /** «Скасувати видалення» within the 7 days. */

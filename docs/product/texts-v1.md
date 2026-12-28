@@ -2554,6 +2554,20 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
 | `ui.problem.copyText` | Скопіювати текст | Copy the text |
 | `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+### 4.365 Вказано не той вік ✎ v1.12
+
+Рядок у «Допомозі» в Налаштуваннях для гравця, який помилився роком на екрані віку (spec §25 З840, D1080, 28.12). Гостя й гравця з Google у листі не впізнати, тож гра дає код для листа. Рядок і відповідь однакові для всіх і не кажуть, яким гра вважає вік. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.age.wrong` | Вказано не той вік | Wrong age given |
+| `ui.age.wrong.code` | Код: {code}. Діє до {date}, один раз | Code: {code}. Valid until {date}, once |
+| `ui.age.wrong.how` | Напиши на {email}, що саме не так, і додай цей код: за ним ми знайдемо твій профіль. Якщо в акаунті є пошта, пиши з неї. Вік виправляє людина після листа | Email {email} to say what is wrong and include this code, so we can find your profile. If your account has an email address, write from it. A person corrects the age after your email |
+| `ui.age.wrong.mail` | Відкрити лист | Open email |
+| `ui.age.wrong.subject` | Rollisle: вік | Rollisle: age |
+| `ui.age.wrong.letterCode` | Код: {code} | Code: {code} |
+| `ui.age.wrong.letterWhat` | Що не так: | What is wrong: |
+| `ui.age.wrong.rate` | Забагато кодів, спробуй за годину | Too many codes, try again in an hour |
 
 ## 5. Дані укр-скіна «Україна»
 
