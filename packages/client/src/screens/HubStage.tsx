@@ -3,9 +3,11 @@
  * for their rooms (`rl.roomSkin`), built up mid-match, on the same water. The stills are renders of the real board
  * (BoardView with the pack, overview camera, names off), so the hub needs neither Pixi nor a pack to load. Their edge
  * is open water: the hub paints the page in that colour, so the picture has no frame. Decorative: the hub's heading
- * and buttons say everything.
+ * and buttons say everything. Two boats and two clouds in the island's clay drift over the water around it (#82).
  */
 import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
+import boat from './hub/boat.webp';
+import cloud from './hub/cloud.webp';
 import islandStill from './hub/still-island.webp';
 import uaStill from './hub/still-ua.webp';
 
@@ -41,6 +43,16 @@ export function HubStage({ still }: { still: Still }) {
   return (
     <div className="hub-stage" aria-hidden="true">
       <img className="hub-island" src={still.src} alt="" decoding="async" draggable={false} />
+      {(['cloud far', 'cloud', 'boat far', 'boat'] as const).map((k) => (
+        <span key={k} className={`hub-drift ${k}`}>
+          <img
+            src={k.startsWith('boat') ? boat : cloud}
+            alt=""
+            decoding="async"
+            draggable={false}
+          />
+        </span>
+      ))}
     </div>
   );
 }

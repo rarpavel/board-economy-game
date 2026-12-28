@@ -54,6 +54,19 @@ export const CORNER_PLAQUE_SHARE = 9.6 / 11.5;
 /** The fair's width in board units, and where the middle of its round table is in the picture. */
 export const FAIR = { width: 96, anchorX: 0.5, anchorY: 0.573 } as const;
 
+/** The width of an event or tax cell's picture in board units; it stands in its frame as the corner signs do. */
+export const CELL_PIECE = 15.5;
+/**
+ * How much bigger than their place pawns, corner signs and cell pictures are drawn where a cell step is `stepCss` CSS
+ * px at the overview: nothing on a desktop (36 px and more), PIECE_GAIN on a phone (20 px and less), where a pawn was
+ * 13 px wide and a sign's figure could not be told.
+ */
+export const PIECE_GAIN = 1.3;
+export function pieceGain(stepCss: number): number {
+  if (!(stepCss > 0)) return 1;
+  return 1 + (PIECE_GAIN - 1) * Math.min(1, Math.max(0, (36 - stepCss) / 16));
+}
+
 /** Figures of each set by item id, in the order of `PAWN_SETS` (meta-game §3). */
 const SET_PIECES: Readonly<Record<string, readonly PieceName[]>> = {
   'pawnSet.island-crafts': [
@@ -82,6 +95,12 @@ export function pawnPiece(id: string | null, player: number): PieceName {
 export function diePiece(faceToken: string): PieceName {
   const name = `dice-${faceToken.replace(/^cosmetic-dice-/, '')}`;
   return isPiece(name) ? name : 'dice-base';
+}
+
+/** The picture of a skin's event or tax cells; null for other cells and for a skin without its own. */
+export function cellPiece(skin: string, kind: string): PieceName | null {
+  const name = `cells-${skin}-${kind}`;
+  return isPiece(name) ? name : null;
 }
 
 /** The corner sign of a skin; null for a cell that is not a corner or a skin without its own signs. */

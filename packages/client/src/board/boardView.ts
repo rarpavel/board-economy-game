@@ -116,7 +116,16 @@ import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSpot } from './spots.t
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
-import { CORNER_ANCHOR, CORNER_PLAQUE_SHARE, cornerPiece, FAIR, pawnPiece } from './pieceArt.ts';
+import {
+  CELL_PIECE,
+  cellPiece,
+  CORNER_ANCHOR,
+  CORNER_PLAQUE_SHARE,
+  cornerPiece,
+  FAIR,
+  pawnPiece,
+  pieceGain,
+} from './pieceArt.ts';
 import { drawPawnPiece, type Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
 import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
@@ -336,6 +345,8 @@ export class BoardView {
   private selected: number | null = null;
   /** CSS px per canvas px: the page scales the canvas to its slot. */
   private display = 1;
+  /** How much bigger pawns, signs and cell pictures are drawn for the board's size on the page (`pieceGain`). */
+  private gain = 1;
   /** Where the camera went for the picked cell (I-G3); null once the player or a turn moved it elsewhere. */
   private focusLook: { cell: number; x: number; y: number; zoom: number } | null = null;
   /** A finger's pick waits out the double-tap window before the camera goes (I-G3): ms left, or null. */
@@ -586,6 +597,7 @@ export class BoardView {
     // Buildings, tokens and the selection stand on the tile shapes: they must be the new size's before `attachSkin`
     // builds the buildings, or they keep the old canvas's spots (round 2 plan C3: houses in the sea after a turn).
     this.shapes = tileShapes(this.geo, this.config);
+    this.gain = pieceGain(this.geo.cellLength * this.display);
     // The camera first: the selection is placed through its transform.
     this.camera.resize({ width, height });
     this.camera.setContent(islandContent(this.geo, width, height));
@@ -1365,8 +1377,21 @@ export class BoardView {
     this.display = cssPerCanvasPx;
     this.nameLayer.setPixelRatio(this.app.renderer.resolution / cssPerCanvasPx);
     this.life.setScreen(this.cssPerWorldAtOverview());
+    this.sizePieces();
     this.applyCamera();
     this.redraw();
+  }
+
+  /** The pieces again at the size the board now has on the page, when that changes them. */
+  private sizePieces(): void {
+    const gain = pieceGain(this.geo.cellLength * this.display);
+    if (Math.abs(gain - this.gain) < 0.01) return;
+    this.gain = gain;
+    this.drawIcons();
+    this.ground.updateCacheTexture();
+    for (const [player, g] of this.tokens) this.drawToken(g, player);
+    for (const [player, g] of this.grounds) this.drawGround(g, player);
+    this.placeTokens(this.cellOf);
   }
 
   /**
@@ -2002,7 +2027,7 @@ export class BoardView {
     this.focusToken(player);
     if (this.mode === 'none') return;
     const grow = this.mode !== 'reduced';
-    const at = { x: g.x, y: g.y - 8 * PAWN };
+    const at = { x: g.x, y: g.y - 8 * PAWN * this.gain };
     const color = colorNumber(`player-${player}`);
     for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
       this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
@@ -2111,7 +2136,7 @@ export class BoardView {
     // Re-audit r5 i3 L6: a player who left pays from the plaza, not from the token melting away.
     if (g === undefined || !g.visible || this.left.has(player)) return this.geo.centre;
     // From the pawn's chest, not its feet.
-    return { x: g.x, y: g.y - 8 * PAWN };
+    return { x: g.x, y: g.y - 8 * PAWN * this.gain };
   }
 
   private tile(cell: number): readonly Point[] {
@@ -2313,7 +2338,7 @@ export class BoardView {
 
   /** A soft shadow away from the light (from the left); the ring in the player's colour while it is their turn. */
   private drawGround(g: Graphics, player: number): void {
-    const s = this.geo.unit * PAWN;
+    const s = this.geo.unit * PAWN * this.gain;
     g.clear()
       .ellipse(0.8 * s, 0.5 * s, 5.6 * s, 2.6 * s)
       .fill({ color: colorNumber('ink'), alpha: 0.3 });
@@ -2332,7 +2357,7 @@ export class BoardView {
   private tokenSpot(cell: number, k: number, n: number): Point {
     const top = this.shapes[cell]?.top ?? this.geo.tiles[cell];
     if (top === undefined) return this.cellCenter(cell);
-    return tokenSpot(top, k, n, PAWN_GAP * this.geo.unit);
+    return tokenSpot(top, k, n, PAWN_GAP * this.geo.unit * this.gain);
   }
 
   /** Ground point of a cell's building, towards the tile's outer edge (spots.ts). */
@@ -2539,10 +2564,13 @@ export class BoardView {
       const p = this.cellCenter(i);
       const plaque = cornerPlaque(def.kind);
       const sign = this.skin === null ? null : cornerPiece(this.skin.id, def.kind);
-      if (plaque !== null && sign !== null && this.pieces !== null) {
-        const s = new Sprite(this.pieces.texture(sign));
+      const thing = this.skin === null ? null : cellPiece(this.skin.id, def.kind);
+      const picture = sign ?? thing;
+      if (picture !== null && this.pieces !== null) {
+        const s = new Sprite(this.pieces.texture(picture));
+        const width = sign === null ? CELL_PIECE : CORNER_PIECE / CORNER_PLAQUE_SHARE;
         s.anchor.set(CORNER_ANCHOR.x, CORNER_ANCHOR.y);
-        s.scale.set((CORNER_PIECE * this.geo.unit) / (s.texture.width * CORNER_PLAQUE_SHARE));
+        s.scale.set((width * this.geo.unit * this.gain) / s.texture.width);
         s.position.set(p.x, p.y);
         this.icons.addChild(s);
         return;
@@ -2562,6 +2590,8 @@ export class BoardView {
       icon.position.set(p.x - size / 2, p.y - size / 2);
       this.icons.addChild(icon);
     });
+    // Far to near: a sign standing on a nearer tile covers the one behind it.
+    this.icons.children.sort((a, b) => a.y - b.y);
     drawBandSigns(this.icons, this.geo, this.config);
   }
 
@@ -2691,7 +2721,7 @@ export class BoardView {
    * their pawn set if they wear one (issue 112).
    */
   private drawToken(g: Graphics, player: number): void {
-    const s = this.geo.unit * PAWN;
+    const s = this.geo.unit * PAWN * this.gain;
     const look = this.looks.get(player);
     const seat = colorNumber(`player-${player}`);
     const fill = colorNumber(look?.pawn ?? `player-${player}`);

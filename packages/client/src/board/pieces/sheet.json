@@ -1,6 +1,6 @@
 {
   "width": 1024,
-  "height": 1546,
+  "height": 1740,
   "frames": {
     "pawns-base": [0, 0, 160, 240],
     "pawns-basket": [162, 0, 160, 240],
@@ -25,7 +25,11 @@
     "corners-ua-fair": [278, 968, 276, 288],
     "corners-ua-goToJail": [556, 968, 276, 288],
     "corners-ua-jail": [0, 1258, 276, 288],
-    "corners-ua-start": [278, 1258, 276, 288]
+    "corners-ua-start": [278, 1258, 276, 288],
+    "cells-island-event": [556, 1258, 184, 192],
+    "cells-island-tax": [742, 1258, 184, 192],
+    "cells-ua-event": [0, 1548, 184, 192],
+    "cells-ua-tax": [186, 1548, 184, 192]
   },
   "bodies": {
     "pawns-base": [29, 174, 102, 56],
