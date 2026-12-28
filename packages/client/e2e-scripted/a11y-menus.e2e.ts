@@ -153,7 +153,8 @@ for (const { width, height, locale } of [
       await page.getByTestId('open-settings').click();
       await expect(page.getByTestId('settings')).toBeVisible();
       await expectNoAxeViolations(page, 'settings');
-      await page.getByTestId('how-to-play').click();
+      await page.getByTestId('how-to-play').getByRole('button').click();
+      await expect(page.locator('.glossary').first()).toBeVisible();
       await expectNoAxeViolations(page, 'how to play');
       await page.keyboard.press('Escape');
       if (await page.getByTestId('settings').isVisible()) await page.keyboard.press('Escape');

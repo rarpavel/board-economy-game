@@ -628,8 +628,8 @@ export function Home({
       <h1 id="hub-how" className="hub-ask">
         {t('ui.hub.howPlay')}
       </h1>
-      {/* Inert under the modal sheet; also hidden from the accessibility tree so only the sheet's «Ввести код» is a
-          button with that name. */}
+      {/* Inert under the modal sheet; also hidden from the accessibility tree so its tiles are not
+          buttons to find while the sheet is open. */}
       <div className="hub-play-actions" {...(playSheet ? { 'aria-hidden': true } : {})}>
         {/* З770, WCAG 2.5.3: the big line and the small one are the button's name together, so it can be said by voice as
             it reads. The space keeps the last word of one and the first of the other apart. */}

@@ -12,7 +12,7 @@ Evidence for each row of the table in UX spec v2 §7.5. Checked on 28.12.2026 on
 
 | Check | Where | When |
 | --- | --- | --- |
-| axe-core 4.14, all rules tagged `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`; none switched off, nothing excluded | `packages/client/e2e-scripted/a11y-menus.e2e.ts`, `a11y-match.e2e.ts` | every PR that touches the client or what it renders (job `e2e-scripted`) |
+| axe-core 4.14, all rules tagged `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, plus three experimental ones with those tags (`css-orientation-lock`, `table-fake-caption`, `td-has-header`); nothing on the page excluded. Not run: the experimental `p-as-heading`, tried on 28.12, named only three values in bold type that are not headings (the room code, the match length, the highest bid); the deprecated `aria-roledescription` and `audio-caption`, which axe leaves out | `packages/client/e2e-scripted/a11y-menus.e2e.ts`, `a11y-match.e2e.ts` | every PR that touches the client or what it renders (job `e2e-scripted`) |
 | Contrast of token pairs, group colours of the packs, player colours under colour blindness | `src/ui/contrast.test.ts`, `src/design/contrast-v2.test.ts`, `src/skin/palette.test.ts`, `src/design/cvd.test.ts` | every PR (`pnpm test`) |
 | Contrast as drawn: timer seconds, results | `e2e-scripted/rendered-contrast.e2e.ts`, `results-contrast.e2e.ts` | every PR that touches the client |
 | Keyboard alone, from the hub to the results | `e2e-scripted/keyboard-match.e2e.ts`, `auction-keys.e2e.ts` | the same |
@@ -22,7 +22,7 @@ Screens under axe (0 violations):
 - Menus at 360×640 in Ukrainian, 844×390 in English, 1440×900 in both: language, age, nick; hub, friends, league, skins, profile, settings, «Як грати», the ways to play, waiting room.
 - Match at 360×640 in Ukrainian, 844×390 in English, 1440×900 in Ukrainian: role pick, before the roll, holdings, journal (phones), build basket, trade draft, buy card, auction, debt, match menu, surrender question, results.
 
-This is fewer combinations than the 120 of [spec 108](../specs/108-wcag-gate.md): each layout runs in one language, and the desktop menus in two. It keeps the check inside an existing CI job. Not under axe: the purchase flow, linking an account, an incoming trade, event cards with a choice, quarantine, spectating, the away and rematch screens, and any text size other than 100 %.
+This is fewer combinations than the 120 of [spec 108](../specs/108-wcag-gate.md): each layout runs in one language, and the desktop menus in two. The check lives in the existing job `e2e-scripted`, not in a separate `e2e:a11y` job as the spec planned, because the CI queue is already long. Not under axe: the purchase flow, linking an account, an incoming trade, event cards with a choice, quarantine, spectating, the away and rematch screens, and any text size other than 100 %.
 
 What axe cannot say: it reads the DOM, so the board's canvas is outside it (hidden from assistive technology, the «План» layer speaks for it). It left the contrast of about 600 text spots undecided, most of them over gradients; the token tests check both ends of the gradients that carry text, not every spot.
 
@@ -34,7 +34,7 @@ Paths are from `packages/client`.
 | --- | --- | --- | --- |
 | 1.1.1 Non-text content | part | axe `image-alt`, `button-name`, `svg-img-alt`; «План» names every cell: `src/plan/PlanLayer.test.tsx`, `cellLabel.test.ts` | Listen to «План» on a device: manual steps 1, 6 |
 | 1.3.1 Info and relationships | part | axe `list`, `listitem`, `aria-required-children`; landmarks and headings in `src/plan/PlanLayer.test.tsx` | Manual steps 1, 11 |
-| 1.3.4 Orientation | pass | Both orientations play: `e2e/landscape-layout.e2e.ts`, `e2e/hub-landscape.e2e.ts`, `e2e-scripted/match-baselines.e2e.ts` | |
+| 1.3.4 Orientation | pass | axe `css-orientation-lock`; both orientations play, also when the phone turns in a match: `e2e/landscape-layout.e2e.ts`, `e2e/hub-landscape.e2e.ts` | |
 | 1.4.1 Use of colour | pass | Each player has a flag shape besides the colour (`src/board/flags.ts`); every pair of player colours keeps ΔE ≥ 20 under three kinds of colour blindness: `src/design/cvd.test.ts` | |
 | 1.4.2 Audio control | pass | One switch stops the music: `src/audio/settings.test.ts`, `e2e/sound.e2e.ts` | |
 | 1.4.3 Text contrast | pass | axe `color-contrast` where the background is plain; token pairs and gradients: `src/ui/contrast.test.ts`, `src/design/contrast-v2.test.ts`; as drawn: `e2e-scripted/rendered-contrast.e2e.ts`, `results-contrast.e2e.ts` | |
