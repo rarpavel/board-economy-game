@@ -92,6 +92,17 @@ export function endedForGood(
   return row.ownerMachine === self || now >= row.leaseUntil + FINISHED_ROUTE_MS;
 }
 
+/**
+ * Lobby crash (spec §25 З512): a waiting room whose room this machine does not have (Colyseus 522) and that is not
+ * coming back. Waiting rooms are never restored (#62 decision 4): one of this machine is gone with its old process (the
+ * new one renews the row's lease, so the lease says nothing), one of another machine whose lease ran out is gone with
+ * it. A live owner elsewhere is routed to before this is asked.
+ */
+export function lobbyLost(row: RouteRow | null, self: string, now: number): boolean {
+  if (row === null || row.status !== 'waiting') return false;
+  return row.ownerMachine === self || now >= row.leaseUntil;
+}
+
 export function flyReplayHeader(target: 'elsewhere' | { readonly instance: string }): string {
   return target === 'elsewhere' ? 'elsewhere=true' : `instance=${target.instance}`;
 }

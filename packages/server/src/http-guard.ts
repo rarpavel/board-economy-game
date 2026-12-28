@@ -46,6 +46,11 @@ export function matchStarted(callable = true): ServerError {
  * it as before) when the match has ended for good: the client stops asking at once instead of after 15 s.
  */
 export const MATCH_ENDED_MESSAGE = 'match ended';
+/**
+ * Lobby crash (spec §25 З512): the same 522 for a waiting room lost with a server crash (waiting rooms are not
+ * restored): the client says the room closed at once instead of after 15 s, and not «за 30 хв партію так і не почали».
+ */
+export const LOBBY_LOST_MESSAGE = 'lobby lost';
 const INVALID_ROOM_ID = 522;
 
 /** A 429 matchmaking answer; the body names the wait in seconds. */
@@ -123,6 +128,8 @@ export function guardMatchmaking(
   callFriendOpen: (code: string) => boolean = () => true,
   /** Backlog C15, D08 (З459): the match of a rejoin that found no room has ended for good. */
   matchEnded: (matchId: string) => Promise<boolean> = () => Promise.resolve(false),
+  /** Lobby crash (З512): the waiting room of a rejoin that found no room was lost with a server crash. */
+  lobbyLost: (matchId: string) => Promise<boolean> = () => Promise.resolve(false),
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
@@ -144,12 +151,15 @@ export function guardMatchmaking(
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }
-      if (
+      // З459, З512: only a room that is not here at all (a locked live room answers 522 too).
+      const missing =
         method === 'joinById' &&
         (e as { code?: unknown }).code === INVALID_ROOM_ID &&
-        (await matchEnded(roomName).catch(() => false))
-      )
+        matchMaker.getLocalRoomById(roomName) === undefined;
+      if (missing && (await matchEnded(roomName).catch(() => false)))
         throw new ServerError(INVALID_ROOM_ID, MATCH_ENDED_MESSAGE);
+      if (missing && (await lobbyLost(roomName).catch(() => false)))
+        throw new ServerError(INVALID_ROOM_ID, LOBBY_LOST_MESSAGE);
       throw e;
     }
   };

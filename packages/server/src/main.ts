@@ -45,7 +45,13 @@ import { endRowById, heldElsewhere, routeByCode, routeById } from './db/matches-
 import { DeployDrain } from './deploy/drain.ts';
 import { slotOptions } from './deploy/slot-options.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import { endedForGood, installRouting, MATCH_ID, type ClaimOutcome } from './deploy/routing.ts';
+import {
+  endedForGood,
+  installRouting,
+  lobbyLost,
+  MATCH_ID,
+  type ClaimOutcome,
+} from './deploy/routing.ts';
 import { onceForResultsRoom, parseRematchBody } from './deploy/rematch-elsewhere.ts';
 import { forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
@@ -238,6 +244,13 @@ const server = createGameServer({
       : async (matchId) =>
           MATCH_ID.test(matchId) &&
           endedForGood(await endRowById(db.db, matchId), machineId, Date.now()),
+  // Lobby crash (spec §25 З512): a waiting room lost with a crash is told at once.
+  lobbyLost:
+    db === null
+      ? null
+      : async (matchId) =>
+          MATCH_ID.test(matchId) &&
+          lobbyLost(await routeById(db.db, matchId), machineId, Date.now()),
   relayInvite: slots.relayInvite,
   peerInviteCodes: slots.peerInviteCodes,
   seatElsewhere: slots.seatElsewhere,

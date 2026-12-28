@@ -29,6 +29,7 @@ import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
   LOBBY_REJOIN_WINDOW_MS,
+  isLobbyLost,
   isMatchEnded,
   rejoinWithBackoff,
   RoomGoneError,
@@ -442,6 +443,11 @@ export function App({
               );
               // Backlog C15, D08 (З459): the server says the match ended for good: no need to wait out the 15 s.
               if (isMatchEnded(e)) throw new RoomGoneError(true);
+              // Lobby crash (З512): the waiting room was lost with a server crash: «Сервер оновився…» at once.
+              if (isLobbyLost(e)) {
+                serverSideSeen = true;
+                throw new RoomGoneError();
+              }
               // A server that answers rebuilt its rooms before it listened (#64): a room it keeps saying it does not
               // have is gone (a match that ended meanwhile, a waiting room lost with a crash), not coming back.
               if (roomGone(e, Date.now())) throw new RoomGoneError();

@@ -174,6 +174,8 @@ export interface GameServerOptions {
    * room closed), so the answer says so and the client stops asking.
    */
   readonly matchEnded?: ((matchId: string) => Promise<boolean>) | null;
+  /** Lobby crash (spec §25 З512): the waiting room of a rejoin that found no room here was lost with a crash. */
+  readonly lobbyLost?: ((matchId: string) => Promise<boolean>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
   /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
@@ -218,6 +220,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
     (code) => MatchRoom.startedCallable(code),
     async (matchId) =>
       MatchRoom.endedHere(matchId) || ((await options.matchEnded?.(matchId)) ?? false),
+    async (matchId) =>
+      !MatchRoom.lobbyClosedHere(matchId) && ((await options.lobbyLost?.(matchId)) ?? false),
   );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.
