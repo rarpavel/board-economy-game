@@ -1030,7 +1030,11 @@ export class RoomTimers {
     return pendingDecisions(s).some((p) => this.people.has(p.seat));
   }
 
-  /** D44, D259: a seat that did not pick gets one of its two offers at random. */
+  /**
+   * D44, D259: a seat that did not pick gets one of its two offers at random. D730: a bot whose two cards are both
+   * gone takes the first free role of `freeOrder`, so what a person picked stands last there and the person's other
+   * card before it; otherwise a bot at a later place could take the person's pick (D285).
+   */
   private resolveRoles(s: MatchState, rng: Rng): SystemPayload {
     const randomPicks: Partial<Record<SeatId, RoleId>> = {};
     const rp = s.rolePick;
@@ -1041,10 +1045,16 @@ export class RoomTimers {
         randomPicks[seat.seat] = offer[rng.int(2)] as RoleId;
       }
     }
+    const people = [...this.people];
+    const held = new Set(people.flatMap((seat) => rp?.offers[seat] ?? []));
+    const picked = new Set(people.map((seat) => rp?.picks[seat] ?? randomPicks[seat]));
+    const rank = (role: RoleId): number => (picked.has(role) ? 2 : held.has(role) ? 1 : 0);
     return {
       type: 'SYS_ROLE_RESOLVE',
       randomPicks,
-      freeOrder: shuffle(rng, Object.keys(s.config.roles) as RoleId[]),
+      freeOrder: shuffle(rng, Object.keys(s.config.roles) as RoleId[]).sort(
+        (a, b) => rank(a) - rank(b),
+      ),
     };
   }
 }
