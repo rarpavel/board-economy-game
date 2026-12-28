@@ -89,6 +89,39 @@ function keepShown(matchId: string, ms: number): void {
   tabStorage().setItem(CLOCK_SHOWN_KEY, JSON.stringify({ matchId, ms: Math.floor(ms) }));
 }
 
+/** The match clock on screen, ms: one value for the pill and for the screen reader's «План» (backlog D04, З571). */
+export function useMatchClock(timers: RoomSession['timers'], matchId: string): number | null {
+  /**
+   * When the current `timers` came. Stamped in the same render as the value (state adjusted during render), not in an
+   * effect after it: that render read the new clock with the old stamp, ran up to 12 s ahead, and the hold kept it.
+   */
+  const [stamp, setStamp] = useState(() => ({ timers, at: performance.now() }));
+  if (stamp.timers !== timers) setStamp({ timers, at: performance.now() });
+  const receivedAt = stamp.timers === timers ? stamp.at : performance.now();
+  // Network audit r4 L6: under «Сервер оновлюється, годинник стоїть» the match clock stands, like the rings.
+  const stopped = useContext(ClockStopped);
+  const [now, setNow] = useState(() => performance.now());
+  /** When the stop began; on resume the stamp moves on by the stop, so the clock does not jump by its length. */
+  const stoppedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (stopped) {
+      stoppedAt.current = performance.now();
+      return;
+    }
+    const at = performance.now();
+    const since = stoppedAt.current;
+    stoppedAt.current = null;
+    if (since !== null) setStamp((s) => ({ ...s, at: s.at + (at - since) }));
+    setNow(at);
+    const id = window.setInterval(() => setNow(performance.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [stopped]);
+  if (timers === null) return null;
+  const clock = shownClock(timers.clockMs, now - receivedAt, timers.limitMs, shownBefore(matchId));
+  keepShown(matchId, clock);
+  return clock;
+}
+
 export interface ClockBarProps {
   readonly session: RoomSession;
   readonly state: State;
@@ -115,31 +148,7 @@ export function ClockBar({
 }: ClockBarProps) {
   const { t } = useI18n();
   const timers = session.timers;
-  /**
-   * When the current `timers` came. Stamped in the same render as the value (state adjusted during render), not in an
-   * effect after it: that render read the new clock with the old stamp, ran up to 12 s ahead, and the hold kept it.
-   */
-  const [stamp, setStamp] = useState(() => ({ timers, at: performance.now() }));
-  if (stamp.timers !== timers) setStamp({ timers, at: performance.now() });
-  const receivedAt = stamp.timers === timers ? stamp.at : performance.now();
-  // Network audit r4 L6: under «Сервер оновлюється, годинник стоїть» the match clock stands, like the rings.
-  const stopped = useContext(ClockStopped);
-  const [now, setNow] = useState(() => performance.now());
-  /** When the stop began; on resume the stamp moves on by the stop, so the clock does not jump by its length. */
-  const stoppedAt = useRef<number | null>(null);
-  useEffect(() => {
-    if (stopped) {
-      stoppedAt.current = performance.now();
-      return;
-    }
-    const at = performance.now();
-    const since = stoppedAt.current;
-    stoppedAt.current = null;
-    if (since !== null) setStamp((s) => ({ ...s, at: s.at + (at - since) }));
-    setNow(at);
-    const id = window.setInterval(() => setNow(performance.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [stopped]);
+  const clock = useMatchClock(timers, session.matchId);
 
   if (state.status !== 'playing') return null;
   const banner = clockBanner(state, timers?.turnBudgetMs ?? null, extraRound);
@@ -167,10 +176,7 @@ export function ClockBar({
       </>
     );
   }
-  if (timers === null) return chip === false ? null : chip;
-  const prev = shownBefore(session.matchId);
-  const clock = shownClock(timers.clockMs, now - receivedAt, timers.limitMs, prev);
-  keepShown(session.matchId, clock);
+  if (timers === null || clock === null) return chip === false ? null : chip;
   const clockLine = t('ui.match.clock', {
     clock: clockText(clock),
     limit: String(Math.round(timers.limitMs / 60000)),

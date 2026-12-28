@@ -120,6 +120,7 @@ import { useLeftHand } from '../settings/leftHand.ts';
 import { JOURNAL_MAX, PlanLayer, type JournalLine } from '../plan/PlanLayer.tsx';
 import { useWhy } from '../match/useWhy.ts';
 import { usePeople } from '../match/usePeople.ts';
+import { SeatColoursProvider, seatColours } from '../match/seatColours.ts';
 import { SeatNamesProvider, seatNamer } from '../match/seatNames.ts';
 import { SeatPortraitsProvider, type SeatPortraitId } from '../match/SeatPortrait.tsx';
 import { PushAsk } from '../push/PushAsk.tsx';
@@ -216,6 +217,12 @@ export function MatchScreen({
   );
   // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
   const seatsNow = session.state?.seats;
+  // Backlog C01 (spec §25 З570): the waiting room's colours, whatever the turn order made of the seats.
+  const seatCount = seatsNow?.length ?? 0;
+  const colourOf = useMemo(
+    () => seatColours(seatCount, session.seatSlots),
+    [seatCount, session.seatSlots],
+  );
   const portraitId = useMemo<SeatPortraitId>(
     () => (seat) => {
       const role = seatsNow?.find((x) => x.seat === seat)?.role ?? null;
@@ -848,6 +855,11 @@ export function MatchScreen({
       ),
     );
   }, [view, config, skin, locale]);
+  useEffect(() => {
+    view?.setColours(
+      new Map(Array.from({ length: seatCount }, (_, seat) => [playerOfSeat(seat), colourOf(seat)])),
+    );
+  }, [view, seatCount, colourOf]);
   // Issue 112: pawn colours and dice materials the seats wear.
   useEffect(() => {
     view?.setLooks(
@@ -1734,6 +1746,7 @@ export function MatchScreen({
             config={config}
             you={session.welcome?.seat ?? null}
             timers={session.timers}
+            matchId={session.matchId}
             zapas={zapasBySeat(session.timers)}
             skin={skin}
             journal={journal}
@@ -2094,7 +2107,9 @@ export function MatchScreen({
     <TranslateProvider t={t}>
       <SkinArtProvider imageUrl={skinImage ?? earlySkin?.imageUrl ?? null}>
         <SeatNamesProvider value={name}>
-          <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
+          <SeatColoursProvider value={colourOf}>
+            <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>
+          </SeatColoursProvider>
         </SeatNamesProvider>
       </SkinArtProvider>
     </TranslateProvider>
