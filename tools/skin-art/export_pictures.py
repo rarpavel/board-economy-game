@@ -1,9 +1,11 @@
 """Writes the card scenes and portraits of one skin into a new pack version as WebP and points its manifest at them.
 
-    python3 export_pictures.py <cards png dir> <portraits png dir> <ua|island> <pack dir of the new version> [pieces png dir]
+    python3 export_pictures.py <cards png dir> <portraits png dir> <skin> <pack dir of the new version> [pieces png dir]
 
 800 px covers the card art (about 330 px wide) and 384 px the 84 px role ring at 3x device pixels, with room for
-tablets. With the renders of pieces.py the island also gets its volcano and shell. The pack directory starts as a copy of the previous version: published versions never change.
+tablets. With the renders of pieces.py the island also gets its volcano and shell, and a later skin
+(<skin>_art.py) its centre, ornament and the signs of its corner, event and tax cells, which the board takes from the
+pack. The pack directory starts as a copy of the previous version: published versions never change.
 """
 import json
 import os
@@ -32,7 +34,36 @@ for kind, field in (('cards', 'art'), ('roles', 'portrait')):
         if old.endswith('.svg') and os.path.exists(old):
             os.remove(old)
 
-if len(sys.argv) > 5 and 'environment' in manifest:
+OWN = {'start': (0,), 'event': (2, 7, 18, 23), 'tax': (6, 22), 'jail': (8,), 'fair': (16,), 'goToJail': (24,)}
+
+
+def cut_out(src, asset, size):
+    im = Image.open(os.path.join(sys.argv[5], src + '.png')).convert('RGBA').resize(size, Image.LANCZOS)
+    im.putalpha(im.getchannel('A').point(lambda a: 0 if a < 6 else a))  # the denoiser's haze
+    os.makedirs(os.path.dirname(os.path.join(PACK, 'assets', asset)), exist_ok=True)
+    im.save(os.path.join(PACK, 'assets', asset), 'WEBP', quality=90, method=6)
+
+
+if len(sys.argv) > 5 and os.path.exists(os.path.join(sys.argv[5], f'{SKIN}-centre.png')):
+    for field, size in (('centre', (520, 400)), ('ornament', (240, 120))):
+        manifest.setdefault('environment', {})[field] = f'environment/{field}.webp'
+        cut_out(f'{SKIN}-{field}', manifest['environment'][field], size)
+    for name, cells in OWN.items():
+        part, size = ('cell', (184, 192)) if name in ('event', 'tax') else ('corner', (276, 288))  # the client sheet's sizes
+        cut_out(f'{SKIN}-{part}-{name}', f'pieces/{name}.webp', size)
+        for n in cells:
+            manifest['cells'][str(n)].update(asset=f'pieces/{name}.webp', silhouette=f'pieces/{name}.webp')
+    manifest['firstFrame'] = sorted({f for f in manifest['firstFrame'] if not f.startswith(('placeholder/', 'environment/', 'pieces/'))}
+                                    | {f'environment/{f}.webp' for f in ('centre', 'ornament')} | {f'pieces/{n}.webp' for n in OWN})
+    named = json.dumps({k: v for k, v in manifest.items() if k != 'legal'})
+    for folder in ('placeholder', 'environment'):  # what the copied pack had and nothing names any more
+        there = os.path.join(PACK, 'assets', folder)
+        for f in os.listdir(there) if os.path.isdir(there) else ():
+            if f'"{folder}/{f}"' not in named:
+                os.remove(os.path.join(there, f))
+    manifest['legal']['sources'] = [s for s in manifest['legal']['sources'] if not s.startswith('placeholder/')]
+    NOTE = NOTE.replace('roles/*.webp:', 'roles/*.webp, environment/*.webp, pieces/*.webp:').replace('cards.py and portraits.py', f'cards.py, portraits.py and pieces.py from {SKIN}_pictures.py')
+elif len(sys.argv) > 5 and 'environment' in manifest:
     for field, name, size in (('centre', 'volcano', (520, 400)), ('ornament', 'ornament', (240, 120))):
         old = os.path.join(PACK, 'assets', manifest['environment'][field])
         manifest['environment'][field] = f'environment/{name}.webp'

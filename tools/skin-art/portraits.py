@@ -1,8 +1,12 @@
 """The 12 role characters as clay busts (issues 87, 210), 4:5, opaque. Each one is told apart by hair, headwear, clothes
 and the tool of the trade, not by colour alone. No top hat, monocle or white moustache (trade dress, D41).
 
-    python3 tools/skin-art/portraits.py <png_dir> [ua:builder island:traveler ...] [w=480] [samples=64]
+    python3 tools/skin-art/portraits.py <png_dir> [ua:builder island:traveler fantasy ...] [w=480] [samples=64]
+
+A later skin keeps its cast in its own module, <skin>_art.py: CAST = {role: (background, skin, dress, brow)}. A brow of None
+leaves the head to the dress function too.
 """
+import importlib
 import math
 import sys
 
@@ -352,8 +356,12 @@ CAST = {
 }
 
 
+def cast(skin_id):
+    return CAST[skin_id] if skin_id in CAST else importlib.import_module(f'{skin_id}_art').CAST
+
+
 def render(skin_id, role, out, w, samples):
-    bg, skin, dress, brow = CAST[skin_id][role]
+    bg, skin, dress, brow = cast(skin_id)[role]
     reset(w, w * 5 // 4, samples)
     light(sky_power=.7, sun=2.45, frm=(-.8, -1.2, 1.1))
     with at(0, 4, 0):  # a clay wall with a lighter disc behind the head
@@ -361,7 +369,8 @@ def render(skin_id, role, out, w, samples):
         with at(0, -.35, 0):
             slab(circle_pts(2.75, 64, 0, -.35), .5, shade(bg, 1.05), bevel=.08)
     with at(0, 0, 0, rz=-9):
-        head(skin, brow)
+        if brow:
+            head(skin, brow)
         dress(skin)
     camera((0, -15, .55), (0.12, 0, -.72), lens=92)
     shoot(f'{out}/{skin_id}-{role}.png')
@@ -370,6 +379,7 @@ def render(skin_id, role, out, w, samples):
 if __name__ == '__main__':
     out, *rest = sys.argv[1:]
     opt = dict(a.split('=') for a in rest if '=' in a)
-    names = [a for a in rest if ':' in a] or [f'{s}:{r}' for s in CAST for r in CAST[s]]
+    want = [a for a in rest if '=' not in a] or list(CAST)
+    names = [n for a in want for n in ([a] if ':' in a else [f'{a}:{r}' for r in cast(a)])]
     for n in names:
         render(*n.split(':'), out, int(opt.get('w', 480)), int(opt.get('samples', 64)))

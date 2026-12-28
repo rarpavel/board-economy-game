@@ -6,8 +6,10 @@ shadow kept inside the cell.
     pip install bpy pillow
     python3 render.py <out_dir> <A..F | rail | port | power | tel> [clay|toon] [size=800] [samples=128] [notile]
     python3 render.py <out_dir> island:<A..F | wind | cable | lighthouse | pigeon> ...
-    python3 export_webp.py <png_dir> ../../packages/skins/packs/<ua|island>/<version>/assets/buildings
+    python3 render.py <out_dir> <skin>:<A..F | infra kind> ...   any later skin, from its own module <skin>_art.py
+    python3 export_webp.py <png_dir> ../../packages/skins/packs/<skin>/<version>/assets/buildings
 """
+import importlib
 import math
 import os
 import sys
@@ -16,6 +18,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clay  # noqa: E402
 import island_massing  # noqa: E402
 import massing  # noqa: E402
 from massing import shade  # noqa: E402
@@ -24,10 +27,11 @@ OUT, GROUP = sys.argv[1:3]
 SKIN = 'ua'
 if ':' in GROUP:  # `island:A`, `island:wind`
     SKIN, GROUP = GROUP.split(':')
-GB, GCOL = (island_massing.GB, island_massing.GCOL) if SKIN == 'island' else (massing.GB, massing.GCOL)
-KINDS = island_massing.INFRA_KINDS if SKIN == 'island' else ('rail', 'port', 'power', 'tel')
-if SKIN not in ('ua', 'island') or (GROUP not in GB and GROUP not in KINDS):
-    sys.exit(f'unknown skin or kind: {SKIN}:{GROUP}')
+ART = None if SKIN in ('ua', 'island') else importlib.import_module(f'{SKIN}_art')  # GROUPS, INFRAS, GROUP_COLOURS, INFRA
+GB, GCOL = (ART.GROUPS, ART.GROUP_COLOURS) if ART else (island_massing.GB, island_massing.GCOL) if SKIN == 'island' else (massing.GB, massing.GCOL)
+KINDS = tuple(ART.INFRAS) if ART else island_massing.INFRA_KINDS if SKIN == 'island' else ('rail', 'port', 'power', 'tel')
+if GROUP not in GB and GROUP not in KINDS:
+    sys.exit(f'unknown kind: {SKIN}:{GROUP}')
 STYLE = sys.argv[3] if len(sys.argv) > 3 else 'clay'
 SIZE = int(sys.argv[4]) if len(sys.argv) > 4 else 800
 SAMPLES = int(sys.argv[5]) if len(sys.argv) > 5 else 128
@@ -672,7 +676,11 @@ def setup():
 for L in (1, 2, 3):
     scene = setup()
     s3 = Scene3D()
-    if GROUP in GB:
+    if ART:
+        clay.reset_kit()
+        plot(GCOL[GROUP] if GROUP in GB else ART.INFRA)
+        GB[GROUP](L, GCOL[GROUP]) if GROUP in GB else ART.INFRAS[GROUP](ART.INFRA)
+    elif GROUP in GB:
         plot(GCOL[GROUP])
         GB[GROUP](s3, L, GCOL[GROUP])
         (ISLE_PROPS if SKIN == 'island' else PROPS)[GROUP](s3, L)
