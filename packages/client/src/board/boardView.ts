@@ -2105,7 +2105,7 @@ export class BoardView {
       const pole = new Graphics();
       drawPole(pole, x, top);
       const cloth = new Graphics();
-      drawCloth(cloth, owner);
+      drawCloth(cloth, this.colourOf(owner));
       cloth.position.set(x, top);
       ghost.addChild(pole, cloth);
       this.flagLayer.addChild(ghost);
