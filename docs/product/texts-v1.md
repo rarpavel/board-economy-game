@@ -2073,7 +2073,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 
 | Ключ | UK | EN |
 | --- | --- | --- |
-| `ui.profile.nickReplaced` | Нік замінила модерація: попередній порушував правила гри. Питання й оскарження: {email} | Moderation replaced your nick: the previous one broke the game rules. Questions and appeals: {email} |
+| `ui.profile.nickReplaced` | замінено в §4.219 | replaced in §4.219 |
 
 ### 4.107 Картка посилання «додай у друзі» ✎ v1.12
 
@@ -2446,6 +2446,27 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.report.actioned` | Ми розглянули твою скаргу: порушення є, заходів ужито. Дякуємо! Питання: {email} | We reviewed your report: the rules were broken and we took action. Thank you! Questions: {email} |
 | `ui.report.dismissed` | Ми розглянули твою скаргу: порушення правил не знайшли. Якщо це не так, напиши на {email} | We reviewed your report and found no broken rules. If you disagree, write to {email} |
+
+### 4.218 Нова редакція Умов і Політики ✎ v1.12
+
+Картка на головному екрані до «Зрозуміло» (`ui.account.ok`), раз на редакцію (spec §25 З513, D773, 28.12). `{terms}` і `{privacy}` — посилання з назвами `ui.legal.terms` і `ui.legal.privacy`, `{date}` — дата редакції. Рядок однаковий до й після цієї дати, тож про суттєві зміни можна сказати за 30 днів.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.legal.updated` | З {date} діє нова редакція документів: {terms} і {privacy}. Погоджуватися ще раз не потрібно | A new version applies from {date}: {terms} and {privacy}. You don't need to accept again |
+
+### 4.219 Чому замінено нік ✎ v1.12
+
+Замінює рядок §4.106 (spec §25 З514, D774, 28.12). Стоїть у «Профілі» до нового ніка і карткою на головному екрані до «Зрозуміло». Причина — правило про ніки з Умов, яке назвав модератор; хто скаржився і що записав модератор, гравець не бачить.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.nickReplaced` | Нік замінила модерація. Причина: {reason}. Якщо це помилка, напиши на {email} і вкажи нік з тегом. Рішення перегляне людина | Moderation replaced your nickname. Reason: {reason}. If this is a mistake, write to {email} with your nickname and tag. A person will review the decision |
+| `ui.profile.nickReplaced.insult` | образа чи погроза в ніку | an insult or a threat in the nickname |
+| `ui.profile.nickReplaced.name` | чуже ім’я або бренд у ніку | someone else’s name or a brand in the nickname |
+| `ui.profile.nickReplaced.ad` | реклама в ніку | advertising in the nickname |
+| `ui.profile.nickReplaced.staff` | нік видавав себе за нашу команду | the nickname pretended to be our team |
+| `ui.profile.nickReplaced.other` | нік порушував правила гри | the nickname broke the game rules |
 
 ## 5. Дані укр-скіна «Україна»
 

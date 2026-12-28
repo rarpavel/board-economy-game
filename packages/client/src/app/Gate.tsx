@@ -8,6 +8,7 @@ import { flushTaps, setScreen, startTaps } from '../analytics/taps.ts';
 import { AgeBlocked, Onboarding } from '../onboarding/Onboarding.tsx';
 import { blockedUntil } from '../onboarding/age.ts';
 import { markOnboarded, needsOnboarding } from '../onboarding/state.ts';
+import { legalAccepted } from '../legal/seen.ts';
 import { markReminded, shouldRemind } from '../onboarding/remind.ts';
 import { forkSeen, markForkPending } from '../onboarding/Fork.tsx';
 import { Remind } from '../onboarding/Remind.tsx';
@@ -120,6 +121,7 @@ export function Gate() {
           : { checkInvite: checkCallLink })}
         onDone={(returning) => {
           markOnboarded(deviceStorage());
+          legalAccepted(deviceStorage(), Date.now());
           // Scenario audit r3 group 3 L-6: a player who brought an account from another device answered the fork there.
           if (returning === true) forkSeen(deviceStorage());
           // D129: an invite link goes to its room; the solo fork waits on the hub for the others (#95).

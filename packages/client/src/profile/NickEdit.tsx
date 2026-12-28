@@ -7,9 +7,9 @@ import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { changeNick, type NickResult } from '../net/profile.ts';
-import { nickReplacedAt } from '../net/me.ts';
+import { moderationNotices, type ModerationNotices } from '../net/me.ts';
+import { NICK_RULE_TEXT, markNickPicked, nickPicked } from '../account/nickReplaced.ts';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
-import { deviceStorage } from '../app/storage.ts';
 import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { TextInput } from '../ui/forms/index.ts';
 
@@ -28,24 +28,6 @@ export interface NickEditProps {
   readonly fetchFn?: typeof fetch;
 }
 
-const SEEN_KEY = 'rl.nickReplacedSeen';
-
-function seenReplacement(): string | null {
-  try {
-    return deviceStorage().getItem(SEEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function markReplacementSeen(at: string): void {
-  try {
-    deviceStorage().setItem(SEEN_KEY, at);
-  } catch {
-    // Private mode: the note goes for this page only.
-  }
-}
-
 export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
   const { t, locale } = useI18n();
   const id = useId();
@@ -57,11 +39,12 @@ export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
   const inFlight = useRef(false);
   // D335: moderation replaced the nick lately: say so once the profile opens (the server keeps it 30 days), until
   // the player picks a nick of their own; that replacement is then remembered as seen on this device.
-  const [replaced, setReplaced] = useState<string | null>(null);
+  const [replaced, setReplaced] = useState<ModerationNotices['nickReplaced']>(null);
   useEffect(() => {
     let live = true;
-    void nickReplacedAt(ENDPOINT, TOKENS, fetchFn).then((at) => {
-      if (live) setReplaced(at !== null && seenReplacement() !== at ? at : null);
+    void moderationNotices(ENDPOINT, TOKENS, fetchFn).then((n) => {
+      const r = n?.nickReplaced ?? null;
+      if (live) setReplaced(r !== null && !nickPicked(r.at) ? r : null);
     });
     return () => {
       live = false;
@@ -70,7 +53,10 @@ export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
   const replacedNote =
     replaced !== null ? (
       <Banner tone="hint" testId="nick-replaced">
-        {t('ui.profile.nickReplaced', { email: OPERATOR_EMAIL })}
+        {t('ui.profile.nickReplaced', {
+          reason: t(NICK_RULE_TEXT[replaced.rule]),
+          email: OPERATOR_EMAIL,
+        })}
       </Banner>
     ) : null;
 
@@ -89,7 +75,7 @@ export function NickEdit({ nick, onChanged, fetchFn = fetch }: NickEditProps) {
       onChanged(result.nick);
       setTyped('');
       if (replaced !== null) {
-        markReplacementSeen(replaced);
+        markNickPicked(replaced.at);
         setReplaced(null);
       }
       // A typed nick closes the form; «Інший» stays open for another roll.

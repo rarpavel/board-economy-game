@@ -179,4 +179,16 @@
   .rl-deletion .rl-btn-text {
     align-self: center;
   }
+  /* З513: news, not a warning, so no danger edge. */
+  .rl-legal-updated {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .rl-legal-updated p {
+    margin: 0;
+  }
+  .rl-legal-updated .rl-btn-text {
+    align-self: center;
+  }
 }

@@ -56,6 +56,7 @@ import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { ModerationNotice } from '../account/ModerationNotice.tsx';
 import { CardSeen } from '../analytics/CardSeen.tsx';
+import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { Skins } from './Skins.tsx';
@@ -700,6 +701,7 @@ export function Home({
     </section>
   );
   const landscape = layout === 'phoneLandscape';
+  const quiet = (fork && onFirstGame !== undefined) || sub !== null || notice !== null;
   const cards = (
     <>
       <DeletionBanner />
@@ -715,9 +717,8 @@ export function Home({
       <AwayResult recheck={notice} again={returnFailed} hidden={returnShown} />
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
-      <ConsentCard
-        hidden={(fork && onFirstGame !== undefined) || sub !== null || notice !== null}
-      />
+      <LegalUpdated hidden={quiet} />
+      <ConsentCard hidden={quiet} />
     </>
   );
   // Group 4 M3: a friend's room invite reaches every hub screen, not only «Грати». One banner at a time, so the

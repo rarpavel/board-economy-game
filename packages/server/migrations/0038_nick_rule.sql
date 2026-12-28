@@ -1,0 +1,2 @@
+ALTER TABLE "moderation_log" ADD COLUMN "rule" text;--> statement-breakpoint
+ALTER TABLE "moderation_log" ADD CONSTRAINT "moderation_log_rule" CHECK ("moderation_log"."rule" in ('insult', 'name', 'ad', 'staff', 'other'));

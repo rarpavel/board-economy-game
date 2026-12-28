@@ -395,12 +395,15 @@ export const moderationLog = pgTable(
     reportId: uuid('report_id'),
     /** Until when a lock or a suspension holds; null for the other actions. */
     until: at('until'),
+    /** D774: the nick rule a `reset-nick` answers, told to the player; null for the other actions and older rows. */
+    rule: text('rule'),
   },
   (t) => [
     check(
       'moderation_log_action',
       sql`${t.action} in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report', 'correct-age')`,
     ),
+    check('moderation_log_rule', sql`${t.rule} in ('insult', 'name', 'ad', 'staff', 'other')`),
     index('moderation_log_target').on(t.targetUser, t.at),
   ],
 );

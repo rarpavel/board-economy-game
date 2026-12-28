@@ -8,7 +8,7 @@ import type { PeerReturn } from './deploy/forward.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
-import { moderationNotices, nickReplacedAt } from './friends/moderation.ts';
+import { moderationNotices, nickReplacement } from './friends/moderation.ts';
 import type { Db } from './db/client.ts';
 import { BOT_LEVELS, effectiveBotLevel, type BotLevel } from '@rollisle/bots';
 import { eq, sql } from 'drizzle-orm';
@@ -117,7 +117,7 @@ export async function handleBotLevel(
 export const ME_PATH = '/api/me';
 
 /**
- * Handles `GET /api/me` → `{ policy }` (MinorPolicy), plus `nickReplacedAt` (ISO) while moderation replaced the
+ * Handles `GET /api/me` → `{ policy }` (MinorPolicy), plus `nickReplacedAt` (ISO) and `nickReplacedRule` while moderation replaced the
  * player's nick in the last 30 days (safety audit r1 M4, D335), so the profile can say why, and `suspension` and
  * `reportOutcome` (D769, D770) for the hub. Never throws.
  */
@@ -139,12 +139,14 @@ export async function handleMe(
       db === null
         ? [null, {}]
         : await Promise.all([
-            nickReplacedAt(db, session.user.id, now),
+            nickReplacement(db, session.user.id, now),
             moderationNotices(db, session.user.id, now),
           ]);
     return send(res, 200, {
       policy: minorPolicy(session.user, now),
-      ...(replaced === null ? {} : { nickReplacedAt: replaced.toISOString() }),
+      ...(replaced === null
+        ? {}
+        : { nickReplacedAt: replaced.at.toISOString(), nickReplacedRule: replaced.rule }),
       ...notices,
     });
   } catch (e) {

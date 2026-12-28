@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { LEGAL_VERSION } from './src/legal/links.ts';
+import { LEGAL_SEEN_KEY } from './src/legal/seen.ts';
 
 /**
  * End-to-end tests of the grey client against a real game server (#46). Both are started here on their own ports,
@@ -75,6 +77,8 @@ export default defineConfig({
         origin: `http://127.0.0.1:${port}`,
         localStorage: [
           { name: 'rl.onboarded', value: '1' },
+          // З513: this device has read the news about the legal texts.
+          { name: LEGAL_SEEN_KEY, value: LEGAL_VERSION },
           { name: 'rl.hints', value: '0' },
         ],
       })),

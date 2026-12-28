@@ -11,6 +11,12 @@ export const LEGAL_SITE = 'https://ralevio.com';
 /** The operator's contact address, the same one the policy and the terms give. */
 export const OPERATOR_EMAIL = 'admin@ralevio.com';
 
+/**
+ * З513 (D773): the day the current significant change of the terms and the policy applies from (UTC). Set it when the
+ * new texts are announced, at least 30 days ahead when they need it: the hub then tells each player once.
+ */
+export const LEGAL_VERSION = '2026-12-28';
+
 export function legalUrl(doc: LegalDoc, locale: Locale): string {
   return `${LEGAL_SITE}${locale === 'uk' ? '/uk' : ''}/${doc}/`;
 }
