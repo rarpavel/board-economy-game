@@ -24,7 +24,7 @@ How long Rollisle keeps each kind of personal data and what deletes it. Input fo
 | Seat device hash (`match_seats.device_hash`, keyed hash of user agent and IP, #111) | until the meta job of the match ran (seconds); otherwise 30 days after the match ended | emptied | meta job; `oldDeviceHashes` |
 | IP address and browser of a session (`sessions.ip_address`, `user_agent`) | 30 days after the sign-in (З821) | emptied; the session stays | rule `sessionDevices` |
 | Month of the 18th birthday (`users.minor_until`) | until it has passed (З821); with a statistics consent given before 18, until the player answers again (D765) | emptied | rule `pastMinorUntil` |
-| Sign-in tokens from Google, browser of a push subscription | not stored (З821) | older values emptied | rules `googleTokens`, `pushUserAgents` |
+| Sign-in tokens from a provider (only Google is on in production), browser of a push subscription | not stored (З821) | older values emptied | rules `googleTokens`, `pushUserAgents` |
 | Backups (#75)                                                               | daily 35 days, monthly 12 months                                                                 | R2 lifecycle                                                                          | —                                                 |
 
 **Backups.** Deleted data can live on in encrypted backups for up to 12 months (monthly dumps). The privacy policy must say so; question for the lawyer whether this needs a separate statement.

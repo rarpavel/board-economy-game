@@ -243,11 +243,13 @@ const googleTokens = (limit: number | null): SQL =>
  * З821: once the player is 18 the month has no use, except to void a statistics consent given before 18 (D765): such a
  * row keeps it until the player answers again.
  */
+const minorPast = (now: Date): SQL =>
+  sql`minor_until <= ${now.toISOString().slice(0, 10)}::date
+    and (analytics_consent_at is null
+      or analytics_consent_at >= minor_until::timestamp at time zone 'UTC')`;
+
 const pastMinorUntil = (now: Date, limit: number | null): SQL =>
-  sql`select id from users
-    where minor_until <= ${now.toISOString().slice(0, 10)}::date
-      and (analytics_consent_at is null
-        or analytics_consent_at >= minor_until::timestamp at time zone 'UTC')
+  sql`select id from users where ${minorPast(now)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /** #109: accounts whose «Видалити акаунт» undo window has passed. */
@@ -449,10 +451,12 @@ export const RULES: readonly RetentionRule[] = [
   {
     name: 'pastMinorUntil',
     count: (db, now) => countOf(db, pastMinorUntil(now, null)),
+    // The condition again outside: a row whose month another request has just moved ahead is rechecked, and stays.
     deleteBatch: (db, now, limit) =>
       deleted(
         db,
-        sql`update users set minor_until = null where id in (${pastMinorUntil(now, limit)})`,
+        sql`update users set minor_until = null
+          where id in (${pastMinorUntil(now, limit)}) and ${minorPast(now)}`,
       ),
   },
 ];

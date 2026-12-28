@@ -1,6 +1,6 @@
 /** З821 on Postgres: the daily run empties the fields the game no longer needs and leaves the rows and the rest alone. */
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
@@ -124,4 +124,27 @@ it('the 18th birthday month goes on its day (UTC), not before; a consent given b
   expect(await stored(consentAfter)).toBeNull();
   expect(await stored(consentBefore)).toEqual(month);
   expect(await stored(teen)).not.toBeNull();
+});
+
+it('a new 13–17 answer written at the same moment is not erased', async () => {
+  const id = await user({ minorUntil: new Date('2028-06-01T00:00:00Z') });
+  const later = new Date('2029-01-01T00:00:00Z');
+  let sweep: Promise<void> | undefined;
+  await h.db.transaction(async (tx) => {
+    await tx.update(users).set({ minorUntil: later }).where(eq(users.id, id));
+    sweep = run('pastMinorUntil');
+    // The sweep now waits for this row.
+    for (let i = 0; i < 200; i++) {
+      const r = await h.db.execute<{ n: number }>(
+        sql`select count(*)::int as n from pg_stat_activity
+          where wait_event_type = 'Lock' and query like 'update users set minor_until%'`,
+      );
+      if ((r.rows[0]?.n ?? 0) > 0) return;
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    throw new Error('the sweep never waited');
+  });
+  await sweep;
+  const [u] = await h.db.select({ m: users.minorUntil }).from(users).where(eq(users.id, id));
+  expect(u?.m).toEqual(later);
 });
