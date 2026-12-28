@@ -7,11 +7,7 @@ on:
     paths:
       - 'apps/**'
       - '.github/workflows/apps.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/**'
-      - '.github/workflows/apps.yml'
+  # After a merge auto-merge.yml starts it on main (a merge by GITHUB_TOKEN gives no `push` run).
   workflow_dispatch:
 concurrency:
   group: apps-${{ github.ref }}
