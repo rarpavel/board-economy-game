@@ -4,11 +4,13 @@
  * weekly push since their local Monday 00:00. For each, outside quiet hours (so from Monday 09:00 local), the
  * summary of the last finished week is read (`summaryOf`, which writes it on this first read); a player with a card
  * not yet seen gets the push. `sendPush` keeps the one-a-day limit: a day already used holds the summary until the
- * next 09:00, and two processes at once send one push (the prefs row is locked).
+ * next 09:00, and two processes at once send one push (the prefs row is locked). Players of 13–17 never get it
+ * (spec 121 decision 6): the league screen still shows them the card.
  */
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { minorPolicy } from '../accounts/minor.ts';
 import type { Db } from '../db/client.ts';
-import { matchResults, pushLog, pushPrefs, pushSubscriptions } from '../db/schema.ts';
+import { matchResults, pushLog, pushPrefs, pushSubscriptions, users } from '../db/schema.ts';
 import { zoneOf } from '../meta/goals-store.ts';
 import { summaryOf, weekWindow } from '../meta/league-store.ts';
 import { reportError } from '../observability/sentry.ts';
@@ -32,11 +34,12 @@ export async function runWeeklyPush(
   // Subscribed, weekly switch on (no prefs row = defaults on), and a league match recently. Few rows: the league
   // needs league-eligible matches (none before #111 part 3).
   const subscribed = await db
-    .selectDistinct({ userId: pushSubscriptions.userId })
+    .selectDistinct({ userId: pushSubscriptions.userId, minorUntil: users.minorUntil })
     .from(pushSubscriptions)
+    .innerJoin(users, eq(users.id, pushSubscriptions.userId))
     .leftJoin(pushPrefs, eq(pushPrefs.userId, pushSubscriptions.userId))
     .where(or(isNull(pushPrefs.userId), eq(pushPrefs.weekly, true)));
-  const ids = subscribed.map((r) => r.userId);
+  const ids = subscribed.filter((r) => minorPolicy(r, now).nudges).map((r) => r.userId);
   const out = new Map<string, PushOutcome>();
   if (ids.length === 0) return out;
   const played = await db
