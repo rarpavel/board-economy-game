@@ -7,6 +7,11 @@ on:
     paths:
       - 'apps/**'
       - '.github/workflows/apps.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
   workflow_dispatch:
 concurrency:
   group: apps-${{ github.ref }}
@@ -82,6 +87,9 @@ jobs:
           name: android-shots
           path: apps/shots/
   mac:
+    # After the merge: GitHub is short of free Mac runners, and a job that waited 15 minutes for one was cancelled and
+    # held the pull request.
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
