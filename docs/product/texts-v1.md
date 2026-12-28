@@ -2513,6 +2513,29 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.305 Повідомити про проблему ✎ v1.12
+
+Рядок у «Допомозі» Налаштувань, у меню партії й на екрані збою (spec §25 З670, D930, 28.12). Дотик відкриває лист у пошті гравця з темою `ui.problem.subject`; тіло листа складають рядки від `ui.problem.what` до `ui.problem.error` (`ui.problem.match` лише коли в цій вкладці була партія, `ui.problem.error` лише на екрані збою). Після дотику під рядком видно `ui.problem.fallback`, адресу й той самий текст із кнопками копіювання; після копіювання кнопка каже `ui.friends.copied`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.problem.title` | Повідомити про проблему | Report a problem |
+| `ui.problem.subject` | Rollisle: проблема | Rollisle: problem |
+| `ui.problem.what` | Що сталося: | What happened: |
+| `ui.problem.details` | Дані для підтримки: | Details for support: |
+| `ui.problem.version` | Версія гри: {value} | Game version: {value} |
+| `ui.problem.device` | Пристрій: {value} | Device: {value} |
+| `ui.problem.screen` | Екран: {value} | Screen: {value} |
+| `ui.problem.match` | Партія: {value} | Match: {value} |
+| `ui.problem.time` | Час: {value} | Time: {value} |
+| `ui.problem.error` | Помилка: {value} | Error: {value} |
+| `ui.problem.fallback` | Лист не відкрився? Скопіюй адресу й текст і надішли зі своєї пошти | No email opened? Copy the address and the text and send them from your own email |
+| `ui.problem.address` | Адреса підтримки | Support address |
+| `ui.problem.text` | Текст листа | Email text |
+| `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
+| `ui.problem.copyText` | Скопіювати текст | Copy the text |
+| `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.
