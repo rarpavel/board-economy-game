@@ -1,4 +1,4 @@
-"""Draft vector art for event cards and role portraits (issues 86, 87, 210; artDraft stays true).
+"""Draft vector art for event cards and role portraits, packs 1.1.x (cards.py and portraits.py replaced it in 1.2.0).
 
 Flat SVG vignettes in the warm palette of the building art (line #5a4334, cream #fff8ea): one 320 × 180 scene per
 event card (14 «Записки» + 6 global events) and one 160 × 200 bust per role character, for the `ua` and `island`

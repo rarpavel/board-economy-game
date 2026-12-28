@@ -114,3 +114,7 @@ Building art of the skins in the style «Blender: глина»: `massing.py` (vo
 (Blender as a Python module, Cycles on CPU, fixed isometric camera) and `export_webp.py` (384 px WebP sprites for
 `packages/skins/packs/<id>/<version>/assets/buildings`). Needs `pip install bpy pillow`; not run in CI. Usage is in
 the docstring of each script.
+
+The rest of the pictures share `clay.py` (materials, light, camera) and `props.py`: `portraits.py` (role characters),
+`cards.py` (event scenes) and `pieces.py` (pawns, dice, corner signs, the fair, the island's volcano).
+`export_pictures.py` turns the renders into a new pack version. `vignettes.py` drew the draft vector art of packs 1.1.x.

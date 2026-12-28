@@ -8,7 +8,7 @@
 import { createRulesetConfig, MIN_SEATS } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
 import type { CosmeticItem } from '@rollisle/skins';
-import { environment, groups } from '@rollisle/skins/packs/island/1.1.0/manifest.json';
+import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
 import type { Graphics } from 'pixi.js';
 import { diceLook } from '../board/looks.ts';
 import { drawSetFigure } from '../board/pawnShapes.ts';
