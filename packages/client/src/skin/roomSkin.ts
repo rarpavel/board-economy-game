@@ -7,6 +7,7 @@
  * choice. A room skin without a pack here (an older bundle, a pack not yet shipped) falls back to the Ukrainian pack.
  */
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
+import { useSyncExternalStore } from 'react';
 import { deviceStorage } from '../app/storage.ts';
 import { DEV_SKIN_URL } from './loadSkin.ts';
 
@@ -53,6 +54,19 @@ export function setRoomSkinPref(
   } catch {
     // Private mode: the choice lasts for this page only.
   }
+  for (const l of prefListeners) l();
+}
+
+const prefListeners = new Set<() => void>();
+const onPref = (l: () => void): (() => void) => {
+  prefListeners.add(l);
+  return () => prefListeners.delete(l);
+};
+const prefNow = (): string => roomSkinPref();
+
+/** `roomSkinPref`, followed: a field picked in «Скіни» is heard at once (spec §25 З580). */
+export function useRoomSkinPref(): string {
+  return useSyncExternalStore(onPref, prefNow);
 }
 
 /**

@@ -55,6 +55,22 @@ export const STATE_CUES: ReadonlySet<SfxId> = new Set<SfxId>([
 export const DUCKING: ReadonlySet<SfxId> = new Set<SfxId>(['sfx.win', 'sfx.bankrupt', 'sfx.group']);
 
 /**
+ * Cues the player must not miss: the soundtrack steps back under them by 12 dB (soundtrack.ts `hush`, spec §25 З581),
+ * the sea stays as it is.
+ */
+export const HUSHING: ReadonlySet<AnySfxId> = new Set<AnySfxId>([
+  'sfx.island.turn',
+  'sfx.timer.warn',
+  'sfx.island.timer.last',
+  'sfx.auction.tick',
+  'sfx.island.auction',
+  'sfx.trade.in',
+  'sfx.win',
+  'sfx.lose',
+  'sfx.bankrupt',
+]);
+
+/**
  * Island plan I-M8 (island audit 3 H6): sounds of the island itself, synthesized in code like the kit's until packs
  * ship samples (with redesign G6). Kept apart from SFX_IDS, the skin's effect table of #91: a landing, coins paid to
  * the viewer (higher, with a bell) and by the viewer (lower, shorter), and the sea under a match on the music bus.

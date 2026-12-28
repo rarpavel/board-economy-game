@@ -246,7 +246,7 @@ function sea(sampleRate: number): Float32Array<ArrayBuffer> {
 }
 
 /** Fixed-seed generator for the noise (deterministic, no Math.random). */
-function noise(seed: number): () => number {
+export function noise(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
