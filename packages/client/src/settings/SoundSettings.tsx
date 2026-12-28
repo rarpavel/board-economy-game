@@ -2,8 +2,8 @@
  * «Звук» (#91 decision 6, UX v2 §4.4; redesign S2): sound on/off, music and effects volume as a slider between «−» and
  * «+» buttons (≥44 px, the value read out by screen readers) and vibration. The sound switch stops music in one action
  * (WCAG 1.4.2). On a browser without vibration (iOS web) the switch is hidden (sound audit M9, D319; it was «Візуальний
- * сигнал», D168, and changed nothing). «Музика» reads «Музика і море»: the only music is the sea. Same component
- * in the match menu and in Settings (#93).
+ * сигнал», D168, and changed nothing). «Музика» reads «Музика і море»: the
+ * soundtrack with its nature sounds and the sea (spec §25 З580). Same component in the match menu and in Settings (#93).
  */
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { soundStore, useSoundSettings, VOLUME_STEP } from '../audio/settings.ts';

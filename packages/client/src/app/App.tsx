@@ -56,11 +56,19 @@ import {
   type SoloOptions,
 } from '../screens/playChoice.ts';
 import { WaitingRoom } from '../screens/WaitingRoom.tsx';
-import { DEFAULT_ROOM_SKIN, roomSkinPref, skinAnswered, type SkinWait } from '../skin/roomSkin.ts';
+import {
+  DEFAULT_ROOM_SKIN,
+  drawable,
+  roomSkinPref,
+  skinAnswered,
+  type SkinWait,
+  useRoomSkinPref,
+} from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import { audio, installAudio } from '../audio/engine.ts';
 import { soundStore } from '../audio/settings.ts';
+import { useSoundtrack } from '../audio/useSoundtrack.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { askMyReturn, UNREACHABLE } from '../net/myMatch.ts';
 import {
@@ -934,6 +942,11 @@ export function App({
   const soloLobby = view.kind === 'room' ? view.session.lobby : null;
   const lobbyMatch = view.kind === 'room' ? view.session.matchId : null;
   const roomSkinNow = view.kind === 'room' ? view.session.roomSkin : DEFAULT_ROOM_SKIN;
+  // Spec §25 З580: the soundtrack follows the field on screen; one this client cannot draw plays as it is drawn, as ua.
+  const ownField = useRoomSkinPref();
+  const soundSkin =
+    view.kind === 'room' && phaseOf(view.session) !== 'connecting' ? roomSkinNow : ownField;
+  useSoundtrack(drawable(soundSkin) ? soundSkin : DEFAULT_ROOM_SKIN);
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
   // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
