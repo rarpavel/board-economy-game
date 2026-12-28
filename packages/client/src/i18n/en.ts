@@ -518,9 +518,19 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.push.ask.install': 'To get notifications on iPhone, add Rollisle to your Home Screen',
   'ui.push.ask.installGuest':
     'To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends',
-  'ui.push.ask.step1': '1. Tap Share at the bottom of the screen',
+  'ui.push.ask.step1':
+    '1. Tap Share in Safari. If you can’t see it, first tap ••• next to the address',
   'ui.push.ask.step2': '2. Choose Add to Home Screen',
   'ui.push.ask.ok': 'Got it',
+  'ui.install.title': 'Add Rollisle to your screen?',
+  'ui.install.text': 'The game will open from its icon, like an app. No app store needed',
+  'ui.install.textSteps': 'Open the game from its icon, like an app, and get notifications',
+  'ui.install.add': 'Add',
+  'ui.install.how': 'See how',
+  'ui.install.stepsTitle': 'How to add the game to your screen',
+  'ui.install.guest':
+    'Link a sign-in in Profile first: the game on your screen may start as a new player, and the sign-in brings back your level and friends',
+  'ui.install.settings': 'Add Rollisle to your screen',
   'ui.room.paying': 'paying',
   'ui.room.payingHold': 'The start waits while someone pays. No longer than 2 minutes',
   'ui.room.payingReleased': 'The game started without you: the payment took longer than 2 minutes',
