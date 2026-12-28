@@ -11,6 +11,7 @@
  *   `{ id }`; 403 `notMember`, 409 `{ refused: 'notFriends' | 'inMatch' | 'notWaiting' }`. `GET /api/inbox` →
  *   `{ requests, invites: [{ id, fromUserId, nick, tag, code, expiresAt }] }` (the client polls every 10 s while visible, group 4 M3).
  *   `POST /api/inbox/invites/{id}/accept` → `{ code }` (join by that code), `…/dismiss` → 200; 404 when gone.
+ * - D1050: a 13–17 sender in `incoming` and `requests` has an alias for `nick` and `tag` until the request is accepted.
  * - Safety audit r1 C2 (D310): `GET /api/friends` also carries `requestsFrom: 'all' | 'played' | 'off'`;
  *   `PUT /api/friends/requests-from` `{ requestsFrom }` sets it; `POST /api/friends/code` → `{ code }` draws a new
  *   friend code (the old one stops working), 5 a day. A refused request may answer 409 `{ refused: 'closed' }`.
@@ -43,6 +44,7 @@ import {
   decide,
   friendsOf,
   incomingOf,
+  openRequestAliasScope,
   ownerOfCode,
   blockedOf,
   recentPlayersView,
@@ -473,7 +475,13 @@ export async function handleFriends(
       if (target === undefined) return send(res, 404);
       // The API has no source yet, so every block counts as `nick` (request/invite blocks come with their UI).
       // D638: a block from a waiting room keeps the room's alias; one by user id takes the latest shared match's.
-      const scope = 'roomId' in body ? (deps.rooms?.byId(body.roomId)?.aliasScope ?? null) : null;
+      // D1050: one by the plain id may come from an open request's row, which has a scope of its own.
+      const scope =
+        'roomId' in body
+          ? (deps.rooms?.byId(body.roomId)?.aliasScope ?? null)
+          : body.userId === other
+            ? await openRequestAliasScope(db, me, other, now)
+            : null;
       if (await block(db, me, other, now, scope))
         void deps.analytics?.track(me, 'block', { target: 'nick' }, now);
       return send(res, 200);

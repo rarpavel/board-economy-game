@@ -8,6 +8,14 @@ export function isNativeApp(userAgent: string): boolean {
   return /\bRollisleApp\/\d/.test(userAgent);
 }
 
+/**
+ * A build for an app store (Google Play; З850) also adds `RollisleStore/<version>`. The stores forbid selling digital
+ * goods past their own billing, so nothing for sale is shown there. The APK sent as a file has no such mark.
+ */
+export function isStoreApp(userAgent: string): boolean {
+  return /\bRollisleStore\/\d/.test(userAgent);
+}
+
 /** Shells from 1.1 on take the player back from the system browser after Google (net/appSocial.ts). */
 export function hasAppSignIn(userAgent: string): boolean {
   const v = /\bRollisleApp\/(\d+)(?:\.(\d+))?/.exec(userAgent);

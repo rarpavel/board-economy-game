@@ -213,6 +213,11 @@ export const uk = {
   'ui.rules.counter': 'Правила · {card} з {total}',
   'ui.room.share': 'Поділитися',
   'ui.room.copy': 'Копіювати посилання',
+  // texts-v1 §4.300 (spec §25 З660)
+  'ui.room.qr': 'QR-код',
+  'ui.room.qrTitle': 'QR-код кімнати',
+  'ui.room.qrHow': 'Хто наведе на нього камеру телефона, сяде на вільне місце',
+  'ui.room.qrA11y': 'QR-код із посиланням у кімнату {code}',
   'ui.room.callLater': 'Друга можна покликати й після «Старт»: у меню партії, на місце бота',
   'ui.room.start': 'Старт',
   'ui.room.kick': 'Вигнати',
