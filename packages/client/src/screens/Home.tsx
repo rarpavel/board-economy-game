@@ -27,6 +27,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { codeChars, normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
+import type { Company } from '../net/friends.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { setScreen } from '../analytics/taps.ts';
@@ -45,6 +46,7 @@ import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
 import { ReturnBanner } from './ReturnBanner.tsx';
 import { InboxBanner } from './InboxBanner.tsx';
+import { CompanyTile } from './CompanyTile.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { AwayResult } from './AwayResult.tsx';
@@ -118,6 +120,8 @@ export interface HomeProps {
   readonly onJoin: (code: string) => void;
   /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
   readonly onInviteFriend?: (userId: string, nick?: string) => void;
+  /** Spec §25 З730: «Зіграти ще раз разом»: a waiting room of `seats`, then an invite to each of the friends. */
+  readonly onGather?: (seats: number, friends: Company['friends']) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
@@ -139,6 +143,7 @@ export function Home({
   onSolo,
   onFirstGame,
   onInviteFriend,
+  onGather,
   onTrySkin,
   onReturn,
   onReachable,
@@ -195,6 +200,8 @@ export function Home({
   const rail = layout === 'desktop';
   /** Friend requests waiting, from the inbox poll and «Друзі» (scenario audit g6 G2-H2). */
   const [requests, setRequests] = useState(0);
+  /** A friend's room invite is on screen: joining it comes before gathering people anew (З730). */
+  const [invited, setInvited] = useState(false);
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
   const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
@@ -596,6 +603,26 @@ export function Home({
       });
     }
   };
+  /** A room with friends opens from the hub (an invite, the last company): the code field has no part in it. */
+  const leaveForFriends = (): void => {
+    closeFork();
+    choose('friends');
+    setFieldJoin(false);
+  };
+  const company = onGather !== undefined && (
+    <CompanyTile
+      busy={busy}
+      hidden={invited || returnShown}
+      onGather={(seatsThen, friends) => {
+        leaveForFriends();
+        onGather(seatsThen, friends);
+      }}
+      onJoin={(c) => {
+        leaveForFriends();
+        onJoin(c);
+      }}
+    />
+  );
   const toCode = (): void => {
     codeInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     codeInput.current?.focus({ preventScroll: true });
@@ -618,6 +645,7 @@ export function Home({
         >
           {t('ui.hub.enterCode')}
         </Button>
+        {company}
         {modes}
       </aside>
     </>
@@ -687,6 +715,7 @@ export function Home({
             </span>
           </button>
         </div>
+        {company}
       </div>
       <SheetOverlay
         open={playSheet}
@@ -726,6 +755,7 @@ export function Home({
   const inbox = (
     <InboxBanner
       onRequests={setRequests}
+      onOpen={setInvited}
       onJoin={(c) => {
         if (busy) return;
         if (fork) forkOnJoin.current = true;

@@ -1325,6 +1325,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.playSub': 'With bots or with friends',
   'ui.hub.enterCodeDesc': "A friend's room",
   'ui.hub.friendsOnline': 'Friends online',
+  // §4.325: the hub tile that calls the friends of the last match (З730).
+  'ui.hub.company': 'Play together again',
+  'ui.hub.companyWho': 'Invite: {nicks}',
   'ui.common.all': 'All',
   'ui.hub.clock': 'Match clock',
   'ui.hub.notimersDesc': 'No countdown on your decisions',
