@@ -577,8 +577,8 @@
       "cell.20": "Bureau of Odd Ideas",
       "cell.20.short": "Odd Ideas",
       "cell.20.a11y": "Workshop with a big cog",
-      "cell.21": "Swing Bridge",
-      "cell.21.short": "Swing Bridge",
+      "cell.21": "Drawbridge",
+      "cell.21.short": "Drawbridge",
       "cell.21.a11y": "Bridge raised over the water",
       "cell.22": "Pressure Fee",
       "cell.22.short": "Pressure Fee",
@@ -697,7 +697,7 @@
       "role.logist.line": "The cargo is in the clouds.",
       "role.financier.character": "Zakhar the Clockmaker",
       "role.financier.line": "It adds up to the second.",
-      "role.traveler.character": "Lina the Scooter Rider",
+      "role.traveler.character": "Zoya the Scooter Rider",
       "role.traveler.line": "Wherever the needle points!",
       "stage.1": "Refresh",
       "stage.2": "In Bloom",
@@ -782,7 +782,7 @@
       "text": "Твій самокат став посеред мосту.",
       "art": "cards/5.webp",
       "opt1": "Заплатити майстру {amount}",
-      "opt2": "Лагодити самому (пропустиш хід)"
+      "opt2": "Лагодити без майстра (пропустиш хід)"
     },
     "6": {
       "title": "Сажа в димарях",
@@ -898,7 +898,7 @@
       "toastLine": "Сходиться до секунди."
     },
     "traveler": {
-      "characterName": "Ліна, самокатниця",
+      "characterName": "Зоя, самокатниця",
       "portrait": "roles/traveler.webp",
       "toastLine": "Куди стрілка, туди і я!"
     }

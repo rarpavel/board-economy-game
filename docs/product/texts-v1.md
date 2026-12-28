@@ -2521,6 +2521,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+<<<<<<< HEAD
 ### 4.280 Поле «Мідна гавань» ✎ v1.12
 
 Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З620, D880, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [steam-skin.md](steam-skin.md).
@@ -2528,6 +2529,18 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `invite.og.skin.steam` | Мідна гавань | Copper Haven |
+=======
+### 4.300 QR-код кімнати ✎ v1.12
+
+Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.qr` | QR-код | QR code |
+| `ui.room.qrTitle` | QR-код кімнати | Room QR code |
+| `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
+| `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
+>>>>>>> origin/main
 
 ## 5. Дані укр-скіна «Україна»
 

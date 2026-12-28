@@ -41,12 +41,17 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: pnpm --dir apps/mobile sync
-      - run: ./gradlew --no-daemon assembleRelease assembleDebug
+      - run: ./gradlew --no-daemon assembleRelease assembleDebug bundleStore packageStoreUniversalApk
         working-directory: apps/mobile/android
       - uses: actions/upload-artifact@v7
         with:
           name: android
           path: apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-store
+          path: apps/mobile/android/app/build/outputs/bundle/store/app-store.aab
           if-no-files-found: error
       - name: Start an emulator
         run: |
@@ -80,12 +85,22 @@ jobs:
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
             --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/release.apk \
             apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          # The APK that bundletool makes of the store file, as Google Play does.
+          store=$(find apps/mobile/android/app/build/outputs -name '*store*universal*.apk')
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
+            --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/store.apk "$store"
       - name: Play on the emulator
         run: |
           pnpm --dir apps test:android 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
         shell: bash # with pipefail
         env:
           RELEASE_APK: /tmp/release.apk
+      - name: Start the store build
+        run: |
+          adb uninstall com.ralevio.rollisle
+          adb install /tmp/store.apk
+          pnpm --dir apps test:android-store 2>&1 | tee apps/shots/store.log || { echo "::error::$(tail -c 900 apps/shots/store.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
       # Last: it starts Chrome, whose first run keeps the emulator busy.
       - name: Back from Google on the emulator
         run: |
@@ -153,7 +168,7 @@ jobs:
           for d in *-shots; do [ -d "$d" ] && (cd "$d" && zip -qr "../$d.zip" .); done
           gh release view apps-trial > /dev/null 2>&1 ||
             gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
-          find . -maxdepth 2 \( -name '*.apk' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
+          find . -maxdepth 2 \( -name '*.apk' -o -name '*.aab' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
             xargs -0 -r gh release upload apps-trial --clobber
   again:
     # GitHub drops a job that got no Mac within 15 minutes. Three more tries; a Mac job that ran and failed is not

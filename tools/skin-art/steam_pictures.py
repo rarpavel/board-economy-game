@@ -662,7 +662,7 @@ def p_financier(skin):  # Захар, годинникар: лисина, бор
         cog(1.0, .35, COPPER, 9, 'metal')
 
 
-def p_traveler(skin):  # Ліна, самокатниця: коротке темне волосся, шолом з окулярами, зелений шарф, компас
+def p_traveler(skin):  # Зоя, самокатниця: коротке темне волосся, шолом з окулярами, зелений шарф, компас
     from portraits import arm, torso, vest
     hair = '#2b2026'
     hair_cap(hair, 60, 108, 124, waves=14, depth=.02)

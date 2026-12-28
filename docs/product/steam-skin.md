@@ -57,7 +57,7 @@
 | 18 | Подія | Пневмокапсула | Капсула | Tube Capsule | Tube Capsule | Капсула, що вилітає з труби / Capsule flying out of a tube |
 | 19 | D2 | Школа автоматів | Автомати | Automaton School | Automatons | Автомат з портфелем / Automaton with a satchel |
 | 20 | D3 | Бюро диваків | Бюро диваків | Bureau of Odd Ideas | Odd Ideas | Цех з великою шестернею / Workshop with a big cog |
-| 21 | Інфра 3 | Розвідний міст | Розвідний міст | Swing Bridge | Swing Bridge | Міст, що піднявся над водою / Bridge raised over the water |
+| 21 | Інфра 3 | Розвідний міст | Розвідний міст | Drawbridge | Drawbridge | Міст, що піднявся над водою / Bridge raised over the water |
 | 22 | Податок | Плата за тиск | Плата за тиск | Pressure Fee | Pressure Fee | Мідна свинка-скарбничка / Copper piggy bank |
 | 23 | Подія | Пневмокапсула | Капсула | Tube Capsule | Tube Capsule | Капсула, що вилітає з труби / Capsule flying out of a tube |
 | 24 | Відправка | Заїли шестерні | Заїли шестерні | Jammed Gears | Jammed Gears | Дві шестерні зі схрещеними зубцями / Two cogs with crossed teeth |
@@ -83,7 +83,7 @@
 | 2 | **Застрягло в трубі.** Там подарунок, а за ним ще щось. · «Взяти {amount}» / «Тягнути далі» | **Stuck in the Tube.** There's a gift, and something else behind it. · "Take {amount}" / "Keep pulling" |
 | 3 | **Іржаве диво.** Іржава коробка виявилась старою музичною скринькою. | **Rusty Wonder.** The rusty box turned out to be an old music box. |
 | 4 | **Чайник-утікач.** Твій заводний чайник утік і розбив вітрину. | **Runaway Teapot.** Your wind-up teapot ran off and broke a shop window. |
-| 5 | **Лопнула пружина.** Твій самокат став посеред мосту. · «Заплатити майстру {amount}» / «Лагодити самому (пропустиш хід)» | **Broken Spring.** Your scooter stopped in the middle of the bridge. · "Pay the mechanic {amount}" / "Fix it yourself (skip a turn)" |
+| 5 | **Лопнула пружина.** Твій самокат став посеред мосту. · «Заплатити майстру {amount}» / «Лагодити без майстра (пропустиш хід)» | **Broken Spring.** Your scooter stopped in the middle of the bridge. · "Pay the mechanic {amount}" / "Fix it yourself (skip a turn)" |
 | 6 | **Сажа в димарях.** Усі твої димарі чхають. Час їх чистити. | **Sooty Chimneys.** All your chimneys are sneezing. Time to sweep them. |
 | 7 | **Торги на палубі.** Покупці зібралися на палубі дирижабля. Виставиш щось на торги? · «Виставити власність» / «Не зараз» | **Deck Auction.** Buyers gather on an airship's deck. Put something up for auction? · "Auction a property" / "Not now" |
 | 8 | **Бригада автоматів.** Автомати прийшли з ключами й маслянками. · бейдж «Бригада» | **Automaton Crew.** The automatons turned up with spanners and oil cans. · badge "Crew" |
@@ -120,7 +120,7 @@
 | auctioneer | Дінь, автомат-аукціоніст · «Дінь! Продано!» | Ding the Auction Automaton · "Ding! Sold!" |
 | logist | Марта, капітанка дирижабля · «Вантаж уже в хмарах.» | Marta the Airship Captain · "The cargo is in the clouds." |
 | financier | Захар, годинникар · «Сходиться до секунди.» | Zakhar the Clockmaker · "It adds up to the second." |
-| traveler | Ліна, самокатниця · «Куди стрілка, туди і я!» | Lina the Scooter Rider · "Wherever the needle points!" |
+| traveler | Зоя, самокатниця · «Куди стрілка, туди і я!» | Zoya the Scooter Rider · "Wherever the needle points!" |
 
 ## 7. Терміни скіна
 
