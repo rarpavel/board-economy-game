@@ -81,14 +81,27 @@ function roles(md: string, out: Out): void {
   }
 }
 
+/** What every skin document gives in its §3–§6, laid out as neutral-skin.md. */
+function skinTexts(md: string): Out {
+  const out: Out = { uk: {}, en: {} };
+  cells(md, out);
+  groups(md, out);
+  stages(md, out);
+  roles(md, out);
+  cards(md, out);
+  return out;
+}
+
+/** Every text of a skin with its own document (docs/product/space-skin.md): §3–§6 and its terms in §7. */
+export function parseSkinDoc(md: string): SkinTexts {
+  const out = skinTexts(md);
+  terms(md, out, 1, '## 7. ');
+  return out;
+}
+
 /** Every text of the island skin that neutral-skin.md and texts-v1 §9.1 give, by key. */
 export function parseIslandTexts(neutralMd: string, textsMd: string): SkinTexts {
-  const out: Out = { uk: {}, en: {} };
-  cells(neutralMd, out);
-  groups(neutralMd, out);
-  stages(neutralMd, out);
-  roles(neutralMd, out);
-  cards(neutralMd, out);
+  const out = skinTexts(neutralMd);
   terms(textsMd, out, 2);
   return out;
 }

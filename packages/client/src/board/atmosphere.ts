@@ -203,6 +203,44 @@ export function drawWater(
   ).fill({ color: tones.deep, alpha: 0.3 });
 }
 
+/** Fixed spots for `n` stars over the whole canvas (an R2 sequence: even and without rows), `size` 0, 1 or 2. */
+export function starSpots(
+  n: number,
+  width: number,
+  height: number,
+): (Point & { readonly size: number })[] {
+  return Array.from({ length: n }, (_, k) => ({
+    x: width * ((0.5 + k * 0.7548777) % 1),
+    y: height * ((0.5 + k * 0.5698403) % 1),
+    size: k % 7 === 0 ? 2 : k % 3 === 0 ? 1 : 0,
+  }));
+}
+
+/** Stars on the still sky; the life layer adds the ones that twinkle. */
+const STARS = 110;
+
+/** The surround of a skin whose island floats in a starry sky (`environment.surround`): no ripples, shoal or shadow. */
+export function drawSky(
+  g: Graphics,
+  geo: IslandGeometry,
+  width: number,
+  height: number,
+  tones: WaterTones,
+  star: number,
+): void {
+  const u = geo.unit;
+  g.rect(0, 0, width, height).fill({ color: tones.deep });
+  // A soft glow around the plateau in the place of the shoal, then the stars over it.
+  for (const ring of easedRings(geo.shoal, geo.cliff, width, height))
+    g.poly(ring, true).fill({ color: tones.steps[1] ?? tones.deep, alpha: 0.12 });
+  for (const s of starSpots(STARS, width, height)) {
+    g.circle(s.x, s.y, Math.max(0.8, (0.6 + 0.5 * s.size) * u)).fill({
+      color: star,
+      alpha: 0.5 + 0.22 * s.size,
+    });
+  }
+}
+
 /** The cliff under the shore, a face per shore segment, lit from the left and dark on the right. */
 export function drawCliff(g: Graphics, geo: IslandGeometry, lit: number, dark: number): void {
   const { shore, cliff, centre } = geo;
