@@ -223,6 +223,16 @@ const page = await fetch(`${BASE}/`);
 assert.equal(page.status, 200);
 const index = await page.text();
 assert.match(index, /<div id="root">/);
+// З601: the page and its script come as the brotli copies made at the image build, as they were built.
+const script = /src="(\/assets\/[^"]+\.js)"/.exec(index)?.[1];
+assert(script !== undefined, 'the page has no script');
+for (const path of ['/', script]) {
+  const br = await fetch(`${BASE}${path}`, { headers: { 'accept-encoding': 'gzip, br' } });
+  assert.equal(br.headers.get('content-encoding'), 'br', path);
+  const plain = await fetch(`${BASE}${path}`, { headers: { 'accept-encoding': 'identity' } });
+  assert.equal(plain.headers.get('content-encoding'), null, path);
+  assert.equal(await br.text(), await plain.text(), path);
+}
 // Links people open directly (invite, «Покликати друга», friend, league, checkout return) get the client page.
 for (const path of [
   '/r/ABC123',
@@ -240,7 +250,10 @@ for (const path of [
 // Anything else that is not a file stays 404: the client probes `/b/<build>/` with HEAD before it moves a tab
 // there (net/bundle.ts), and a missing asset must not come back as HTML.
 for (const path of ['/b/0123abc/', `/b/${'0'.repeat(40)}/`, '/assets/missing.js', '/nope']) {
-  assert.equal((await fetch(`${BASE}${path}`, { method: 'HEAD' })).status, 404, path);
+  const res = await fetch(`${BASE}${path}`, { method: 'HEAD' });
+  assert.equal(res.status, 404, path);
+  // З601: a browser must not keep «not found» for a year.
+  assert.doesNotMatch(res.headers.get('cache-control') ?? '', /immutable/, path);
 }
 // The drain route is not reachable from outside.
 assert.equal((await fetch(`${BASE}/game/internal/drain`, { method: 'POST' })).status, 404);
