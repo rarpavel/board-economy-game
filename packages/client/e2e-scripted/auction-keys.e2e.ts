@@ -120,7 +120,7 @@ test('keyboard: focus on the auction heading, then the bids and «Пас»; «Д
         .poll(() => page.evaluate(() => (window as unknown as { seenHigh: string[] }).seenHigh), {
           timeout: 4000,
         })
-        .toContainEqual(expect.stringMatching(new RegExp(`^Ставка ${bid ?? ''},`)));
+        .toContainEqual(expect.stringMatching(new RegExp(`^Ставка ${bid ?? ''}, (?!Бот )`)));
     }).toPass(SETTLED);
   } finally {
     await context.close();
