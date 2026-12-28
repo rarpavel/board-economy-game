@@ -46,6 +46,16 @@ await flipFuses(bundle, {
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
   [FuseV1Options.OnlyLoadAppFromAsar]: true,
 });
+// Electron's template says the app may ask for these; the game never does.
+for (const what of [
+  'AudioCapture',
+  'BluetoothAlways',
+  'BluetoothPeripheral',
+  'Camera',
+  'Microphone',
+]) {
+  run('plutil', '-remove', `NS${what}UsageDescription`, join(bundle, 'Contents/Info.plist'));
+}
 run('codesign', '--force', '--deep', '--sign', '-', bundle);
 run('codesign', '--verify', '--deep', '--strict', bundle);
 run('ditto', '-c', '-k', '--keepParent', bundle, join(out, 'Rollisle-mac.zip'));

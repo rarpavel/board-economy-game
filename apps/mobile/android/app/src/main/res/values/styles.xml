@@ -5,6 +5,7 @@
         <item name="colorPrimary">@color/brand</item>
         <item name="colorAccent">@color/brand</item>
         <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <!-- Capacitor's BridgeActivity switches to this name after the launch screen. -->
@@ -14,6 +15,8 @@
         <item name="windowSplashScreenBackground">@color/page</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/icon_bottom</item>
+        <!-- Dark clock and icons over the cream page from the first frame, not only once the game has loaded. -->
+        <item name="android:windowLightStatusBar">true</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
