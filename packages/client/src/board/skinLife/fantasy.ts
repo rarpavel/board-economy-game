@@ -4,6 +4,7 @@
  * bob, and a small dragon flies by in the gull's place.
  */
 import { Container, Graphics } from 'pixi.js';
+import { colorNumber } from '../../design/tokens.ts';
 import { onScreen } from '../life.ts';
 import type { Point } from '../path.ts';
 import {
@@ -31,14 +32,15 @@ const FLIGHT_GAPS_MS = [6000, 27000, 33000, 24000] as const;
 const FLAP_MS = 620;
 const FLYER_CSS = 30;
 
-const SKIN = 0x54b17b;
-const EDGE = 0x23805a;
-const EYE = 0xffe08a;
-const INK = 0x2b2440;
-const FLYER = 0x5fcf9c;
-const FLYER_WING = 0xa9ecc9;
-const LIGHT = 0xffc531;
-const DREAM = 0x5b4694;
+const SKIN = colorNumber('life-dragon');
+const EDGE = colorNumber('life-dragon-edge');
+const EYE = colorNumber('life-dragon-eye');
+const INK = colorNumber('ink');
+const FLYER = colorNumber('life-flyer');
+const FLYER_WING = colorNumber('life-flyer-wing');
+const LIGHT = colorNumber('life-firefly');
+const DREAM = colorNumber('life-dream');
+const WHITE = colorNumber('card');
 
 // Places on the centre picture (520 × 400 px, environment/centre.webp).
 const FLANK: Point = { x: 388, y: 232 };
@@ -80,7 +82,7 @@ class Dragon {
   private readonly warp: Warp;
   private readonly crystals = new Graphics();
   private readonly glints = GLINTS.map((p) => {
-    const g = sparkle(15, 0xffffff);
+    const g = sparkle(15, WHITE);
     g.position.set(p.x, p.y);
     return g;
   });
@@ -100,7 +102,7 @@ class Dragon {
   constructor(stage: SkinStage, centre: NonNullable<SkinStage['centre']>) {
     this.stir = stage.rare('stir', STIR_GAPS_MS, STIR_MS);
     this.warp = new Warp(centre, stage.layer);
-    for (const c of CRYSTALS) this.crystals.poly([...c], true).fill({ color: 0xffffff });
+    for (const c of CRYSTALS) this.crystals.poly([...c], true).fill({ color: WHITE });
     this.eye
       .ellipse(0, 0, 20, 13)
       .fill({ color: SKIN })
@@ -110,7 +112,7 @@ class Dragon {
       .ellipse(-3, 1, 3.6, 8)
       .fill({ color: INK })
       .circle(-1, -4, 2.4)
-      .fill({ color: 0xffffff });
+      .fill({ color: WHITE });
     this.warp.space.addChild(this.crystals, ...this.glints, this.eye, ...this.dreams);
   }
 
@@ -181,7 +183,7 @@ class Fireflies {
 
   constructor(stage: SkinStage) {
     this.homes = fireflyHomes(stage.geo);
-    this.flies = this.homes.map(() => glow(10, LIGHT, 0xfffbe0));
+    this.flies = this.homes.map(() => glow(10, LIGHT));
     stage.layer.addChild(...this.flies);
   }
 

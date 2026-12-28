@@ -4,6 +4,7 @@
  * comet's place and now and then a few meteors fall beside the plateau.
  */
 import { Container, Graphics } from 'pixi.js';
+import { colorNumber } from '../../design/tokens.ts';
 import { inside, onScreen } from '../life.ts';
 import type { Point } from '../path.ts';
 import {
@@ -42,10 +43,12 @@ const GLINTS: readonly Point[] = [
   { x: 416, y: 238 },
 ];
 
-const WARM = 0xffc46b;
-const COLD = 0x7fe3ff;
-const RED = 0xff7a5c;
-const INK = 0x2b2440;
+const WARM = colorNumber('life-warm');
+const COLD = colorNumber('life-cold');
+const RED = colorNumber('life-red');
+const INK = colorNumber('ink');
+const WHITE = colorNumber('card');
+const HULL = colorNumber('life-hull');
 
 /** Where the greenhouse's picture is bent at (x, y) at time `t` ms: only the planet and its ring move. */
 export function planetAt(x: number, y: number, t: number): Point {
@@ -72,7 +75,7 @@ class Greenhouse {
       return g;
     });
     this.glints = GLINTS.map((p) => {
-      const g = sparkle(17, 0xffffff);
+      const g = sparkle(17, WHITE);
       g.position.set(p.x, p.y);
       return g;
     });
@@ -102,7 +105,7 @@ class Greenhouse {
 
 const LANDING_LIGHTS = 16;
 /** Deep enough to read on the pale square. */
-const LIGHT_COLORS = [0x25b4e6, 0xff962b] as const;
+const LIGHT_COLORS = [colorNumber('life-landing-cold'), colorNumber('life-landing-warm')] as const;
 const LAP_MS = 6400;
 
 /** Landing lights along the edge of the square, a wave of light running around it. */
@@ -155,20 +158,20 @@ class Ship {
       .poly([0, -3.2, -16, 0, 0, 3.2], true)
       .fill({ color: WARM, alpha: 0.75 })
       .poly([0, -1.8, -8, 0, 0, 1.8], true)
-      .fill({ color: 0xffffff });
+      .fill({ color: WHITE });
     this.flame.position.set(-19, 0);
     const hull = new Graphics()
       // Two containers on its back, the fin, then the hull with its cabin.
       .roundRect(-14, -10, 9, 7, 1.5)
-      .fill({ color: 0xf08a4b })
+      .fill({ color: LIGHT_COLORS[1] })
       .roundRect(-4, -10, 9, 7, 1.5)
       .fill({ color: COLD })
       .poly([-19, -2, -24, -11, -13, -4], true)
-      .fill({ color: 0xc9c2e6 })
+      .fill({ color: colorNumber('life-fin') })
       .roundRect(-20, -5, 34, 10, 5)
-      .fill({ color: 0xf4f1fb })
+      .fill({ color: HULL })
       .ellipse(12, -0.5, 11, 5)
-      .fill({ color: 0xf4f1fb })
+      .fill({ color: HULL })
       .rect(-18, 2, 32, 1.8)
       .fill({ color: RED })
       .ellipse(14, -2, 4.4, 2.4)
@@ -251,9 +254,9 @@ class Meteors {
         .poly([0, -2.2, -46, 0, 0, 2.2], true)
         .fill({ color: COLD, alpha: 0.55 })
         .poly([0, -1.5, -24, 0, 0, 1.5], true)
-        .fill({ color: 0xffffff, alpha: 0.8 })
+        .fill({ color: WHITE, alpha: 0.8 })
         .circle(0, 0, 2.6)
-        .fill({ color: 0xffffff });
+        .fill({ color: WHITE });
       g.visible = false;
       return g;
     });

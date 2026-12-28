@@ -4,6 +4,7 @@
  * life: README.md beside this file.
  */
 import { Container, Graphics, MeshPlane, type Sprite } from 'pixi.js';
+import { colorNumber } from '../../design/tokens.ts';
 import type { IslandGeometry } from '../island.ts';
 import type { Point } from '../path.ts';
 
@@ -55,7 +56,7 @@ export function near(at: Point, r: number, x: number, y: number): number {
 }
 
 /** A soft light of radius `r`: a pale heart in a halo of `color`. */
-export function glow(r: number, color: number, heart = 0xffffff): Graphics {
+export function glow(r: number, color: number, heart = colorNumber('card')): Graphics {
   return new Graphics()
     .circle(0, 0, r)
     .fill({ color, alpha: 0.22 })

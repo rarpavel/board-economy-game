@@ -16,6 +16,7 @@ What moves on one skin's board only (the sleeping dragon of «Мерехтлив
 
 - Only transforms, alpha and `Warp.bend` per frame. No Graphics redrawn, no timers, no `Math.random` (use indices).
 - The layer is under names, prices, marks, buildings, tokens and dice. Do not draw above it.
+- Colours are tokens (`design/tokens.json`, `life-*`, then `pnpm --filter @rollisle/client tokens`).
 - Quiet all the time, one noticeable scene at most every 20 s or so, through `stage.rare`: it does not begin while a move plays.
 - Sizes that must read on a phone go through `onScreen(css, stage.cssPerPx(), min)`.
 - The gull is yours to replace: it does not come while a skin's life runs.
