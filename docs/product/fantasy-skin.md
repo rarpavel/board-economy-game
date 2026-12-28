@@ -38,12 +38,12 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Старт | Арка мандрів | Арка мандрів | Wayfarer Arch | Wayfarer Arch | Кам'яна арка з ліхтарем / Stone arch with a lantern |
 | 1 | A1 | Шапкарня | Шапкарня | Cap Maker | Cap Maker | Хата в грибі з круглим вікном / Mushroom house with a round window |
-| 2 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Leaf Whisper | Зелений листок з обличчям / Green leaf with a face |
+| 2 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Whisper Leaf | Зелений листок з обличчям / Green leaf with a face |
 | 3 | A2 | Юшкарня | Юшкарня | Broth House | Broth House | Хата в грибі з круглим вікном / Mushroom house with a round window |
 | 4 | A3 | Моховий двір | Моховий двір | Moss Yard | Moss Yard | Хата в грибі з круглим вікном / Mushroom house with a round window |
 | 5 | Інфра 1 | Равликобус | Равликобус | Snail Coach | Snail Coach | Равлик з кабіною на мушлі / Snail with a coach on its shell |
-| 6 | Податок | Тролячий міст | Тролячий міст | Troll Bridge | Troll Bridge | Кам'яний троль з мискою монет / Stone troll with a bowl of coins |
-| 7 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Leaf Whisper | Зелений листок з обличчям / Green leaf with a face |
+| 6 | Податок | Тролячий міст | Тролячий міст | Troll Bridge | Troll Bridge | Кам'яна постать з мискою монет / Stone figure with a bowl of coins |
+| 7 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Whisper Leaf | Зелений листок з обличчям / Green leaf with a face |
 | 8 | Затримка | Сонний туман | Сонний туман | Sleepy Mist | Sleepy Mist | Місяць у нічному ковпаку / Moon in a nightcap |
 | 9 | B1 | Білчина комора | Білчина комора | Squirrel Store | Squirrel Store | Дуб з дверима в стовбурі / Oak with a door in its trunk |
 | 10 | B2 | Медова діжка | Медова діжка | Honey Cask | Honey Cask | Дуб з дверима в стовбурі / Oak with a door in its trunk |
@@ -54,12 +54,12 @@
 | 15 | C3 | Світлярня | Світлярня | Lamp Grotto | Lamp Grotto | Скеля з дверима й кристалами / Rock with a door and crystals |
 | 16 | Ярмарок | Теслярня чарів | Теслярня чарів | Charm Workshop | Charm Workshop | Молоток, що працює сам / Mallet that works by itself |
 | 17 | D1 | Жар-пекарня | Жар-пекарня | Ember Bakery | Ember Bakery | Кругла піч з димарем / Round oven with a chimney |
-| 18 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Leaf Whisper | Зелений листок з обличчям / Green leaf with a face |
+| 18 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Whisper Leaf | Зелений листок з обличчям / Green leaf with a face |
 | 19 | D2 | Лускова кузня | Лускова кузня | Scale Forge | Scale Forge | Кругла піч з димарем / Round oven with a chimney |
 | 20 | D3 | Школа польоту | Школа польоту | Wing Lessons | Wing Lessons | Кругла піч з димарем / Round oven with a chimney |
 | 21 | Інфра 3 | Вітрова арфа | Вітрова арфа | Wind Harp | Wind Harp | Велетенська арфа / Giant harp |
-| 22 | Податок | Мито велетня | Мито велетня | Giant's Toll | Giant's Toll | Кам'яний троль з мискою монет / Stone troll with a bowl of coins |
-| 23 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Leaf Whisper | Зелений листок з обличчям / Green leaf with a face |
+| 22 | Податок | Мито велетня | Мито велетня | Giant's Toll | Giant's Toll | Кам'яна постать з мискою монет / Stone figure with a bowl of coins |
+| 23 | Подія | Листок-шептун | Листок-шептун | Whispering Leaf | Whisper Leaf | Зелений листок з обличчям / Green leaf with a face |
 | 24 | Відправка | Сонна гірка | Сонна гірка | Lullaby Slide | Lullaby Slide | Гірка з подушкою внизу / Slide with a pillow at its foot |
 | 25 | E1 | Дощова лавка | Дощова лавка | Rain Shop | Rain Shop | Хата на хмарі / Hut on a cloud |
 | 26 | E2 | Хмарна пральня | Хмарна пральня | Cloud Laundry | Cloud Laundry | Хата на хмарі / Hut on a cloud |
@@ -82,9 +82,9 @@
 | 1 | **Урожай світлоягід.** Ліхтарники розібрали всі твої світлоягоди. | **Glowberry Harvest.** The lamplighters bought every glowberry you had. |
 | 2 | **Дарунок листка.** Листок упустив торбинку й шепоче: «Там є ще один». · «Взяти {amount}» / «Слухати наступний» | **The Leaf's Gift.** A leaf drops a pouch and whispers: "There's another one." · "Take {amount}" / "Hear the next leaf" |
 | 3 | **Скинута луска.** Луска, яку скинув дракон, знайшла покупця. | **Shed Scale.** A scale the dragon shed found a buyer. |
-| 4 | **Дракончик чхнув.** Від твоєї парасольки лишилися самі спиці. | **Dragon Sneeze.** Only the ribs of your umbrella are left. |
+| 4 | **Дракончик чхнув.** Твоя парасолька трохи підгоріла. | **Dragon Sneeze.** Your umbrella got a little singed. |
 | 5 | **Равлик заснув.** Равлик задрімав посеред дороги. · «Заплатити погоничу {amount}» / «Чекати, поки прокинеться (пропустиш хід)» | **Napping Snail.** The coach snail dozed off on the road. · "Pay the driver {amount}" / "Wait until it wakes (skip a turn)" |
-| 6 | **Дах розцвів.** Твій дах пустив коріння, і його треба стригти. | **Blooming Roof.** Your roof has sprouted and needs a trim. |
+| 6 | **Дах розцвів.** Твій дах заквітчався, і його треба підстригти. | **Blooming Roof.** Your roof is in full bloom and needs a trim. |
 | 7 | **Торги під місяцем.** Покупці зібралися на галявині. Виставиш щось на торги? · «Виставити власність» / «Не зараз» | **Moonlit Auction.** Buyers gather in the glade. Put something up for auction? · "Auction a property" / "Not now" |
 | 8 | **Їжача бригада.** Їжаки прийшли з інструментами. · бейдж «Їжаки» | **Hedgehog Crew.** Hedgehogs turn up with tools. · badge "Hedgehogs" |
 | 9 | **Попутний дракон.** Дракон підставляє тобі спину. | **Dragon Lift.** A dragon offers you its back. |
@@ -142,4 +142,4 @@
 - «Charmworks» замінено на «Charm Workshop»: є міжнародний знак для класів 35 і 41, що діє й в Україні.
 - «Glow Spring»: є індонезійський знак для напоїв (клас 32), не для ігор; лишено.
 
-Це не юридичний висновок. Перевірку юриста (#123) скін проходить разом з іншими.
+Українські назви клітинок у реєстрах не шукали: це описові слова, придумані для скіна. Це не юридичний висновок. Перевірку юриста (#123) скін проходить разом з іншими.

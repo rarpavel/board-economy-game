@@ -33,9 +33,9 @@
       "shortName": "Арка мандрів",
       "a11y": "Кам'яна арка з ліхтарем",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/start.webp",
       "silhouette": "pieces/start.webp"
@@ -45,9 +45,9 @@
       "shortName": "Шапкарня",
       "a11y": "Хата в грибі з круглим вікном",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-a-l1-tile.webp",
       "silhouette": "buildings/fantasy-a-l1-tile.webp",
@@ -62,9 +62,9 @@
       "shortName": "Листок-шептун",
       "a11y": "Зелений листок з обличчям",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/event.webp",
       "silhouette": "pieces/event.webp"
@@ -74,9 +74,9 @@
       "shortName": "Юшкарня",
       "a11y": "Хата в грибі з круглим вікном",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-a-l1-tile.webp",
       "silhouette": "buildings/fantasy-a-l1-tile.webp",
@@ -91,9 +91,9 @@
       "shortName": "Моховий двір",
       "a11y": "Хата в грибі з круглим вікном",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-a-l1-tile.webp",
       "silhouette": "buildings/fantasy-a-l1-tile.webp",
@@ -108,9 +108,9 @@
       "shortName": "Равликобус",
       "a11y": "Равлик з кабіною на мушлі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-infra-snail.webp",
       "silhouette": "buildings/fantasy-infra-snail-tile.webp"
@@ -118,11 +118,11 @@
     "6": {
       "name": "Тролячий міст",
       "shortName": "Тролячий міст",
-      "a11y": "Кам'яний троль з мискою монет",
+      "a11y": "Кам'яна постать з мискою монет",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/tax.webp",
       "silhouette": "pieces/tax.webp"
@@ -132,9 +132,9 @@
       "shortName": "Листок-шептун",
       "a11y": "Зелений листок з обличчям",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/event.webp",
       "silhouette": "pieces/event.webp"
@@ -144,9 +144,9 @@
       "shortName": "Сонний туман",
       "a11y": "Місяць у нічному ковпаку",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/delay.webp",
       "silhouette": "pieces/delay.webp"
@@ -156,9 +156,9 @@
       "shortName": "Білчина комора",
       "a11y": "Дуб з дверима в стовбурі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-b-l1-tile.webp",
       "silhouette": "buildings/fantasy-b-l1-tile.webp",
@@ -173,9 +173,9 @@
       "shortName": "Медова діжка",
       "a11y": "Дуб з дверима в стовбурі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-b-l1-tile.webp",
       "silhouette": "buildings/fantasy-b-l1-tile.webp",
@@ -190,9 +190,9 @@
       "shortName": "Гамачня",
       "a11y": "Дуб з дверима в стовбурі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-b-l1-tile.webp",
       "silhouette": "buildings/fantasy-b-l1-tile.webp",
@@ -207,9 +207,9 @@
       "shortName": "Сяйне джерело",
       "a11y": "Кам'яні чаші зі світною водою",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "one live mark, Indonesia, class 32 (drinks), none for games; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-infra-spring.webp",
       "silhouette": "buildings/fantasy-infra-spring-tile.webp"
@@ -219,9 +219,9 @@
       "shortName": "Шліфувальня",
       "a11y": "Скеля з дверима й кристалами",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-c-l1-tile.webp",
       "silhouette": "buildings/fantasy-c-l1-tile.webp",
@@ -236,9 +236,9 @@
       "shortName": "Дзвонова зала",
       "a11y": "Скеля з дверима й кристалами",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-c-l1-tile.webp",
       "silhouette": "buildings/fantasy-c-l1-tile.webp",
@@ -253,9 +253,9 @@
       "shortName": "Світлярня",
       "a11y": "Скеля з дверима й кристалами",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-c-l1-tile.webp",
       "silhouette": "buildings/fantasy-c-l1-tile.webp",
@@ -270,9 +270,9 @@
       "shortName": "Теслярня чарів",
       "a11y": "Молоток, що працює сам",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/fair.webp",
       "silhouette": "pieces/fair.webp"
@@ -282,9 +282,9 @@
       "shortName": "Жар-пекарня",
       "a11y": "Кругла піч з димарем",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-d-l1-tile.webp",
       "silhouette": "buildings/fantasy-d-l1-tile.webp",
@@ -299,9 +299,9 @@
       "shortName": "Листок-шептун",
       "a11y": "Зелений листок з обличчям",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/event.webp",
       "silhouette": "pieces/event.webp"
@@ -311,9 +311,9 @@
       "shortName": "Лускова кузня",
       "a11y": "Кругла піч з димарем",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-d-l1-tile.webp",
       "silhouette": "buildings/fantasy-d-l1-tile.webp",
@@ -328,9 +328,9 @@
       "shortName": "Школа польоту",
       "a11y": "Кругла піч з димарем",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-d-l1-tile.webp",
       "silhouette": "buildings/fantasy-d-l1-tile.webp",
@@ -345,9 +345,9 @@
       "shortName": "Вітрова арфа",
       "a11y": "Велетенська арфа",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-infra-harp.webp",
       "silhouette": "buildings/fantasy-infra-harp-tile.webp"
@@ -355,11 +355,11 @@
     "22": {
       "name": "Мито велетня",
       "shortName": "Мито велетня",
-      "a11y": "Кам'яний троль з мискою монет",
+      "a11y": "Кам'яна постать з мискою монет",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/tax.webp",
       "silhouette": "pieces/tax.webp"
@@ -369,9 +369,9 @@
       "shortName": "Листок-шептун",
       "a11y": "Зелений листок з обличчям",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/event.webp",
       "silhouette": "pieces/event.webp"
@@ -381,9 +381,9 @@
       "shortName": "Сонна гірка",
       "a11y": "Гірка з подушкою внизу",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "pieces/sent.webp",
       "silhouette": "pieces/sent.webp"
@@ -393,9 +393,9 @@
       "shortName": "Дощова лавка",
       "a11y": "Хата на хмарі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-e-l1-tile.webp",
       "silhouette": "buildings/fantasy-e-l1-tile.webp",
@@ -410,9 +410,9 @@
       "shortName": "Хмарна пральня",
       "a11y": "Хата на хмарі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-e-l1-tile.webp",
       "silhouette": "buildings/fantasy-e-l1-tile.webp",
@@ -427,9 +427,9 @@
       "shortName": "Небесна верф",
       "a11y": "Хата на хмарі",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-e-l1-tile.webp",
       "silhouette": "buildings/fantasy-e-l1-tile.webp",
@@ -444,9 +444,9 @@
       "shortName": "Світляча пошта",
       "a11y": "Ліхтар-вежа зі світлячками",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-infra-post.webp",
       "silhouette": "buildings/fantasy-infra-post-tile.webp"
@@ -456,9 +456,9 @@
       "shortName": "Чайна комет",
       "a11y": "Вежа з гострим дахом і зіркою",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-f-l1-tile.webp",
       "silhouette": "buildings/fantasy-f-l1-tile.webp",
@@ -473,9 +473,9 @@
       "shortName": "Місячна опера",
       "a11y": "Вежа з гострим дахом і зіркою",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-f-l1-tile.webp",
       "silhouette": "buildings/fantasy-f-l1-tile.webp",
@@ -490,9 +490,9 @@
       "shortName": "Палац світанку",
       "a11y": "Вежа з гострим дахом і зіркою",
       "nameCheck": {
-        "source": "web search and WIPO Global Brand Database",
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
         "date": "2026-12-28",
-        "result": "own name made up for this skin; no live mark for games found; the lawyer review stays in #123"
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
       },
       "asset": "buildings/fantasy-f-l1-tile.webp",
       "silhouette": "buildings/fantasy-f-l1-tile.webp",
@@ -521,7 +521,7 @@
       "cell.1.short": "Cap Maker",
       "cell.1.a11y": "Mushroom house with a round window",
       "cell.2": "Whispering Leaf",
-      "cell.2.short": "Leaf Whisper",
+      "cell.2.short": "Whisper Leaf",
       "cell.2.a11y": "Green leaf with a face",
       "cell.3": "Broth House",
       "cell.3.short": "Broth House",
@@ -534,9 +534,9 @@
       "cell.5.a11y": "Snail with a coach on its shell",
       "cell.6": "Troll Bridge",
       "cell.6.short": "Troll Bridge",
-      "cell.6.a11y": "Stone troll with a bowl of coins",
+      "cell.6.a11y": "Stone figure with a bowl of coins",
       "cell.7": "Whispering Leaf",
-      "cell.7.short": "Leaf Whisper",
+      "cell.7.short": "Whisper Leaf",
       "cell.7.a11y": "Green leaf with a face",
       "cell.8": "Sleepy Mist",
       "cell.8.short": "Sleepy Mist",
@@ -569,7 +569,7 @@
       "cell.17.short": "Ember Bakery",
       "cell.17.a11y": "Round oven with a chimney",
       "cell.18": "Whispering Leaf",
-      "cell.18.short": "Leaf Whisper",
+      "cell.18.short": "Whisper Leaf",
       "cell.18.a11y": "Green leaf with a face",
       "cell.19": "Scale Forge",
       "cell.19.short": "Scale Forge",
@@ -582,9 +582,9 @@
       "cell.21.a11y": "Giant harp",
       "cell.22": "Giant's Toll",
       "cell.22.short": "Giant's Toll",
-      "cell.22.a11y": "Stone troll with a bowl of coins",
+      "cell.22.a11y": "Stone figure with a bowl of coins",
       "cell.23": "Whispering Leaf",
-      "cell.23.short": "Leaf Whisper",
+      "cell.23.short": "Whisper Leaf",
       "cell.23.a11y": "Green leaf with a face",
       "cell.24": "Lullaby Slide",
       "cell.24.short": "Lullaby Slide",
@@ -641,13 +641,13 @@
       "card.3.title": "Shed Scale",
       "card.3.text": "A scale the dragon shed found a buyer.",
       "card.4.title": "Dragon Sneeze",
-      "card.4.text": "Only the ribs of your umbrella are left.",
+      "card.4.text": "Your umbrella got a little singed.",
       "card.5.title": "Napping Snail",
       "card.5.text": "The coach snail dozed off on the road.",
       "card.5.opt1": "Pay the driver {amount}",
       "card.5.opt2": "Wait until it wakes (skip a turn)",
       "card.6.title": "Blooming Roof",
-      "card.6.text": "Your roof has sprouted and needs a trim.",
+      "card.6.text": "Your roof is in full bloom and needs a trim.",
       "card.7.title": "Moonlit Auction",
       "card.7.text": "Buyers gather in the glade. Put something up for auction?",
       "card.7.opt1": "Auction a property",
@@ -774,7 +774,7 @@
     },
     "4": {
       "title": "Дракончик чхнув",
-      "text": "Від твоєї парасольки лишилися самі спиці.",
+      "text": "Твоя парасолька трохи підгоріла.",
       "art": "cards/4.webp"
     },
     "5": {
@@ -786,7 +786,7 @@
     },
     "6": {
       "title": "Дах розцвів",
-      "text": "Твій дах пустив коріння, і його треба стригти.",
+      "text": "Твій дах заквітчався, і його треба підстригти.",
       "art": "cards/6.webp"
     },
     "7": {
