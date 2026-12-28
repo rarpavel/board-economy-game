@@ -45,11 +45,17 @@ describe('the hub tile', () => {
   const fetchFn = vi.fn<typeof fetch>(async (url) =>
     String(url).endsWith('/accept') ? Response.json({ code: 'K7M2QX' }) : answer(),
   );
-  const show = async (hidden = false): Promise<void> => {
+  const show = async (hidden = false, busy = false): Promise<void> => {
     await act(async () =>
       root.render(
         <I18nProvider locale="uk">
-          <CompanyTile onGather={onGather} onJoin={onJoin} hidden={hidden} fetchFn={fetchFn} />
+          <CompanyTile
+            onGather={onGather}
+            onJoin={onJoin}
+            hidden={hidden}
+            busy={busy}
+            fetchFn={fetchFn}
+          />
         </I18nProvider>,
       ),
     );
@@ -116,6 +122,35 @@ describe('the hub tile', () => {
     await tap();
     expect(onGather).toHaveBeenCalledTimes(1);
     expect(tile()).toBeNull();
+  });
+
+  it('calls nobody the tile did not name', async () => {
+    answer = () => Response.json({ ...ANSWER, company: { seats: 3, friends: [FRIENDS[0]] } });
+    await show();
+    answer = () => Response.json(ANSWER);
+    await tap();
+    expect(onGather.mock.calls).toEqual([[3, [FRIENDS[0]]]]);
+  });
+
+  it('a late answer does nothing once another room is opening or the hub is gone', async () => {
+    for (const leave of [
+      () => show(false, true),
+      () => show(true),
+      () => act(async () => root.render(null)),
+    ]) {
+      await show();
+      let release = (): void => undefined;
+      const wait = new Promise<void>((r) => (release = r));
+      fetchFn.mockImplementationOnce(async () => {
+        await wait;
+        return Response.json({ ...ANSWER, invite: 'AbCd123456' });
+      });
+      await tap();
+      await leave();
+      await act(async () => release());
+      expect(onGather).not.toHaveBeenCalled();
+      expect(onJoin).not.toHaveBeenCalled();
+    }
   });
 
   it('is not there without a company, on an older server, or while the hub hides it', async () => {

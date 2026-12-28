@@ -3,7 +3,7 @@
  * friends and invites those of them the server names. The list is asked again at the tap: if one of them has already
  * opened a room and called this player, the tap joins that room instead of opening another.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FriendsApi, type Company } from '../net/friends.ts';
@@ -35,6 +35,15 @@ export function CompanyTile({
   const [company, setCompany] = useState<Company | null>(null);
   const [asking, setAsking] = useState(false);
 
+  /** False once the hub is left, another way in has started or the tile is hidden: a late answer then does nothing. */
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = !busy && !hidden;
+    return () => {
+      open.current = false;
+    };
+  }, [busy, hidden]);
+
   // Asked again when the page or the network comes back: someone may have started a match, or be free again.
   useEffect(() => {
     if (hidden) return;
@@ -60,14 +69,21 @@ export function CompanyTile({
   const gather = async (): Promise<void> => {
     const api = await apiOf(fetchFn);
     const now = (await api?.company()) ?? null;
+    if (!open.current) return;
     // No answer: the room itself will say what is wrong with the connection.
     if (now === 'failed') return onGather(company.seats, company.friends);
-    setCompany(now);
     // Nobody can be called any more: the tile goes, and no empty room opens.
+    setCompany(now);
     if (now === null) return;
-    const code = now.invite === null ? null : ((await api?.acceptInvite(now.invite)) ?? null);
-    if (code !== null) onJoin(code);
-    else onGather(now.seats, now.friends);
+    if (now.invite !== null) {
+      const code = (await api?.acceptInvite(now.invite)) ?? null;
+      if (!open.current) return;
+      if (code !== null) return onJoin(code);
+    }
+    // Only those the tile named when it was tapped; if none of them is left, it now names the others.
+    const named = new Set(company.friends.map((f) => f.userId));
+    const friends = now.friends.filter((f) => named.has(f.userId));
+    if (friends.length > 0) onGather(now.seats, friends);
   };
   const nicks = company.friends.map((f) => f.nick).join(', ');
   return (
