@@ -4,7 +4,8 @@
  * DSA notice-and-action wording waits for the lawyer (#123).
  *
  *   moderation reports
- *   moderation reset-nick <userId> "<reason>" [--lock <days>] [--report <reportId>] [--en]   (lock 7 days unless given)
+ *   moderation reset-nick <userId> "<reason>" [--rule insult|name|ad|staff|other] [--lock <days>] [--report <reportId>] [--en]
+ *     (lock 7 days and rule `other` unless given; the player reads the rule in the game, never the reason text, D774)
  *   moderation lock-nick <userId> <days> "<reason>"        (0 days lifts the lock)
  *   moderation suspend <userId> <days> "<reason>" [--report <reportId>]   (0 days lifts it)
  *   moderation close <reportId> actioned|dismissed "<reason>"
@@ -19,6 +20,7 @@ import {
   openReports,
   resetNick,
   suspend,
+  NICK_RULES,
   RESET_NICK_LOCK_DAYS,
 } from '../src/friends/moderation.ts';
 
@@ -33,12 +35,13 @@ const flag = (name: string): string | null => {
 const en = args.includes('--en');
 if (en) args.splice(args.indexOf('--en'), 1);
 const lock = flag('--lock');
+const ruleArg = flag('--rule');
 const reportId = flag('--report');
 const [command, arg, second, third] = args;
 const actor = process.env['MODERATOR'] ?? 'operator';
 const usage = (): never => {
   console.error(
-    'usage: moderation reports | reset-nick <userId> "<reason>" [--lock <days>] [--report <id>] [--en]' +
+    'usage: moderation reports | reset-nick <userId> "<reason>" [--rule insult|name|ad|staff|other] [--lock <days>] [--report <id>] [--en]' +
       ' | lock-nick <userId> <days> "<reason>" | suspend <userId> <days> "<reason>" [--report <id>]' +
       ' | close <reportId> actioned|dismissed "<reason>" | log <userId>',
   );
@@ -76,12 +79,15 @@ try {
     }
     console.log(`${list.length} open reports`);
   } else if (command === 'reset-nick' && arg !== undefined) {
+    // No rule given: the player reads the general reason. A mistyped one is refused.
+    const rule = ruleArg === null ? 'other' : (NICK_RULES.find((r) => r === ruleArg) ?? usage());
+    if (ruleArg === null) console.log('no --rule: the player reads only the general reason');
     const lockDays = lock === null ? RESET_NICK_LOCK_DAYS : days(lock);
     const nick = await resetNick(
       h.db,
       arg,
       en ? 'en' : 'uk',
-      { actor, reason: reason(second), reportId, now },
+      { actor, reason: reason(second), reportId, rule, now },
       lockDays,
     );
     if (nick === null) fail('no such user');
@@ -111,7 +117,7 @@ try {
       console.log(
         `${r.at}  ${r.action.padEnd(12)}  by ${r.actor}${r.until === null ? '' : `  until ${r.until}`}${
           r.reportId === null ? '' : `  report ${r.reportId}`
-        }  ${r.reason}`,
+        }${r.rule === null ? '' : `  rule ${r.rule}`}  ${r.reason}`,
       );
     console.log(`${rows.length} decisions`);
   } else usage();

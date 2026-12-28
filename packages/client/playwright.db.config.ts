@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LEGAL_VERSION } from './src/legal/links.ts';
+import { LEGAL_SEEN_KEY } from './src/legal/seen.ts';
 
 /**
  * e2e against a game server with Postgres (DATABASE_URL) and the development stand-ins: the fake billing provider
@@ -27,6 +29,8 @@ export default defineConfig({
           origin: `http://127.0.0.1:${WEB_PORT}`,
           localStorage: [
             { name: 'rl.onboarded', value: '1' },
+            // З513: this device has read the news about the legal texts.
+            { name: LEGAL_SEEN_KEY, value: LEGAL_VERSION },
             { name: 'rl.hints', value: '0' },
           ],
         },

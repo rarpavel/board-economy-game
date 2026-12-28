@@ -119,7 +119,7 @@ export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   reports:
     "export: the player's own reports, kind and time (reports about the player protect the reporter)",
   moderation_log:
-    'export: decisions about the player, action, time and end (no operator text, no closed reports: they name reporters)',
+    'export: decisions about the player, action, time, end and nick rule (no operator text, no closed reports: they name reporters)',
   skin_trial_tokens: 'left out: single-use secrets for one solo match',
 };
 
@@ -247,13 +247,14 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
       .select({ kind: reports.kind, createdAt: reports.createdAt })
       .from(reports)
       .where(eq(reports.reporter, userId)),
-    // Safety audit r2 M3 (D339): the decision and its end only. The operator's text can name who reported, and a
+    // Safety audit r2 M3 (D339): the decision, its end and the nick rule (D774) only. The operator's text can name who reported, and a
     // closed report is about the reporter's report, so neither is given.
     moderation: await db
       .select({
         at: moderationLog.at,
         action: moderationLog.action,
         until: moderationLog.until,
+        rule: moderationLog.rule,
       })
       .from(moderationLog)
       .where(and(eq(moderationLog.targetUser, userId), ne(moderationLog.action, 'close-report'))),

@@ -78,29 +78,8 @@ export async function showOnline(
   }
 }
 
-/**
- * Safety audit r1 M4 (D335): when moderation replaced this player's nick in the last 30 days (`GET /api/me` →
- * `nickReplacedAt`); null = not replaced, no session or no answer.
- */
-export async function nickReplacedAt(
-  endpoint: string,
-  tokens: Pick<TokenStore, 'get'>,
-  fetchFn: typeof fetch = fetch,
-): Promise<string | null> {
-  try {
-    const token = await tokens.get();
-    if (token === null) return null;
-    const res = await fetchFn(`${endpoint}/api/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return null;
-    const at = ((await res.json().catch(() => null)) as { nickReplacedAt?: unknown } | null)
-      ?.nickReplacedAt;
-    return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : null;
-  } catch {
-    return null;
-  }
-}
+const NICK_RULES = ['insult', 'name', 'ad', 'staff', 'other'] as const;
+export type NickRule = (typeof NICK_RULES)[number];
 
 export interface ModerationNotices {
   readonly suspension: {
@@ -111,11 +90,13 @@ export interface ModerationNotices {
     readonly at: string;
     readonly status: 'actioned' | 'dismissed';
   } | null;
+  /** D335, D774: moderation replaced this player's nick in the last 30 days, and the rule the old one broke. */
+  readonly nickReplaced: { readonly at: string; readonly rule: NickRule } | null;
 }
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
-/** D769, D770: the player's own suspension and the outcome of their last report (`GET /api/me`); null = no answer. */
+/** D769, D770, D774: the player's own suspension, replaced nick and the outcome of their last report (`GET /api/me`); null = no answer. */
 export async function moderationNotices(
   endpoint: string,
   tokens: Pick<TokenStore, 'get'>,
@@ -131,9 +112,12 @@ export async function moderationNotices(
     const body = (await res.json().catch(() => null)) as {
       suspension?: { until?: unknown; reason?: unknown };
       reportOutcome?: { at?: unknown; status?: unknown };
+      nickReplacedAt?: unknown;
+      nickReplacedRule?: unknown;
     } | null;
     const { until, reason } = body?.suspension ?? {};
     const { at, status } = body?.reportOutcome ?? {};
+    const replacedAt = body?.nickReplacedAt;
     return {
       suspension: isDate(until)
         ? {
@@ -144,6 +128,12 @@ export async function moderationNotices(
         : null,
       reportOutcome:
         isDate(at) && (status === 'actioned' || status === 'dismissed') ? { at, status } : null,
+      nickReplaced: isDate(replacedAt)
+        ? {
+            at: replacedAt,
+            rule: NICK_RULES.find((r) => r === body?.nickReplacedRule) ?? 'other',
+          }
+        : null,
     };
   } catch {
     return null;

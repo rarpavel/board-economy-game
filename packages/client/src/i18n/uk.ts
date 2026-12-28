@@ -158,6 +158,8 @@ export const uk = {
   'ui.legal.acceptTerms': 'Умови користування',
   'ui.legal.acceptPrivacy': 'Політику приватності',
   'ui.legal.consentMore': 'Детальніше в Політиці приватності',
+  'ui.legal.updated':
+    'З {date} діє нова редакція документів: {terms} і {privacy}. Погоджуватися ще раз не потрібно',
   'ui.settings.language': 'Мова',
   'ui.settings.language.system': 'Як у системі',
   'ui.settings.language.uk': 'Українська',
@@ -223,7 +225,12 @@ export const uk = {
   'ui.profile.nickSave': 'Зберегти',
   'ui.profile.nickEdit': 'Змінити нік',
   'ui.profile.nickReplaced':
-    'Нік замінила модерація: попередній порушував правила гри. Питання й оскарження: {email}',
+    'Нік замінила модерація. Причина: {reason}. Якщо це помилка, напиши на {email} і вкажи нік з тегом. Рішення перегляне людина',
+  'ui.profile.nickReplaced.insult': 'образа чи погроза в ніку',
+  'ui.profile.nickReplaced.name': 'чуже ім’я або бренд у ніку',
+  'ui.profile.nickReplaced.ad': 'реклама в ніку',
+  'ui.profile.nickReplaced.staff': 'нік видавав себе за нашу команду',
+  'ui.profile.nickReplaced.other': 'нік порушував правила гри',
   'ui.profile.nickNew': 'Новий нік',
   'ui.appearance.title': 'Вигляд',
   'ui.appearance.tab.frame': 'Рамка',

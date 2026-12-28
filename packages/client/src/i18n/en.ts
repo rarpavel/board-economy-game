@@ -252,6 +252,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.legal.acceptTerms': 'Terms of Service',
   'ui.legal.acceptPrivacy': 'Privacy Policy',
   'ui.legal.consentMore': 'More in the Privacy Policy',
+  'ui.legal.updated':
+    "A new version applies from {date}: {terms} and {privacy}. You don't need to accept again",
   'ui.settings.language': 'Language',
   'ui.settings.language.system': 'Same as system',
   'ui.settings.language.uk': 'Українська',
@@ -326,7 +328,12 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.nickSave': 'Save',
   'ui.profile.nickEdit': 'Change nickname',
   'ui.profile.nickReplaced':
-    'Moderation replaced your nick: the previous one broke the game rules. Questions and appeals: {email}',
+    'Moderation replaced your nickname. Reason: {reason}. If this is a mistake, write to {email} with your nickname and tag. A person will review the decision',
+  'ui.profile.nickReplaced.insult': 'an insult or a threat in the nickname',
+  'ui.profile.nickReplaced.name': 'someone else’s name or a brand in the nickname',
+  'ui.profile.nickReplaced.ad': 'advertising in the nickname',
+  'ui.profile.nickReplaced.staff': 'the nickname pretended to be our team',
+  'ui.profile.nickReplaced.other': 'the nickname broke the game rules',
   'ui.profile.nickNew': 'New nickname',
   'ui.appearance.title': 'Appearance',
   'ui.appearance.tab.frame': 'Frame',

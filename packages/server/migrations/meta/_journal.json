@@ -267,6 +267,13 @@
       "when": 1798409209288,
       "tag": "0037_correct_age",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798443750891,
+      "tag": "0038_nick_rule",
+      "breakpoints": true
     }
   ]
 }

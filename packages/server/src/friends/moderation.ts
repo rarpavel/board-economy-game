@@ -20,8 +20,14 @@ export interface Decision {
   readonly actor: string;
   readonly reason: string;
   readonly reportId?: string | null;
+  /** D774: which nick rule a `reset-nick` answers; the player reads it (`reason` is the operator's own note). */
+  readonly rule?: NickRule;
   readonly now: Date;
 }
+
+/** The nickname rules of the Terms (§5): insults and threats, others' names and brands, ads, posing as the staff. */
+export const NICK_RULES = ['insult', 'name', 'ad', 'staff', 'other'] as const;
+export type NickRule = (typeof NICK_RULES)[number];
 
 export interface OpenReport {
   readonly id: string;
@@ -126,6 +132,7 @@ async function log(
     reason: d.reason,
     reportId: d.reportId ?? null,
     until,
+    rule: action === 'reset-nick' ? (d.rule ?? null) : null,
   });
 }
 
@@ -248,6 +255,8 @@ export interface LogRow {
   readonly reason: string;
   readonly reportId: string | null;
   readonly until: string | null;
+  /** D774: the nick rule the player was told; null for the other actions and older rows. */
+  readonly rule: string | null;
 }
 
 /** The decisions about one player, newest first (an appeal is answered from this). */
@@ -264,16 +273,21 @@ export async function decisionsAbout(db: Db, userId: string): Promise<LogRow[]> 
     reason: r.reason,
     reportId: r.reportId,
     until: r.until?.toISOString() ?? null,
+    rule: r.rule,
   }));
 }
 
 /** D335: the player is told for this long after moderation replaced the nick. */
 export const NICK_REPLACED_NOTICE_MS = 30 * 86_400_000;
 
-/** D335: when moderation last replaced this user's nick, if within NICK_REPLACED_NOTICE_MS; else null. */
-export async function nickReplacedAt(db: Db, userId: string, now: Date): Promise<Date | null> {
+/** D335, D774: when and by which rule moderation last replaced this nick, within NICK_REPLACED_NOTICE_MS; else null. */
+export async function nickReplacement(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<{ readonly at: Date; readonly rule: NickRule } | null> {
   const [row] = await db
-    .select({ at: moderationLog.at })
+    .select({ at: moderationLog.at, rule: moderationLog.rule })
     .from(moderationLog)
     .where(
       and(
@@ -284,7 +298,12 @@ export async function nickReplacedAt(db: Db, userId: string, now: Date): Promise
     )
     .orderBy(desc(moderationLog.at))
     .limit(1);
-  return row?.at ?? null;
+  if (row === undefined) return null;
+  return { at: row.at, rule: NICK_RULES.find((r) => r === row.rule) ?? 'other' };
+}
+
+export async function nickReplacedAt(db: Db, userId: string, now: Date): Promise<Date | null> {
+  return (await nickReplacement(db, userId, now))?.at ?? null;
 }
 
 /** D770: the reporter sees the outcome of a report for this long after it was closed. */
