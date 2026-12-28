@@ -1,5 +1,5 @@
 {
-  "id": "3e6aa021-c5c2-4a93-bcc6-60203cec6a5c",
+  "id": "8fe84f24-da57-402b-b969-a9763580b47e",
   "prevId": "138fa5fd-346c-4dc0-82ee-6a424eaa5199",
   "version": "7",
   "dialect": "postgresql",
@@ -3292,6 +3292,12 @@
         },
         "deletion_at": {
           "name": "deletion_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deletion_undone_at": {
+          "name": "deletion_undone_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

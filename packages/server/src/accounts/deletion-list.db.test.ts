@@ -53,8 +53,6 @@ describe('deletion_list', () => {
     const list = await listed(gone, waiting, stays);
     expect([...list.keys()].sort()).toEqual([gone, waiting].sort());
     expect(list.get(waiting)).toEqual(end);
-    await h.db.update(users).set({ deletionAt: null }).where(eq(users.id, waiting));
-    expect((await listed(waiting)).size).toBe(0);
   });
 
   it('holds a merged guest only once the account goes too', async () => {
@@ -93,8 +91,8 @@ describe('applyDeletions', () => {
   it('deletes again, keeps the time for the next list, and leaves the others', async () => {
     const [back, stays, unknown] = [await user(), await user(), randomUUID()];
     const at = new Date('2026-12-20T10:00:00Z');
-    const list = [back, unknown].map((id) => ({ id, at }));
-    expect(await applyDeletions(h.db, list)).toEqual({ deleted: 1, scheduled: 0 });
+    const list = [back, unknown].map((id) => ({ id, at, what: 'deleted' as const }));
+    expect(await applyDeletions(h.db, list)).toEqual({ deleted: 1, scheduled: 0, kept: 0 });
     expect(await userOf(back)).toBeUndefined();
     expect(await userOf(stays)).toBeDefined();
     // A second restore, from a still older backup, needs both of them.
@@ -104,13 +102,17 @@ describe('applyDeletions', () => {
         [unknown, at],
       ]),
     );
-    expect(await applyDeletions(h.db, list)).toEqual({ deleted: 0, scheduled: 0 });
+    expect(await applyDeletions(h.db, list)).toEqual({ deleted: 0, scheduled: 0, kept: 0 });
   });
 
   it('puts an account back into its undo window without sessions', async () => {
     const id = await user();
     const at = new Date(Date.now() + 2 * DAY);
-    expect(await applyDeletions(h.db, [{ id, at }])).toEqual({ deleted: 0, scheduled: 1 });
+    expect(await applyDeletions(h.db, [{ id, at, what: 'waiting' }])).toEqual({
+      deleted: 0,
+      scheduled: 1,
+      kept: 0,
+    });
     expect((await userOf(id))?.deletionAt).toEqual(at);
     expect(await h.db.select().from(sessions).where(eq(sessions.userId, id))).toEqual([]);
   });
@@ -125,7 +127,7 @@ describe('applyDeletions', () => {
       await h.db
         .insert(analyticsEvents)
         .values({ ts: new Date(), name: 'game_start', userPid: pid, props: {} });
-      await applyDeletions(h.db, [{ id, at: new Date(Date.now() - 1000) }]);
+      await applyDeletions(h.db, [{ id, at: new Date(Date.now() - 1000), what: 'deleted' }]);
       expect(
         await h.db.select().from(analyticsEvents).where(eq(analyticsEvents.userPid, pid)),
       ).toEqual([]);
@@ -133,5 +135,63 @@ describe('applyDeletions', () => {
       if (before === undefined) delete process.env['ANALYTICS_PID_KEY'];
       else process.env['ANALYTICS_PID_KEY'] = before;
     }
+  });
+
+  const DAYS = (n: number): Date => new Date(Math.floor(Date.now() / 1000) * 1000 + n * DAY);
+
+  it('deletes an account whose undo window ended between the list and the restore', async () => {
+    const id = await user();
+    expect(await applyDeletions(h.db, [{ id, at: DAYS(-1), what: 'waiting' }])).toEqual({
+      deleted: 1,
+      scheduled: 0,
+      kept: 0,
+    });
+    expect(await userOf(id)).toBeUndefined();
+  });
+
+  it('keeps a player who changed their mind after the backup', async () => {
+    // Asked 8 days ago, so the backup's window is over; undone 5 days ago.
+    const id = await user({ deletionAt: DAYS(-1) });
+    expect(await applyDeletions(h.db, [{ id, at: DAYS(-5), what: 'undone' }])).toEqual({
+      deleted: 0,
+      scheduled: 0,
+      kept: 1,
+    });
+    const u = await userOf(id);
+    expect([u?.deletionAt, u?.deletionUndoneAt]).toEqual([null, DAYS(-5)]);
+  });
+
+  it('counts the later of a request and an undo, whichever side knows it', async () => {
+    // The backup waits for the first request, the list for a second one after an undo.
+    const again = await user({ deletionAt: DAYS(1) });
+    await applyDeletions(h.db, [{ id: again, at: DAYS(5), what: 'waiting' }]);
+    expect((await userOf(again))?.deletionAt).toEqual(DAYS(5));
+    // A list older than the backup: the backup's own undo and its own newer request stand.
+    const undone = await user({ deletionUndoneAt: DAYS(-1) });
+    await applyDeletions(h.db, [{ id: undone, at: DAYS(5), what: 'waiting' }]);
+    expect((await userOf(undone))?.deletionAt).toBeNull();
+    const asked = await user({ deletionAt: DAYS(6) });
+    await applyDeletions(h.db, [{ id: asked, at: DAYS(-3), what: 'undone' }]);
+    expect((await userOf(asked))?.deletionAt).toEqual(DAYS(6));
+  });
+});
+
+describe('marks the database leaves by itself (the previous release may still run)', () => {
+  it('an undone deletion and an account deleted by plain SQL are on the list', async () => {
+    const [undone, gone] = [
+      await user({ deletionAt: new Date(Date.now() + DAY) }),
+      await user({ deletionAt: new Date(Date.now() - DAY) }),
+    ];
+    await h.db.execute(sql`update users set deletion_at = null where id = ${undone}`);
+    await h.db.execute(sql`delete from users where id = ${gone}`);
+    const r = await h.db.execute<{ id: string; what: string }>(
+      sql`select id, what from deletion_list where id in (${undone}, ${gone})`,
+    );
+    expect(new Map(r.rows.map((x) => [x.id, x.what]))).toEqual(
+      new Map([
+        [undone, 'undone'],
+        [gone, 'deleted'],
+      ]),
+    );
   });
 });

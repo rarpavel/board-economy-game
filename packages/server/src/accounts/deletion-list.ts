@@ -1,28 +1,32 @@
 /**
  * З830: the list of deleted players that the VPS keeps outside the database (view `deletion_list`, written by
  * deploy/playtest/rollisle-backup), and its use on a restored backup, which knows nothing of the deletions after it.
- * Format: `# rollisle deletions <count>`, then `<user id>,<UTC time>` per line. A time still ahead is an account in
- * its undo window (#109): it gets the same end of the window again.
+ * Format: `# rollisle deletions <count>`, then `<user id>,<UTC time>,<deleted|waiting|undone>` per line (migration
+ * 0039 says what they mean).
  */
-import { inArray, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { deletedUsers, users } from '../db/schema.ts';
+import { deletedUsers, sessions, users } from '../db/schema.ts';
+import { DELETION_GRACE_MS } from './account-http.ts';
 import { deleteUsersIn } from './delete.ts';
 
 export interface Deletion {
   readonly id: string;
+  /** The deletion, the end of the undo window, or the undo. */
   readonly at: Date;
+  readonly what: 'deleted' | 'waiting' | 'undone';
 }
 
 const HEADER = /^# rollisle deletions (\d+)$/;
-const LINE = /^([A-Za-z0-9_-]{1,64}),(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/;
+const LINE =
+  /^([A-Za-z0-9_-]{1,64}),(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z),(deleted|waiting|undone)$/;
 
 /**
- * Reads one or more lists written after each other; the earliest time of an id wins. Throws on anything but whole
- * lists: a cut file must stop the restore, not bring back the players of its lost half. The message names no id.
+ * Reads one or more lists written after each other. Throws on anything but whole lists: a cut file must stop the
+ * restore, not bring back the players of its lost half. The message names no id.
  */
 export function parseDeletionList(text: string): Deletion[] {
-  const byId = new Map<string, Date>();
+  const out: Deletion[] = [];
   let left: number | null = null;
   const lines = text.split('\n');
   if (lines.at(-1) !== '') throw new Error('the list of deletions is cut: no newline at its end');
@@ -33,17 +37,15 @@ export function parseDeletionList(text: string): Deletion[] {
       left = Number(header[1]);
       continue;
     }
-    const m = LINE.exec(line);
-    const at = new Date(m?.[2] ?? Number.NaN);
-    if (m === null || Number.isNaN(at.getTime()) || left === null || left === 0)
+    const [, id, time, what] = LINE.exec(line) ?? [];
+    const at = new Date(time ?? Number.NaN);
+    if (id === undefined || Number.isNaN(at.getTime()) || left === null || left === 0)
       throw new Error(`the list of deletions is broken at line ${i + 1}`);
     left -= 1;
-    const id = m[1] ?? '';
-    const known = byId.get(id);
-    if (known === undefined || at < known) byId.set(id, at);
+    out.push({ id, at, what: what as Deletion['what'] });
   }
   if (left !== 0) throw new Error('the list of deletions is cut or empty');
-  return [...byId].map(([id, at]) => ({ id, at }));
+  return out;
 }
 
 const BATCH = 1000;
@@ -51,11 +53,16 @@ const BATCH = 1000;
 export interface AppliedDeletions {
   /** Players of the backup deleted again. */
   readonly deleted: number;
-  /** Accounts of the backup put back into their undo window. */
+  /** Accounts of the backup waiting for their deletion as on the list. */
   readonly scheduled: number;
+  /** Accounts of the backup that waited for a deletion their player had undone since. */
+  readonly kept: number;
 }
 
-/** Repeats the deletions on a restored database, all or nothing, and keeps them for the next list. */
+/**
+ * Repeats the deletions on a restored database, all or nothing, and keeps them for the next list. For an account
+ * that asked and undid, the later of the two counts, whether the backup or the list knows it.
+ */
 export async function applyDeletions(
   db: Db,
   list: readonly Deletion[],
@@ -64,41 +71,61 @@ export async function applyDeletions(
   return db.transaction(async (tx) => {
     let deleted = 0;
     let scheduled = 0;
-    const due = list.filter((d) => d.at <= now);
-    for (let i = 0; i < due.length; i += BATCH) {
-      const rows = due.slice(i, i + BATCH);
-      // First, so that `deleteUsersIn` keeps the time of the real deletion. A guest merged in the backup's own time
-      // is on the list by itself now.
+    let kept = 0;
+    const gone = list.filter((d) => d.what === 'deleted');
+    for (let i = 0; i < gone.length; i += BATCH) {
+      const rows = [...new Map(gone.slice(i, i + BATCH).map((d) => [d.id, d])).values()];
+      // First, so that `deleteUsersIn` keeps the time of the real deletion. A guest merged into an account that is
+      // gone is on the list by itself now.
       await tx
         .insert(deletedUsers)
         .values(rows.map(({ id, at }) => ({ id, at })))
         .onConflictDoUpdate({ target: deletedUsers.id, set: { mergedInto: null } });
-      const there = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(
-          inArray(
-            users.id,
-            rows.map((d) => d.id),
-          ),
-        );
       deleted += await deleteUsersIn(
         tx,
-        there.map((u) => u.id),
+        rows.map((d) => d.id),
       );
     }
-    for (const { id, at } of list.filter((d) => d.at > now)) {
-      const r = await tx
-        .update(users)
-        .set({ deletionAt: at })
-        .where(
-          sql`${users.id} = ${id} and (${users.deletionAt} is null or ${users.deletionAt} > ${at})`,
-        )
-        .returning({ id: users.id });
-      scheduled += r.length;
+    for (const { id, at, what } of list) {
+      if (what === 'deleted') continue;
+      const [user] = await tx
+        .select({ deletionAt: users.deletionAt, undoneAt: users.deletionUndoneAt })
+        .from(users)
+        .where(eq(users.id, id));
+      if (user === undefined) continue;
+      const asked = (end: Date): number => end.getTime() - DELETION_GRACE_MS;
+      if (what === 'undone') {
+        if (user.undoneAt !== null && user.undoneAt >= at) continue;
+        const waits = user.deletionAt !== null && asked(user.deletionAt) > at.getTime();
+        await tx
+          .update(users)
+          .set({ deletionUndoneAt: at, ...(waits ? {} : { deletionAt: null }) })
+          .where(eq(users.id, id));
+        if (user.deletionAt !== null && !waits) kept += 1;
+        continue;
+      }
+      if (user.undoneAt !== null && user.undoneAt.getTime() > asked(at)) continue;
+      if (user.deletionAt === null || user.deletionAt < at)
+        await tx.update(users).set({ deletionAt: at }).where(eq(users.id, id));
       // As in the game: every session ends; a new sign-in can undo the deletion.
-      if (r.length > 0) await tx.execute(sql`delete from sessions where user_id = ${id}`);
+      await tx.delete(sessions).where(eq(sessions.userId, id));
+      scheduled += 1;
     }
-    return { deleted, scheduled };
+    // A window that ended meanwhile: before the game starts, not at the next daily run.
+    const waiting = list.filter((d) => d.what === 'waiting').map((d) => d.id);
+    for (let i = 0; i < waiting.length; i += BATCH) {
+      const rows = await tx
+        .select({ id: users.id, deletionAt: users.deletionAt })
+        .from(users)
+        .where(inArray(users.id, waiting.slice(i, i + BATCH)));
+      const over = rows.filter((u) => u.deletionAt !== null && u.deletionAt <= now);
+      const n = await deleteUsersIn(
+        tx,
+        over.map((u) => u.id),
+      );
+      deleted += n;
+      scheduled -= n;
+    }
+    return { deleted, scheduled, kept };
   });
 }

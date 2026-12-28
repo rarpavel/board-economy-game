@@ -7,11 +7,11 @@
 # the restore test (.github/workflows/restore-test.yml) and the daily check (backup.yml) read. Next to the dump goes
 # rollisle-<utc>.env.age: the few lines of $APP_DIR/env a new machine must have to keep its players signed in
 # (RESTORE_NAMES below), encrypted to the same key. Nothing else of that file leaves the machine.
-# The list of deleted players (З830, view `deletion_list`: ids and times) goes outside the database too: a dump does not
+# The list of deleted players (З830, view `deletion_list`: ids, times and who changed their mind) goes outside the database too: a dump does not
 # know the deletions after it, and `rollisle-deploy restore` repeats them from the list. `rollisle-backup deletions`
 # (every 5 minutes, rollisle-hostcheck) writes it to BACKUP_DIR/deletions.list and uploads a changed one as
 # backups/YYYY/MM/DD/rollisle-<utc>.deletions.age; the nightly run uploads it next to the dump whether it changed or
-# not, so R2 always has one younger than its 35 days. `deletions --local` only writes the file. The dump leaves the
+# not (a list that was never anything but empty stays here), so R2 always has one younger than its 35 days. `deletions --local` only writes the file. The dump leaves the
 # rows of `deleted_users` out: a monthly dump must not keep the ids for a year more than they are needed.
 # Exit 0: dumped (and copied off-site when set up); 3: dumped here, the off-site copy failed; other: no dump.
 # Restore: docs/ops/disaster-recovery.md.
@@ -34,7 +34,7 @@ sent=$BACKUP_DIR/.deletions.sent # the list R2 has
 # Replaces $list only with a whole new one. Returns 4 while the database has no such view (a version before З830).
 write_deletions() {
   local part=$BACKUP_DIR/.deletions.part.$$ query rows
-  query="select id || ',' || to_char(at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from deletion_list order by id, at"
+  query="select id || ',' || to_char(at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') || ',' || what from deletion_list order by id, at"
   rows=$(docker exec "$id" psql -U rollisle -d rollisle -v ON_ERROR_STOP=1 -XAtqc \
     "select to_regclass('public.deletion_list') is not null") || return 1
   [ "$rows" = t ] || return 4
@@ -56,8 +56,7 @@ if [ "$mode" = deletions ]; then
   [ "$listed" -eq 0 ] || { echo 'cannot read the list of deletions' >&2; exit 1; }
   echo "list of deletions: $(($(wc -l < "$list") - 1)) players"
   [ "${2:-}" != --local ] || exit 0
-  # Nothing new. A first empty list stays here: on a new machine it must not look newer in R2 than the real one.
-  if [ -f "$sent" ]; then cmp -s "$list" "$sent" && exit 0; else [ "$(wc -l < "$list")" -gt 1 ] || exit 0; fi
+  if [ -f "$sent" ] && cmp -s "$list" "$sent"; then exit 0; fi # nothing new
 elif [ "$mode" = dump ]; then
   name="rollisle-$stamp.dump"
   # Written under a temporary name, so a failed dump never looks like a good one.
@@ -113,7 +112,8 @@ upload() { # upload <file> <object key>; the secret goes to curl on stdin, never
     curl -fsS --retry 3 --retry-all-errors --config - --aws-sigv4 "aws:amz:$region:s3" \
       -H 'content-type: application/octet-stream' -T "$1" "$endpoint/$R2_BUCKET/$2" > /dev/null
 }
-if [ "$listed" -eq 0 ]; then
+# A first empty list stays here: on a new machine it must not look newer in R2 than the real one.
+if [ "$listed" -eq 0 ] && { [ -f "$sent" ] || [ "$(wc -l < "$list")" -gt 1 ]; }; then
   cp "$list" "$copy"
   age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted_list" "$copy"
   upload "$encrypted_list" "backups/$(date -u +%Y/%m/%d)/rollisle-$stamp.deletions.age"

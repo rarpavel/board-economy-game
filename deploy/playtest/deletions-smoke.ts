@@ -75,7 +75,7 @@ assert.deepEqual([await signedIn(stays), await signedIn(goes)], [true, false]);
 // The restored database knows the deletion too, or the next restore would bring the player back.
 assert.equal(run('rollisle-backup', 'deletions').status, 0);
 const list = readFileSync(LIST, 'utf8');
-assert.match(list, /^# rollisle deletions [1-9]\d*\n([A-Za-z0-9_-]+,[0-9TZ:-]+\n)+$/);
+assert.match(list, /^# rollisle deletions [1-9]\d*\n([A-Za-z0-9_-]+,[0-9TZ:-]+,deleted\n)+$/);
 
 // A new machine: its database and disk know of no deletion, the list from R2 is the second argument.
 sql('delete from deleted_users');

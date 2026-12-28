@@ -153,11 +153,11 @@ if [ -n "$CHECK_ONLY" ]; then
   names=$(printf '%s\n' "$sizes" | cut -f 1)
   if grep -q '\.deletions\.age$' <<< "$names"; then
     if ! grep -qxF "${newest_key%.dump.age}.deletions.age" <<< "$names"; then
-      echo "error: no ${newest_key%.dump.age}.deletions.age next to the newest dump: sudo rollisle-backup deletions on the VPS" >&2
+      echo "error: no ${newest_key%.dump.age}.deletions.age next to the newest dump: sudo rollisle-backup on the VPS" >&2
       exit 1
     fi
     echo "list of deletions: ok"
   else
-    echo "::warning::no list of deletions in backups/ yet: run install.sh on the VPS (docs/ops/backups.md)"
+    echo "::warning::no list of deletions in backups/ yet: nobody was deleted so far, or install.sh was not run on the VPS (docs/ops/backups.md)"
   fi
 fi

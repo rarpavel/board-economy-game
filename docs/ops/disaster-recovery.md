@@ -64,8 +64,9 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    # the newest pair: …/rollisle-<utc>.dump.age and …/rollisle-<utc>.env.age (the same <utc>)
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.dump.age db.dump.age
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.env.age env.age
-   # the newest list of deleted players, usually younger than the dump: …/rollisle-<utc>.deletions.age
-   aws s3 ls --endpoint-url "$r2" s3://rollisle-backups/backups/ --recursive | grep 'deletions\.age$' | sort | tail -n 1
+   # the newest list of deleted players from BEFORE the loss (a new machine sends its own, nearly empty ones), never one
+   # older than the dump: …/rollisle-<utc>.deletions.age. None at all: nobody was deleted, leave it out in step 7
+   aws s3 ls --endpoint-url "$r2" s3://rollisle-backups/backups/ --recursive | grep 'deletions\.age$' | sort | tail -n 5
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.deletions.age deletions.age
    # or download the pair in the Cloudflare dashboard (no token needed): the folder comes in front of the file names
    # (backups_<yyyy>_<mm>_<dd>_rollisle-<utc>.dump.age); rename them to db.dump.age and env.age
@@ -137,8 +138,10 @@ so this is a fallback, not the plan.
 
 ## After a recovery
 - **Deleted players stay deleted** (З830): the restore repeats every deletion of the list, asked in the game or by
-  `support.ts delete`, and puts accounts in their 7 days of undo back there. Not covered: a deletion in the last
-  5 minutes before the machine was lost, and deletions before the list existed (the release of З830).
+  `support.ts delete`, puts accounts in their 7 days of undo back there, and keeps those whose player changed their mind. Not covered: a
+  deletion in the last 5 minutes before the machine was lost; deletions before the list existed (the release of
+  З830); a guest or a support deletion made while a release older than З830 runs; after an earlier restore, a guest
+  merged into an account before it.
 - **Repeat what support did after the dump's time.** The dump knows nothing of later moderation decisions
   (suspensions, nick resets, closed reports) and corrected ages. Take every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
   (`rollisle-<utc>.dump`) and run it again, except `delete`.

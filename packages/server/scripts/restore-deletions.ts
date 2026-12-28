@@ -17,10 +17,10 @@ if (process.argv.includes('--check')) {
     throw new Error('ANALYTICS_PID_KEY is not set: the events of deleted players would stay');
   const h = connect(databaseUrl(), 1);
   try {
-    const { deleted, scheduled } = await applyDeletions(h.db, list);
+    const { deleted, scheduled, kept } = await applyDeletions(h.db, list);
     console.log(
-      `deletions repeated: ${deleted} players deleted again, ${scheduled} waiting for their deletion again ` +
-        `(${list.length} in the list)`,
+      `deletions repeated: ${deleted} players deleted again, ${scheduled} waiting for their deletion again, ` +
+        `${kept} kept because they changed their mind (${list.length} in the list)`,
     );
   } finally {
     await h.close();

@@ -500,12 +500,13 @@ restore() {
   for part in "$BACKUP_DIR/deletions.list" "$given"; do
     if [ -s "$part" ]; then cat "$part" >> "$deletions"; fi
   done
-  # Nobody on it: true on a quiet machine, but a new one knows nothing of the deletions on the lost one.
-  if [ -z "$given" ] && ! grep -q ',' "$deletions"; then
-    echo 'WARNING: the list of deletions is empty. On a new machine pass the newest one from R2, or players deleted after the dump are back (docs/ops/disaster-recovery.md)' >&2
+  # A machine that never sent a list to R2 is a new one: it knows nothing of the deletions on the lost one.
+  if [ -z "$given" ] && [ ! -f "$BACKUP_DIR/.deletions.sent" ]; then
+    echo 'WARNING: this machine has never copied a list of deletions to R2. On a new machine pass the newest one from R2, or players deleted after the dump are back (docs/ops/disaster-recovery.md)' >&2
   fi
   if [ -s "$deletions" ]; then
     # The analytics key finds the events of a deleted player.
+    keyfile=$(mktemp)
     printf 'DATABASE_URL=postgres://rollisle:%s@db:5432/rollisle_restore\nANALYTICS_PID_KEY=%s\n' \
       "$(sed -n 's/^DB_PASSWORD=//p' "$APP_DIR/env")" "$(sed -n 's/^ANALYTICS_SECRET=//p' "$APP_DIR/env")" > "$keyfile"
     docker run --rm -i --network rollisle_db --env-file "$keyfile" --entrypoint node "$SERVER_IMAGE:$tag" \
