@@ -202,8 +202,16 @@ test('a room of two on 360×640 phones with a taller HUD: the friend’s auction
     await expect(friend.getByTestId('room-code')).toHaveText(code);
     await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
     await host.getByRole('button', { name: 'Старт' }).click();
+    // On a slow runner the room's role timer can give a role first and take the pick away under the click
+    // (tails-in-view.e2e.ts taps the same way); the match starting below is what counts.
     for (const p of [host, friend])
-      await p.locator('.role-card').first().click({ timeout: 20_000 });
+      await p
+        .locator('.role-card')
+        .first()
+        .click({ timeout: 20_000 })
+        .catch(async (e: unknown) => {
+          if ((await p.locator('.role-card').count()) > 0) throw e;
+        });
     await expect(host.getByTestId('match')).toHaveAttribute('data-seat', '0', { timeout: 20_000 });
     await expect(friend.getByTestId('match')).toHaveAttribute('data-seat', '1');
     await tallHud(friend, ['event', 'last round']);

@@ -23,6 +23,12 @@ const PACKS: Readonly<Record<string, string>> = {
   'skin.steam': '/skins/steam/1.0.0/',
 };
 
+/** Fields that hang in a starry sky (`environment.surround` in their pack), known before the pack has loaded. */
+const IN_SKY: ReadonlySet<string> = new Set(['skin.space']);
+
+/** Whether the sea is heard under a match on this field (З551). */
+export const hasSea = (skin: string): boolean => !IN_SKY.has(skin);
+
 const KEY = 'rl.roomSkin';
 
 /** URL of the pack that draws a room skin, the default pack when this client has none for it. */
