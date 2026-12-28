@@ -1363,6 +1363,11 @@ export const uk = {
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
+  'ui.news.title': 'Що нового',
+  'ui.news.ok': 'Зрозуміло',
+  'ui.news.fields': 'Нові поля: чарівний острів, космос і парове місто',
+  'ui.news.music': 'У грі є музика, своя для кожного поля',
+  'ui.news.story': 'Твоя статистика в Профілі, історія партії на підсумках',
 } as const;
 
 export type MessageKey = keyof typeof uk;

@@ -1351,4 +1351,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',
+  'ui.news.title': "What's new",
+  'ui.news.ok': 'Got it',
+  'ui.news.fields': 'New fields: a magic isle, space and a steam town',
+  'ui.news.music': 'The game has music now, its own for each field',
+  'ui.news.story': 'Your stats in Profile, the story of a match on its results',
 };

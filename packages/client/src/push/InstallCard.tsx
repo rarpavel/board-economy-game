@@ -7,14 +7,18 @@ import { useEffect, useState } from 'react';
 import { analytics } from '../analytics/instance.ts';
 import { useConsent } from '../analytics/useConsent.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
-import { deviceStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { loadPolicy } from '../net/me.ts';
 import { Button } from '../ui/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
-import { ASKED_KEY } from './ask.ts';
-import { installAnswered, markInstallAnswered, promptInstall, useInstallWay } from './install.ts';
+import {
+  installAnswered,
+  installWaits,
+  markInstallAnswered,
+  promptInstall,
+  useInstallWay,
+} from './install.ts';
 import './install.css';
 
 export function InstallCard({ hidden = false }: { readonly hidden?: boolean }) {
@@ -25,9 +29,8 @@ export function InstallCard({ hidden = false }: { readonly hidden?: boolean }) {
   /** Null until the server answers; then whether the session is a guest's (the steps warn a guest). */
   const [player, setPlayer] = useState<{ readonly guest: boolean } | null>(null);
   const [steps, setSteps] = useState(false);
-  // On iPhone the push card on the results (`PushAsk`) shows the same steps: once is enough.
-  const told = way === 'steps' && deviceStorage().getItem(ASKED_KEY) !== null;
-  const due = !hidden && !answered && !told && way !== null && consent !== 'pending';
+  // While the steps are open they are already remembered as answered, but the card stays until they close.
+  const due = !hidden && !answered && (steps || installWaits(way)) && consent !== 'pending';
 
   useEffect(() => {
     if (!due) return;
