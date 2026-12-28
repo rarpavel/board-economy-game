@@ -23,6 +23,8 @@ const JOINED_KEY = 'rollisle.matches.joined';
 const SEEN_KEY = 'rollisle.matches.resultsSeen';
 /** Backlog C15 (З455): waiting rooms this device sat in (room id = match id). */
 const WAITED_KEY = 'rollisle.matches.waited';
+/** З633: matches that started here from a waiting room with a newcomer. */
+const NEWCOMER_KEY = 'rollisle.matches.newcomer';
 const KEEP = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -122,6 +124,18 @@ export function markJoined(matchId: string, storage = deviceStorage()): void {
 /** Backlog C15 (З455): this device sat in this match's waiting room. */
 export function markWaited(matchId: string, storage = deviceStorage()): void {
   add(storage, WAITED_KEY, matchId);
+}
+
+/** З633: this match started from a waiting room with a newcomer; only the lobby says so, and a rejoin has none. */
+export function markNewcomerRoom(matchId: string, storage = deviceStorage()): void {
+  add(storage, NEWCOMER_KEY, matchId);
+}
+
+export function wasNewcomerRoom(
+  matchId: string,
+  storage: Pick<Storage, 'getItem'> = deviceStorage(),
+): boolean {
+  return read(storage, NEWCOMER_KEY).includes(matchId);
 }
 
 /** The results of this match were shown on this device, or its hub card was dismissed. */

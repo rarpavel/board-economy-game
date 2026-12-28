@@ -24,7 +24,7 @@ import {
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
 import { withGuest } from '../net/guest.ts';
-import { joinedHere, markWaited } from '../net/lastResult.ts';
+import { joinedHere, markNewcomerRoom, markWaited, wasNewcomerRoom } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
@@ -42,7 +42,6 @@ import {
   applyMessage,
   rejoinedSession,
   dismissedPlayOn,
-  emptySession,
   phaseOf,
   type RoomSession,
 } from '../net/session.ts';
@@ -497,7 +496,12 @@ export function App({
         inRoom.current = true;
         setView((v) => ({
           kind: 'room',
-          session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
+          session: rejoinedSession(
+            v.kind === 'room' ? v.session : null,
+            c.matchId,
+            messages,
+            wasNewcomerRoom(c.matchId),
+          ),
           dropped: false,
           // Network audit r2 N11: a held match screen is not live until the room's own welcome (and state) came.
           restoring:
@@ -562,7 +566,8 @@ export function App({
       try {
         const c = await connect();
         conn.current = c;
-        const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+        // A stored seat after a reload comes this way too (З633).
+        const session = rejoinedSession(null, c.matchId, early.current, wasNewcomerRoom(c.matchId));
         early.current = [];
         inRoom.current = true;
         setView({ kind: 'room', session, dropped: false });
@@ -1055,6 +1060,14 @@ export function App({
   useEffect(() => {
     if (waitedRoom !== '') markWaited(waitedRoom);
   }, [waitedRoom]);
+  // З633: the match remembers that its waiting room had a newcomer, for a reload of the page.
+  const newcomerMatch =
+    view.kind === 'room' && view.session.newcomerRoom && phaseOf(view.session) === 'match'
+      ? view.session.matchId
+      : '';
+  useEffect(() => {
+    if (newcomerMatch !== '') markNewcomerRoom(newcomerMatch);
+  }, [newcomerMatch]);
 
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
   const pendingFriend = useRef<{ readonly userId: string; readonly nick: string | null } | null>(
