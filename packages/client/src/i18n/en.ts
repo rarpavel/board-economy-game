@@ -504,6 +504,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.push.blocked':
     'Notifications are blocked in the browser. Allow them in the site settings',
   'ui.settings.push.failed': "Couldn't turn them on. Try again",
+  'ui.settings.push.app':
+    'The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there',
   'ui.push.friendInvite': '{nick} invites you to play',
   'ui.push.friendInviteNoNick': 'A friend invites you to play',
   'ui.push.rematch': '{nick} invites you to a rematch',

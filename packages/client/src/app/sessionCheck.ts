@@ -10,6 +10,7 @@
 import { onSessionGone } from '../net/guest.ts';
 import { MOVED_KEY, sessionState } from '../net/sessionMoved.ts';
 import { forgetOnboarded } from '../onboarding/state.ts';
+import { forgetPush } from '../push/worker.ts';
 import { ENDPOINT, TOKENS } from './endpoint.ts';
 import { deviceStorage, tabStorage } from './storage.ts';
 
@@ -46,6 +47,8 @@ export async function startOver(
   reason: 'moved' | 'signedOut' | null,
   reload: () => void = () => location.reload(),
 ): Promise<void> {
+  // First, as it may take a moment: from the cleared token to the reload nothing waits, or a tap would make a guest.
+  await forgetPush();
   await TOKENS.clear();
   try {
     deviceStorage().removeItem(SEEN_KEY);

@@ -1,6 +1,6 @@
 # ADR 0010: Trial app shells open the live site
 
-- Status: Accepted 28.12.2026 for trial builds. A store release needs its own decision (see «Before a store»).
+- Status: Accepted 28.12.2026 for trial builds; Windows added the same day. A store release needs its own decision (see «Before a store»).
 - Spec: §16 (client row), D89, D217; ADR 0001 (Capacitor for mobile), ADR 0002 (Electron for desktop).
 
 ## Context
@@ -31,6 +31,10 @@ release; that stays.
 - No payment in the shells: the purchase card sends the player to a browser, as in a messenger's browser.
 - No push in the shells.
 - Android opens invite links in the app because `/.well-known/assetlinks.json` names the trial certificate.
+
+- Windows uses the same `apps/desktop` shell. electron-builder makes its installer (NSIS): one file to send, where a zip
+  would be started from inside the archive and fail, and it registers and removes the sign-in address. It installs for one
+  user, without administrator rights. The Mac build stays with `package.mjs`. Neither is signed with a paid certificate.
 
 ## Before a store
 Bundled client or not (App Store guideline 4.2), tokens in Keychain/Keystore/safeStorage (D89), native push, Play App Signing (its certificate goes into `assetlinks.json`).

@@ -401,6 +401,8 @@ export const uk = {
   'ui.settings.push.off': 'Вимкнути все',
   'ui.settings.push.blocked': 'Сповіщення заборонені в браузері. Дозволь їх у налаштуваннях сайту',
   'ui.settings.push.failed': 'Не вдалося увімкнути. Спробуй ще раз',
+  'ui.settings.push.app':
+    'У застосунку сповіщень поки немає. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни їх там у Налаштуваннях',
   'ui.push.friendInvite': '{nick} кличе грати',
   'ui.push.friendInviteNoNick': 'Друг кличе грати',
   'ui.push.rematch': '{nick} кличе в реванш',

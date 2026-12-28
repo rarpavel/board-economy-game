@@ -264,10 +264,15 @@ def head(skin, brow=DARK, smile=1.0, cheeks=True, lips='#a4463c', simple=False, 
 
 # ---- stage ----
 
-def reset(w, h, samples):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def reset_kit():
+    """Forgets the materials and transforms of the scene before: call it after the scene is emptied."""
     _mats.clear()
     del _stack[1:]
+
+
+def reset(w, h, samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    reset_kit()
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'

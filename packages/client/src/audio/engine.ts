@@ -6,7 +6,8 @@
  */
 import type { MotionMode } from '../motion/timing.ts';
 import { TIMING } from '../motion/timing.ts';
-import { DROPPABLE, DUCKING, isStateCue, type AnySfxId } from './ids.ts';
+import { DROPPABLE, DUCKING, HUSHING, isStateCue, type AnySfxId } from './ids.ts';
+import type { Cursor, Soundtrack } from './soundtrack.ts';
 import { synthesize } from './synth.ts';
 
 export const MAX_VOICES = 8;
@@ -64,6 +65,19 @@ export interface SoundSettings {
   readonly on: boolean;
   readonly vibration: boolean;
 }
+
+/** Starts a skin's soundtrack on a bus (its code and notes load on the first call), going on from `from`. */
+export type SoundtrackLoader = (
+  skin: string,
+) => Promise<(ctx: BaseAudioContext, out: AudioNode, from?: Cursor) => Soundtrack>;
+/** The soundtrack is scheduled this far ahead, so a busy main thread does not break it, and topped up this often. */
+export const SOUNDTRACK_AHEAD_S = 4;
+export const SOUNDTRACK_TICK_MS = 1000;
+/**
+ * A soundtrack that did not load (a dropped connection) is asked for again no sooner than this. WebKit and Firefox
+ * before 155 remember a failed module (app/retryImport.ts): there the music comes with the next page load.
+ */
+export const SOUNDTRACK_RETRY_MS = 30_000;
 
 type Vibrate = (pattern: number | readonly number[]) => void;
 
@@ -124,9 +138,28 @@ export class AudioEngine {
   private mode: MotionMode = 'normal';
   private readonly vibrate: Vibrate | null;
 
-  constructor(make: () => AudioContext | null, vibrate: Vibrate | null = null) {
+  /** The skin whose soundtrack the page wants now; null = none (a hidden page). */
+  private skin: string | null = null;
+  private readonly loader: SoundtrackLoader | null;
+  private track: {
+    readonly skin: string;
+    readonly player: Soundtrack;
+    readonly timer: ReturnType<typeof setInterval>;
+  } | null = null;
+  /** The skin being loaded, and when a failed load may be tried again. */
+  private loading: string | null = null;
+  private retryAt = 0;
+  /** Where each skin's soundtrack stopped, so it goes on from there. */
+  private readonly cursors = new Map<string, Cursor>();
+
+  constructor(
+    make: () => AudioContext | null,
+    vibrate: Vibrate | null = null,
+    loader: SoundtrackLoader | null = null,
+  ) {
     this.make = make;
     this.vibrate = vibrate;
+    this.loader = loader;
   }
 
   /**
@@ -163,18 +196,28 @@ export class AudioEngine {
       limiter.connect(ctx.destination);
       this.applyVolumes();
       this.applySea();
+      // The system may stop and resume the context by itself (a call on iOS).
+      ctx.onstatechange = () => {
+        if (this.ctx === ctx) this.applySoundtrack();
+      };
     }
     const ctx = this.ctx;
-    if (ctx.state === 'running') return;
+    if (ctx.state === 'running') {
+      this.applySoundtrack();
+      return;
+    }
     // After an interruption iOS may restart the output only once a source plays inside the gesture: a one-sample
     // silent buffer does it. (A first unlock from `suspended` needs only resume() in the gesture.)
     if ((ctx.state as string) === 'interrupted') this.nudge(ctx);
-    ctx.resume().catch(() => {
-      // Outside a gesture Safari may refuse; a context that cannot come back is replaced on the next gesture.
-      // A call refused while another one already started the sound leaves it `running`: keep that context.
-      const state = ctx.state as string;
-      if (this.ctx === ctx && (state === 'closed' || state === 'interrupted')) this.drop();
-    });
+    ctx.resume().then(
+      () => this.applySoundtrack(),
+      () => {
+        // Outside a gesture Safari may refuse; a context that cannot come back is replaced on the next gesture.
+        // A call refused while another one already started the sound leaves it `running`: keep that context.
+        const state = ctx.state as string;
+        if (this.ctx === ctx && (state === 'closed' || state === 'interrupted')) this.drop();
+      },
+    );
   }
 
   private nudge(ctx: AudioContext): void {
@@ -190,6 +233,7 @@ export class AudioEngine {
 
   /** Forget a dead context and its graph (voices and the sea go with it; the sea restarts if still wanted). */
   private drop(): void {
+    this.stopSoundtrack();
     const ctx = this.ctx;
     this.ctx = null;
     this.music = null;
@@ -278,6 +322,7 @@ export class AudioEngine {
       source.stop(end);
     }
     if ((DUCKING as ReadonlySet<string>).has(id)) this.duck(ctx);
+    if (HUSHING.has(id)) this.track?.player.hush();
   }
 
   /**
@@ -321,6 +366,66 @@ export class AudioEngine {
     gain.connect(bus);
     source.start();
     this.sea = { source, gain };
+  }
+
+  /**
+   * Spec §25 З580: the soundtrack of `skin` on the music bus, or none. It loads and plays only while it can be heard:
+   * the context runs, the sound is on and «Музика і море» is above 0. A pause keeps its place.
+   */
+  setSoundtrack(skin: string | null): void {
+    this.skin = skin;
+    this.applySoundtrack();
+  }
+
+  /** The skin whose soundtrack plays now (tests, debug). */
+  get soundtrackPlaying(): string | null {
+    return this.track?.skin ?? null;
+  }
+
+  private applySoundtrack(): void {
+    if (this.loader === null) return;
+    const wanted = this.ctx?.state === 'running' && this.musicLevel() > 0 ? this.skin : null;
+    if (this.track !== null && this.track.skin !== wanted) this.stopSoundtrack();
+    if (wanted === null || this.track !== null || this.loading === wanted) return;
+    if (Date.now() < this.retryAt) return;
+    this.loading = wanted;
+    this.loader(wanted).then(
+      (play) => {
+        if (this.loading !== wanted) return;
+        this.loading = null;
+        const ctx = this.ctx;
+        const bus = this.music;
+        // Not wanted any more, or the context went meanwhile: whoever brings it back asks again.
+        if (this.track !== null || ctx === null || bus === null || ctx.state !== 'running') return;
+        if (this.skin !== wanted || this.musicLevel() === 0) return;
+        let player: Soundtrack | null = null;
+        try {
+          player = play(ctx, bus, this.cursors.get(wanted));
+          const started = player;
+          const top = (): void => started.advance(ctx.currentTime + SOUNDTRACK_AHEAD_S);
+          top();
+          this.track = { skin: wanted, player, timer: setInterval(top, SOUNDTRACK_TICK_MS) };
+        } catch {
+          // A browser that lacks a node or refuses a buffer: no music, and nothing half started left behind.
+          player?.stop();
+          this.retryAt = Date.now() + SOUNDTRACK_RETRY_MS;
+        }
+      },
+      () => {
+        // The game stays without music; the next gesture or screen after the wait tries again.
+        if (this.loading === wanted) this.loading = null;
+        this.retryAt = Date.now() + SOUNDTRACK_RETRY_MS;
+      },
+    );
+  }
+
+  private stopSoundtrack(): void {
+    const { track } = this;
+    if (track === null) return;
+    this.track = null;
+    clearInterval(track.timer);
+    this.cursors.set(track.skin, track.player.cursor);
+    track.player.stop();
   }
 
   /** Skip (#88): every sound fades out in 50 ms; the caller then plays the final-state cue. */
@@ -384,6 +489,7 @@ export class AudioEngine {
     if (this.effects !== null) {
       this.effects.gain.value = this.settings.on ? this.settings.effects / 100 : 0;
     }
+    this.applySoundtrack();
   }
 
   private buffer(ctx: AudioContext, id: AnySfxId): AudioBuffer {
@@ -409,6 +515,13 @@ export function audio(): AudioEngine {
     typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
       ? (pattern) => void navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern])
       : null,
+    async (skin) => {
+      const [{ Soundtrack }, score] = await Promise.all([
+        import('./soundtrack.ts'),
+        import('./score/index.ts').then((m) => m.loadScore(skin)),
+      ]);
+      return (ctx, out, from) => new Soundtrack(ctx, out, score, from);
+    },
   );
   return engine;
 }

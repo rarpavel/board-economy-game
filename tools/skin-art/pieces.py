@@ -6,7 +6,13 @@ corner picture or card figure of a classic board game (D41).
 
 Pawns are rendered in near-white clay: the client multiplies them by the seat's or the pawn's colour. `k` scales the
 frames. export_pictures.py puts the volcano and the shell into the island's pack.
+
+    python3 pieces.py <png_dir> <skin> [k=1] [samples=64]
+
+A later skin keeps its own pieces in <skin>_art.py: CORNERS, CELLS, CENTRE and ORNAMENT, drawn in the same frames and named
+<skin>-corner-start.png, <skin>-cell-event.png, <skin>-centre.png, <skin>-ornament.png.
 """
+import importlib
 import math
 import os
 import sys
@@ -471,6 +477,17 @@ def render(kind, name, out, k, samples):
     shoot(f'{out}/{kind}-{name}.png' if name else f'{out}/{kind}.png')
 
 
+def render_skin(skin, out, k, samples):
+    art = importlib.import_module(f'{skin}_art')
+    for part, cz, pieces in (('corner', -3.1, art.CORNERS), ('cell', -3.6, art.CELLS)):
+        for name, draw in pieces.items():
+            frame(11.5, 12, 24, 0, cz, 32, k, samples), light(), draw(), shoot(f'{out}/{skin}-{part}-{name}.png')
+    frame(13, 10, 40, 0, -2.5, 30, k, samples), light(), art.CENTRE(), shoot(f'{out}/{skin}-centre.png')
+    frame(12, 6, 32, 0, 0, 12, k, samples), light(), art.ORNAMENT(), shoot(f'{out}/{skin}-ornament.png')
+    for name, (draw, (w, h, cz)) in getattr(art, 'HUB', {}).items():  # what drifts around the hub's still
+        frame(w, h, 60, 0, cz, 24, k, samples), light(), draw(), shoot(f'{out}/{skin}-hub-{name}.png')
+
+
 ALL = [('pawns', n) for n in PAWNS] + [('dice', n) for n in DICE] + [('corners', f'{s}-{c}') for s in CORNERS for c in CORNERS[s]] + \
       [('cells', f'{s}-{c}') for s in CELLS for c in CELLS[s]] + [('hub', n) for n in HUB] + \
       [('plaza', ''), ('volcano', ''), ('ornament', '')]
@@ -479,6 +496,11 @@ if __name__ == '__main__':
     out, *rest = sys.argv[1:]
     opt = dict(a.split('=') for a in rest if '=' in a)
     want = [a for a in rest if '=' not in a]
+    skins = [a for a in want if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f'{a}_art.py'))]
+    for skin in skins:
+        render_skin(skin, out, float(opt.get('k', 1)), int(opt.get('samples', 64)))
+    if skins:
+        sys.exit()
     for kind, name in ALL:
         if not want or kind in want or name in want:
             render(kind, name, out, float(opt.get('k', 1)), int(opt.get('samples', 64)))

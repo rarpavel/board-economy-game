@@ -1,6 +1,6 @@
 /**
  * #120 on Postgres: subscription API (Zod, unique endpoint, cap, unsubscribe, switches), sending through a fake push
- * service (one a local day, 404/410 and 5 failures delete, a failed send gives the day back), the guest merge and the
+ * service (the day's limits, 404/410 and 5 failures delete, a failed send gives the day back), the guest merge and the
  * retention rule.
  */
 import { createServer, type Server } from 'node:http';
@@ -16,6 +16,7 @@ import { mergeGuestInto } from '../accounts/merge.ts';
 import { deleteUsersIn } from '../accounts/delete.ts';
 import { RULES } from '../retention/rules.ts';
 import { handlePush, MAX_SUBSCRIPTIONS } from './http.ts';
+import { URGENT_PER_DAY } from './policy.ts';
 import { MAX_FAILURES, sendPush, type PushPayload } from './push.ts';
 import type { PushResult, PushTarget, PushTransport } from './transport.ts';
 
@@ -158,7 +159,7 @@ describe('push subscriptions API (#120)', () => {
 });
 
 describe('sending (#120 decisions 4–5)', () => {
-  it('one push a local day to every browser; the second urgent one that day is dropped', async () => {
+  it('friends’ pushes go to every browser, up to 5 a local day; the weekly summary does not count (З560)', async () => {
     const a = await user();
     const [e1, e2] = [endpoint(), endpoint()];
     await subscribe(a, e1);
@@ -167,21 +168,26 @@ describe('sending (#120 decisions 4–5)', () => {
     expect(await sendPush(h.db, push, a, invite, NOON_KYIV)).toEqual({ kind: 'sent', browsers: 2 });
     expect(push.sent.map((s) => s.endpoint).sort()).toEqual([e1, e2].sort());
     expect(push.sent[0]).toMatchObject({ payload: invite, urgent: true });
-    expect(
-      await sendPush(
-        h.db,
-        push,
-        a,
-        { ...invite, kind: 'rematch' },
-        new Date(NOON_KYIV.getTime() + 3_600_000),
-      ),
-    ).toEqual({ kind: 'drop', reason: 'daily' });
+    await h.db.insert(pushLog).values({ userId: a, kind: 'weekly', sentAt: NOON_KYIV });
+    const later = (hours: number): Date => new Date(NOON_KYIV.getTime() + hours * 3_600_000);
+    const rematch: PushPayload = { ...invite, kind: 'rematch' };
+    for (let i = 1; i < URGENT_PER_DAY; i++)
+      expect(await sendPush(h.db, push, a, i % 2 === 0 ? invite : rematch, later(i))).toEqual({
+        kind: 'sent',
+        browsers: 2,
+      });
+    expect(await sendPush(h.db, push, a, rematch, later(URGENT_PER_DAY))).toEqual({
+      kind: 'drop',
+      reason: 'daily',
+    });
     // The next local day (00:30 Kyiv is quiet, so 09:30 Kyiv).
     expect(await sendPush(h.db, push, a, invite, new Date('2027-01-13T07:30:00Z'))).toEqual({
       kind: 'sent',
       browsers: 2,
     });
-    expect(await h.db.select().from(pushLog).where(eq(pushLog.userId, a))).toHaveLength(2);
+    expect(await h.db.select().from(pushLog).where(eq(pushLog.userId, a))).toHaveLength(
+      URGENT_PER_DAY + 2,
+    );
   });
 
   it('quiet hours in the user’s zone; switches off and no browser = nothing', async () => {
@@ -218,9 +224,15 @@ describe('sending (#120 decisions 4–5)', () => {
     expect(await subsOf(a)).toHaveLength(0);
   });
 
-  it('two pushes at once: only one goes', async () => {
+  it('two pushes at once with one left for the day: only one goes', async () => {
     const a = await user();
     await subscribe(a, endpoint());
+    const used = Array.from({ length: URGENT_PER_DAY - 1 }, () => ({
+      userId: a,
+      kind: 'friendInvite' as const,
+      sentAt: NOON_KYIV,
+    }));
+    await h.db.insert(pushLog).values(used);
     const push = new FakePush();
     const both = await Promise.all([
       sendPush(h.db, push, a, invite, NOON_KYIV),

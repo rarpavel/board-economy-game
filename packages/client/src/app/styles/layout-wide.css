@@ -32,6 +32,15 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    /* Backlog E04 (З572): the row stands at the chip's height before the clock comes too, or the board's canvas is
+       rebuilt and the island jumps when it does. */
+    min-height: 36px;
+  }
+  /* З572: the last round's banner (and the emergency one) is no taller than the clock's chip it takes the place of. */
+  .screen.match.side-grid > .match-area--clock > .rl-banner {
+    box-sizing: border-box;
+    min-height: 36px;
+    padding-block: 0;
   }
   .screen.match.side-grid > .match-area--players {
     grid-area: players;

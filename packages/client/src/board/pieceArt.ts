@@ -5,6 +5,7 @@
  * multiplies them by the seat's or the pawn's colour. This file is their names and frames, without PixiJS: the «Скіни»
  * previews use it too. The board loads the textures with `pieces.ts`.
  */
+import type { SkinManifest } from '@rollisle/skins';
 import fairUrl from './pieces/fair.webp';
 import sheet from './pieces/sheet.json';
 import sheetUrl from './pieces/sheet.webp';
@@ -107,4 +108,28 @@ export function cellPiece(skin: string, kind: string): PieceName | null {
 export function cornerPiece(skin: string, kind: string): PieceName | null {
   const name = `corners-${skin}-${kind}`;
   return isPiece(name) ? name : null;
+}
+
+const SIGN_KINDS: ReadonlySet<string> = new Set([
+  'start',
+  'jail',
+  'fair',
+  'goToJail',
+  'event',
+  'tax',
+]);
+
+/**
+ * The picture a pack brings for its own corner, event or tax cell: `cells[index].asset`, in the frame of the sheet's
+ * signs. Null for other cells and where the pack holds a placeholder; the client's sheet or the vector icon stands
+ * there. New skins carry their signs in the pack, so the client's bundle does not grow with every skin.
+ */
+export function packSign(
+  skin: Pick<SkinManifest, 'cells'>,
+  index: number,
+  kind: string,
+): string | null {
+  if (!SIGN_KINDS.has(kind)) return null;
+  const asset = skin.cells[String(index)]?.asset;
+  return asset === undefined || asset.startsWith('placeholder/') ? null : asset;
 }

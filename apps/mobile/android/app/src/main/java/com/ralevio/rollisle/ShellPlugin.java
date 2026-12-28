@@ -1,7 +1,11 @@
 package com.ralevio.rollisle;
 
+import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
+import android.util.Base64;
 import android.view.WindowManager;
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.Logger;
@@ -10,8 +14,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
@@ -21,6 +28,8 @@ import java.util.Collections;
  */
 @CapacitorPlugin(name = "RollisleShell")
 public class ShellPlugin extends Plugin {
+
+    private static final long DAY_MS = 24 * 60 * 60 * 1000L;
 
     @Override
     public void load() {
@@ -44,13 +53,48 @@ public class ShellPlugin extends Plugin {
     @PluginMethod
     public void share(PluginCall call) {
         String text = call.getString("text", "");
-        if (text == null || text.isEmpty()) {
+        String png = call.getString("png");
+        if ((text == null || text.isEmpty()) && png == null) {
             call.reject("nothing to share");
             return;
         }
-        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
+        if (text != null && !text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
+        if (png != null) {
+            try {
+                Uri picture = keepPicture(Base64.decode(png, Base64.DEFAULT));
+                send.setType("image/png").putExtra(Intent.EXTRA_STREAM, picture);
+                // The menu shows the picture, and the app the player picks may read this one file.
+                send.setClipData(ClipData.newRawUri(null, picture));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (IOException | IllegalArgumentException e) {
+                call.reject("the picture was not saved", e);
+                return;
+            }
+        }
         getActivity().startActivity(Intent.createChooser(send, null));
         call.resolve();
+    }
+
+    /** Each picture has its own address: the app that got the last one may still be reading it. */
+    private Uri keepPicture(byte[] png) throws IOException {
+        long now = System.currentTimeMillis();
+        File shared = new File(getContext().getCacheDir(), "shared"); // res/xml/shared_files.xml
+        File[] earlier = shared.listFiles();
+        if (earlier != null) {
+            for (File dir : earlier) {
+                if (now - dir.lastModified() < DAY_MS) continue;
+                new File(dir, "rollisle.png").delete();
+                dir.delete();
+            }
+        }
+        File dir = new File(shared, String.valueOf(now));
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no folder for the picture");
+        File file = new File(dir, "rollisle.png");
+        try (OutputStream out = new FileOutputStream(file)) {
+            out.write(png);
+        }
+        return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".shared", file);
     }
 
     @PluginMethod

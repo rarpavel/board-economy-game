@@ -6,12 +6,13 @@
  * takes focus; then it shows as a narrow strip beside the island for sighted keyboard players (island plan I-A3).
  * A focused cell is outlined on the board and the camera comes to it; Enter opens its card and moves focus there.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { useSeatName } from '../match/seatNames.ts';
 import { cardKey } from '../match/CardPanel.tsx';
+import { useMatchClock } from '../match/ClockBar.tsx';
 import { placeOf } from '../match/MatchSheet.tsx';
 import { clockText } from '../match/results.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -35,6 +36,8 @@ export interface PlanLayerProps {
   readonly config: Config;
   readonly you: number | null;
   readonly timers: RoomSession['timers'];
+  /** The match whose clock it is (`useMatchClock` keeps the shown value per match). */
+  readonly matchId?: string;
   readonly zapas: ReadonlyMap<number, number>;
   readonly skin: SkinManifest | null;
   /** Everything the live regions said, newest first; `id` counts up, so a line keeps its node. */
@@ -60,6 +63,7 @@ export function PlanLayer({
   config,
   you,
   timers,
+  matchId = '',
   zapas,
   skin,
   journal,
@@ -73,14 +77,8 @@ export function PlanLayer({
   const [active, setActive] = useState(0);
   const field = useRef<HTMLDivElement | null>(null);
   const place = you === null ? null : placeOf(state, config, you);
-  // The room sends the clock now and then; between messages it runs on from when the last one came (as ClockBar).
-  const timersAt = useRef({ timers, at: performance.now() });
-  if (timersAt.current.timers !== timers) timersAt.current = { timers, at: performance.now() };
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Backlog D04 (spec §25 З571): the clock of the pill. Counted here on its own it ran past it (1:39 beside 0:44).
+  const clock = useMatchClock(timers, matchId);
 
   const move = (to: number): void => {
     const next = (to + cells.length) % cells.length;
@@ -106,15 +104,10 @@ export function PlanLayer({
     <div className="plan" data-testid="plan">
       <Landmark title={t('ui.plan.state')}>
         <ul>
-          {timers !== null && (
+          {timers !== null && clock !== null && (
             <li>
               {t('ui.match.clock', {
-                clock: clockText(
-                  Math.min(
-                    timers.limitMs,
-                    timers.clockMs + (performance.now() - timersAt.current.at),
-                  ),
-                ),
+                clock: clockText(clock),
                 limit: String(Math.round(timers.limitMs / 60000)),
               })}
             </li>

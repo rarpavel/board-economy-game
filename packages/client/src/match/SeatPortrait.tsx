@@ -8,6 +8,7 @@ import { playerOfSeat } from '../board/model.ts';
 import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { Portrait } from '../ui/hud/index.ts';
 import type { PortraitSize } from '../ui/hud/Portrait.tsx';
+import { useSeatColour } from './seatColours.ts';
 
 /** The pack image id of a seat's portrait; undefined without a role or a loaded pack. */
 export type SeatPortraitId = (seat: number) => string | undefined;
@@ -18,8 +19,13 @@ export const SeatPortraitsProvider = SeatPortraitsContext.Provider;
 
 export function SeatPortrait({ seat, size }: { seat: number; size?: PortraitSize }) {
   const src = useSkinArtUrl(useContext(SeatPortraitsContext)(seat));
-  const n = playerOfSeat(seat);
+  const colour = useSeatColour()(seat);
   return (
-    <Portrait player={n} initials={String(n)} src={src} {...(size === undefined ? {} : { size })} />
+    <Portrait
+      player={colour}
+      initials={String(playerOfSeat(seat))}
+      src={src}
+      {...(size === undefined ? {} : { size })}
+    />
   );
 }

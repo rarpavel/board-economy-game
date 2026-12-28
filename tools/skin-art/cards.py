@@ -2,8 +2,11 @@
 picture 328 x 144 px on a phone (cut to its middle) or 80 px wide beside a choice, so each scene has one large subject
 and keeps it inside the middle three quarters of the height.
 
-    python3 tools/skin-art/cards.py <png_dir> [ua:1 island:g4 ...] [w=960] [samples=48]
+    python3 tools/skin-art/cards.py <png_dir> [ua:1 island:g4 fantasy fantasy:g4 ...] [w=960] [samples=48]
+
+A later skin keeps its scenes in its own module, <skin>_art.py: CARDS = {'1': scene, ..., 'g6': scene}.
 """
+import importlib
 import math
 import sys
 
@@ -698,10 +701,14 @@ SCENES = {'ua': {n[3:]: f for n, f in list(globals().items()) if n.startswith('u
           'island': {n[5:]: f for n, f in list(globals().items()) if n.startswith('isle_')}}
 
 
+def scenes(skin_id):
+    return SCENES[skin_id] if skin_id in SCENES else importlib.import_module(f'{skin_id}_art').CARDS
+
+
 def render(skin_id, card, out, w, samples):
     import bpy
     reset(w, w * 9 // 16, samples)
-    SCENES[skin_id][card]()
+    scenes(skin_id)[card]()
     if bpy.context.scene.world is None:
         light(sky_power=.8, sun=2.5)
     camera((0, -19, 5.6), (0, 0, 1.95), lens=59)
@@ -711,7 +718,8 @@ def render(skin_id, card, out, w, samples):
 if __name__ == '__main__':
     out, *rest = sys.argv[1:]
     opt = dict(a.split('=') for a in rest if '=' in a)
-    names = [a for a in rest if ':' in a] or [f'{s}:{c}' for s in SCENES for c in SCENES[s]]
+    want = [a for a in rest if '=' not in a] or list(SCENES)
+    names = [n for a in want for n in ([a] if ':' in a else [f'{a}:{c}' for c in scenes(a)])]
     for n in names:
         try:
             render(*n.split(':'), out, int(opt.get('w', 960)), int(opt.get('samples', 48)))
