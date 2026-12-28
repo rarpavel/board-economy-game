@@ -122,6 +122,7 @@ import {
   CORNER_ANCHOR,
   CORNER_PLAQUE_SHARE,
   cornerPiece,
+  packSign,
   FAIR,
   pawnPiece,
   pieceGain,
@@ -1766,6 +1767,10 @@ export class BoardView {
   refreshSkinTextures(): void {
     if (this.diorama === null) return;
     this.diorama.refreshTextures();
+    const { skin } = this;
+    // A pack's own signs may come with these files; the ground they stand on is a cached texture.
+    if (skin !== null && this.config.board.some((c, i) => packSign(skin, i, c.kind) !== null))
+      this.drawGroundArt();
     this.applyMipmapFilter();
     this.select(this.selected);
     this.redraw();
@@ -2639,9 +2644,16 @@ export class BoardView {
       const sign = this.skin === null ? null : cornerPiece(this.skin.id, def.kind);
       const thing = this.skin === null ? null : cellPiece(this.skin.id, def.kind);
       const picture = sign ?? thing;
-      if (picture !== null && this.pieces !== null) {
-        const s = new Sprite(this.pieces.texture(picture));
-        const width = sign === null ? CELL_PIECE : CORNER_PIECE / CORNER_PLAQUE_SHARE;
+      const own = this.skin === null ? null : packSign(this.skin, i, def.kind);
+      const texture =
+        picture !== null
+          ? this.pieces?.texture(picture)
+          : own !== null
+            ? this.skinTexture?.(own)
+            : undefined;
+      if (texture !== undefined) {
+        const s = new Sprite(texture);
+        const width = plaque === null ? CELL_PIECE : CORNER_PIECE / CORNER_PLAQUE_SHARE;
         s.anchor.set(CORNER_ANCHOR.x, CORNER_ANCHOR.y);
         s.scale.set((width * this.geo.unit * this.gain) / s.texture.width);
         s.position.set(p.x, p.y);
