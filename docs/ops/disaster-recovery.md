@@ -53,8 +53,9 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    ```
    `<admin>` is the admin user's exact name; root can no longer log in over SSH after this. Check in a second
    terminal that `ssh <admin>@<ip>` still works before you close the first.
-2. **DNS.** In Vercel (domain `rollisle.com`), point `play`, `stats` and the apex/`www` records at the new IP, TTL
-   60 s. They take minutes to an hour; go on meanwhile.
+2. **DNS.** In Vercel (domain `rollisle.com`), point `play` and `stats.play` at the new IP, TTL 60 s. They
+   take minutes to an hour; go on meanwhile. Leave the apex and `www` alone: since 27.12 they are the landing page on
+   Vercel, which sends old invite links on to `play` itself.
 3. **Newest dump and its secrets from R2. Mac:**
    ```bash
    # An R2 API token with Object Read on the backup bucket (Cloudflare → R2 → Manage API tokens); a new one is fine.
@@ -82,12 +83,14 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    `[<host>]:2222 ssh-ed25519 …`.
 5. **Install, with the old secrets. Mac:**
    ```bash
-   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ')
-   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "$aliases,<ip>.sslip.io"
+   # without the names that live on Vercel, if an old backup still has them
+   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ' | tr ',' '\n' | grep -vxE '(www\.)?rollisle\.com' | paste -sd, -)
+   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "${aliases:+$aliases,}<ip>.sslip.io"
    ```
    The fourth argument is the whole list of the other host names: those of the old machine plus the new
    `<ip>.sslip.io`, because the deploy workflow checks `https://<PLAYTEST_HOST>/` (step 4). The script refuses a file
-   that is not a decrypted `.env.age`.
+   that is not a decrypted `.env.age`. `rollisle.com` and `www.rollisle.com` do not belong in the list: Caddy would
+   keep asking for certificates for names that point at Vercel.
 
    In a drill the site is `<ip>.sslip.io` and the fourth argument only `www.<ip>.sslip.io`: without it the production
    names come from `restore.env`, and it must differ from the site.

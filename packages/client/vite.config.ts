@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createReadStream, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { build, defineConfig, type Plugin } from 'vite';
@@ -156,4 +157,6 @@ export default defineConfig({
     warmup: { clientFiles: ['./src/screens/MatchScreen.tsx'] },
   },
   preview: { port: 4173, strictPort: true },
+  // З781: tests draw English screens without waiting for the texts' own file.
+  test: { setupFiles: ['./src/i18n/withEnglish.ts'] },
 });
