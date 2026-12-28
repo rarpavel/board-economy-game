@@ -58,13 +58,13 @@ export const FAIR = { width: 96, anchorX: 0.5, anchorY: 0.573 } as const;
 export const CELL_PIECE = 15.5;
 /**
  * How much bigger than their place pawns, corner signs and cell pictures are drawn where a cell step is `stepCss` CSS
- * px at the overview: nothing on a desktop (36 px and more), PIECE_GAIN on a phone (20 px and less), where a pawn was
+ * px at the overview: nothing on a desktop (36 px and more), PIECE_GAIN on an upright phone (28 px and less), where a pawn was
  * 13 px wide and a sign's figure could not be told.
  */
 export const PIECE_GAIN = 1.3;
 export function pieceGain(stepCss: number): number {
   if (!(stepCss > 0)) return 1;
-  return 1 + (PIECE_GAIN - 1) * Math.min(1, Math.max(0, (36 - stepCss) / 16));
+  return 1 + (PIECE_GAIN - 1) * Math.min(1, Math.max(0, (36 - stepCss) / 8));
 }
 
 /** Figures of each set by item id, in the order of `PAWN_SETS` (meta-game §3). */

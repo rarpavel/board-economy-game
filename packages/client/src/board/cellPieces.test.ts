@@ -24,7 +24,7 @@ describe('pieceGain', () => {
   it('leaves a desktop board alone and grows a phone’s pieces', () => {
     expect(pieceGain(42)).toBe(1);
     expect(pieceGain(36)).toBe(1);
-    expect(pieceGain(20)).toBeCloseTo(PIECE_GAIN);
+    expect(pieceGain(28)).toBeCloseTo(PIECE_GAIN);
     expect(pieceGain(12)).toBeCloseTo(PIECE_GAIN);
   });
 

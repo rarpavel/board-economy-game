@@ -1382,16 +1382,18 @@ export class BoardView {
     this.redraw();
   }
 
-  /** The pieces again at the size the board now has on the page, when that changes them. */
+  /**
+   * The pieces again at the size the board now has on the page, when that changes them. Tokens keep their spots (only
+   * the gap on a shared cell changes, with the next placement), so a hop in flight goes on.
+   */
   private sizePieces(): void {
     const gain = pieceGain(this.geo.cellLength * this.display);
-    if (Math.abs(gain - this.gain) < 0.01) return;
+    if (Math.abs(gain - this.gain) < 0.03) return;
     this.gain = gain;
     this.drawIcons();
     this.ground.updateCacheTexture();
     for (const [player, g] of this.tokens) this.drawToken(g, player);
     for (const [player, g] of this.grounds) this.drawGround(g, player);
-    this.placeTokens(this.cellOf);
   }
 
   /**

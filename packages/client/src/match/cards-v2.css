@@ -999,7 +999,7 @@
     > .rib {
       box-sizing: border-box;
       min-height: var(--choice-rib);
-      padding-right: calc(var(--choice-art) - var(--space-3));
+      padding-right: var(--choice-art);
     }
     > .rib .icon {
       display: none;

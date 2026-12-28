@@ -181,6 +181,7 @@
      island. A stage too low for them has none: a short phone, larger text, a card above it (the first
      run, an invite). */
   .hub-stage::before {
+    display: none;
     content: '';
     position: absolute;
     inset: 0 calc(-1 * var(--space-3));
@@ -250,7 +251,8 @@
     background: color-mix(in srgb, var(--ink) 9%, transparent);
   }
   @media (min-height: 700px) {
-    html:not([data-text-grown]) .hub-home:not(:has(> .rl-card)) .hub-drift {
+    html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-stage::before,
+    html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-drift {
       display: block;
     }
   }
