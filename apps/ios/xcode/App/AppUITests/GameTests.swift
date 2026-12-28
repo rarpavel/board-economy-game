@@ -60,7 +60,7 @@ final class GameTests: XCTestCase {
         choose("Місяць", "березень")
         choose("Рік", "2000")
         press("Далі")
-        see(text("Нік"))
+        see(text("Як тебе звати"))
         shot("2-nick")
         press("Далі")
     }
