@@ -100,7 +100,9 @@ function minorUntilOf(user: unknown, now: Date): string | null {
 
 /**
  * The session of this browser's cookie (`GET /api/auth/get-session` without a token): null when there is none, it
- * expired or was revoked, or the server cannot be reached (the sign-in that follows then reports why).
+ * expired or was revoked, or the server cannot be reached (the sign-in that follows then reports why). A server that
+ * is busy (429, 5xx) says nothing about the session: it throws, so the step asks again. Read as «no session», an
+ * account's cookie would be replaced by a new guest.
  */
 async function cookieSession(
   endpoint: string,
@@ -108,6 +110,7 @@ async function cookieSession(
 ): Promise<CookieSession | null> {
   try {
     const res = await fetchFn(`${endpoint}/api/auth/get-session`, { method: 'GET' });
+    if (res.status === 429 || res.status >= 500) throw new AuthError(res.status);
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as {
       session?: unknown;
@@ -121,7 +124,8 @@ async function cookieSession(
       minorUntil: minorUntilOf(body?.user, new Date()),
       guest: (body?.user as { isAnonymous?: unknown } | null)?.isAnonymous !== false,
     };
-  } catch {
+  } catch (e) {
+    if (e instanceof AuthError) throw e;
     return null;
   }
 }

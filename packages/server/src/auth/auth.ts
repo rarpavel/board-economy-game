@@ -11,7 +11,13 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { anonymous, bearer, emailOTP } from 'better-auth/plugins';
-import { CLIENT_IP_HEADER, isLoopback, LIMITS, type RateLimitStore } from '../rate-limit.ts';
+import {
+  CLIENT_IP_HEADER,
+  isLoopback,
+  LIMITS,
+  MemoryRateLimitStore,
+  type RateLimitStore,
+} from '../rate-limit.ts';
 import type { BotLevel } from '@rollisle/bots';
 import type { Db } from '../db/client.ts';
 import { botLevelView } from '../profile.ts';
@@ -130,6 +136,31 @@ const MERGING_SIGN_INS: ReadonlySet<string> = new Set(['/sign-in/social', '/sign
 export function trustedOrigins(webOrigin: string | null, env = process.env['NODE_ENV']): string[] {
   if (webOrigin !== null) return [webOrigin];
   return env === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'];
+}
+
+/** Past this many requests the auth routes' counters drop the windows that ended (their longest rule is an hour). */
+const PRUNE_EVERY = 1_000;
+const LONGEST_WINDOW_MS = 60 * 60_000;
+
+/**
+ * Counters of Better Auth's own limits (100 requests in 10 s per address and route, 3 for the sign-ins). Its memory
+ * storage restarts a count only after a pause as long as the window, so a steady trickle from one address (a mobile
+ * carrier, a dorm) added up to 100 and `/get-session` answered 429. Here a window ends on time.
+ */
+export function fixedWindows() {
+  const store = new MemoryRateLimitStore();
+  let hits = 0;
+  return {
+    consume: async (key: string, rule: { readonly window: number; readonly max: number }) => {
+      const now = Date.now();
+      if (++hits % PRUNE_EVERY === 0) store.prune(now, LONGEST_WINDOW_MS);
+      const r = await store.hit(key, rule.window * 1000, rule.max, now);
+      return {
+        allowed: r.allowed,
+        retryAfter: r.allowed ? null : Math.ceil(r.retryAfterMs / 1000),
+      };
+    },
+  };
 }
 
 /** D88, #70: guest sign-ups of one client IP, both windows in the shared store; throws 429 past either. */
@@ -304,6 +335,7 @@ export function createAuth(options: AuthOptions) {
       : { advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } } }),
     rateLimit: {
       enabled: options.rateLimit ?? true,
+      customStorage: fixedWindows(),
       customRules:
         limits !== null
           ? { '/sign-in/anonymous': false }
