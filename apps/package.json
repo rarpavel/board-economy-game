@@ -10,6 +10,7 @@
     "test:android-share": "node test/android-share.mjs",
     "test:android-sign-in": "node test/android-sign-in.mjs",
     "test:desktop-notice": "node test/notice.mjs",
+    "test:android-store": "node test/android-store.mjs",
     "test:mac": "node test/mac.mjs",
     "test:mac-sign-in": "node test/mac-sign-in.mjs",
     "test:windows": "node test/windows.mjs",

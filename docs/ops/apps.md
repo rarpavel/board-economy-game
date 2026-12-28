@@ -18,6 +18,7 @@ Windows збирає окремий `.github/workflows/apps-windows.yml`, на P
 | Файл | Що це |
 | --- | --- |
 | `app-release-unsigned.apk` | APK без підпису, на телефон не стане |
+| `app-store.aab` | файл для Google Play, без підпису (розділ «Google Play») |
 | `Rollisle-mac.zip` | Mac з чипом Apple, підпис ad hoc |
 | `Rollisle-windows.exe` | інсталятор для Windows 10 і 11 (x64), без підпису |
 | `android-shots.zip`, `mac-shots.zip`, `windows-shots.zip` | знімки з перевірки |
@@ -36,8 +37,32 @@ apksigner sign --ks rollisle-trial.p12 --ks-type PKCS12 --ks-key-alias trial \
 apksigner verify --print-certs rollisle.apk
 ```
 
-Перед кожним новим APK підняти `versionCode` в `apps/mobile/android/app/build.gradle`. Для Google Play потрібен окремий
-ключ; цей лише для проби.
+Перед кожним новим APK підняти `versionCode` в `apps/mobile/android/app/build.gradle`. Для Google Play є окремий ключ,
+цей лише для APK, який надсилають файлом.
+
+## Google Play
+
+Google Play приймає не APK, а `app-store.aab`. Це той самий застосунок (тип збірки `store` в `build.gradle`), але з
+позначкою `RollisleStore/1` в user agent: за нею гра не показує нічого, що продається (З850), бо Google дозволяє
+продавати цифрові товари лише через Google Play Billing. Перевірка в `apps.yml` ставить на емулятор APK, зроблений із
+цього файлу, і дивиться, що гра відкривається з позначкою.
+
+Файл підписують ключем для завантаження: `app-signing/rollisle-play-upload.p12` у файлах проєкту, поруч пароль. Ключ, яким
+застосунок підписано на телефонах, створює і зберігає сам Google (Play App Signing).
+
+```sh
+jarsigner -keystore rollisle-play-upload.p12 -storetype PKCS12 -storepass:file rollisle-play-upload.password \
+  -signedjar rollisle-play.aab app-store.aab upload
+jarsigner -verify rollisle-play.aab
+```
+
+- Кожен новий файл потребує більшого `versionCode`, навіть якщо попередній не випустили.
+- Після першого завантаження взяти в Play Console (App integrity → App signing key certificate) відбиток SHA-256 і
+  **додати** його до `sha256_cert_fingerprints` в `packages/client/public/.well-known/assetlinks.json`, не прибираючи
+  наявного. До того посилання-запрошення відкриваються у браузері, а не в застосунку з магазину.
+- Застосунок з магазину не стане поверх APK, надісланого файлом: підписи різні. APK треба спершу видалити, а гостю до
+  того прив'язати вхід, інакше прогрес пропаде.
+- Сторінка видалення акаунта для анкети: https://ralevio.com/delete-account/.
 
 ## Встановлення
 
