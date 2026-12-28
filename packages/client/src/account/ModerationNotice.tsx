@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
@@ -14,6 +15,9 @@ import './account.css';
 /** When the last outcome the player has read was decided. */
 export const OUTCOME_SEEN_KEY = 'rl.report.outcomeSeen';
 
+/** How often an open hub asks again. */
+const REFRESH_MS = 5 * 60_000;
+
 const REASON = {
   nick: 'ui.suspended.reason.nick',
   contact: 'ui.suspended.reason.contact',
@@ -21,13 +25,7 @@ const REASON = {
   other: 'ui.suspended.reason.other',
 } as const satisfies Record<string, MessageKey>;
 
-function seen(): string | null {
-  try {
-    return localStorage.getItem(OUTCOME_SEEN_KEY);
-  } catch {
-    return null;
-  }
-}
+const seen = (): string | null => deviceStorage().getItem(OUTCOME_SEEN_KEY);
 
 export function ModerationNotice({ fetchFn }: { readonly fetchFn?: typeof fetch }) {
   const { t, locale } = useI18n();
@@ -36,11 +34,21 @@ export function ModerationNotice({ fetchFn }: { readonly fetchFn?: typeof fetch 
 
   useEffect(() => {
     let live = true;
-    void moderationNotices(ENDPOINT, TOKENS, fetchFn).then((n) => {
-      if (live) setNotices(n);
-    });
+    const load = (): void => {
+      if (document.visibilityState === 'hidden') return;
+      void moderationNotices(ENDPOINT, TOKENS, fetchFn).then((n) => {
+        // No answer keeps what is shown.
+        if (live && n !== null) setNotices(n);
+      });
+    };
+    load();
+    // A hub left open follows a decision made, or a suspension ended, meanwhile.
+    document.addEventListener('visibilitychange', load);
+    const id = window.setInterval(load, REFRESH_MS);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', load);
+      window.clearInterval(id);
     };
   }, [fetchFn]);
 
@@ -73,11 +81,7 @@ export function ModerationNotice({ fetchFn }: { readonly fetchFn?: typeof fetch 
             variant="text"
             data-testid="report-outcome-ok"
             onClick={() => {
-              try {
-                localStorage.setItem(OUTCOME_SEEN_KEY, outcome.at);
-              } catch {
-                // Storage blocked: it shows again on the next launch.
-              }
+              deviceStorage().setItem(OUTCOME_SEEN_KEY, outcome.at);
               setRead(outcome.at);
             }}
           >

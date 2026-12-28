@@ -69,3 +69,24 @@ it('nothing decided: nothing shown', async () => {
   await show({ policy: {} });
   expect(host.textContent).toBe('');
 });
+
+it('a hub left open drops the card once the suspension is lifted', async () => {
+  let body: object = { suspension: { until: '2027-04-08T10:00:00.000Z', reason: 'nick' } };
+  const fetchFn: typeof fetch = async () => Response.json(body);
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+  };
+  act(() =>
+    root.render(
+      <I18nProvider locale="uk">
+        <ModerationNotice fetchFn={fetchFn} />
+      </I18nProvider>,
+    ),
+  );
+  await settle();
+  expect(text('suspended-notice')).not.toBeNull();
+  body = {};
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  expect(text('suspended-notice')).toBeNull();
+});

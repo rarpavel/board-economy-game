@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { mergeGuestInto } from '../accounts/merge.ts';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { reports, users } from '../db/schema.ts';
@@ -65,4 +66,20 @@ it('the reporter sees the last closed report for 30 days; the reported player do
   });
   expect(await moderationNotices(h.db, reporter, new Date(later.getTime() + 31 * DAY))).toEqual({});
   expect(await moderationNotices(h.db, target, later)).toEqual({});
+});
+
+it('after a merge the reason belongs to the suspension that holds, not to the newest one', async () => {
+  const [guest, account, reporter] = [await user(), await user(), await user()];
+  await h.db.update(users).set({ isAnonymous: true }).where(eq(users.id, guest));
+  await h.db.update(users).set({ isAnonymous: false }).where(eq(users.id, account));
+  const nick = await report(reporter, guest, 'nick');
+  const behavior = await report(reporter, account, 'behavior');
+  await suspend(h.db, guest, 30, { actor: 'op', reason: 'x', reportId: nick, now: NOW });
+  const next = new Date(NOW.getTime() + DAY);
+  await suspend(h.db, account, 1, { actor: 'op', reason: 'x', reportId: behavior, now: next });
+  expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
+  expect((await moderationNotices(h.db, account, next)).suspension).toEqual({
+    until: new Date(NOW.getTime() + 30 * DAY).toISOString(),
+    reason: 'nick',
+  });
 });

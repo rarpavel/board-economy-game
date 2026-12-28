@@ -323,7 +323,14 @@ export async function moderationNotices(
           .select({ kind: reports.kind })
           .from(moderationLog)
           .leftJoin(reports, eq(reports.id, moderationLog.reportId))
-          .where(and(eq(moderationLog.targetUser, userId), eq(moderationLog.action, 'suspend')))
+          // The decision that set this end: after a merge the log may hold another, shorter suspension too.
+          .where(
+            and(
+              eq(moderationLog.targetUser, userId),
+              eq(moderationLog.action, 'suspend'),
+              eq(moderationLog.until, until),
+            ),
+          )
           .orderBy(desc(moderationLog.at))
           .limit(1);
   const [closed] = await db
