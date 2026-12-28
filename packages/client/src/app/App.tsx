@@ -72,6 +72,7 @@ import {
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
+import { matchSoon } from './warmUp.ts';
 import { leftCodeIs, rememberLeftCode } from '../net/leftMatch.ts';
 import { useOwnNick } from './ownNick.ts';
 import {
@@ -132,14 +133,10 @@ type View =
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
 // A dropped request on a bad network tries again before the crash screen (compat audit r1 M2), then reloads the page
 // once where the browser will not fetch the failed module again (r2 N1).
+const importMatchScreen = () => import('../screens/MatchScreen.tsx');
 const MatchScreen = lazy(async () => ({
   default: (
-    await importOrReloadOnce(
-      () => import('../screens/MatchScreen.tsx'),
-      tabStorage(),
-      keepInTabOverReload,
-      reloadPage,
-    )
+    await importOrReloadOnce(importMatchScreen, tabStorage(), keepInTabOverReload, reloadPage)
   ).MatchScreen,
 }));
 
@@ -536,6 +533,11 @@ export function App({
   const enter = useCallback(
     async (connect: () => Promise<RoomConnection>, resume?: Resume): Promise<void> => {
       setView({ kind: 'home', notice: null, busy: true });
+      // З600: the match screen's code, already in the cache, is read in while the room answers. A failure here is
+      // the lazy screen's to handle.
+      void matchSoon()
+        .then(importMatchScreen)
+        .catch(() => undefined);
       outbox.clear();
       resend.current = null;
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.

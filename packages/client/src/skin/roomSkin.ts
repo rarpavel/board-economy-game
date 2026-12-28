@@ -8,7 +8,7 @@
  */
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { deviceStorage } from '../app/storage.ts';
-import { DEV_SKIN_URL } from './loadSkin.ts';
+import { DEV_SKIN_URL } from './defaultPack.ts';
 
 /** The room's skin until the host picks another (server PR for issue 117 decision 5). */
 export const DEFAULT_ROOM_SKIN = 'skin.ua';
