@@ -60,7 +60,7 @@ const regions: Record<string, { x: number; y: number; r: number }> = {
   ground: { ...along(0.8), r: 3 },
   // The volcano's cone, just under its crater (BoardView: anchor 0.5/0.75, 0.32 of the road's width).
   centre: { x: c.x, y: c.y, r: 3 },
-  // The shell of the top-left ornament (ornament.svg: shell at 104,20 of 120×60; sprite 0.07 of the width).
+  // The shell of the top-left ornament (ornament.webp: shell at 104,20 of 120×60; sprite 0.07 of the width).
   ornament: {
     x: width * 0.07 + (44 / 120) * width * 0.07,
     y: height * 0.08 - (10 / 60) * width * 0.035,
