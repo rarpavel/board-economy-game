@@ -1,6 +1,6 @@
 # ADR 0001: Stack, hosting and testing
 
-- Status: Accepted 15.12.2026 by Pasha; updated to spec v9 on 17.12.2026. Exact versions pending the MVP step 1 spike (D189).
+- Status: Accepted 15.12.2026 by Pasha; updated to spec v9 on 17.12.2026. Exact versions recorded on 29.12.2026; the device spikes (#8, #11) are still open.
 - Spec: docs/product/spec.md §16, §16в; decisions D12, D18, D57, D80–D94, D108, D123, D164, D189, D217.
 
 ## Context
@@ -44,17 +44,18 @@ Online turn-based economic board game, web first, then Steam, then mobile (spec 
 - React and the PixiJS scene do not know about each other; both read the same client store. Performance on weak Android is checked in the step 1 spike.
 
 ## Pinned versions
-Filled by the MVP step 1 spike (D189). Until then, use the versions in the lockfile once the scaffold exists and record them here.
+Exact versions from `package.json` and `pnpm-lock.yaml` (checked 29.12.2026). An upgrade changes this table in the same PR.
 
 | Package | Version | Spike result |
 | --- | --- | --- |
 | @colyseus/core, @colyseus/ws-transport, @colyseus/schema (server) / @colyseus/sdk (client) | 0.18.30, 0.18.5, 5.0.53 / 0.18.10 | Yes: match survives `kill -9` and clients rejoin by matchId with our seat token; Colyseus's own reconnection does not survive a restart, see [0006](0006-match-recovery-after-restart.md) |
-| pixi.js | TBD | TBD: diorama on weak Android ≤5 MB, ≥55 fps |
-| better-auth | TBD | TBD |
-| gsap | TBD | see [0004](0004-animation-library.md) |
+| pixi.js (client) | 8.23.0 | Open: diorama on weak Android ≤5 MB, ≥55 fps, waits for the device (#7, #8) |
+| better-auth (server) | 1.7.32 | No spike planned; in use since #69 |
+| gsap (client) | 3.15.1 | see [0004](0004-animation-library.md) |
 
 ## Open items
-- [ ] Exact versions of Colyseus, PixiJS, Better Auth (spike, MVP step 1, D189).
+- [x] Exact versions of Colyseus, PixiJS, Better Auth → «Pinned versions» above.
+- [ ] Device spikes of MVP step 1 (D189): PixiJS on weak Android (#8), iOS Safari and in-app browsers (#11).
 - [x] Electron vs Tauri → Electron, [0002](0002-desktop-wrapper.md).
 - [x] Action protocol → [0003](0003-action-protocol.md).
 - [x] Animation library → GSAP, [0004](0004-animation-library.md).
