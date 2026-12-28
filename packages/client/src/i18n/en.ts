@@ -1352,6 +1352,13 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.goals.leftHours': '{h} h left',
   'ui.goals.left': '{d} d {h} h left',
   'ui.profile.level': 'Lv {n}',
+  'ui.profile.stats.title': 'Your stats',
+  'ui.profile.stats.empty':
+    'Finish your first match to see your wins, favourite role and rent here',
+  'ui.profile.stats.matches': 'Matches finished',
+  'ui.profile.stats.wins': 'Wins',
+  'ui.profile.stats.role': 'Favourite role',
+  'ui.profile.stats.rents': 'Times you were paid rent',
   'ui.profile.history.title': 'Recent matches',
   'ui.profile.history.bots': 'with bots',
   'ui.profile.history.people': 'players: {n}',
