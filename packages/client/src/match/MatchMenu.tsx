@@ -14,6 +14,7 @@ import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Section } from '../settings/Section.tsx';
 import { MotionSettings } from '../settings/MotionSettings.tsx';
+import { ReportProblem } from '../settings/ReportProblem.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
@@ -209,6 +210,10 @@ export function MatchMenu({
           <ShortcutsSetting />
           <ScreenReaderSetting {...(onA11yTempo === undefined ? {} : { onTurnOn: onA11yTempo })} />
         </Section>
+        {/* Spec §25 З670: the letter names this match. */}
+        <div className="rl-set-card">
+          <ReportProblem />
+        </div>
         {/* Clarity audit r4 L7 (З430): the note scrolls with the menu; only the buttons stay at its bottom edge. */}
         {running && soloPause === true && playing && (
           <p className="match-menu-call-note" data-testid="solo-pause-note">

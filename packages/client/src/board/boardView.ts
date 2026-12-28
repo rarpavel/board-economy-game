@@ -1750,6 +1750,18 @@ export class BoardView {
     this.redraw();
   }
 
+  /**
+   * Spec §25 З630: the colours of a pack whose pictures still load, so a room's own field does not start as the default
+   * one. A pack without its own board keeps the default colours, and an attached pack has its own already.
+   */
+  showColours(skin: SkinManifest): void {
+    if (this.skinTexture !== null || skin.environment === undefined) return;
+    this.skin = skin;
+    this.drawGroundArt();
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
+    this.redraw();
+  }
+
   /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
