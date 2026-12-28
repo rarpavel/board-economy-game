@@ -107,6 +107,7 @@
       (function () {
         var BOOT_SLOW_MS = 20000;
         var BOOT_GIVE_UP_MS = 90000;
+        var APP_CHROME_FLOOR = 111; // BROWSER_FLOOR.chrome in src/app/browser-support.ts
         var T = {
           uk: {
             slow: 'Повільна мережа: гра ще завантажується',
@@ -187,9 +188,13 @@
           var t = T[locale()];
           var box = messageBox();
           var p = document.createElement('p');
-          // Our own app (spec §25 З761): the player cannot update the browser inside it.
-          var why = /\bRollisleApp\//.test(navigator.userAgent) ? t.app : t.old;
-          p.appendChild(document.createTextNode(old ? why : t.title));
+          var why = old ? t.old : t.title;
+          if (/\bRollisleApp\//.test(navigator.userAgent)) {
+            // Our own app (spec §25 З761): the player cannot update the browser inside it.
+            var chrome = /\bChrome\/(\d+)/.exec(navigator.userAgent);
+            why = chrome && Number(chrome[1]) < APP_CHROME_FLOOR ? t.app : t.title;
+          }
+          p.appendChild(document.createTextNode(why));
           var b = document.createElement('button');
           b.type = 'button';
           b.appendChild(document.createTextNode(t.reload));

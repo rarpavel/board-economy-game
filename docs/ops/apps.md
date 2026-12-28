@@ -37,7 +37,7 @@ apksigner sign --ks rollisle-trial.p12 --ks-type PKCS12 --ks-key-alias trial \
 apksigner verify --print-certs rollisle.apk
 ```
 
-Перед кожним новим APK підняти `versionCode` в `apps/mobile/android/app/build.gradle`. Для Google Play є окремий ключ,
+Перед кожним новим APK підняти `versionCode` і `versionName` в `apps/mobile/android/app/build.gradle`. Для Google Play є окремий ключ,
 цей лише для APK, який надсилають файлом.
 
 ## Google Play
@@ -72,7 +72,7 @@ jarsigner -verify rollisle-play.aab
 
 1. Викласти файли на сторінку поза `play.rollisle.com` (свою адресу застосунок Android відкриває в собі).
 2. Записати в `APP_FILES` адресу сторінки й версії викладених файлів: Android з `versionName` у `build.gradle`, Mac і Windows
-   з `apps/desktop/package.json`.
+   з `apps/desktop/package.json` (`version` там теж підняти перед новим файлом).
 3. Далі піднімати версію в `APP_FILES` лише після того, як новий файл уже на сторінці.
 
 Свою версію застосунок називає в user agent: `Rollisle/0.5.0`. Mac і Windows роблять це від першого файлу, Android від

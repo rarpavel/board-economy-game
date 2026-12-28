@@ -9,6 +9,7 @@ import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { createTranslator } from '../i18n/i18n.ts';
 import { AppUpdateSetting } from '../settings/AppUpdateSetting.tsx';
 import { APP_FILES, isAppTooOld, newerAppPage, type AppFiles } from './appUpdate.ts';
+import { BROWSER_FLOOR } from './browser-support.ts';
 import { OldBrowserBanner } from './OldBrowserBanner.tsx';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,18 +105,22 @@ describe('on the screen', () => {
     expect(host.textContent).toContain('Цей застосунок застарів');
   });
 
-  it('the splash says the same when the app cannot run the code at all', () => {
+  it.each([
+    [110, 'Цей застосунок застарів'],
+    [111, 'Щось зламалось'],
+  ])('the splash of an app on Chrome %i that did not start: %s', (chrome, said) => {
     const html = readFileSync(resolve(import.meta.dirname, '../../index.html'), 'utf8');
     for (const locale of ['uk', 'en'] as const)
       expect(html).toContain(createTranslator(locale)('ui.appOld.text'));
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(mac('0.2.0', 60));
+    expect(html).toContain(`APP_CHROME_FLOOR = ${BROWSER_FLOOR.chrome / 100};`);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(mac('0.2.0', chrome));
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['uk-UA']);
     vi.useFakeTimers();
     host.innerHTML = '<div class="boot"></div>';
     const add = vi.spyOn(window, 'addEventListener');
     new Function(/<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '')();
     window.dispatchEvent(new ErrorEvent('error', { error: new SyntaxError('x') }));
-    expect(host.textContent).toContain('Цей застосунок застарів');
+    expect(host.textContent).toContain(said);
     for (const [type, fn, opts] of add.mock.calls) window.removeEventListener(type, fn, opts);
     vi.useRealTimers();
   });
