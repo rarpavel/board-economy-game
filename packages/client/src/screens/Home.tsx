@@ -54,6 +54,7 @@ import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
 import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
+import { ModerationNotice } from '../account/ModerationNotice.tsx';
 import { CardSeen } from '../analytics/CardSeen.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
@@ -702,6 +703,7 @@ export function Home({
   const cards = (
     <>
       <DeletionBanner />
+      <ModerationNotice />
       <GuestBanner
         covered={sub !== null && wide}
         onOpen={() => {

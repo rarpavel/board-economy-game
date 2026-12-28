@@ -101,3 +101,51 @@ export async function nickReplacedAt(
     return null;
   }
 }
+
+export interface ModerationNotices {
+  readonly suspension: {
+    readonly until: string;
+    readonly reason: 'nick' | 'contact' | 'behavior' | 'other';
+  } | null;
+  readonly reportOutcome: {
+    readonly at: string;
+    readonly status: 'actioned' | 'dismissed';
+  } | null;
+}
+
+const isDate = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+
+/** D769, D770: the player's own suspension and the outcome of their last report (`GET /api/me`); null = no answer. */
+export async function moderationNotices(
+  endpoint: string,
+  tokens: Pick<TokenStore, 'get'>,
+  fetchFn: typeof fetch = fetch,
+): Promise<ModerationNotices | null> {
+  try {
+    const token = await tokens.get();
+    if (token === null) return null;
+    const res = await fetchFn(`${endpoint}/api/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => null)) as {
+      suspension?: { until?: unknown; reason?: unknown };
+      reportOutcome?: { at?: unknown; status?: unknown };
+    } | null;
+    const { until, reason } = body?.suspension ?? {};
+    const { at, status } = body?.reportOutcome ?? {};
+    return {
+      suspension: isDate(until)
+        ? {
+            until,
+            reason:
+              reason === 'nick' || reason === 'contact' || reason === 'behavior' ? reason : 'other',
+          }
+        : null,
+      reportOutcome:
+        isDate(at) && (status === 'actioned' || status === 'dismissed') ? { at, status } : null,
+    };
+  } catch {
+    return null;
+  }
+}
