@@ -10,6 +10,17 @@ export async function startFirstMatch(page) {
   await page.getByTestId('first-role').waitFor({ timeout: 60_000 });
 }
 
+/** After a restart: the hub or the match again, not the first steps. */
+export async function keptGuest(page) {
+  await page
+    .getByTestId('hub-play')
+    .or(page.locator('.hub-side'))
+    .or(page.getByTestId('board-slot'))
+    .first()
+    .waitFor({ timeout: 60_000 });
+  check((await page.getByTestId('onboarding').count()) === 0, 'the guest is kept after a restart');
+}
+
 /** @param {boolean} ok @param {string} what */
 export function check(ok, what) {
   if (!ok) throw new Error(`FAILED: ${what}`);

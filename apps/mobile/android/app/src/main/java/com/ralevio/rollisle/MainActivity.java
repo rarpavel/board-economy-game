@@ -15,10 +15,15 @@ public class MainActivity extends BridgeActivity {
 
     private static final String SITE_HOST = "play.rollisle.com";
 
+    /** Android restores the activity with the intent that first started it: that link was used already. */
+    private boolean restoring;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        restoring = savedInstanceState != null;
         registerPlugin(ShellPlugin.class);
-        super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState); // Ends with onNewIntent(getIntent()).
+        restoring = false;
         EdgeToEdge.enable(this);
         if (bridge == null) return; // No WebView on the device: Capacitor shows its own page.
 
@@ -29,7 +34,8 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void handleOnBackPressed() {
                         WebView view = bridge.getWebView();
-                        if (view.copyBackForwardList().getCurrentIndex() > 0) {
+                        boolean offline = String.valueOf(view.getUrl()).equals(bridge.getErrorUrl());
+                        if (!offline && view.copyBackForwardList().getCurrentIndex() > 0) {
                             // The page's own history.back(): WebView.goBack() skips entries added without a tap, and the
                             // match's «leave?» entry (MatchMenu.tsx) is one of them.
                             view.evaluateJavascript("history.back()", null);
@@ -51,15 +57,13 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         );
-
-        if (savedInstanceState == null) openLink(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        openLink(intent);
+        if (!restoring) openLink(intent);
     }
 
     /** An invite link (/r/, /c/, /f/, /league) tapped outside the app. */

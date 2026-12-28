@@ -56,7 +56,14 @@ jobs:
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Sign the release build with the runner's own debug key, for the test only
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
+            --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/release.apk \
+            apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
       - run: pnpm --dir apps test:android
+        env:
+          RELEASE_APK: /tmp/release.apk
       - if: always()
         uses: actions/upload-artifact@v7
         with:

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from 'playwright-core';
-import { check, startFirstMatch, until } from './play.mjs';
+import { check, keptGuest, startFirstMatch, until } from './play.mjs';
 
 const PKG = 'com.ralevio.rollisle';
 const MAIN = `${PKG}/.MainActivity`;
@@ -43,7 +43,7 @@ try {
   await startFirstMatch(page);
   await settle(5000);
   shot('2-match.png');
-  const seat = () => page.evaluate(() => localStorage.getItem('rollisle.seat'));
+  const seat = () => page.evaluate(() => sessionStorage.getItem('rollisle.seat'));
   const mine = await seat();
   check(mine !== null, 'the match has a seat');
 
@@ -70,16 +70,12 @@ try {
   await page.waitForLoadState();
   await settle(8000);
   shot('5-restart.png');
-  check((await page.getByTestId('onboarding').count()) === 0, 'the guest is kept after a restart');
+  await keptGuest(page);
 
   sh(`am start -W -a android.intent.action.VIEW -d '${SITE}/r/ZZZZZZ' ${PKG}`);
-  await until(() => page.url().includes('ZZZZZZ'), 'an invite link opens in the app').catch(
-    async (e) => {
-      shot('6-link-failed.png');
-      console.log(`url: ${page.url()}`);
-      throw e;
-    },
-  );
+  // The game takes the code out of the address at once, so look for what it says about a room that is not there.
+  await page.getByText('Цієї кімнати вже немає').first().waitFor();
+  console.log('ok: an invite link opens in the app');
   await settle(4000);
   shot('6-link.png');
 
@@ -97,6 +93,19 @@ try {
   await page.locator('#again').click();
   await page.waitForURL(`${SITE}/**`);
   console.log('ok: «Спробувати ще» opens the game');
+
+  // The file people get is the release build, shrunk by R8 and closed to a debugger: see that it starts and stays up.
+  adb('uninstall', PKG);
+  adb('install', process.env.RELEASE_APK);
+  adb('logcat', '-c');
+  sh(`am start -W -n ${MAIN}`);
+  await settle(20_000);
+  shot('8-release.png');
+  check(inFront(), 'the release build starts');
+  check(
+    !adb('logcat', '-d').toString().includes('FATAL EXCEPTION'),
+    'the release build has no crash',
+  );
 } catch (e) {
   shot('failed.png');
   writeFileSync(join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '2000'));

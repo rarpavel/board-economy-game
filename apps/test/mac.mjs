@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
-import { check, startFirstMatch } from './play.mjs';
+import { check, keptGuest, startFirstMatch } from './play.mjs';
 
 const root = join(import.meta.dirname, '..');
 const shots = join(root, 'shots');
@@ -32,7 +32,6 @@ await page.screenshot({ path: join(shots, 'mac-match.png') });
 await app.close();
 
 ({ app, page } = await start());
-await page.waitForTimeout(8000);
+await keptGuest(page);
 await page.screenshot({ path: join(shots, 'mac-restart.png') });
-check((await page.getByTestId('onboarding').count()) === 0, 'the guest is kept after a restart');
 await app.close();
