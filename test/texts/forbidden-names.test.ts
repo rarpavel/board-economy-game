@@ -52,16 +52,21 @@ const OTHER_NAMES: readonly RegExp[] = [
   /richup/i,
   /\brento\b/i,
   /modoo marble/i,
-  /безкоштовн(ої|ій|у|ою|их|им|ими) (стоян|парк)/i,
+  /безкоштовн\p{L}+ (стоян|паркін|паркув|парков)/iu,
+  /громадськ\p{L}+ скарбни/iu,
+  /електричн\p{L}+ компан/iu,
+  /прибутков\p{L}+ подат/iu,
+  /подат\p{L}+ на (прибут|розкіш|розкош)/iu,
 ];
 
-/** Ordinary words that are a name only when they stand alone or in quotes: «Останній шанс» and "a good chance" pass. */
+/** Ordinary words that are a name only alone, in quotes or as a card: «Останній шанс» and "a good chance" pass. */
 const ORDINARY = ['chance', 'шанс'];
-const ORDINARY_AS_NAME = /^(chance|шанс)$|[«"“](chance|шанс)[»"”]/iu;
+const ORDINARY_AS_NAME =
+  /^(chance|шанс)[.!]?$|[«"“](chance|шанс\p{L}{0,2})[»"”]|\bchance (card|cell|space)|(карт|клітин)\p{L}* шанс/iu;
 /** `jail` is the engine's id of the cell type, so code may hold it; as a text it has a capital or a preposition. */
 const JAIL_AS_TEXT = /\bJail\b|\b(in|to|the|from|of) jail\b/;
 /** The start corner. The button "Go" is an ordinary word. */
-const GO = /\bpass go\b|\bcollect .* go\b/i;
+const GO = /\bpass go\b/i;
 const GO_UPPER = /\bGO\b/;
 
 const PACK = packPatterns();
@@ -74,7 +79,10 @@ const NAMES = [
 const TEXT_PATTERNS = [...NAMES, /\bjail\b/i, GO_UPPER];
 const CODE_PATTERNS = [...NAMES, JAIL_AS_TEXT];
 
-const uses = (patterns: readonly RegExp[], s: string): boolean => patterns.some((re) => re.test(s));
+const uses = (patterns: readonly RegExp[], s: string): boolean => {
+  const text = s.replace(/\s+/g, ' '); // a no-break space or a wrapped line hides no name
+  return patterns.some((re) => re.test(text));
+};
 
 /** A catalogue message without its simple placeholders: `{term.jail}` is a key, the skin supplies the word. */
 const inCatalogue = (s: string): boolean => uses(TEXT_PATTERNS, s.replace(/\{\s*[\w.]+\s*\}/g, ''));
@@ -158,6 +166,12 @@ describe("other games' names in player-facing text", () => {
     'Картка «Шанс»',
     'Chance',
     'Collect 200 as you pass GO',
+    'Draw a Chance card',
+    'Візьми картку Шансу',
+    'З громадської скарбниці',
+    'Безкоштовний паркінг',
+    'Сплати прибуткового податку',
+    'Free\u00a0Parking',
   ])('catches «%s» in a catalogue', (text) => {
     expect(inCatalogue(text)).toBe(true);
   });
@@ -168,6 +182,7 @@ describe("other games' names in player-facing text", () => {
     'Three doubles: {term.jail}',
     'Останній шанс зробити ставку',
     'Every player has a fair chance',
+    'Collect rent and go to the next cell',
     'Паркан і парк',
     'Безкоштовно',
     'Податок з кожного гравця',
