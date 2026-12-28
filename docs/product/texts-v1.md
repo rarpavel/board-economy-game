@@ -2521,6 +2521,17 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.300 QR-код кімнати ✎ v1.12
+
+Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.qr` | QR-код | QR code |
+| `ui.room.qrTitle` | QR-код кімнати | Room QR code |
+| `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
+| `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
+
 ### 4.305 Повідомити про проблему ✎ v1.12
 
 Рядок у «Допомозі» Налаштувань, у меню партії й на екрані збою (spec §25 З670, D930, 28.12). Дотик відкриває лист у пошті гравця з темою `ui.problem.subject`; тіло листа складають рядки від `ui.problem.what` до `ui.problem.error` (`ui.problem.match` лише коли в цій вкладці була партія, `ui.problem.error` лише на екрані збою). Після дотику під рядком видно `ui.problem.fallback`, адресу й той самий текст із кнопками копіювання; після копіювання кнопка каже `ui.friends.copied`. Рекомендоване, прийнято за дорученням Pasha.
