@@ -780,6 +780,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'invite.og.desc': 'Skin "{skin}" · free seats: {free} of {seats}',
   'invite.og.expired': 'This invite has expired. Start your own room',
   'invite.og.skin.island': 'Rollisle Island',
+  'invite.og.skin.fantasy': 'Glimmer Isle',
   'invite.og.skin.ua': 'Ukraine',
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',

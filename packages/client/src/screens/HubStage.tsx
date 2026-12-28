@@ -8,6 +8,7 @@
 import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
 import cloud from './hub/cloud.webp';
+import fantasyStill from './hub/still-fantasy.webp';
 import islandStill from './hub/still-island.webp';
 import uaStill from './hub/still-ua.webp';
 
@@ -20,6 +21,7 @@ interface Still {
 const STILLS: Readonly<Record<string, Still>> = {
   [DEFAULT_ROOM_SKIN]: { src: uaStill, water: 'var(--hub-water-ua)' },
   'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
+  'skin.fantasy': { src: fantasyStill, water: 'var(--hub-water-fantasy)' },
 };
 
 /** The still of a field that has one (round-3 audit u1 M8: «Скіни» shows it on the field's tile); null otherwise. */

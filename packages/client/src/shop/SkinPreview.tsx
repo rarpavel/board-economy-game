@@ -9,6 +9,10 @@ import { createRulesetConfig, MIN_SEATS } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
 import type { CosmeticItem } from '@rollisle/skins';
 import { useId } from 'react';
+import {
+  environment as fantasyEnvironment,
+  groups as fantasyGroups,
+} from '@rollisle/skins/packs/fantasy/1.0.0/manifest.json';
 import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
 import { diceLook } from '../board/looks.ts';
 import {
@@ -49,6 +53,12 @@ const OWN_BOARDS: Readonly<Record<string, FieldColors>> = {
     shore: environment.shore,
     ground: environment.ground,
     group: (g) => groups[g].color,
+  },
+  'skin.fantasy': {
+    water: fantasyEnvironment.water,
+    shore: fantasyEnvironment.shore,
+    ground: fantasyEnvironment.ground,
+    group: (g) => fantasyGroups[g].color,
   },
 };
 

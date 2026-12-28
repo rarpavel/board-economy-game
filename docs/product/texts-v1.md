@@ -985,6 +985,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `invite.og.expired` | Запрошення вже не діє. Створи свою кімнату | This invite has expired. Start your own room |
 | `invite.og.skin.ua` | Україна | Ukraine |
 | `invite.og.skin.island` | Острів Rollisle | Rollisle Island |
+| `invite.og.skin.fantasy` | Мерехтливий острів | Glimmer Isle |
 
 ### 4.41 Профіль і «Вигляд»: ключі ✎ v1.4
 
