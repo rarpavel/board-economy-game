@@ -2513,6 +2513,19 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.295 Твоя статистика в профілі ✎ v1.12
+
+Блок у «Профілі» над «Останніми партіями» (spec §25 З650, D910, 28.12). Числа бачить лише сам гравець. Назва ролі = `role.*.name`. `ui.profile.stats.empty` стоїть замість чисел, доки немає жодної дограної партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.stats.title` | Твоя статистика | Your stats |
+| `ui.profile.stats.empty` | Дограй першу партію, і тут з’являться твої перемоги, улюблена роль і рента | Finish your first match to see your wins, favourite role and rent here |
+| `ui.profile.stats.matches` | Дограні партії | Matches finished |
+| `ui.profile.stats.wins` | Перемоги | Wins |
+| `ui.profile.stats.role` | Улюблена роль | Favourite role |
+| `ui.profile.stats.rents` | Скільки разів тобі платили ренту | Times you were paid rent |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

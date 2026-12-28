@@ -1340,6 +1340,13 @@ export const uk = {
   'ui.goals.leftHours': 'ще {h} год',
   'ui.goals.left': 'ще {d} д {h} год',
   'ui.profile.level': 'Рів. {n}',
+  'ui.profile.stats.title': 'Твоя статистика',
+  'ui.profile.stats.empty':
+    'Дограй першу партію, і тут з’являться твої перемоги, улюблена роль і рента',
+  'ui.profile.stats.matches': 'Дограні партії',
+  'ui.profile.stats.wins': 'Перемоги',
+  'ui.profile.stats.role': 'Улюблена роль',
+  'ui.profile.stats.rents': 'Скільки разів тобі платили ренту',
   'ui.profile.history.title': 'Останні партії',
   'ui.profile.history.bots': 'з ботами',
   'ui.profile.history.people': 'людей: {n}',
