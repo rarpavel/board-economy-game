@@ -9,6 +9,7 @@
 import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
 import cloud from './hub/cloud.webp';
+import fantasyStill from './hub/still-fantasy.webp';
 import islandStill from './hub/still-island.webp';
 import rock from './hub/rock.webp';
 import ship from './hub/ship.webp';
@@ -26,6 +27,7 @@ interface Still {
 const STILLS: Readonly<Record<string, Still>> = {
   [DEFAULT_ROOM_SKIN]: { src: uaStill, water: 'var(--hub-water-ua)' },
   'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
+  'skin.fantasy': { src: fantasyStill, water: 'var(--hub-water-fantasy)' },
   'skin.space': { src: spaceStill, water: 'var(--hub-water-space)', sky: true },
 };
 

@@ -9,6 +9,10 @@ import { createRulesetConfig, MIN_SEATS } from '@rollisle/engine';
 import { defaultLimitMin } from '@rollisle/protocol';
 import type { CosmeticItem } from '@rollisle/skins';
 import { useId } from 'react';
+import {
+  environment as fantasyEnvironment,
+  groups as fantasyGroups,
+} from '@rollisle/skins/packs/fantasy/1.0.0/manifest.json';
 import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
 import {
   environment as spaceEnvironment,
@@ -49,6 +53,7 @@ const TOKEN_FIELD: FieldColors = {
  */
 const OWN_BOARDS: Readonly<Record<string, FieldColors>> = {
   'skin.island': packColors(environment, groups),
+  'skin.fantasy': packColors(fantasyEnvironment, fantasyGroups),
   'skin.space': packColors(spaceEnvironment, spaceGroups),
 };
 

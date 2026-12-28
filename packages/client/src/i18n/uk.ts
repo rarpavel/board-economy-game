@@ -672,6 +672,7 @@ export const uk = {
   'invite.og.desc': 'Скін «{skin}» · вільних місць: {free} з {seats}',
   'invite.og.expired': 'Запрошення вже не діє. Створи свою кімнату',
   'invite.og.skin.island': 'Острів Rollisle',
+  'invite.og.skin.fantasy': 'Мерехтливий острів',
   'invite.og.skin.space': 'Далека колонія',
   'invite.og.skin.ua': 'Україна',
   'ui.room.createNew': 'Створити нову',
