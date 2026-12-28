@@ -137,7 +137,7 @@ test('without a share menu the picture is downloaded, 1080×1350', async ({ brow
     const png = readFileSync(path);
     expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
-    await expect(page.getByTestId('toast').first()).toContainText('Картинку завантажено');
+    await expect(page.getByTestId('toast').first()).toContainText('Картинка готова');
   } finally {
     await page.context().close();
   }

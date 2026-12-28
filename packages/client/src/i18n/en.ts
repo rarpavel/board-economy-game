@@ -1289,7 +1289,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.shareField': 'Field: {skin}',
   'ui.results.sharePlayers': 'Players',
   'ui.results.shareClock': 'Match time',
-  'ui.results.shareSaved': 'Picture downloaded: send it to your friends',
+  'ui.results.shareSaved': 'Your picture is ready: send it to your friends',
   'ui.results.shareFailed': 'The picture did not work. Try again',
   'ui.results.shareShowTitle': 'Your result',
   'ui.results.shareShow':

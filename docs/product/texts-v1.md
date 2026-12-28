@@ -2498,7 +2498,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
 | `ui.results.sharePlayers` | Гравців | Players |
 | `ui.results.shareClock` | Час партії | Match time |
-| `ui.results.shareSaved` | Картинку завантажено: надішли її друзям | Picture downloaded: send it to your friends |
+| `ui.results.shareSaved` | Картинка готова: надішли її друзям | Your picture is ready: send it to your friends |
 | `ui.results.shareFailed` | Картинка не вийшла. Спробуй ще раз | The picture did not work. Try again |
 | `ui.results.shareShowTitle` | Твій результат | Your result |
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |

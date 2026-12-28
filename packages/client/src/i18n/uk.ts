@@ -1301,7 +1301,7 @@ export const uk = {
   'ui.results.shareField': 'Поле «{skin}»',
   'ui.results.sharePlayers': 'Гравців',
   'ui.results.shareClock': 'Час партії',
-  'ui.results.shareSaved': 'Картинку завантажено: надішли її друзям',
+  'ui.results.shareSaved': 'Картинка готова: надішли її друзям',
   'ui.results.shareFailed': 'Картинка не вийшла. Спробуй ще раз',
   'ui.results.shareShowTitle': 'Твій результат',
   'ui.results.shareShow':

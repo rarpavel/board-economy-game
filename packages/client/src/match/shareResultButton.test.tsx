@@ -59,7 +59,7 @@ async function tap(draw: (facts: PictureFacts) => Promise<Blob>): Promise<void> 
 
 it('the picture has the place, the field, three numbers and the address', async () => {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-  const draw = vi.fn(async (_: PictureFacts) => new Blob(['x']));
+  const draw = vi.fn<(facts: PictureFacts) => Promise<Blob>>(async () => new Blob(['x']));
   await tap(draw);
   expect(draw.mock.calls[0]?.[0]).toEqual({
     skin: 'skin.island',
@@ -74,20 +74,20 @@ it('the picture has the place, the field, three numbers and the address', async 
     ],
     address: location.host,
   });
-  expect(say).toHaveBeenCalledWith('Картинку завантажено: надішли її друзям');
+  expect(say).toHaveBeenCalledWith('Картинка готова: надішли її друзям');
 });
 
 it('a picture that failed says so and is drawn again on the next tap', async () => {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
   const draw = vi
-    .fn(async (_: PictureFacts) => new Blob(['x']))
+    .fn<(facts: PictureFacts) => Promise<Blob>>(async () => new Blob(['x']))
     .mockRejectedValueOnce(new Error('no art'));
   await tap(draw);
   expect(say).toHaveBeenLastCalledWith('Картинка не вийшла. Спробуй ще раз');
   await act(async () => byId('results-share')?.click());
   await flush();
   expect(draw).toHaveBeenCalledTimes(2);
-  expect(say).toHaveBeenLastCalledWith('Картинку завантажено: надішли її друзям');
+  expect(say).toHaveBeenLastCalledWith('Картинка готова: надішли її друзям');
 });
 
 it('the Android app: the picture on the screen and the link through the menu', async () => {
