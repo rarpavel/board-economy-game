@@ -1160,6 +1160,13 @@
   html[data-text-large] .screen.match.frame .basket-foot {
     bottom: calc(-1 * var(--foot-drop, 0px) * max(1, var(--text-scale, 1) / 1.25));
   }
+  /* Spec §25 З470: with larger text on a 360×640 phone the Builder's note made the foot cover the «−» just tapped. Each
+     row already says its usual price beside the Builder's, so the note goes there. */
+  @media (max-height: 720px) and (max-width: 767.98px) {
+    html[data-text-grown] .basket-foot > [data-testid='basket-role'] {
+      display: none;
+    }
+  }
   /* Backlog A04 (scenario audit r6 group 7 L4, spec §25 З419): at 200 % on a phone the own debt's reason («Рента за
      «…» Боту 2») took four lines, and the bottom row covered all but the first. On a phone it is no larger than at
      125 %, as that row (З372). */
