@@ -216,6 +216,13 @@
     overscroll-behavior: contain;
     padding-bottom: 0;
   }
+  /* The choice's buttons ride 14 px above the edge: the body counts that room, or the line over them («Час мине,
+     обереться …») was cut with free space below. Their strip ends with the card's round corners (its square ones
+     showed below them). */
+  .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body:has(> .choice-options) {
+    padding-bottom: 14px;
+    border-radius: 0 0 calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px);
+  }
   /* The middle scrolls; its rows keep their height (a flex column would squeeze the high bid under its own label). */
   .screen.match.frame .card-slot > .auction-card > .body > *,
   .screen.match.frame:not(.tablet) .card-slot > .event-card.choice > .body > * {
@@ -260,7 +267,7 @@
     /* Not stretched: a stretched button kept its 48 px minimum and spilled a wrapped label below it. */
     align-self: end;
     position: sticky;
-    bottom: 14px;
+    bottom: 0;
     z-index: var(--z-raise);
     margin-top: var(--space-2);
   }
@@ -300,7 +307,7 @@
     grid-row: 4;
     grid-column: 1 / -1;
     position: sticky;
-    bottom: 0;
+    bottom: -14px;
     /* Up over the row gap and down over the card's bottom padding: the buttons ride 14 px above the edge. */
     margin: -10px -14px -14px;
     background: var(--surface-0);
@@ -979,6 +986,34 @@
   .choice-top > p {
     flex: 1 1 auto;
     margin: 0;
+  }
+  /* #82: on an upright phone the picture stands in the ribbon, three times the 80 px thumb it was beside the text, and
+     the text takes the card's width. Out of the flow against the card itself, so the scrolling body does not clip it.
+     From 120 % text the ribbon needs its room for the title: there the small thumb stays (and goes from 150 %, З121). */
+  html:not([data-text-grown])
+    .screen.match.frame:not(.tablet, .phoneLandscape)
+    .card-slot
+    > .event-card.choice:has(.choice-top > .card-art) {
+    --choice-rib: 100px;
+    --choice-art: 148px;
+    > .rib {
+      box-sizing: border-box;
+      min-height: var(--choice-rib);
+      padding-right: var(--choice-art);
+    }
+    > .rib .icon {
+      display: none;
+    }
+    .choice-top > .card-art {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: var(--choice-art);
+      height: calc(var(--choice-rib) - 4px);
+      object-fit: cover;
+      border-radius: 0 calc(var(--r-lg) - 3px) 0 0;
+      mask-image: linear-gradient(to right, transparent, var(--ink) 22%);
+    }
   }
   .choice-top > .timer {
     margin-left: auto;
