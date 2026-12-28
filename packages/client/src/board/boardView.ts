@@ -357,8 +357,6 @@ export class BoardView {
   private focusWait: number | null = null;
   /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
   private focusFrom: { x: number; y: number; zoom: number } | null = null;
-  /** Ms left of the double-tap window after the camera left `focusFrom`; past it a double tap is a double tap. */
-  private focusAfter = 0;
   private readonly tokens = new Map<number, Graphics>();
   /** Page controls over the board, in canvas px (`setLabelBlockers`). */
   private labelBlockers: readonly Placed[] = [];
@@ -1108,6 +1106,11 @@ export class BoardView {
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
   }
 
+  /** CSS px per canvas px (the page scales the canvas to its slot). */
+  get cssPerCanvasPx(): number {
+    return this.display;
+  }
+
   /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
   get cellStepCss(): number {
     return this.geo.cellLength * this.display * this.world.scale.x;
@@ -1191,14 +1194,18 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. */
-  doubleTapAt(x: number, y: number): void {
+  /**
+   * Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. `picked`:
+   * its first tap picked a cell. The fingers' own times decide that it is a double tap, not how many frames went by
+   * since: on a busy phone the camera was already at the cell, and the double tap took the board back instead.
+   */
+  doubleTapAt(x: number, y: number, picked: boolean): void {
     // Island plan I-G3: the first tap of the two picked the cell and sent the camera to it (or is about to). That move
     // gives way: the double tap zooms in about its own point from where the board is shown now.
-    const fromPick = this.aimsAtFocus() && (this.focusWait !== null || this.focusFrom !== null);
+    const fromPick = picked && this.aimsAtFocus();
     const from = this.focusFrom;
     this.dropFocus();
-    // Back at once to what the fingers saw (the move has only begun), so the double tap's point stays under them.
+    // Back at once to what the fingers saw, so the double tap's point stays under them.
     if (fromPick && from !== null) {
       this.camera.lookAt(from.x, from.y, from.zoom);
       this.camera.snap();
@@ -1207,6 +1214,11 @@ export class BoardView {
     const { zoom } = this.camera.aim;
     if (zoom > 1.01 && !fromPick) this.overview();
     else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
+  }
+
+  /** Whether the camera has left for the picked cell: under a finger the board is no longer what it tapped. */
+  get leftForPick(): boolean {
+    return this.focusFrom !== null;
   }
 
   /** The zoom the camera is at or heading to (1 = the whole board). */
@@ -1545,24 +1557,17 @@ export class BoardView {
     this.focusLook = null;
     this.focusWait = null;
     this.focusFrom = null;
-    this.focusAfter = 0;
   }
 
   /** Counts down a finger's pick (`focusCell`) and sends the camera once the double-tap window is over. */
   private stepFocus(dtMs: number): boolean {
-    if (this.focusFrom !== null) {
-      // The window in which a second tap still makes the pick's tap a double tap.
-      this.focusAfter -= dtMs;
-      if (this.focusAfter <= 0) this.focusFrom = null;
-    }
-    if (this.focusWait === null) return this.focusFrom !== null;
+    if (this.focusWait === null) return false;
     this.focusWait -= dtMs;
     const f = this.focusLook;
     if (this.focusWait > 0 && f !== null) return true;
     this.focusWait = null;
     if (f === null) return false;
     this.focusFrom = this.camera.look;
-    this.focusAfter = DEFAULT_GESTURES.doubleTapMs;
     this.camera.lookAt(f.x, f.y, f.zoom);
     return true;
   }
@@ -1574,6 +1579,7 @@ export class BoardView {
   releaseFocus(): boolean {
     const f = this.focusLook;
     this.focusLook = null;
+    this.focusFrom = null;
     if (f === null) return false;
     if (this.focusWait !== null) {
       // The camera has not gone yet.
