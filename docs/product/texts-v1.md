@@ -2586,6 +2586,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
 | `ui.problem.copyText` | Скопіювати текст | Copy the text |
 | `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+### 4.335 Минула партія в профілі ✎ v1.12
+
+Аркуш, що відкривається з рядка «Останніх партій» (spec §25 З750, D1010, 28.12). Заголовок, XP, дата й компанія ті самі, що в рядку; місце = `ui.results.leader`, графік і моменти = §4.290. Бот = `ui.player.bot`; хто видалив акаунт або з ким є блокування = `ui.react.player`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.match.seats` | Місця | Standings |
+| `ui.profile.match.failed` | Партія не відкрилася. Перевір зв'язок і спробуй ще раз | The match did not open. Check your connection and try again |
 
 ## 5. Дані укр-скіна «Україна»
 

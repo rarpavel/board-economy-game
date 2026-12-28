@@ -59,7 +59,8 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onBack();
+      // Taken already: Esc closed a sheet over this screen (З750).
+      if (e.key === 'Escape' && !e.defaultPrevented) onBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
