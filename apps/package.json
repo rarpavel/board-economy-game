@@ -7,7 +7,9 @@
   },
   "scripts": {
     "test:android": "node test/android.mjs",
-    "test:mac": "node test/mac.mjs"
+    "test:android-sign-in": "node test/android-sign-in.mjs",
+    "test:mac": "node test/mac.mjs",
+    "test:mac-sign-in": "node test/mac-sign-in.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.63.0"

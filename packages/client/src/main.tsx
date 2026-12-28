@@ -11,7 +11,9 @@ import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
 import { PushWorker } from './push/PushWorker.tsx';
 import { ENDPOINT, TOKENS } from './app/endpoint.ts';
 import { deviceStorage, tabStorage } from './app/storage.ts';
+import { hasAppSignIn } from './app/nativeApp.ts';
 import { AccountApi } from './net/account.ts';
+import { listenAppReturn } from './net/appSocial.ts';
 import { resumeSocialReturn } from './net/social.ts';
 import { markOnboarded } from './onboarding/state.ts';
 import { applyTextScale, textScale, useTextScale } from './settings/textScale.ts';
@@ -49,6 +51,13 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 applyTextScale(textScale(), document.documentElement);
 const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');
+// An app shell's way back from Google, when no screen waits for it any more: start again as that player.
+if (hasAppSignIn(navigator.userAgent)) {
+  listenAppReturn(new AccountApi(ENDPOINT, TOKENS), () => {
+    markOnboarded(deviceStorage());
+    location.replace('/');
+  });
+}
 // Issue 109: a provider flow that ran in this window (its popup was blocked) left its result; claim it before the app
 // reads the token. A sign-in reaches an account, so onboarding is over on this device.
 void resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS), tabStorage())

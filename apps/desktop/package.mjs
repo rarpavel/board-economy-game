@@ -32,6 +32,8 @@ const [dir] = await packager({
   platform: 'darwin',
   arch: 'arm64',
   appBundleId: 'com.ralevio.rollisle',
+  // Back from Google in the player's browser (main.cjs, packages/client/public/app-return.js).
+  protocols: [{ name: 'Rollisle sign-in', schemes: ['com.ralevio.rollisle'] }],
   appCategoryType: 'public.app-category.board-games',
   icon,
   asar: true,

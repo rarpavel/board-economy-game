@@ -21,6 +21,14 @@ import {
   SOCIAL_START_PATH,
   type SocialDeps,
 } from './social.ts';
+import {
+  handleSocialAppCallback,
+  handleSocialAppClaim,
+  handleSocialAppStart,
+  isAppCallback,
+  SOCIAL_APP_CLAIM_PATH,
+  SOCIAL_APP_START_PATH,
+} from './social-app.ts';
 
 export const WEB = 'http://localhost:5173';
 
@@ -78,6 +86,9 @@ export async function startHarness(
   const authHandler = toNodeHandler(auth);
   const server: Server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
+    if (isAppCallback(req.url)) return void handleSocialAppCallback(all, req, res);
+    if (path === SOCIAL_APP_START_PATH) return void handleSocialAppStart(all, req, res);
+    if (path === SOCIAL_APP_CLAIM_PATH) return void handleSocialAppClaim(all, req, res);
     if (path?.startsWith(`${AUTH_BASE_PATH}/`)) return void authHandler(req, res);
     if (path === SOCIAL_START_PATH) return void handleSocialStart(all, req, res);
     if (path === SOCIAL_GO_PATH) return void handleSocialGo(all, req, res);
@@ -183,4 +194,43 @@ export async function walk(
   const done = await fetch(next, { redirect: 'manual', headers: { cookie: jar.header() } });
   jar.take(done);
   return { go, done, jar };
+}
+
+/** The app shells' flow (social-app.ts): what the page inside the shell asks. */
+export async function appStart(
+  base: string,
+  token: string,
+  body: unknown,
+  origin: string = WEB,
+): Promise<Response> {
+  return fetch(`${base}${SOCIAL_APP_START_PATH}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The system browser at Google: back with a code, or with `providerError`. It has no session and no cookies. */
+export async function appReturn(
+  base: string,
+  url: string,
+  providerError?: string,
+): Promise<{ res: Response; location: string; code: string }> {
+  const state = new URL(url).searchParams.get('state') ?? '';
+  const q = new URLSearchParams(
+    providerError === undefined ? { code: 'c0de', state } : { error: providerError, state },
+  );
+  const res = await fetch(`${base}${AUTH_BASE_PATH}/callback/google?${q.toString()}`, {
+    redirect: 'manual',
+  });
+  const location = res.headers.get('location') ?? '';
+  return { res, location, code: location === '' ? '' : (fragment(location)['code'] ?? '') };
+}
+
+export async function appClaim(base: string, token: string, code: string): Promise<Response> {
+  return fetch(`${base}${SOCIAL_APP_CLAIM_PATH}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', origin: WEB },
+    body: JSON.stringify({ code }),
+  });
 }

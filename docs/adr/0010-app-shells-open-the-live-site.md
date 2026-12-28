@@ -22,14 +22,15 @@ release; that stays.
 
 ## Consequences
 - The app needs a network. The game needs one anyway; without it the shell shows its own page with «Retry».
-- Google refuses OAuth in embedded views, so the shells offer the email code and the session code. Doing it through the
-  system browser needs a server change (a page that starts a flow by link would let one player link their guest to
-  another person's Google account), so it is not part of the trial. An account linked by Google alone has no email code: it comes in with the session
-  code from a browser, and is deleted in a browser; the sign-in form says so (texts §4.220, З515).
+- Google refuses OAuth in embedded views, so a shell from 1.1 on runs it in the system browser
+  (docs/specs/109-app-google-sign-in.md, З531). A page that starts a flow by link would let one player link their guest
+  to another person's Google account, so the way back from Google changes nothing by itself: it opens the app
+  (`com.ralevio.rollisle://signin`) with a one-use code, and the server links or signs in only for the session that
+  began. Another app that takes the address gets a code it cannot use.
+- Shell 1.0 has no way back, so it shows no Google button and keeps the line about the session code (texts §4.220, З515).
 - No payment in the shells: the purchase card sends the player to a browser, as in a messenger's browser.
 - No push in the shells.
 - Android opens invite links in the app because `/.well-known/assetlinks.json` names the trial certificate.
 
 ## Before a store
-Bundled client or not (App Store guideline 4.2), tokens in Keychain/Keystore/safeStorage (D89), system-browser sign-in,
-native push, Play App Signing (its certificate goes into `assetlinks.json`).
+Bundled client or not (App Store guideline 4.2), tokens in Keychain/Keystore/safeStorage (D89), native push, Play App Signing (its certificate goes into `assetlinks.json`).

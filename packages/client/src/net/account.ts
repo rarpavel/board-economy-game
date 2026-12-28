@@ -241,6 +241,33 @@ export class AccountApi {
     return true;
   }
 
+  /** Google's own page for the system browser, in an app shell (server `accounts/social-app.ts`). */
+  async startAppSocial(
+    provider: SocialProvider,
+    intent: SocialIntent,
+  ): Promise<{ readonly url: string } | { readonly refused: 'inMatch' | 'failed' }> {
+    const res = await this.call('/api/account/social/app/start', 'POST', { provider, intent });
+    if (res?.status === 409) return { refused: 'inMatch' };
+    if (res === null || !res.ok) return { refused: 'failed' };
+    const b = (await res.json().catch(() => null)) as { url?: unknown } | null;
+    return typeof b?.url === 'string' && b.url.startsWith('https://')
+      ? { url: b.url }
+      : { refused: 'failed' };
+  }
+
+  /** The end of that flow by its one-use code; the token of a sign-in is kept as this device's session. */
+  async claimAppSocial(code: string): Promise<SocialResult> {
+    const res = await this.call('/api/account/social/app/claim', 'POST', { code });
+    if (res === null || !res.ok) return 'failed';
+    const b = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    const result = SOCIAL_RESULTS.find((r) => r === b?.result) ?? 'failed';
+    if (result !== 'signedIn') return result;
+    const token = tokenOf(b);
+    if (token === null) return 'failed';
+    await this.tokens.set(token);
+    return 'signedIn';
+  }
+
   /** The providers linked to this player (`GET /api/auth/list-accounts`); null when unknown. */
   async linkedProviders(): Promise<ReadonlySet<string> | null> {
     const res = await this.call('/api/auth/list-accounts', 'GET');

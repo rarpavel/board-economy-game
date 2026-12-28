@@ -79,7 +79,7 @@ export function socialSecret(): string {
   for (let i = 0; i < SECRET_LENGTH; i++) s += ALPHABET[randomInt(ALPHABET.length)];
   return s;
 }
-const Secret = z.string().regex(new RegExp(`^[${ALPHABET}]{${SECRET_LENGTH}}$`));
+export const Secret = z.string().regex(new RegExp(`^[${ALPHABET}]{${SECRET_LENGTH}}$`));
 
 const TICKET = (id: string): string => `social-ticket:${id}`;
 const HANDOFF = (id: string): string => `social-handoff:${id}`;
@@ -110,7 +110,7 @@ const Handoff = z.object({
 });
 const Claim = z.object({ token: z.string() });
 
-function bearer(req: IncomingMessage): Headers {
+export function bearer(req: IncomingMessage): Headers {
   const headers = new Headers();
   if (req.headers.authorization !== undefined)
     headers.set('authorization', req.headers.authorization);
@@ -133,7 +133,7 @@ export function trustedOriginOf(
 }
 
 /** This server's public address, the way Better Auth's node handler builds it (better-call `toNodeHandler`). */
-function baseOf(req: IncomingMessage, baseURL: string | null): string {
+export function baseOf(req: IncomingMessage, baseURL: string | null): string {
   if (baseURL !== null) return new URL(baseURL).origin;
   const proto =
     String(req.headers['x-forwarded-proto'] ?? 'http')
@@ -142,7 +142,11 @@ function baseOf(req: IncomingMessage, baseURL: string | null): string {
   return `${proto}://${req.headers.host ?? 'localhost'}`;
 }
 
-function redirect(res: ServerResponse, location: string, cookies: readonly string[] = []): void {
+export function redirect(
+  res: ServerResponse,
+  location: string,
+  cookies: readonly string[] = [],
+): void {
   res.writeHead(303, {
     location,
     'cache-control': 'no-store',
@@ -181,7 +185,7 @@ export function resultOfError(
   return 'failed';
 }
 
-async function put(
+export async function put(
   auth: GameAuth,
   identifier: string,
   value: unknown,
@@ -196,7 +200,7 @@ async function put(
   });
 }
 
-async function take<T>(
+export async function take<T>(
   auth: GameAuth,
   identifier: string,
   schema: z.ZodType<T>,
@@ -360,6 +364,46 @@ async function forgetCookie(auth: GameAuth): Promise<string> {
   ].join('; ');
 }
 
+/**
+ * Who may keep the new session `signedIn` of a provider's sign-in, started by `starter`: an account only itself; a
+ * guest is merged into the account first (D165). A refusal ends the new session.
+ */
+export async function settleSignIn(
+  deps: SocialDeps,
+  starter: {
+    readonly userId: string;
+    readonly guest: boolean;
+    readonly provider?: LoginProvider | undefined;
+  },
+  signedIn: {
+    readonly user: { readonly id: string };
+    readonly session: { readonly token: string };
+  },
+): Promise<'signedIn' | 'otherAccount' | 'inMatch'> {
+  if (signedIn.user.id === starter.userId) return 'signedIn';
+  const ctx = await deps.auth.$context;
+  if (!starter.guest) {
+    // An account signs in only as itself (a fresh session for «Видалити акаунт»): another account's login would
+    // hand this device that account (and its deletion). Switching accounts goes through «Вийти».
+    await ctx.internalAdapter.deleteSession(signedIn.session.token);
+    return 'otherAccount';
+  }
+  if (deps.db === null) return 'signedIn';
+  if (deps.holdsSeat(starter.userId)) {
+    await ctx.internalAdapter.deleteSession(signedIn.session.token);
+    return 'inMatch';
+  }
+  // D165: the account absorbs the guest. An account waiting for its deletion takes no guest: the sign-in still
+  // goes through and the client offers «Скасувати видалення» (the same as the email code).
+  const merged = await mergeGuestInto(deps.db, starter.userId, signedIn.user.id);
+  if (merged !== 'merged' && merged !== 'deleting' && merged !== 'missing') {
+    console.warn('guest merge refused', merged);
+  }
+  if (merged === 'merged' && starter.provider !== undefined)
+    deps.onLinked?.(signedIn.user.id, { method: starter.provider, merged_guest: true });
+  return 'signedIn';
+}
+
 export async function handleSocialDone(
   deps: SocialDeps,
   req: IncomingMessage,
@@ -386,27 +430,8 @@ export async function handleSocialDone(
         ? null
         : await deps.auth.api.getSession({ headers: new Headers({ cookie }) });
     if (session === null) return back('failed', cookies);
-    const ctx = await deps.auth.$context;
-    if (!h.guest && session.user.id !== h.userId) {
-      // An account signs in only as itself (a fresh session for «Видалити акаунт»): another account's login would
-      // hand this device that account (and its deletion). Switching accounts goes through «Вийти».
-      await ctx.internalAdapter.deleteSession(session.session.token);
-      return back('otherAccount', cookies);
-    }
-    if (h.guest && session.user.id !== h.userId && deps.db !== null) {
-      if (deps.holdsSeat(h.userId)) {
-        await ctx.internalAdapter.deleteSession(session.session.token);
-        return back('inMatch', cookies);
-      }
-      // D165: the account absorbs the guest. An account waiting for its deletion takes no guest: the sign-in still
-      // goes through and the client offers «Скасувати видалення» (the same as the email code).
-      const merged = await mergeGuestInto(deps.db, h.userId, session.user.id);
-      if (merged !== 'merged' && merged !== 'deleting' && merged !== 'missing') {
-        console.warn('guest merge refused', merged);
-      }
-      if (merged === 'merged' && h.provider !== undefined)
-        deps.onLinked?.(session.user.id, { method: h.provider, merged_guest: true });
-    }
+    const result = await settleSignIn(deps, h, session);
+    if (result !== 'signedIn') return back(result, cookies);
     const code = socialSecret();
     await put(deps.auth, CLAIM(code), { token: session.session.token }, SOCIAL_TTL_MS, now);
     return back('signedIn', cookies, code);

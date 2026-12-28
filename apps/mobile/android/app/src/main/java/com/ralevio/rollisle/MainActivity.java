@@ -14,6 +14,7 @@ import com.getcapacitor.WebViewListener;
 public class MainActivity extends BridgeActivity {
 
     private static final String SITE_HOST = "play.rollisle.com";
+    private static final String SIGN_IN_SCHEME = "com.ralevio.rollisle";
 
     /** Android restores the activity with the intent that first started it: that link was used already. */
     private boolean restoring;
@@ -66,11 +67,37 @@ public class MainActivity extends BridgeActivity {
         if (!restoring) openLink(intent);
     }
 
-    /** An invite link (/r/, /c/, /f/, /league) tapped outside the app. */
+    /** An invite link (/r/, /c/, /f/, /league) tapped outside the app, or the way back from Google. */
     private void openLink(Intent intent) {
         if (bridge == null || intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return;
         Uri link = intent.getData();
+        if (link != null && SIGN_IN_SCHEME.equals(link.getScheme())) {
+            signInReturn(link);
+            return;
+        }
         if (link == null || !"https".equals(link.getScheme()) || !SITE_HOST.equals(link.getHost())) return;
         bridge.getWebView().loadUrl(link.toString());
+    }
+
+    /**
+     * Any app or page can open this address, so only a well-formed code or a known error goes on, and the server takes
+     * the code from the session that began the sign-in alone (packages/client/src/net/appSocial.ts).
+     */
+    private void signInReturn(Uri link) {
+        if (!link.isHierarchical() || !"signin".equals(link.getHost())) return;
+        String code = link.getQueryParameter("code");
+        String error = link.getQueryParameter("error");
+        String fragment;
+        if (code != null && code.matches("[A-Za-z0-9]{32}")) fragment = "app=" + code;
+        else if ("cancelled".equals(error) || "failed".equals(error)) fragment = "app-error=" + error;
+        else return;
+        WebView view = bridge.getWebView();
+        view.evaluateJavascript(
+            "typeof rollisleSignInReturn === 'function' && rollisleSignInReturn('" + fragment + "')",
+            (taken) -> {
+                // Android closed the game meanwhile: the page is not there yet, so it starts with the code.
+                if (!"true".equals(taken)) view.loadUrl("https://" + SITE_HOST + "/auth-return.html#" + fragment);
+            }
+        );
     }
 }

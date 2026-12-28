@@ -36,6 +36,14 @@
                 <data android:path="/league" />
             </intent-filter>
 
+            <!-- Back from Google in the system browser (packages/client/public/app-return.js). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.ralevio.rollisle" android:host="signin" />
+            </intent-filter>
+
         </activity>
     </application>
 

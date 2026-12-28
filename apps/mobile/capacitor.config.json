@@ -2,7 +2,7 @@
   "appId": "com.ralevio.rollisle",
   "appName": "Rollisle",
   "webDir": "shell",
-  "appendUserAgent": "RollisleApp/1",
+  "appendUserAgent": "RollisleApp/1.1",
   "backgroundColor": "#fbf6ee",
   "server": {
     "url": "https://play.rollisle.com",
