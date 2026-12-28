@@ -30,12 +30,13 @@ try {
     console.log(
       `${users[0]} + ${users[1]}  score ${(v.scoreCenti / 100).toFixed(2)}  ${v.matches} matches\n` +
         `  pieces given to each other: ${v.given} in ${v.givenMatches} matches\n` +
-        `  partner got ${v.partnerGot} of ${v.partnerAsked} asked, others ${v.othersGot} of ${v.othersAsked} at that price or more\n` +
+        `  yes to the partner for ${v.partnerGot} of ${v.partnerAsked} pieces, to others for ${v.othersGot} of ${v.othersAsked} at that price or more\n` +
         `  matches: ${matchIds.join(' ')}`,
     );
   }
+  for (const { matchId, why } of unreadable) console.log(`not read: ${matchId} (${why})`);
   console.log(
-    `${listed.length} of ${pairs.length} pairs to look at; ${unreadable.length} matches without a readable journal`,
+    `${listed.length} of ${pairs.length} pairs to look at; ${unreadable.length} matches not read`,
   );
 } finally {
   await h.close();

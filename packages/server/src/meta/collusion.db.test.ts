@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createExploiterBot, createGiver, createTaker, runMatch } from '@rollisle/bots';
 import { ENGINE_VERSION } from '@rollisle/engine';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { appendActions, createMatch, finishMatch, startMatch } from '../db/matches-repo.ts';
@@ -37,6 +37,8 @@ async function store(users: readonly (string | null)[], seed: number, end: Date)
         createGiver(0, {
           partnerPriceBp: 0,
           otherPriceBp: null,
+          thirdExtraBp: 0,
+          groupExtraBp: 0,
           refusesOthers: true,
           bids: 'never',
           idle: true,
@@ -115,10 +117,24 @@ describe('judgePairs', () => {
     expect(pairOf(report.pairs, taker, early)).toBeUndefined();
     expect(report.unreadable).toEqual([]);
 
+    const judged = async (): Promise<JudgedPair | undefined> =>
+      pairOf((await judgePairs(h.db, since, 5)).pairs, taker, giver);
+    const nothing = { given: 0, partnerAsked: 0, suspicious: false };
+    const seats = inArray(matchSeats.matchId, ids);
     // The giver left at once each time: a substitute played on, so the seat says nothing about the person.
-    for (const id of ids)
-      await h.db.update(matchSeats).set({ leftSeq: 1 }).where(eq(matchSeats.matchId, id));
-    const left = pairOf((await judgePairs(h.db, since, 5)).pairs, taker, giver);
-    expect(left?.verdict).toMatchObject({ given: 0, partnerAsked: 0, suspicious: false });
+    await h.db.update(matchSeats).set({ leftSeq: 1 }).where(seats);
+    expect((await judged())?.verdict).toMatchObject(nothing);
+    // The giver took the seat from a bot after the whole match: the same.
+    await h.db.update(matchSeats).set({ leftSeq: null, joinedSeq: 1_000_000 }).where(seats);
+    expect((await judged())?.verdict).toMatchObject(nothing);
+    await h.db.update(matchSeats).set({ joinedSeq: 1 }).where(seats);
+    expect((await judged())?.verdict).toEqual(found?.verdict);
+
+    // Matches of another engine version are named, not judged; too few are left for a verdict.
+    const old = ids.slice(0, 4);
+    await h.db.update(matches).set({ engineVersion: '0.0.1' }).where(inArray(matches.id, old));
+    const partly = await judgePairs(h.db, since, 5);
+    expect(partly.unreadable).toEqual(old.map((matchId) => ({ matchId, why: 'engine 0.0.1' })));
+    expect(pairOf(partly.pairs, taker, giver)).toBeUndefined();
   });
 });

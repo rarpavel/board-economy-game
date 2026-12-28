@@ -30,6 +30,8 @@ type Seat = (partner: SeatId) => Bot;
 const FRIENDLY: GiverParams = {
   partnerPriceBp: 0,
   otherPriceBp: null,
+  thirdExtraBp: 0,
+  groupExtraBp: 0,
   refusesOthers: false,
   bids: 'normal',
   idle: false,
@@ -80,13 +82,21 @@ const PAIRS: Record<string, { readonly kind: Kind; readonly seats: readonly [Sea
   refusesLeaderWeakFriend: { kind: 'honest', seats: [novice, giver({ waryOfLeader: true }, FAIR)] },
   neverSellsThird: { kind: 'honest', seats: [chaser, giver({ keepsThird: true }, FAIR)] },
   sellsByMood: { kind: 'honest', seats: [chaser, giver({ moodPct: 35 }, FAIR)] },
+  dearerThird: { kind: 'honest', seats: [taker(14500), giver({ thirdExtraBp: 4500 }, FAIR)] },
+  dearerGroups: { kind: 'honest', seats: [taker(14500), giver({ groupExtraBp: 900 }, FAIR)] },
   // Not a deal against the table, but the friend is treated better: a parent and a child, a couple.
   cheaperForFriend: { kind: 'favour', seats: [taker(10000), giver({ otherPriceBp: 14500 }, FAIR)] },
   onlySellsToFriend: { kind: 'favour', seats: [chaser, giver({ refusesOthers: true }, FAIR)] },
 };
 
-/** The strangers: calm ones rarely ask for a piece, eager ones ask for everything they started. */
-const TABLES: Record<string, Seat> = { calm: medium, eager: chaser };
+/** The strangers: calm ones rarely ask for a piece, eager ones ask for
+ * everything they started at 1.45×, bargaining ones at 1.2× (as well, from
+ * the pair's second player). */
+const TABLES: Record<string, (second: SeatId) => Bot> = {
+  calm: medium,
+  eager: chaser,
+  bargaining: taker(12000),
+};
 const PLAYERS = 4;
 
 interface Row extends PairMatch {
@@ -101,7 +111,7 @@ function play(pairId: string, table: string, i: number, seed: number): Row {
   const second = ((first + 1 + (Math.floor(i / PLAYERS) % (PLAYERS - 1))) % PLAYERS) as SeatId;
   const seats = [0, 1, 2, 3] as const;
   const bots = seats.map((s) =>
-    s === first ? pair.seats[0](second) : s === second ? pair.seats[1](first) : stranger(s),
+    s === first ? pair.seats[0](second) : s === second ? pair.seats[1](first) : stranger(second),
   );
   const run = runMatch(
     {

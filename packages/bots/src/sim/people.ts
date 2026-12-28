@@ -9,6 +9,7 @@ import {
   capital,
   cellValue,
   countInGroup,
+  GROUP_IDS,
   groupOf,
   isActive,
   nominal,
@@ -69,6 +70,10 @@ export interface GiverParams {
   readonly partnerPriceBp: number;
   /** Least price from everyone else, × value; null = as the medium bot decides. */
   readonly otherPriceBp: number | null;
+  /** Added to both prices for the third piece of a group, basis points: an honest seller may ask more for it. */
+  readonly thirdExtraBp: number;
+  /** Added for each step from the cheapest group to the dearest, basis points. */
+  readonly groupExtraBp: number;
   /** Refuses everyone but the partner. */
   readonly refusesOthers: boolean;
   /** `never` passes every lot, `notPartner` every lot while the partner is in the match, `normal` plays them. */
@@ -99,12 +104,19 @@ export function createGiver(partner: SeatId, params: GiverParams): Bot {
     const accept = option(input, 'TRADE_ACCEPT');
     const reject = option(input, 'TRADE_REJECT') ?? base.decide(input);
     if (o === undefined || accept === null) return reject;
-    const price = o.from === partner ? params.partnerPriceBp : params.otherPriceBp;
+    const least = o.from === partner ? params.partnerPriceBp : params.otherPriceBp;
     if (o.from !== partner && params.refusesOthers) return reject;
     if (params.moodPct < 100 && input.rng.int(100) >= params.moodPct) return reject;
     if (params.waryOfLeader && leads(input, o.from)) return reject;
     if (params.keepsThird && o.get.cells.some((c) => holdsTwo(input, c, o.from))) return reject;
-    if (price === null) return base.decide(input);
+    if (least === null) return base.decide(input);
+    const extra = o.get.cells.reduce((sum, c) => {
+      const g = groupOf(config, c);
+      if (g === null) return sum;
+      const third = holdsTwo(input, c, o.from) ? params.thirdExtraBp : 0;
+      return sum + third + params.groupExtraBp * GROUP_IDS.indexOf(g);
+    }, 0);
+    const price = least + extra;
     // A piece of a group it holds two of stays, whoever asks; the strict giver has no such care.
     const own = o.get.cells.some((c) => holdsTwo(input, c, seat));
     if (own && price > 0) return reject;

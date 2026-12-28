@@ -8,8 +8,9 @@ import {
   type Bot,
   type GiverParams,
 } from '@rollisle/bots';
-import type { SeatId } from '@rollisle/engine';
+import { reduce, type Action, type MatchState, type SeatId } from '@rollisle/engine';
 import { describe, expect, it } from 'vitest';
+import type { JournalEntry } from '../match.ts';
 import { seededRng } from '../rng.test-util.ts';
 import {
   COLLUSION,
@@ -96,6 +97,43 @@ describe('judgePair', () => {
     expect(judgePair(times(60, m))).toMatchObject({ othersAsked: 0, suspicious: false });
   });
 
+  it('lets a seller ask more for a third piece or a dear group, of the friend too', () => {
+    const third = table(
+      talk(1, 0, 1, sold(10000)),
+      talk(1, 0, 2, sold(14500)),
+      talk(1, 2, 2, no(12000)),
+      talk(1, 3, 2, no(12000)),
+    );
+    expect(judgePair(times(30, third))).toMatchObject({ othersAsked: 0, suspicious: false });
+    const groups = table(
+      talk(1, 0, 2, sold(10000)),
+      talk(1, 0, 2, sold(14500)),
+      talk(1, 2, 2, no(12000)),
+      talk(1, 3, 2, sold(10000)),
+    );
+    expect(judgePair(times(30, groups)).suspicious).toBe(false);
+  });
+
+  it('is not misled by a refusal below the price the partner then pays', () => {
+    const m = table(
+      talk(1, 0, 2, no(6700), sold(7500)),
+      talk(1, 2, 2, no(14500)),
+      talk(1, 3, 2, no(14500)),
+    );
+    expect(judgePair(times(8, m)).suspicious).toBe(true);
+  });
+
+  it('takes the price from sales, not from offers the partner left alone', () => {
+    const m = table(
+      talk(1, 0, 2, sold(6700)),
+      talk(1, 0, 2, offered(14900)),
+      talk(1, 0, 2, offered(14900)),
+      talk(1, 2, 2, no(14500)),
+      talk(1, 3, 2, no(14500)),
+    );
+    expect(judgePair(times(8, m))).toMatchObject({ partnerAsked: 8, suspicious: true });
+  });
+
   it('does not compare a second piece for the friend with a third one refused to others', () => {
     const m = table(talk(1, 0, 1, sold(10000)), talk(1, 2, 2, no(14500)), talk(1, 3, 2, no(14500)));
     expect(judgePair(times(60, m)).suspicious).toBe(false);
@@ -139,6 +177,8 @@ describe('judgePair', () => {
 const GIVER: GiverParams = {
   partnerPriceBp: 0,
   otherPriceBp: null,
+  thirdExtraBp: 0,
+  groupExtraBp: 0,
   refusesOthers: true,
   bids: 'never',
   idle: true,
@@ -148,13 +188,23 @@ const GIVER: GiverParams = {
   surrendersFrom: null,
 };
 
-function played(bots: readonly Bot[], seed: number) {
+function played(bots: readonly Bot[], seed: number): JournalEntry[] {
   const run = runMatch(
     { players: 4, limitMin: 40, bots, table: { humans: [0, 1, 2, 3], newcomers: [] } },
     seededRng(seed),
   );
   expect(run.rejections).toEqual([]);
   return run.journal.map((action) => ({ seq: action.seq, actor: action.by, action }));
+}
+
+function replay(entries: readonly JournalEntry[]): MatchState {
+  let state = null as unknown as MatchState;
+  for (const e of entries) {
+    const r = reduce(state, e.action);
+    if (!r.ok) throw new Error(r.error);
+    state = r.state;
+  }
+  return state;
 }
 
 describe('pieceTalks', () => {
@@ -187,6 +237,66 @@ describe('pieceTalks', () => {
     const talks = pieceTalks(journal, (seat) => seat !== 1);
     expect(talks.some((t) => t.seller === 1 || t.buyer === 1)).toBe(false);
     expect(talks.length).toBeGreaterThan(0);
+  });
+
+  describe('answers other than yes and no', () => {
+    /** The journal up to the first refusal by the giver, and the refused offer. */
+    const at = journal.findIndex((e) => e.action.type === 'TRADE_REJECT' && e.actor === 1);
+    const before = journal.slice(0, at);
+    const state = replay(before);
+    const reject = journal[at]?.action;
+    if (reject?.type !== 'TRADE_REJECT') throw new Error('no refusal in the journal');
+    const offer = state.trades[reject.offerId];
+    const wanted = offer?.get.cells[0];
+    if (offer === undefined || wanted === undefined) throw new Error('no offer');
+    const seq = state.seq + 1;
+    const then = (...actions: Action[]): PieceTalk | undefined =>
+      pieceTalks([
+        ...before,
+        ...actions.map((action) => ({ seq: action.seq, actor: action.by, action })),
+      ]).find((t) => t.seller === 1 && t.buyer === offer.from && t.cell === wanted);
+    const counter: Action = {
+      type: 'TRADE_COUNTER',
+      offerId: offer.id,
+      expectedVersion: offer.version,
+      give: offer.get,
+      get: { ...offer.give, cash: offer.give.cash - 5 },
+      by: 1,
+      seq,
+    };
+
+    it('an offer that ran out is a refusal', () => {
+      const kinds = then({
+        type: 'SYS_TRADE_EXPIRE',
+        offerId: offer.id,
+        by: 'system',
+        seq,
+      })?.answers;
+      expect(kinds?.map((a) => a.kind)).toEqual(['no']);
+    });
+
+    it('a withdrawn offer is not', () => {
+      expect(
+        then({ type: 'TRADE_CANCEL', offerId: offer.id, by: offer.from, seq }),
+      ).toBeUndefined();
+    });
+
+    it("the seller's counter refuses the price and names another", () => {
+      const answers = then(counter)?.answers ?? [];
+      expect(answers.map((a) => a.kind)).toEqual(['no', 'offered']);
+      expect(answers[1]?.priceBp).toBeLessThan(answers[0]?.priceBp ?? 0);
+    });
+
+    it("the buyer's refusal of that says nothing about the seller", () => {
+      const id = replay([...before, { seq, actor: 1, action: counter }]).lastOfferId;
+      const answers = then(counter, {
+        type: 'TRADE_REJECT',
+        offerId: id,
+        by: offer.from,
+        seq: seq + 1,
+      })?.answers;
+      expect(answers?.map((a) => a.kind)).toEqual(['no', 'offered']);
+    });
   });
 
   it('throws when the journal does not replay', () => {

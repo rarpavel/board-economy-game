@@ -45,7 +45,7 @@ export interface PairVerdict {
   /** Pieces that went from one of the two to the other, and the matches in which that happened. */
   readonly given: number;
   readonly givenMatches: number;
-  /** Pieces the partner asked for, and how many the seller let go. */
+  /** Pieces the partner could have at its usual price, and how many the seller agreed to let go. */
   readonly partnerAsked: number;
   readonly partnerGot: number;
   /** The same for other people who offered at least as much as the partner usually pays. */
@@ -65,7 +65,10 @@ function cellValue(s: MatchState, c: CellIndex): number {
     def?.kind === 'property' ? s.config.groups[def.group].price : s.config.infra.price;
   const m = s.cells[c]?.mortgage ?? null;
   if (m === null) return nominal;
-  const fee = m.feePaid ? 0 : Math.ceil((nominal * s.config.redeemFeeBp) / 10000);
+  // As the engine's redeemCost: a financier redeems without the fee.
+  const owner = s.cells[c]?.owner ?? null;
+  const free = m.feePaid || (owner !== null && s.seats[owner]?.role === 'financier');
+  const fee = free ? 0 : Math.ceil((nominal * s.config.redeemFeeBp) / 10000);
   return nominal - m.principal - fee;
 }
 
@@ -96,15 +99,15 @@ interface Deal {
   readonly priceBp: number;
 }
 
-/** The offer read as a sale of a group piece; null when neither side, or both alike, get closer to a group. */
+/** The offer read as a sale of a group piece; null when neither side, or both, get closer to a group (a swap). */
 function asDeal(
   s: MatchState,
   o: { from: SeatId; to: SeatId; give: TradeBundle; get: TradeBundle },
 ): Deal | null {
   const toBuyer = bestPiece(s, o.get, o.from);
   const toSeller = bestPiece(s, o.give, o.to);
-  if (toBuyer.held === toSeller.held) return null;
-  const offererBuys = toBuyer.held > toSeller.held;
+  if (toBuyer.held > 0 === toSeller.held > 0) return null;
+  const offererBuys = toBuyer.held > 0;
   const [sold, paid] = offererBuys ? [o.get, o.give] : [o.give, o.get];
   const value = bundleValue(s, sold);
   if (value <= 0) return null;
@@ -114,6 +117,19 @@ function asDeal(
     ...(offererBuys ? toBuyer : toSeller),
     priceBp: Math.floor((bundleValue(s, paid) * 10000) / value),
   };
+}
+
+/** The receiver could accept the offer at this moment (cash, deal limits, no auction or foreign debt on top). */
+function couldTake(s: MatchState, id: OfferId): boolean {
+  const o = s.trades[id];
+  if (o === undefined) return false;
+  return reduce(s, {
+    type: 'TRADE_ACCEPT',
+    offerId: id,
+    expectedVersion: o.version,
+    by: o.to,
+    seq: s.seq + 1,
+  }).ok;
 }
 
 /**
@@ -155,10 +171,11 @@ export function pieceTalks(
         ev.type === 'TRADE_EXPIRED' ||
         ev.type === 'TRADE_COUNTERED'
       ) {
-        // A buyer that turns the seller's offer down says nothing about the seller.
+        // A buyer that turns the seller's offer down says nothing about the seller, and neither does an offer the
+        // seller could not take (the buyer's cash is gone, the pair is out of deals) or got before it sat down.
         const id = ev.type === 'TRADE_COUNTERED' ? ev.payload.replaces : ev.payload.offerId;
         const d = dealOf(prev, id);
-        if (d !== null && d.buyer === d.offeredBy) add(d, 'no', e.seq);
+        if (d !== null && d.buyer === d.offeredBy && couldTake(prev, id)) add(d, 'no', e.seq);
       }
       if (ev.type === 'TRADE_OFFERED' || ev.type === 'TRADE_COUNTERED') {
         const d = dealOf(r.state, ev.payload.offerId);
@@ -169,8 +186,9 @@ export function pieceTalks(
   return [...rows.values()];
 }
 
-function median(xs: readonly number[]): number {
-  return [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? 0;
+/** The price that three quarters of the sales stay at or under. */
+function upperQuartile(xs: readonly number[]): number {
+  return [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.75) - 1] ?? 0;
 }
 
 /**
@@ -219,22 +237,27 @@ export function judgePair(history: readonly PairMatch[]): PairVerdict {
           person: m.others.includes(t.buyer),
         })),
     );
-    const toPartner = sales.filter((t) => t.partner);
-    const prices = toPartner.flatMap((t) => t.answers.find((a) => a.kind !== 'no')?.priceBp ?? []);
-    if (prices.length === 0) continue;
-    const usual = median(prices);
     for (const held of [1, 2]) {
-      const partner = toPartner.filter((t) => t.held === held).map((t) => triesOf(t.answers));
-      // Less than the partner's usual price is no comparison; neither is an offer that asks more than that.
-      const others = sales
-        .filter((t) => t.person && t.held === held)
-        .map((t) =>
-          t.answers.filter(
-            (a) => a.kind === 'sold' || (a.kind === 'no' ? a.priceBp >= usual : a.priceBp <= usual),
-          ),
-        )
-        .filter((answers) => answers.length > 0)
-        .map(triesOf);
+      const talks = sales.filter((t) => t.held === held);
+      const paid = talks
+        .filter((t) => t.partner)
+        .flatMap((t) => t.answers.filter((a) => a.kind === 'sold').map((a) => a.priceBp));
+      if (paid.length === 0) continue;
+      // Offers below what the partner pays, from anybody, are no comparison; neither is a price above it that the
+      // seller names. Near the top of the partner's prices, not in the middle: a seller may ask more for dear groups.
+      const usual = upperQuartile(paid);
+      const compared = (who: readonly PieceTalk[]): Tries[] =>
+        who
+          .map((t) =>
+            t.answers.filter(
+              (a) =>
+                a.kind === 'sold' || (a.kind === 'no' ? a.priceBp >= usual : a.priceBp <= usual),
+            ),
+          )
+          .filter((answers) => answers.length > 0)
+          .map(triesOf);
+      const partner = compared(talks.filter((t) => t.partner));
+      const others = compared(talks.filter((t) => t.person));
       partnerAsked += partner.length;
       partnerGot += partner.filter((t) => t.got).length;
       othersAsked += others.length;

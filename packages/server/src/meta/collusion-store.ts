@@ -3,7 +3,7 @@
  * (30 days, #122). It only selects; the verdicts go to the caller and are stored nowhere.
  */
 import { and, asc, eq, gte } from 'drizzle-orm';
-import type { SeatId } from '@rollisle/engine';
+import { ENGINE_VERSION, type SeatId } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
 import { journal, matches, matchSeats } from '../db/schema.ts';
@@ -17,15 +17,15 @@ import {
 
 export interface JudgedPair {
   readonly users: readonly [string, string];
-  /** Newest last. */
+  /** The judged matches, newest last. */
   readonly matchIds: readonly string[];
   readonly verdict: PairVerdict;
 }
 
 export interface CollusionReport {
   readonly pairs: readonly JudgedPair[];
-  /** Matches left out because their journal is gone or does not replay (another engine version). */
-  readonly unreadable: readonly string[];
+  /** Matches left out: the journal is gone, does not replay, or was played on another engine version. */
+  readonly unreadable: readonly { readonly matchId: string; readonly why: string }[];
 }
 
 interface Person {
@@ -47,13 +47,16 @@ export async function judgePairs(db: Db, since: Date, minShared: number): Promis
       userId: matchSeats.userId,
       joinedSeq: matchSeats.joinedSeq,
       leftSeq: matchSeats.leftSeq,
+      engineVersion: matches.engineVersion,
     })
     .from(matchSeats)
     .innerJoin(matches, eq(matches.id, matchSeats.matchId))
     .where(and(eq(matches.status, 'finished'), gte(matches.finishedAt, since)))
     .orderBy(asc(matches.finishedAt), asc(matches.id), asc(matchSeats.seat));
   const tables = new Map<string, Person[]>();
-  for (const { matchId, seat, userId, joinedSeq, leftSeq } of rows) {
+  const versions = new Map<string, string>();
+  for (const { matchId, seat, userId, joinedSeq, leftSeq, engineVersion } of rows) {
+    versions.set(matchId, engineVersion);
     if (userId === null) continue;
     const people = tables.get(matchId) ?? [];
     people.push({ seat: seat as SeatId, userId, joinedSeq, leftSeq });
@@ -75,9 +78,16 @@ export async function judgePairs(db: Db, since: Date, minShared: number): Promis
   const regular = [...shared.values()].filter((p) => p.matchIds.length >= minShared);
 
   const talks = new Map<string, PieceTalk[]>();
-  const unreadable: string[] = [];
+  const unreadable: { matchId: string; why: string }[] = [];
+  const readable = (id: string): boolean => talks.has(id);
   // One journal in memory at a time: a match has thousands of rows.
   for (const matchId of new Set(regular.flatMap((p) => p.matchIds))) {
+    // Other rules can replay without an error and still give other money and owners.
+    const version = versions.get(matchId);
+    if (version !== ENGINE_VERSION) {
+      unreadable.push({ matchId, why: `engine ${String(version)}` });
+      continue;
+    }
     const entries = await db
       .select({
         seq: journal.seq,
@@ -102,12 +112,14 @@ export async function judgePairs(db: Db, since: Date, minShared: number): Promis
           );
         }),
       );
-    } catch {
-      unreadable.push(matchId);
+    } catch (e) {
+      unreadable.push({ matchId, why: e instanceof Error ? e.message : String(e) });
     }
   }
 
-  const pairs = regular.map(({ users, matchIds }): JudgedPair => {
+  const pairs = regular.flatMap(({ users, matchIds: all }): JudgedPair[] => {
+    const matchIds = all.filter(readable);
+    if (matchIds.length < minShared) return [];
     const history = matchIds.flatMap((id): PairMatch[] => {
       const people = tables.get(id) ?? [];
       const t = talks.get(id);
@@ -117,7 +129,7 @@ export async function judgePairs(db: Db, since: Date, minShared: number): Promis
       const others = people.filter((p) => p !== a && p !== b).map((p) => p.seat);
       return [{ players: [a.seat, b.seat], others, talks: t }];
     });
-    return { users, matchIds, verdict: judgePair(history) };
+    return [{ users, matchIds, verdict: judgePair(history) }];
   });
   pairs.sort((x, y) => y.verdict.scoreCenti - x.verdict.scoreCenti);
   return { pairs, unreadable };
