@@ -4,7 +4,7 @@
  * Not for a player without a finished match: the game of their first day is not news, so it is remembered as seen.
  * Not beside the install card (З800), which goes first. A nudge, so never for 13–17 (spec 121 decision 6).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { analytics } from '../analytics/instance.ts';
 import { useConsent } from '../analytics/useConsent.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
@@ -26,6 +26,7 @@ export interface NewsCardProps {
 
 export function NewsCard({ newcomer, onOpen, hidden = false, news = NEWS }: NewsCardProps) {
   const { t } = useI18n();
+  const heading = useRef<HTMLHeadingElement>(null);
   const consent = useConsent(analytics());
   const [seen, setSeen] = useState(seenNews);
   /** `policy.nudges` of the server; false until it answers. */
@@ -64,7 +65,9 @@ export function NewsCard({ newcomer, onOpen, hidden = false, news = NEWS }: News
   return (
     <section className="rl-card rl-news" aria-labelledby="news-h" data-testid="news-card">
       <div className="rl-news-head">
-        <h2 id="news-h">{t('ui.news.title')}</h2>
+        <h2 id="news-h" ref={heading} tabIndex={-1}>
+          {t('ui.news.title')}
+        </h2>
         <Button
           variant="text"
           data-testid="news-ok"
@@ -87,6 +90,8 @@ export function NewsCard({ newcomer, onOpen, hidden = false, news = NEWS }: News
               className="rl-news-item"
               data-testid={`news-${n.to}`}
               onClick={() => {
+                // The line goes away: a panel that closes gives the focus back to the card (HubPanel).
+                heading.current?.focus({ preventScroll: true });
                 setSeen(markNewsSeen([n.id], news));
                 onOpen(n.to);
               }}

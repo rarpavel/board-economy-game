@@ -55,6 +55,8 @@ for (const [name, viewport] of [
       await expect(page.getByRole('heading', { level: 1, name: 'Скіни' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(card.getByRole('listitem')).toHaveCount(2);
+      if (name === 'laptop')
+        await expect(card.getByRole('heading', { name: 'Що нового' })).toBeFocused();
 
       await page.getByTestId('news-ok').click();
       await expect(card).toBeHidden();
