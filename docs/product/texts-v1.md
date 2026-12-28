@@ -2540,6 +2540,19 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.story.bankrupt` | Твоє банкрутство | You go bankrupt |
 | `ui.story.surrender` | Ти здаєшся | You surrender |
 
+### 4.295 Твоя статистика в профілі ✎ v1.12
+
+Блок у «Профілі» над «Останніми партіями» (spec §25 З650, D910, 28.12). Числа бачить лише сам гравець. Назва ролі = `role.*.name`. `ui.profile.stats.empty` стоїть замість чисел, доки немає жодної дограної партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.stats.title` | Твоя статистика | Your stats |
+| `ui.profile.stats.empty` | Дограй першу партію, і тут з’являться твої перемоги, улюблена роль і рента | Finish your first match to see your wins, favourite role and rent here |
+| `ui.profile.stats.matches` | Дограні партії | Matches finished |
+| `ui.profile.stats.wins` | Перемоги | Wins |
+| `ui.profile.stats.role` | Улюблена роль | Favourite role |
+| `ui.profile.stats.rents` | Скільки разів тобі платили ренту | Times you were paid rent |
+
 ### 4.300 QR-код кімнати ✎ v1.12
 
 Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
