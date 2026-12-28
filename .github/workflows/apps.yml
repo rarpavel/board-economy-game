@@ -9,6 +9,10 @@ on:
       - '.github/workflows/apps.yml'
   # After a merge auto-merge.yml starts it on main (a merge by GITHUB_TOKEN gives no `push` run).
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: Above 1 builds only the Mac app, after GitHub had no Mac for the run before (job «again»).
+        default: '1'
 concurrency:
   group: apps-${{ github.ref }}
   cancel-in-progress: true
@@ -16,6 +20,7 @@ permissions:
   contents: read
 jobs:
   android:
+    if: (inputs.attempt || '1') == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -139,9 +144,35 @@ jobs:
           path: files
       - run: |
           set -euo pipefail
+          mkdir -p files # none when only the Mac was asked for and none came
           cd files
           for d in *-shots; do [ -d "$d" ] && (cd "$d" && zip -qr "../$d.zip" .); done
           gh release view apps-trial > /dev/null 2>&1 ||
             gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
           find . -maxdepth 2 \( -name '*.apk' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
-            xargs -0 gh release upload apps-trial --clobber
+            xargs -0 -r gh release upload apps-trial --clobber
+  again:
+    # GitHub drops a job that got no Mac within 15 minutes. Three more tries; a Mac job that ran and failed is not
+    # repeated. After `files`: the new run cancels what is left of this one (concurrency).
+    needs: [mac, files]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      needs.mac.result != 'success' && fromJSON(inputs.attempt) < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start this workflow again
+    steps:
+      - run: |
+          set -euo pipefail
+          # Asked here, not in `if`: a dropped job is «cancelled», but its run counts as failed.
+          steps=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "mac") | .steps | length')
+          if [ "$steps" = 0 ]; then
+            gh workflow run apps.yml --ref "$GITHUB_REF_NAME" -f attempt=$((ATTEMPT + 1))
+          else
+            echo "The Mac job ran and failed: see its log."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ATTEMPT: ${{ fromJSON(inputs.attempt) }}
