@@ -172,6 +172,8 @@ export const SkinManifest = z
         ground: Colour,
         centre: AssetId,
         ornament: AssetId,
+        /** What lies around the island: open water (the default) or a starry sky. The plateau then floats in it. */
+        surround: z.enum(['sea', 'sky']).optional(),
       })
       .optional(),
     /** T1: the Ukrainian skin has none (a coin mark only). */
