@@ -1,7 +1,7 @@
 name: Apps Windows
 # The Windows installer of the trial app (apps/desktop, ADR 0010): builds it, installs it and starts it against the live
-# site. Apart from apps.yml, so that a change here neither waits for a Mac nor cancels one. The installer goes to the
-# same draft release «apps-trial» (docs/ops/apps.md). A merge does not build it again: the pull request already did.
+# site. Apart from apps.yml, so that it does not wait for a Mac. The installer goes to the same draft release
+# «apps-trial» (docs/ops/apps.md), already from the pull request, so a merge does not build it again.
 on:
   pull_request:
     paths:
