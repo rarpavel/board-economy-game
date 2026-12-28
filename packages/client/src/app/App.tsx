@@ -80,7 +80,7 @@ import {
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
-import { matchSoon } from './warmUp.ts';
+import { matchSoon, warmField } from './warmUp.ts';
 import { resumeAfterReload } from '../net/roomSdk.ts';
 import { leftCodeIs, rememberLeftCode } from '../net/leftMatch.ts';
 import { useOwnNick } from './ownNick.ts';
@@ -139,6 +139,9 @@ type View =
       /** The results room closed (#93): the results stay on screen, without «Реванш». */
       readonly ended?: boolean;
     };
+
+/** Long enough for a room's field to follow its lobby, short enough to finish before the host's «Старт». */
+const WARM_FIELD_AFTER_MS = 500;
 
 // PixiJS loads only with the match screen, so the hub and the waiting room stay light (spike #8: weak phones).
 // A dropped request on a bad network tries again before the crash screen (compat audit r1 M2), then reloads the page
@@ -952,6 +955,11 @@ export function App({
   const soundSkin =
     view.kind === 'room' && phaseOf(view.session) !== 'connecting' ? roomSkinNow : ownField;
   useSoundtrack(drawable(soundSkin) ? soundSkin : DEFAULT_ROOM_SKIN);
+  // З630: that field's first frame, once it has held a moment (a room says its host's field right after it opens).
+  useEffect(() => {
+    const id = window.setTimeout(() => void warmField(soundSkin), WARM_FIELD_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [soundSkin]);
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
   // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
