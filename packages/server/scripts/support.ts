@@ -7,6 +7,7 @@
  *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --now --yes  (child under 13 only)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support adult <userId | AGE-code> --yes            (a wrong year at the age step)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support teen <userId | AGE-code> <YYYY-MM> --yes   (birth month of a 13–17 player)
+ * `--replay` after `--yes` of `adult` and `teen`: only to repeat the ops log after a restore (disaster-recovery.md).
  */
 import { connect, databaseUrl } from '../src/db/client.ts';
 import { analyticsEvents } from '../src/db/schema.ts';
@@ -18,6 +19,7 @@ import {
   exportUser,
   FIND_LIMIT,
   findUsers,
+  needsAgeCode,
   scheduleDeletion,
 } from '../src/accounts/support.ts';
 
@@ -31,7 +33,8 @@ const usage = (): never => {
 
 const AGE_REFUSED = {
   missing: 'no such user',
-  guest: 'a guest: only with a code from the game (support.md, template 7)',
+  guest:
+    'no email of its own (a guest, Google, …): only with a code from the game (support.md, template 7)',
   badCode:
     'the code is unknown, used or older than 7 days: ask for a new one (support.md, template 7)',
   email:
@@ -39,6 +42,8 @@ const AGE_REFUSED = {
 } as const;
 
 const h = connect(databaseUrl(), 1);
+/** The id for the ops log: a code is gone once it is used. */
+const playerOf = async (who: string): Promise<string> => (await findUsers(h.db, who))[0]?.id ?? who;
 /** D766: without the pid key the player's events can be neither copied nor deleted, and nobody would notice. */
 const eventsOutOfReach = async (): Promise<boolean> =>
   pidKeyFromEnv() === null &&
@@ -101,16 +106,22 @@ try {
   } else if (
     command === 'adult' &&
     arg !== undefined &&
-    flags.length === 1 &&
-    flags[0] === '--yes'
+    flags[0] === '--yes' &&
+    (flags.length === 1 || (flags.length === 2 && flags[1] === '--replay'))
   ) {
-    const done = await correctToAdult(
-      h.db,
-      arg,
-      process.env['MODERATOR'] ?? 'operator',
-      new Date(),
-    );
-    if (done === 'corrected') console.log('the 13–17 mode is off for this account');
+    const replay = flags.includes('--replay');
+    const id = await playerOf(arg);
+    const done =
+      !replay && (await needsAgeCode(h.db, arg))
+        ? 'guest'
+        : await correctToAdult(
+            h.db,
+            arg,
+            process.env['MODERATOR'] ?? 'operator',
+            new Date(),
+            replay,
+          );
+    if (done === 'corrected') console.log(`the 13–17 mode is off for ${id}`);
     else {
       console.error(
         {
@@ -124,12 +135,17 @@ try {
   } else if (
     command === 'teen' &&
     arg !== undefined &&
-    flags.length === 2 &&
     flags[0] !== undefined &&
-    flags[1] === '--yes'
+    flags[1] === '--yes' &&
+    (flags.length === 2 || (flags.length === 3 && flags[2] === '--replay'))
   ) {
-    const done = await correctToTeen(h.db, arg, flags[0], new Date());
-    if (done === 'corrected') console.log('the 13–17 mode is on for this player');
+    const replay = flags.includes('--replay');
+    const id = await playerOf(arg);
+    const done =
+      !replay && (await needsAgeCode(h.db, arg))
+        ? 'guest'
+        : await correctToTeen(h.db, arg, flags[0], new Date(), replay);
+    if (done === 'corrected') console.log(`the 13–17 mode is on for ${id}`);
     else {
       console.error(
         {

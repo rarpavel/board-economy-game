@@ -68,3 +68,17 @@ it('too many codes, or no answer: a line instead of the letter', async () => {
   expect($('wrong-age-refused')).not.toBeNull();
   expect($('wrong-age-mail')).toBeNull();
 });
+
+it('a new code after a copy: the copy button does not say the new letter is copied', async () => {
+  Object.assign(navigator, { clipboard: { writeText: async () => {} } });
+  const codes = ['AGE-AAAAAAAA', 'AGE-BBBBBBBB'];
+  await press(() => Response.json({ code: codes.shift(), expiresAt: '2027-01-05T12:00:00.000Z' }));
+  await act(async () => $('wrong-age-mail')?.click());
+  await act(async () => $('report-copy-text')?.click());
+  expect($('report-copy-text')?.textContent).toBe('Скопійовано');
+  await act(async () => $('wrong-age')?.click());
+  for (let i = 0; i < 6; i++) await act(async () => Promise.resolve());
+  await act(async () => $('wrong-age-mail')?.click());
+  expect($('wrong-age-code')?.textContent).toContain('AGE-BBBBBBBB');
+  expect($('report-copy-text')?.textContent).toBe('Скопіювати текст');
+});

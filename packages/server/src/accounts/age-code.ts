@@ -12,7 +12,7 @@ import { ROOM_CODE_ALPHABET } from '@rollisle/protocol';
 import { and, eq, gt, inArray, like } from 'drizzle-orm';
 import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
-import { verifications } from '../db/schema.ts';
+import { users, verifications } from '../db/schema.ts';
 import { metrics } from '../metrics.ts';
 import { send } from '../profile.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
@@ -52,16 +52,23 @@ export async function createAgeCode(
   db: Db,
   userId: string,
   now: Date,
-): Promise<{ readonly code: string; readonly expiresAt: Date }> {
+): Promise<{ readonly code: string; readonly expiresAt: Date } | null> {
   const code = newAgeCode();
   const expiresAt = new Date(now.getTime() + AGE_CODE_TTL_MS);
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    // Locked: two asks at once leave one code, and a player deleted meanwhile leaves none.
+    const [u] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (u === undefined) return null;
     await dropAgeCodes(tx, [userId]);
     await tx
       .insert(verifications)
       .values({ id: randomUUID(), identifier: `${PREFIX}${code}`, value: userId, expiresAt });
+    return { code, expiresAt };
   });
-  return { code, expiresAt };
 }
 
 /** The player a live code belongs to; the code stays until the age is corrected (`dropAgeCodes`). */
@@ -100,9 +107,10 @@ export async function handleAgeCode(
         return send(res, 429, { retryAfterMs: r.retryAfterMs });
       }
     }
-    const { code, expiresAt } = await createAgeCode(db, session.user.id, new Date());
+    const made = await createAgeCode(db, session.user.id, new Date());
+    if (made === null) return send(res, 401);
     res.setHeader('cache-control', 'no-store');
-    return send(res, 200, { code, expiresAt: expiresAt.toISOString() });
+    return send(res, 200, { code: made.code, expiresAt: made.expiresAt.toISOString() });
   } catch (e) {
     console.error('age code request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);

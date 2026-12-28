@@ -12,9 +12,14 @@ import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { moderationLog, users, verifications } from '../db/schema.ts';
 import type { RateLimitStore } from '../rate-limit.ts';
-import { AGE_CODE_TTL_MS, AGE_CODES_PER_USER, createAgeCode, handleAgeCode } from './age-code.ts';
+import {
+  AGE_CODE_TTL_MS,
+  AGE_CODES_PER_USER,
+  createAgeCode as make,
+  handleAgeCode,
+} from './age-code.ts';
 import { deleteUsersIn } from './delete.ts';
-import { correctToAdult, correctToTeen, findUsers } from './support.ts';
+import { correctToAdult, correctToTeen, findUsers, needsAgeCode } from './support.ts';
 
 const NOW = new Date('2027-04-03T10:00:00Z');
 const TEEN = new Date('2029-01-01T00:00:00Z');
@@ -65,6 +70,8 @@ async function user(over: Partial<typeof users.$inferInsert> = {}): Promise<stri
   });
   return id;
 }
+const createAgeCode = async (...args: Parameters<typeof make>) =>
+  (await make(...args)) ?? expect.fail('no code');
 const row = async (id: string) =>
   (await h.db.select().from(users).where(eq(users.id, id)))[0] ?? expect.fail('no user');
 const ask = (id: string, method = 'POST') =>
@@ -98,7 +105,13 @@ describe('the code from the game', () => {
     const first = await createAgeCode(h.db, id, NOW);
     const second = await createAgeCode(h.db, id, NOW);
     expect([await ids(first.code), await ids(second.code)]).toEqual([[], [id]]);
+    // Two asks at once leave one code too.
+    await Promise.all([make(h.db, id, NOW), make(h.db, id, NOW)]);
+    expect(await h.db.select().from(verifications).where(eq(verifications.value, id))).toHaveLength(
+      1,
+    );
     await h.db.transaction((tx) => deleteUsersIn(tx, [id]));
+    expect(await make(h.db, id, NOW)).toBeNull();
     expect(await h.db.select().from(verifications).where(eq(verifications.value, id))).toEqual([]);
   });
 
@@ -172,5 +185,16 @@ describe('support corrects by the code', () => {
     const next = await createAgeCode(h.db, id, NOW);
     expect(await correctToTeen(h.db, next.code, '2009-06', NOW)).toBe('already');
     expect((await row(id)).minorUntil).toEqual(TEEN);
+  });
+
+  it('who needs a code: no email of their own; after a restore the log is repeated by id', async () => {
+    const guest = await user({ minorUntil: TEEN });
+    const google = await user({ isAnonymous: false });
+    const mail = await user({ isAnonymous: false, emailVerified: true });
+    const needs = [guest, google, mail, randomUUID()].map((id) => needsAgeCode(h.db, id));
+    expect(await Promise.all(needs)).toEqual([true, true, false, false]);
+    expect(await correctToAdult(h.db, guest, 'operator', NOW, true)).toBe('corrected');
+    expect(await correctToTeen(h.db, guest, '2010-12', NOW, true)).toBe('corrected');
+    expect((await row(guest)).minorUntil).toEqual(TEEN);
   });
 });

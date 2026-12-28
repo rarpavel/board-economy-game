@@ -79,7 +79,7 @@ export function WrongAge({ api: given }: { /** Injected in tests. */ readonly ap
             >
               <SettingName icon="mail" label={t('ui.age.wrong.mail')} />
             </a>
-            <LetterCopy text={letter(result.code)} tap={taps} />
+            <LetterCopy key={result.code} text={letter(result.code)} tap={taps} />
           </>
         )}
         {result !== null && 'refused' in result && (

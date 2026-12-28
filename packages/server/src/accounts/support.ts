@@ -367,9 +367,10 @@ const AGE_CORRECTED = 'correct-age';
 
 /**
  * Who a wrong age is corrected for: a user id (the letter was confirmed from the account's own address), or a live code
- * from the game (D1080), the only way for a guest. A code is used up by the correction.
+ * from the game (D1080), the only way for a guest. A code is used up by the correction. `replay` repeats a logged
+ * correction by id after a database restore, when its code is gone (docs/ops/disaster-recovery.md).
  */
-async function ageTarget(tx: Tx, who: string, now: Date) {
+async function ageTarget(tx: Tx, who: string, now: Date, replay: boolean) {
   const code = ageCodeOf(who);
   const userId = code === null ? who : await userOfAgeCode(tx, code, now);
   if (userId === null) return 'badCode';
@@ -384,11 +385,23 @@ async function ageTarget(tx: Tx, who: string, now: Date) {
     .where(eq(users.id, userId))
     .for('update');
   if (u === undefined) return code === null ? 'missing' : 'badCode';
-  if (code === null) return u.isAnonymous ? 'guest' : u;
+  if (code === null) return u.isAnonymous && !replay ? 'guest' : u;
   // Asked again under the lock: of two runs with one code the second finds it used.
   if ((await userOfAgeCode(tx, code, now)) !== u.id) return 'badCode';
   // An account with its own address is still confirmed from that address (D768), so a code alone is not enough.
   return !u.isAnonymous && u.emailVerified ? 'email' : u;
+}
+
+/**
+ * Whether support must ask the player `who` (a user id) for a code: no address of their own to confirm from (a guest, or
+ * a sign-in only through Google, Apple or Discord). The script refuses their id with it.
+ */
+export async function needsAgeCode(db: Db, who: string): Promise<boolean> {
+  const [u] = await db
+    .select({ isAnonymous: users.isAnonymous, emailVerified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, who));
+  return u !== undefined && (u.isAnonymous || !u.emailVerified);
 }
 
 /**
@@ -401,9 +414,10 @@ export async function correctToAdult(
   who: string,
   actor: string,
   now: Date,
+  replay = false,
 ): Promise<AgeCorrection> {
   return db.transaction(async (tx) => {
-    const u = await ageTarget(tx, who, now);
+    const u = await ageTarget(tx, who, now, replay);
     if (typeof u === 'string') return u;
     if (!isMinor(u, now)) return 'notMinor';
     const [before] = await tx
@@ -453,6 +467,7 @@ export async function correctToTeen(
   who: string,
   birth: string,
   now: Date,
+  replay = false,
 ): Promise<TeenCorrection> {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(birth);
   if (m === null) return 'badMonth';
@@ -463,7 +478,7 @@ export async function correctToTeen(
   const minorUntil = reached(18);
   if (minorUntil <= now) return 'adult';
   return db.transaction(async (tx) => {
-    const u = await ageTarget(tx, who, now);
+    const u = await ageTarget(tx, who, now, replay);
     if (typeof u === 'string') return u;
     if (isMinor(u, now)) return 'already';
     await tx

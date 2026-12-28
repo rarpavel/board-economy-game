@@ -131,8 +131,10 @@ public key to `~<admin>/.ssh/authorized_keys`. Keep a second admin key (with its
 so this is a fallback, not the plan.
 
 ## After a recovery
-- **Repeat what support did after the dump's time.** The dump knows nothing of later `support.ts delete` runs and
-  moderation decisions (suspensions, nick resets, closed reports): a deleted player is back and can sign in. Take
+- **Repeat what support did after the dump's time.** The dump knows nothing of later `support.ts delete`, `adult` and `teen` runs
+  and moderation decisions (suspensions, nick resets, closed reports): a deleted player is back and can sign in, and a
+  13–17 player can be without their protection. `adult` and `teen` take the id with `--replay` (the code from the game is
+  gone): `teen <userId> <YYYY-MM> --yes --replay`. Take
   every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
   (`rollisle-<utc>.dump`) and run it again. Deletions a player asked for in the game before the dump finish by
   themselves.
