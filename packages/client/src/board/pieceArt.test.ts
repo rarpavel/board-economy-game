@@ -3,7 +3,7 @@ import { Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { COSMETICS } from '@rollisle/skins';
 import { diceLook } from './looks.ts';
-import { cornerPiece, diePiece, pawnPiece, pieceFrame, SHEET } from './pieceArt.ts';
+import { cornerPiece, diePiece, pawnPiece, pieceFrame, PIECES, SHEET } from './pieceArt.ts';
 import { drawSetFigure, PAWN_SETS } from './pawnShapes.ts';
 
 const CORNERS = ['start', 'jail', 'fair', 'goToJail'];
@@ -39,11 +39,7 @@ describe('clay pictures of the board', () => {
   });
 
   it('frames lie inside the sheet and do not overlap', () => {
-    const frames = [
-      ...CORNERS.flatMap((c) => [cornerPiece('ua', c), cornerPiece('island', c)]),
-      pawnPiece(null, 1),
-      diePiece('card'),
-    ].flatMap((n) => (n === null ? [] : [pieceFrame(n)]));
+    const frames = PIECES.map(pieceFrame);
     frames.forEach((a, i) => {
       expect(a.x + a.width).toBeLessThanOrEqual(SHEET.width);
       expect(a.y + a.height).toBeLessThanOrEqual(SHEET.height);

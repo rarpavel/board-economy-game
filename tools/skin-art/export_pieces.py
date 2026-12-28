@@ -22,7 +22,7 @@ def piece(name, size):
     return im
 
 
-frames, placed = {}, []
+frames, bodies, placed = {}, {}, []
 x = y = row = 0
 for kind, size in SIZES.items():
     for f in sorted(os.listdir(SRC)):
@@ -32,7 +32,13 @@ for kind, size in SIZES.items():
         if x + size[0] > WIDTH:
             x, y, row = 0, y + row + GAP, 0
         frames[name] = [x, y, *size]
-        placed.append((piece(name, size), (x, y)))
+        im = piece(name, size)
+        if kind == 'pawns':
+            # The figure without its empty margins: what the board draws, so a tap beside a pawn misses it.
+            x0, y0, x1, y1 = im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox()
+            x0, y0, x1, y1 = max(0, x0 - 1), max(0, y0 - 1), min(size[0], x1 + 1), min(size[1], y1 + 1)
+            bodies[name] = [x0, y0, x1 - x0, y1 - y0]
+        placed.append((im, (x, y)))
         x, row = x + size[0] + GAP, max(row, size[1])
 sheet = Image.new('RGBA', (WIDTH, y + row))
 for im, at in placed:
@@ -42,5 +48,5 @@ os.makedirs(OUT, exist_ok=True)
 sheet.save(os.path.join(OUT, 'sheet.webp'), 'WEBP', quality=76, method=6)
 piece('plaza', (960, 620)).save(os.path.join(OUT, 'fair.webp'), 'WEBP', quality=76, method=6)
 with open(os.path.join(OUT, 'sheet.json'), 'w', encoding='utf8') as f:
-    json.dump({'width': WIDTH, 'height': y + row, 'frames': frames}, f, indent=2)
+    json.dump({'width': WIDTH, 'height': y + row, 'frames': frames, 'bodies': bodies}, f, indent=2)
     f.write('\n')

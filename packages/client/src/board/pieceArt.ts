@@ -24,13 +24,26 @@ export { fairUrl };
 
 export const SHEET = { url: sheetUrl, width: sheet.width, height: sheet.height } as const;
 
+function box([x = 0, y = 0, width = 0, height = 0]: readonly number[]): PieceFrame {
+  return { x, y, width, height };
+}
+
 function isPiece(name: string): name is PieceName {
   return Object.hasOwn(sheet.frames, name);
 }
 
+export const PIECES = Object.keys(sheet.frames).filter(isPiece);
+
 export function pieceFrame(name: PieceName): PieceFrame {
-  const [x = 0, y = 0, width = 0, height = 0] = sheet.frames[name];
-  return { x, y, width, height };
+  return box(sheet.frames[name]);
+}
+
+const BODIES: Readonly<Record<string, readonly number[]>> = sheet.bodies;
+
+/** The part of a pawn's frame its figure fills, in the frame's own pixels; the whole frame for other pieces. */
+export function pieceBody(name: PieceName): PieceFrame {
+  const body = BODIES[name];
+  return body === undefined ? { ...pieceFrame(name), x: 0, y: 0 } : box(body);
 }
 
 /** A pawn's frame in units of the board's pawn scale `s`: 16 × 24, its feet at (8, 20.6) (pieces.py `frame`). */

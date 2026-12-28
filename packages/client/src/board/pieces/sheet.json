@@ -26,5 +26,19 @@
     "corners-ua-goToJail": [556, 968, 276, 288],
     "corners-ua-jail": [0, 1258, 276, 288],
     "corners-ua-start": [278, 1258, 276, 288]
+  },
+  "bodies": {
+    "pawns-base": [29, 174, 102, 56],
+    "pawns-basket": [28, 80, 104, 135],
+    "pawns-bell-tower": [46, 55, 68, 159],
+    "pawns-jug": [30, 70, 112, 139],
+    "pawns-lantern": [41, 69, 78, 145],
+    "pawns-lighthouse": [44, 62, 72, 155],
+    "pawns-mill": [40, 76, 101, 136],
+    "pawns-observatory": [32, 107, 96, 114],
+    "pawns-pawn": [46, 58, 68, 155],
+    "pawns-turtle": [26, 135, 118, 80],
+    "pawns-water-tower": [34, 54, 92, 159],
+    "pawns-windmill": [27, 84, 106, 134]
   }
 }

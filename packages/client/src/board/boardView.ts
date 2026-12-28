@@ -116,16 +116,8 @@ import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSpot } from './spots.t
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
-import {
-  CORNER_ANCHOR,
-  CORNER_PLAQUE_SHARE,
-  cornerPiece,
-  FAIR,
-  PAWN_FRAME,
-  pawnPiece,
-  type PieceName,
-} from './pieceArt.ts';
-import type { Pieces } from './pieces.ts';
+import { CORNER_ANCHOR, CORNER_PLAQUE_SHARE, cornerPiece, FAIR, pawnPiece } from './pieceArt.ts';
+import { drawPawnPiece, type Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
 import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
@@ -164,13 +156,6 @@ function drawCloth(g: Graphics, owner: number): void {
 const NAMES_UNDER_DICE = 0.75;
 /** Pawn size in world units of the design generator (`board.py`: figurine × 1.5). */
 const PAWN = 1.5;
-/** Where the dark copies of a clay pawn stand around it to make its edge. */
-const PIECE_EDGE = [
-  [-1, 0],
-  [1, 0],
-  [0, -1],
-  [0, 1],
-] as const;
 /** Width of a clay corner sign's plaque, in board units. */
 const CORNER_PIECE = 21;
 /** Canvas px left around the island (cliff included): little on a phone, room for the names on a wide canvas. */
@@ -2701,17 +2686,6 @@ export class BoardView {
       .stroke({ width: Math.max(1, 0.35 * s), color: clayEdge(seat) });
   }
 
-  /** A near-white clay picture in `color` with its feet at the origin, over an edge in a dark tone of that colour. */
-  private drawPiece(g: Graphics, pieces: Pieces, name: PieceName, color: number, s: number): void {
-    const texture = pieces.texture(name);
-    const [x, y] = [-PAWN_FRAME.footX * s, -PAWN_FRAME.footY * s];
-    const [w, h] = [PAWN_FRAME.width * s, PAWN_FRAME.height * s];
-    const edge = Math.max(0.6, 0.3 * s);
-    for (const [dx, dy] of PIECE_EDGE)
-      g.texture(texture, clayEdge(color), x + dx * edge, y + dy * edge, w, h);
-    g.texture(texture, color, x, y, w, h);
-  }
-
   /**
    * The base always in the seat's colour (D170); the figure in the pawn colour the player wears, and the figure of
    * their pawn set if they wear one (issue 112).
@@ -2725,8 +2699,8 @@ export class BoardView {
     const ink = { width: Math.max(1, 0.45 * s), color: clayEdge(fill) };
     if (this.pieces !== null) {
       g.clear();
-      this.drawPiece(g, this.pieces, 'pawns-base', seat, s);
-      this.drawPiece(g, this.pieces, pawnPiece(look?.pawnSet ?? null, player), fill, s);
+      drawPawnPiece(g, this.pieces, 'pawns-base', seat, s);
+      drawPawnPiece(g, this.pieces, pawnPiece(look?.pawnSet ?? null, player), fill, s);
       if (player === this.viewer) this.drawMine(g, player, s);
       return;
     }
