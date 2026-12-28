@@ -3,8 +3,6 @@ name: Apps Windows
 # site. Apart from apps.yml, so that a change here neither waits for a Mac nor cancels one. The installer goes to the
 # same draft release «apps-trial» (docs/ops/apps.md). A merge does not build it again: the pull request already did.
 on:
-  push: # TEMP
-    branches: [claude/project-thread-ic8kxd]
   pull_request:
     paths:
       - 'apps/desktop/**'
@@ -44,8 +42,7 @@ jobs:
         run: |
           mkdir -p apps/shots
           pnpm --dir apps test:windows-install 2>&1 | tee apps/shots/install.log || { echo "::error::$(tail -c 900 apps/shots/install.log | tr '\n' ' ')"; exit 1; }
-      - if: github.event_name != 'push' # TEMP
-        name: Play, start again, uninstall
+      - name: Play, start again, uninstall
         run: |
           pnpm --dir apps test:windows 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
       - if: always()
