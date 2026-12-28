@@ -51,29 +51,35 @@ export function firstPackFiles(manifest: unknown): string[] {
   return [...files];
 }
 
+/** The whole body, so the browser keeps it; null when it did not come. */
+async function body(fetchFn: WarmHost['fetch'], url: string): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetchFn(url);
+    return res.ok ? await res.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function warmUp(host: WarmHost): Promise<void> {
   if (host.list === null || host.saveData) return;
   const list: unknown = JSON.parse(host.list);
   await host.settled();
-  /** The whole body, so the browser keeps it; null when it did not come. */
-  const get = async (url: string): Promise<ArrayBuffer | null> => {
-    try {
-      const res = await host.fetch(url);
-      return res.ok ? await res.arrayBuffer() : null;
-    } catch {
-      return null;
-    }
-  };
+  const get = (url: string): Promise<ArrayBuffer | null> => body(host.fetch, url);
   // One group after another: a player who starts early waits for the code first, not for pictures.
   await Promise.all(strings(field(list, 'room')).map(get));
   const match = await Promise.all(strings(field(list, 'match')).map(get));
   if (!match.includes(null)) host.onMatch();
   await Promise.all([...strings(field(list, 'pictures')), ...host.pictures].map(get));
-  if (host.pack === null) return;
-  const manifest = await get(`${host.pack}manifest.json`);
+  if (host.pack !== null) await warmPack(host.fetch, host.pack);
+}
+
+/** The manifest of the pack in the directory `pack` (ending in `/`) and the files of its first frame. */
+export async function warmPack(fetchFn: WarmHost['fetch'], pack: string): Promise<void> {
+  const manifest = await body(fetchFn, `${pack}manifest.json`);
   if (manifest === null) return;
   const parsed: unknown = JSON.parse(new TextDecoder().decode(manifest));
-  await Promise.all(firstPackFiles(parsed).map((f) => get(`${host.pack}${f}`)));
+  await Promise.all(firstPackFiles(parsed).map((f) => body(fetchFn, `${pack}${f}`)));
 }
 
 let hurry: () => void = () => undefined;
@@ -114,6 +120,19 @@ async function screenSettled(): Promise<void> {
   ]);
 }
 
+/** Directory of the pack that draws a room skin; null when this build has no packs. */
+const packOf = (skin: string): string | null =>
+  skinSource(
+    packUrl(skin),
+    __SKIN_DEV_KEY__,
+    import.meta.env['VITE_SKINS_URL'] as string | undefined,
+  )?.baseUrl ?? null;
+const lowFetch = (url: string): Promise<Response> => fetch(url, { priority: 'low' });
+
+/** The first warm-up, settled once it is over; null before it starts and where nothing is warmed. */
+let first: Promise<void> | null = null;
+const warmed = new Set<string>();
+
 let started = false;
 
 /** Once per page, from the first screen a player who may play sees (Gate.tsx). */
@@ -121,18 +140,31 @@ export function startWarmUp(): void {
   if (started) return;
   started = true;
   const connection = (navigator as { connection?: { saveData?: boolean } }).connection;
-  void warmUp({
-    list: document.getElementById('warm-files')?.textContent ?? null,
-    saveData: connection?.saveData === true,
+  const list = document.getElementById('warm-files')?.textContent ?? null;
+  const saveData = connection?.saveData === true;
+  if (list === null || saveData) return;
+  const pack = packOf(roomSkinPref());
+  if (pack !== null) warmed.add(pack);
+  first = warmUp({
+    list,
+    saveData,
     pictures: [SHEET.url],
-    pack:
-      skinSource(
-        packUrl(roomSkinPref()),
-        __SKIN_DEV_KEY__,
-        import.meta.env['VITE_SKINS_URL'] as string | undefined,
-      )?.baseUrl ?? null,
-    fetch: (url) => fetch(url, { priority: 'low' }),
+    pack,
+    fetch: lowFetch,
     settled: screenSettled,
     onMatch: () => matchCached(),
   }).catch(() => undefined);
+}
+
+/**
+ * З630: another field than the one the first warm-up took: the player picked it in «Скіни», or a friend's room plays
+ * on it. Its first frame comes to the cache too, so the match does not start on a board without pictures.
+ */
+export async function warmField(skin: string): Promise<void> {
+  if (first === null) return;
+  const pack = packOf(skin);
+  if (pack === null || warmed.has(pack)) return;
+  warmed.add(pack);
+  await first;
+  await warmPack(lowFetch, pack).catch(() => undefined);
 }
