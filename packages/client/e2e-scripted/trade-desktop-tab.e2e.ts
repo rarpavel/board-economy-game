@@ -39,7 +39,7 @@ test('1440×900: the «Обмін» tab opens a draft at once', async ({ browser
   }
 });
 
-test('390×844: the phone frame keeps the row out of the dock', async ({ browser }) => {
+test('390×844: the phone opens no draft by itself', async ({ browser }) => {
   test.setTimeout(60_000);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
@@ -53,7 +53,9 @@ test('390×844: the phone frame keeps the row out of the dock', async ({ browser
     await expect(page.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByRole('group', { name: 'З ким' })).toBeHidden();
+    await expect(page.getByTestId('trade-draft')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Обмін', exact: true }).click();
+    await expect(page.getByTestId('trade-draft')).toBeVisible();
   } finally {
     await context.close();
   }

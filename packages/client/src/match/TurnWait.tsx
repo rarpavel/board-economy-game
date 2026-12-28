@@ -12,7 +12,8 @@ import { useSeatName } from './seatNames.ts';
 
 /**
  * Seats that move after the current one, in turn order: up to the viewer, or the whole circle for one who does not
- * play. Null when it is not known who still moves (the last round) or nobody does.
+ * play or misses the next turn. A seat that misses its turn (D167) is not named. Null when it is not known who still
+ * moves (the last round) or nobody does.
  */
 export function seatsNext(
   state: State,
@@ -25,7 +26,7 @@ export function seatsNext(
   const before: number[] = [];
   for (let i = 1; i < seats.length; i += 1) {
     const s = seats[(at + i) % seats.length];
-    if (s === undefined || s.status !== 'active') continue;
+    if (s === undefined || s.status !== 'active' || s.skipTurns > 0) continue;
     if (s.seat === me) return { before, you: true };
     before.push(s.seat);
   }

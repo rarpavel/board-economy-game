@@ -73,9 +73,10 @@ export interface TradePanelProps {
   readonly onDraft?: (open: boolean) => void;
   /**
    * Spec §25 З701: the panel is the «Обмін» tab of a wide screen. Shown with nothing in it, it opens a draft; a draft
-   * left untouched goes with the tab; once its last card is gone `onRest` leaves the empty tab.
+   * left untouched goes with the tab; once its last card is gone `onRest` leaves the empty tab. `byPlayer`: the player
+   * closed or answered it here, not the other side or its time.
    */
-  readonly tab?: { readonly shown: boolean; readonly onRest: () => void };
+  readonly tab?: { readonly shown: boolean; readonly onRest: (byPlayer: boolean) => void };
 }
 
 interface Editing {
@@ -109,7 +110,8 @@ export function TradePanel({
   const config = session.welcome?.config ?? null;
   const me = (session.welcome?.seat ?? null) as Seat | null;
   const [editing, setEditing] = useState<Editing | null>(null);
-  const draftOpen = editing !== null;
+  // З701: a draft the tab opened by itself is not yet a trade begun, so «Кинути» stays the main button.
+  const draftOpen = editing !== null && !(tab !== undefined && untouched(editing));
   const onDraftRef = useRef(onDraft);
   onDraftRef.current = onDraft;
   useEffect(() => {
@@ -206,14 +208,16 @@ export function TradePanel({
     if (!tabShown) setEditing((e) => (e !== null && untouched(e) ? null : e));
     else if (cards === 0 && playing && !state.lastRound && first !== undefined)
       startDraft(me, first.seat);
-    // Only when the tab is shown or left: a draft closed there does not open again.
+    // Only when the tab is shown or left, or the match starts under it: a draft closed there does not open again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabShown]);
+  }, [tabShown, playing]);
   const onRestRef = useRef(tab?.onRest);
   onRestRef.current = tab?.onRest;
   const hadCards = useRef(false);
+  /** The last thing done here closed or answered a card (a sent draft waits for the other side instead). */
+  const byPlayer = useRef(false);
   useEffect(() => {
-    if (hadCards.current && cards === 0 && tabShown === true) onRestRef.current?.();
+    if (hadCards.current && cards === 0 && tabShown === true) onRestRef.current?.(byPlayer.current);
     hadCards.current = cards > 0;
   }, [cards, tabShown]);
 
@@ -231,6 +235,7 @@ export function TradePanel({
   const act = (action: ClientIntent): void => {
     if (busy) return;
     setSentAt(state.seq);
+    byPlayer.current = action.type !== 'TRADE_OFFER' && action.type !== 'TRADE_COUNTER';
     send(action);
   };
   const name: CellNamer = (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell);
@@ -322,7 +327,10 @@ export function TradePanel({
               : Math.max(0, Math.ceil(((waitEndsAt.get(editing.draft.to)?.at ?? 0) - now) / 1000))
           }
           onChange={(draft) => setEditing({ ...editing, draft })}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            byPlayer.current = true;
+            setEditing(null);
+          }}
           onSend={() => {
             const { draft, counter } = editing;
             const give = { ...draft.give, cells: [...draft.give.cells] };

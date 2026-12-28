@@ -1352,9 +1352,11 @@ export function MatchScreen({
     return onHintAction((a) => setPanelTab(a.kind === 'trade' ? 'trade' : 'property'));
   }, [sideGrid]);
   /** Spec §25 З701: an answered or closed trade leaves an empty tab; the panel goes back to the turn (or the own debt). */
-  const leaveTradeTab = (): void => {
+  const leaveTradeTab = (byPlayer: boolean): void => {
     const to: PanelTab = ownDebt ? 'property' : 'turn';
     setPanelTab(to);
+    // Closed by the other side or its time, it takes no focus: Enter still presses the turn's main button.
+    if (!byPlayer) return;
     // The pressed button went with the card: the keyboard goes on from the tab now open, not from the page's top.
     requestAnimationFrame(() => {
       if (document.activeElement !== null && document.activeElement !== document.body) return;

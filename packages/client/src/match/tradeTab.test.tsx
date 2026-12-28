@@ -81,8 +81,10 @@ function sessionOf(s: MatchState): RoomSession {
 let host: HTMLDivElement;
 let root: Root;
 const onRest = vi.fn();
+const onDraft = vi.fn();
 beforeEach(() => {
   onRest.mockReset();
+  onDraft.mockReset();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -99,6 +101,7 @@ const show = (shown: boolean | null, state: MatchState = started()): void =>
         <TradePanel
           session={sessionOf(state)}
           send={() => {}}
+          onDraft={onDraft}
           {...(shown === null ? {} : { tab: { shown, onRest } })}
         />
       </I18nProvider>,
@@ -121,6 +124,21 @@ describe('the «Обмін» tab', () => {
     // Without the screen's names a seat is its number: seat 2 is «3».
     expect(draft()?.querySelector('input:checked')?.closest('label')?.textContent).toBe('3');
     expect(onRest).not.toHaveBeenCalled();
+  });
+
+  it('opens it when the match starts under the shown tab', () => {
+    show(true, { ...started(), status: 'rolePick' } as MatchState);
+    expect(draft()).toBeNull();
+    show(true);
+    expect(draft()).not.toBeNull();
+  });
+
+  it('counts as a trade begun only with something in it', () => {
+    show(false);
+    show(true);
+    expect(onDraft).not.toHaveBeenCalledWith(true);
+    act(() => draft()?.querySelector<HTMLElement>('[data-cell="1"]')?.click());
+    expect(onDraft).toHaveBeenLastCalledWith(true);
   });
 
   it('drops an untouched draft with the tab', () => {
@@ -147,6 +165,7 @@ describe('the «Обмін» tab', () => {
     act(() => button('Скасувати').click());
     expect(draft()).toBeNull();
     expect(onRest).toHaveBeenCalledTimes(1);
+    expect(onRest).toHaveBeenCalledWith(true);
   });
 
   it('opens nothing in the last round and says why', () => {
