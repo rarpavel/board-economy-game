@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: '30 6 * * *'
   workflow_dispatch:
+  # A pull request that changes the check runs it without alerting: a workflow file GitHub cannot read fails only on the
+  # schedule otherwise, unseen (the first version did, with `: ` in a plain run line).
+  pull_request:
+    paths:
+      - .github/workflows/ci-health.yml
+      - scripts/ci-health.mjs
 permissions:
   contents: read
 jobs:
@@ -38,16 +44,19 @@ jobs:
           SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
           OUT: ${{ runner.temp }}/ci-health.md
         run: |
           set -euo pipefail
           [ -s "$OUT" ] || { echo "The path to main is healthy."; exit 0; }
           { echo '### CI health'; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT" = pull_request ]; then echo "A pull request: the findings are in the summary, no alert."; exit 0; fi
           bash deploy/playtest/rollisle-alert ops.ci "the path to main needs a look: $RUN"
           bash scripts/ops-alert.sh 'CI health: the path to main needs a look' "$(printf 'Last 24 h of pull-request CI (%s):\n\n%s' "$RUN" "$(cat "$OUT")")"
-      - if: failure()
+      - if: failure() && github.event_name != 'pull_request'
         env:
           SENTRY_DSN: ${{ vars.SENTRY_SERVER_DSN }}
           ALERT_SOURCE: github
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash deploy/playtest/rollisle-alert ops.ci "the daily CI health check itself failed: $RUN"
+        run: |
+          bash deploy/playtest/rollisle-alert ops.ci "the daily CI health check itself failed: $RUN"
