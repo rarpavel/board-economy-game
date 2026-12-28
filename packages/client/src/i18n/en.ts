@@ -1342,4 +1342,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',
+  // texts-v1 §4.330 Вибір поля
+  'ui.field.title': 'Choose a board',
+  'ui.field.change': 'Change',
+  'ui.field.changeA11y': 'Change the board',
+  'ui.field.random': 'Random',
+  'ui.field.randomDesc': 'A new one every time',
+  'ui.field.randomOn': 'Picked at random',
 };

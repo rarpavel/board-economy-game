@@ -59,9 +59,13 @@ import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import {
   DEFAULT_ROOM_SKIN,
   drawable,
+  drawRandomField,
+  pickField,
+  randomFieldOn,
   roomSkinPref,
   skinAnswered,
   type SkinWait,
+  useRandomField,
   useRoomSkinPref,
 } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -954,10 +958,17 @@ export function App({
   useSoundtrack(drawable(soundSkin) ? soundSkin : DEFAULT_ROOM_SKIN);
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
+  /** Spec §25 З740: the room this device hosts on its own field; once its match runs, «Випадкове» draws the next one. */
+  const ownFieldRoom = useRef<string | null>(null);
+  const randomField = useRandomField();
   // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
   const soloMatch = useRef<string | null>(null);
   useEffect(() => {
-    if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    if (soloLobby === null) return;
+    if (soloLobby.host !== soloLobby.you) {
+      ownFieldRoom.current = null;
+      return;
+    }
     const asked = `${soloLobby.code}:${soloLobby.host}`;
     const options = pendingSolo.current;
     if (options !== null) soloMatch.current = lobbyMatch;
@@ -965,6 +976,7 @@ export function App({
     const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
     const firstGame = lobbyMatch !== null && isFirstGame(tabStorage(), lobbyMatch);
+    ownFieldRoom.current = trial === undefined && !firstGame ? lobbyMatch : null;
     if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
       skinAsked.current = asked;
       conn.current?.sendHost(
@@ -1003,6 +1015,13 @@ export function App({
     }
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
+  const startedMatch =
+    view.kind === 'room' && phaseOf(view.session) === 'match' ? view.session.matchId : null;
+  useEffect(() => {
+    if (startedMatch === null || ownFieldRoom.current !== startedMatch) return;
+    ownFieldRoom.current = null;
+    if (randomFieldOn()) drawRandomField();
+  }, [startedMatch]);
 
   // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
   const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
@@ -1396,6 +1415,15 @@ export function App({
           ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
           skin={session.roomSkin}
+          field={{
+            random: randomField,
+            onPick: (choice) => {
+              const lobby = session.lobby;
+              // The choice made here is the one this room was asked for: the effect above does not ask again.
+              if (lobby !== null) skinAsked.current = `${lobby.code}:${lobby.host}`;
+              conn.current?.tapHost({ type: 'skin', skin: pickField(choice) });
+            },
+          }}
           onLeave={leaveRoom}
           onSafety={async (slot, action) => {
             const token = await TOKENS.get();

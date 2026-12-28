@@ -59,6 +59,8 @@ import { CardSeen } from '../analytics/CardSeen.tsx';
 import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
+import { FieldPicker } from '../skin/FieldPicker.tsx';
+import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
@@ -186,6 +188,8 @@ export function Home({
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
+  const field = useRoomSkinPref();
+  const randomField = useRandomField();
   const wide = layout === 'desktop' || layout === 'tablet';
   // From 768 px there is no sheet: a rotation or a resize past it must not reopen one later by itself.
   useEffect(() => {
@@ -428,6 +432,8 @@ export function Home({
   // A phone opens them in the «Грати» sheet; from 768 px they are the panel on the right of the hub.
   const modes = (
     <>
+      {/* Spec §25 З740: one field for both ways to play, with its picture. */}
+      <FieldPicker testId="hub-field" skin={field} random={randomField} onPick={pickField} />
       {onSolo !== undefined && (
         <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
           <h2 id="bots-h">

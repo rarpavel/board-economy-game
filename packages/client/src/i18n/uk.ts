@@ -1354,6 +1354,13 @@ export const uk = {
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
+  // texts-v1 §4.330 Вибір поля
+  'ui.field.title': 'Обери поле',
+  'ui.field.change': 'Змінити',
+  'ui.field.changeA11y': 'Змінити поле',
+  'ui.field.random': 'Випадкове',
+  'ui.field.randomDesc': 'Щоразу інше',
+  'ui.field.randomOn': 'Обрано випадково',
 } as const;
 
 export type MessageKey = keyof typeof uk;

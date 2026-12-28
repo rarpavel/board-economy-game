@@ -24,6 +24,8 @@ const PACKS: Readonly<Record<string, string>> = {
 };
 
 const KEY = 'rl.roomSkin';
+/** «Випадкове» (spec §25 З740): '1' while the field in `KEY` was drawn, not picked, and the next match draws again. */
+const RANDOM_KEY = 'rl.roomSkinRandom';
 
 /** URL of the pack that draws a room skin, the default pack when this client has none for it. */
 export function packUrl(skin: string, packs: Readonly<Record<string, string>> = PACKS): string {
@@ -48,12 +50,18 @@ export function roomSkinPref(
   }
 }
 
+/** A field picked by name: it also ends «Випадкове». */
 export function setRoomSkinPref(
   skin: string,
   storage: Pick<Storage, 'setItem'> = deviceStorage(),
 ): void {
+  store(skin, false, storage);
+}
+
+function store(skin: string, random: boolean, storage: Pick<Storage, 'setItem'>): void {
   try {
     storage.setItem(KEY, skin);
+    storage.setItem(RANDOM_KEY, random ? '1' : '0');
   } catch {
     // Private mode: the choice lasts for this page only.
   }
@@ -70,6 +78,60 @@ const prefNow = (): string => roomSkinPref();
 /** `roomSkinPref`, followed: a field picked in «Скіни» is heard at once (spec §25 З580). */
 export function useRoomSkinPref(): string {
   return useSyncExternalStore(onPref, prefNow);
+}
+
+/** The fields everyone has and this client can draw, in catalogue order: what the picker offers. */
+export function freeFields(
+  catalogue: readonly CosmeticItem[] = COSMETICS,
+  packs: Readonly<Record<string, string>> = PACKS,
+): readonly string[] {
+  return catalogue
+    .filter((i) => i.class === 'skin' && i.source.kind === 'base' && drawable(i.id, packs))
+    .map((i) => i.id);
+}
+
+export function randomFieldOn(storage: Pick<Storage, 'getItem'> = deviceStorage()): boolean {
+  try {
+    return storage.getItem(RANDOM_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const randomNow = (): boolean => randomFieldOn();
+
+/** `randomFieldOn`, followed. */
+export function useRandomField(): boolean {
+  return useSyncExternalStore(onPref, randomNow);
+}
+
+/** A number in [0, 1) for a look only: nothing of a match depends on it. */
+const chance = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
+
+/**
+ * «Випадкове» (З740): draws a field other than the current one and keeps it as the player's, so the hub shows it and
+ * the room is asked for a plain field, the same for everyone in it. Returns the drawn field.
+ */
+export function drawRandomField(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = deviceStorage(),
+  draw: () => number = chance,
+  fields: readonly string[] = freeFields(),
+): string {
+  const now = roomSkinPref(storage);
+  const others = fields.filter((f) => f !== now);
+  const skin = others[Math.floor(draw() * others.length)] ?? now;
+  store(skin, true, storage);
+  return skin;
+}
+
+/** What was tapped in the picker: a field by its id, or «Випадкове». */
+export type FieldChoice = { readonly skin: string } | 'random';
+
+/** Keeps the choice as the field of the player's matches and returns the field it means. */
+export function pickField(choice: FieldChoice): string {
+  if (choice === 'random') return drawRandomField();
+  setRoomSkinPref(choice.skin);
+  return choice.skin;
 }
 
 /**

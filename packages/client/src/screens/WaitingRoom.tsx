@@ -7,8 +7,8 @@
  * then an open place says so, so a fresh room does not look full of bots.
  */
 import { RuleCards } from '../onboarding/RuleCards.tsx';
-import { skinName } from '../og/og.ts';
-import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
+import { FieldPicker } from '../skin/FieldPicker.tsx';
+import { DEFAULT_ROOM_SKIN, type FieldChoice } from '../skin/roomSkin.ts';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio/engine.ts';
 import {
@@ -66,6 +66,8 @@ export interface WaitingRoomProps {
   readonly selfAlias?: string | null;
   /** Scenario audit r1 group 4 M7: the room's board skin (`roomSkin`), named in the seats panel. */
   readonly skin?: string;
+  /** Spec §25 З740: the host picks the field here; `random` = «Випадкове» drew it. Absent = nobody picks. */
+  readonly field?: { readonly random: boolean; readonly onPick: (choice: FieldChoice) => void };
   /**
    * Safety audit r1 H3 (D314): block or report another member by seat (the room knows seats, not ids); resolves to
    * whether the server took it. Absent = no person menu.
@@ -353,6 +355,7 @@ export function WaitingRoom({
   ownNick = null,
   selfAlias = null,
   skin = DEFAULT_ROOM_SKIN,
+  field,
   onSafety,
   onSeats,
   friends = NO_FRIENDS,
@@ -544,10 +547,6 @@ export function WaitingRoom({
           {t('ui.room.clockMoved', { limit: clockMoved })}
         </p>
       )}
-      {/* Scenario audit r1 group 4 M7: the board of the match, before the start. */}
-      <p className="wr-count" data-testid="room-field">
-        {t('ui.room.field', { skin: skinName(t, skin) })}
-      </p>
       <ol className="seats" data-testid="seats-list">
         {rows.map((row) => {
           const nick = nickOf(row);
@@ -637,6 +636,15 @@ export function WaitingRoom({
           );
         })}
       </ol>
+      {/* Scenario audit r1 group 4 M7: the board of the match, before the start; З740: seen, and the host picks it.
+          Under the seats, so on a small phone it does not push the players down. */}
+      <FieldPicker
+        testId="room-field"
+        skin={skin}
+        random={field?.random ?? false}
+        disabled={offline}
+        onPick={amHost ? field?.onPick : undefined}
+      />
     </section>
   );
 
