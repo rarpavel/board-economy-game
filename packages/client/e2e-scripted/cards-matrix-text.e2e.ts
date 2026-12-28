@@ -16,7 +16,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
-import { blocked, eventLine, expectInView } from './inView.ts';
+import { blockedWhileShown, eventLine, expectInView } from './inView.ts';
 import { SETTLED } from './settled.ts';
 
 /** The room's start on a loaded runner: the pick's 20 s and the match's first frames. */
@@ -166,39 +166,36 @@ for (const size of SIZES)
                 (await buyNow.isVisible()) &&
                 (await buyNow.getAttribute('aria-disabled').catch(() => 'true')) !== 'true'
               ) {
+                // The end of the turn: «Завершити хід», or the line that the room ends it by itself (D114, 2 s). On a loaded
+                // runner that line can come and go between two reads (CI, PRs 894, 898–902, 959), so the page watches for it from
+                // before the buy. A later buy in the walk gives another chance, and the walk's end asks that it was met once.
+                const checkEnd = p === host && !seen.end;
+                if (checkEnd) await eventLine(host, true);
+                const line = checkEnd
+                  ? blockedWhileShown(host, '[data-testid=auto-end]', SETTLED)
+                  : null;
                 await tap(buyNow);
                 if (p !== host) continue;
                 bought = true;
-                // The end of the turn: «Завершити хід», or the line that the room ends it by itself (D114, 2 s).
-                const end = host
-                  .getByRole('button', { name: 'Завершити хід', exact: true })
-                  .or(host.getByTestId('auto-end'));
-                if (!seen.end) {
-                  // On a loaded runner the room's own end line (D114, about 2 s) can come and go between two reads,
-                  // or before the first (CI, PR 894). The turn is checked when one of the two is met; a later buy
-                  // in the walk gives another chance, and the walk's end asks that it was met at least once.
-                  // The event line goes in before the wait, so the read of the 2 s line follows the wait at once.
-                  await eventLine(host, true);
-                  const met = await expect(end.filter({ visible: true }).first())
-                    .toBeVisible(SETTLED)
-                    .then(() => true)
-                    .catch(() => false);
+                if (line !== null) {
                   const button = host.getByRole('button', { name: 'Завершити хід', exact: true });
-                  if (met && (await button.isVisible())) {
-                    await eventLine(host, false);
+                  const met = await Promise.race([
+                    line,
+                    expect(button.filter({ visible: true }).first())
+                      .toBeVisible(SETTLED)
+                      .then(() => 'button' as const)
+                      .catch(() => null),
+                  ]);
+                  await eventLine(host, false);
+                  if (met === 'button') {
                     await mark(button, 'end');
                     await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
                     seen.end = true;
-                  } else if (met) {
-                    const hidden = await blocked(host, ['[data-testid=auto-end]']);
-                    await eventLine(host, false);
-                    const gone =
-                      hidden.length === 1 && hidden[0] === '[data-testid=auto-end]: not shown';
-                    if (!gone) {
-                      expect(hidden, `${label} end of the turn`).toEqual([]);
-                      seen.end = true;
-                    }
-                  } else await eventLine(host, false);
+                  } else if (met !== null) {
+                    // One read, with the event line, the tighter case.
+                    expect(met, `${label} end of the turn`).toEqual([]);
+                    seen.end = true;
+                  }
                 }
                 continue;
               }
