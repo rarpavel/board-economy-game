@@ -2487,6 +2487,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Рядок | Вхід завершиться там. Цю вкладку можна закрити | You'll finish signing in there. You can close this tab |
 | Кнопка | Відкрити Rollisle | Open Rollisle |
 
+### 4.245 Поле «Далека колонія» ✎ v1.12
+
+Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З550, D810, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [space-skin.md](space-skin.md).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `invite.og.skin.space` | Далека колонія | Far Colony |
+
 ### 4.250 Сповіщення: пробний застосунок ✎ v1.12
 
 Рядок у групі «Сповіщення» в Налаштуваннях, лише в застосунку для Android і Mac (spec §25 З562, D822, 28.12): push туди ще не доходить (ADR 0010), тож кнопки там немає.
@@ -2512,6 +2520,17 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShowTitle` | Твій результат | Your result |
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
+
+### 4.300 QR-код кімнати ✎ v1.12
+
+Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.qr` | QR-код | QR code |
+| `ui.room.qrTitle` | QR-код кімнати | Room QR code |
+| `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
+| `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
 
 ## 5. Дані укр-скіна «Україна»
 

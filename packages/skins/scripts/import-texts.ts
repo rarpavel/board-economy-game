@@ -1,13 +1,13 @@
 /**
  * Writes a skin's texts from the product docs into a pack's manifest (issue 84 decision 2, issue 117 decision 1):
- * `node scripts/import-texts.ts [ua|island] <version>` (the skin defaults to `ua`); `--check` only lists the differences
+ * `node scripts/import-texts.ts [ua|island|space] <version>` (the skin defaults to `ua`); `--check` only lists the differences
  * and exits 1 when there are any. A published version must not change (the publish step refuses it), so a docs rename
  * is imported into a new version.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SkinManifest } from '../src/manifest.ts';
-import { parseIslandTexts } from '../src/texts/island.ts';
+import { parseIslandTexts, parseSkinDoc } from '../src/texts/island.ts';
 import {
   applyTexts,
   deckMismatches,
@@ -16,20 +16,27 @@ import {
   type SkinTexts,
 } from '../src/texts/ukraine.ts';
 
+/** Skins whose texts live in one document of their own. */
+const SKIN_DOCS: Readonly<Record<string, string>> = { space: 'space-skin.md' };
+
 const args = process.argv.slice(2);
 const check = args.includes('--check');
 const positional = args.filter((a) => !a.startsWith('--'));
-const skin = positional[0] === 'ua' || positional[0] === 'island' ? positional.shift() : 'ua';
+const named = ['ua', 'island', ...Object.keys(SKIN_DOCS)].includes(positional[0] ?? '');
+const skin = (named ? positional.shift() : undefined) ?? 'ua';
 const version = positional[0];
 if (version === undefined) {
-  console.error('usage: node scripts/import-texts.ts [ua|island] <version> [--check]');
+  console.error('usage: node scripts/import-texts.ts [ua|island|space] <version> [--check]');
   process.exit(1);
 }
 const root = join(import.meta.dirname, '..', '..', '..');
 const docs = join(root, 'docs', 'product');
 const textsMd = readFileSync(join(docs, 'texts-v1.md'), 'utf8');
 let texts: SkinTexts;
-if (skin === 'island') {
+const doc = SKIN_DOCS[skin];
+if (doc !== undefined) {
+  texts = parseSkinDoc(readFileSync(join(docs, doc), 'utf8'));
+} else if (skin === 'island') {
   texts = parseIslandTexts(readFileSync(join(docs, 'neutral-skin.md'), 'utf8'), textsMd);
 } else {
   texts = parseUkraineTexts(textsMd);
@@ -39,7 +46,7 @@ if (skin === 'island') {
     process.exit(1);
   }
 }
-const file = join(import.meta.dirname, '..', 'packs', skin ?? 'ua', version, 'manifest.json');
+const file = join(import.meta.dirname, '..', 'packs', skin, version, 'manifest.json');
 const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const differences = textDifferences(manifest, texts);
 for (const d of differences) console.log(d);

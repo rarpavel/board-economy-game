@@ -19,6 +19,7 @@ const PACKS: Readonly<Record<string, string>> = {
   [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL,
   'skin.island': '/skins/island/1.2.0/',
   'skin.fantasy': '/skins/fantasy/1.0.0/',
+  'skin.space': '/skins/space/1.0.0/',
 };
 
 const KEY = 'rl.roomSkin';
