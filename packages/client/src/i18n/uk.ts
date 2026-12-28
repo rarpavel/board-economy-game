@@ -679,6 +679,7 @@ export const uk = {
   'invite.og.skin.island': 'Острів Rollisle',
   'invite.og.skin.fantasy': 'Мерехтливий острів',
   'invite.og.skin.space': 'Далека колонія',
+  'invite.og.skin.steam': 'Мідна гавань',
   'invite.og.skin.ua': 'Україна',
   'ui.room.createNew': 'Створити нову',
   'ui.room.codeInvalid': 'Код невірний',
