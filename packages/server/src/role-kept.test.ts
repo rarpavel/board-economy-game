@@ -22,7 +22,10 @@ interface Table {
   readonly silent?: boolean;
 }
 
-/** The picks and roles of one table: everyone takes the first card, then the room's timer settles the roles. */
+/**
+ * The picks and roles of one table: everyone takes the first card. With every pick in, the room settles the
+ * roles at once (`advance`); with a silent person, its timer does.
+ */
 function settle({ seats, seed, people, preset = false, silent = false }: Table) {
   const rng = seededRng(seed);
   const setup = matchSetup(seats, { limitMin: 20 });
@@ -45,17 +48,21 @@ function settle({ seats, seed, people, preset = false, silent = false }: Table) 
     if (role === undefined) throw new Error(`no offer for seat ${i}`);
     expect(m.submit(seat, uuid(i + 1), { type: 'PICK_ROLE', role }).ok).toBe(true);
   }
-  timers.sync(m.state, 0);
-  const wake = timers.nextWake(m.state, 0) ?? 0;
-  timers.sync(m.state, wake);
-  const due = timers.due(m.state, wake, rng);
-  if (due?.type !== 'SYS_ROLE_RESOLVE') throw new Error(`due ${due?.type ?? 'nothing'}`);
-  expect(m.applySystem(due).ok).toBe(true);
+  if (silent) {
+    timers.sync(m.state, 0);
+    const wake = timers.nextWake(m.state, 0) ?? 0;
+    timers.sync(m.state, wake);
+    const due = timers.due(m.state, wake, rng);
+    if (due?.type !== 'SYS_ROLE_RESOLVE') throw new Error(`due ${due?.type ?? 'nothing'}`);
+    expect(m.applySystem(due).ok).toBe(true);
+  } else m.advance(people);
+  const resolve = m.journal.find((e) => e.action.type === 'SYS_ROLE_RESOLVE')?.action;
+  if (resolve?.type !== 'SYS_ROLE_RESOLVE') throw new Error('roles not settled');
   expect(replay(m.journal)).toEqual(m.state);
   const wanted = new Map<SeatId, RoleId | undefined>(
-    people.map((seat) => [seat, silent ? due.randomPicks[seat] : offers[seat]?.[0]]),
+    people.map((seat) => [seat, silent ? resolve.randomPicks[seat] : offers[seat]?.[0]]),
   );
-  return { wanted, freeOrder: due.freeOrder, roles: m.state.seats.map((s) => s.role) };
+  return { wanted, freeOrder: resolve.freeOrder, roles: m.state.seats.map((s) => s.role) };
 }
 
 describe('the role a person picked is not taken by a bot (D730)', () => {

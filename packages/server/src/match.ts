@@ -89,6 +89,24 @@ export function drawSpare(rng: Rng, config: RulesetConfig): Spare {
 /** Р6-К7: roles that work on their own, without decisions. */
 export const SIMPLE_ROLES: readonly RoleId[] = ['builder', 'logist', 'traveler'];
 
+/**
+ * The free roles for SYS_ROLE_RESOLVE. D730: a bot whose two cards are both gone takes the first free one (D104), so
+ * what a person picked stands last and the person's other card before it; otherwise a bot at a later place could take
+ * the person's pick (D285). `randomPicks`: the room's choice for the seats out of time.
+ */
+export function freeRoleOrder(
+  s: MatchState,
+  rng: Rng,
+  people: readonly SeatId[],
+  randomPicks: Readonly<Partial<Record<SeatId, RoleId>>> = {},
+): RoleId[] {
+  const rp = s.rolePick;
+  const held = new Set(people.flatMap((seat) => rp?.offers[seat] ?? []));
+  const picked = new Set(people.map((seat) => rp?.picks[seat] ?? randomPicks[seat]));
+  const rank = (role: RoleId): number => (picked.has(role) ? 2 : held.has(role) ? 1 : 0);
+  return shuffle(rng, Object.keys(s.config.roles) as RoleId[]).sort((a, b) => rank(a) - rank(b));
+}
+
 export class Match {
   private current: MatchState;
   private readonly entries: JournalEntry[] = [];
@@ -278,12 +296,13 @@ export class Match {
   /**
    * System steps that need no decision from anyone (engine-draft §4.1, §4.4, §4.8): role resolve once every seat
    * picked, the mini-deck reveal at a round start, the close of an auction nobody can still bid in, the default of
-   * a debt whose debtor left. Runs until a seat must act or the match is over; returns what it applied.
+   * a debt whose debtor left. Runs until a seat must act or the match is over; returns what it applied. `people`: the
+   * seats people hold, for the role resolve (`freeRoleOrder`).
    */
-  advance(): Outcome[] {
+  advance(people: readonly SeatId[] = []): Outcome[] {
     const out: Outcome[] = [];
     for (let guard = 0; guard < 1000; guard++) {
-      const step = this.nextAutomatic();
+      const step = this.nextAutomatic(people);
       if (step === null) return out;
       const r = this.applySystem(step);
       out.push(r);
@@ -292,7 +311,7 @@ export class Match {
     throw new Error('room steps did not settle');
   }
 
-  private nextAutomatic(): SystemPayload | null {
+  private nextAutomatic(people: readonly SeatId[]): SystemPayload | null {
     const s = this.current;
     if (s.status === 'finished') return null;
     // An open trade offer blocks nothing (engine-draft §4.6): its reply is not a reason to wait.
@@ -301,7 +320,7 @@ export class Match {
       return {
         type: 'SYS_ROLE_RESOLVE',
         randomPicks: {},
-        freeOrder: shuffle(this.rng, Object.keys(s.config.roles) as RoleId[]),
+        freeOrder: freeRoleOrder(s, this.rng, people),
       };
     }
     if (s.roundStart) {
