@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
 import android.view.WindowManager;
+import android.webkit.WebSettings;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -34,6 +35,11 @@ public class ShellPlugin extends Plugin {
     @Override
     public void load() {
         // Runs before the first page load (Bridge registers plugins first).
+        if (BuildConfig.STORE) {
+            // The game shows nothing for sale (packages/client/src/app/nativeApp.ts, isStoreApp).
+            WebSettings settings = bridge.getWebView().getSettings();
+            settings.setUserAgentString(settings.getUserAgentString() + " RollisleStore/1");
+        }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
         try (InputStream in = getContext().getAssets().open("shell.js")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();

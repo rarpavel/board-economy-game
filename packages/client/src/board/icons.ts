@@ -44,6 +44,20 @@ const PATHS: Readonly<Record<string, string>> = {
   mallet: '<rect x="4" y="4" width="14" height="7" rx="2"/><path d="M11 11v10"/>',
   slide: '<path d="M5 21V4c6 1 5 14 15 14M5 11h5"/>',
   leaf: '<path d="M5 19C4 9 10 4 20 4c0 10-5 16-15 15zM5 19l9-9"/>',
+  rocket:
+    '<path d="M12 3c3 2.5 4 6 4 9l-1.5 4h-5L8 12c0-3 1-6.5 4-9z"/><path d="M8 12l-3 5 4-1M16 12l3 5-4-1M12 19v2"/>',
+  rover:
+    '<path d="M4 14h16v-3l-4-4H8l-4 4z"/><circle cx="8" cy="17" r="2.5"/><circle cx="16" cy="17" r="2.5"/>',
+  balloon: '<circle cx="12" cy="9" r="6"/><path d="M12 15l-2 2h4zM12 17c-3 2 3 3 0 5"/>',
+  planet:
+    '<circle cx="12" cy="12" r="5"/><path d="M7.5 14.5c-4 3-5 5-2 5 4 0 15-9 15-13 0-2-2-1.5-5 .5"/>',
+  panel: '<path d="M6 4h12l3 11H3z"/><path d="M12 4v16M4.5 9.5h15M8 20h8"/>',
+  lift: '<rect x="7" y="7" width="10" height="10" rx="3"/><path d="M12 2v5M12 17v5"/>',
+  beacon:
+    '<path d="M12 10l-3 11h6z"/><circle cx="12" cy="7" r="2"/><path d="M6 3a6 6 0 0 0 0 8M18 3a6 6 0 0 1 0 8"/>',
+  drone:
+    '<path d="M3 6h7M14 6h7M6.5 6v4M17.5 6v4M5 10h14v3H5z"/><rect x="9" y="16" width="6" height="5"/>',
+  dish: '<path d="M4 9a9 9 0 0 0 11 11z"/><path d="M10 14l4-4M9 21H5M15 4a5 5 0 0 1 5 5"/>',
 };
 
 const INFRA = ['rail', 'port', 'power', 'tel'] as const;
@@ -67,6 +81,23 @@ const BY_SKIN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     jail: 'moon',
     fair: 'mallet',
     goToJail: 'slide',
+  },
+  space: {
+    a: 'rover',
+    b: 'mushroom',
+    c: 'crystal',
+    d: 'balloon',
+    e: 'tel',
+    f: 'planet',
+    rail: 'panel',
+    port: 'lift',
+    power: 'beacon',
+    tel: 'drone',
+    start: 'rocket',
+    event: 'dish',
+    jail: 'power',
+    fair: 'saw',
+    goToJail: 'spiral',
   },
 };
 

@@ -315,6 +315,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.rules.counter': 'Rules · {card} of {total}',
   'ui.room.share': 'Share',
   'ui.room.copy': 'Copy link',
+  // texts-v1 §4.300 (spec §25 З660)
+  'ui.room.qr': 'QR code',
+  'ui.room.qrTitle': 'Room QR code',
+  'ui.room.qrHow': "Whoever points a phone's camera at it takes an open seat",
+  'ui.room.qrA11y': 'QR code with the link to room {code}',
   'ui.room.kick': 'Remove',
   'ui.room.leave': 'Leave',
   'ui.room.callLater':
@@ -791,6 +796,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'invite.og.expired': 'This invite has expired. Start your own room',
   'invite.og.skin.island': 'Rollisle Island',
   'invite.og.skin.fantasy': 'Glimmer Isle',
+  'invite.og.skin.space': 'Far Colony',
   'invite.og.skin.ua': 'Ukraine',
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
