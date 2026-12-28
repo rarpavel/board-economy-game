@@ -39,6 +39,14 @@
 	}
 }
 
+# The client's files: the image has a brotli copy (`<file>.br`) beside each text file (З601); a release without copies,
+# or a browser without brotli, gets the file through `encode`.
+(site_files) {
+	file_server {
+		precompressed br
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
@@ -67,11 +75,15 @@
 	@build path_regexp build ^/b/([0-9a-f]{40})/
 	handle @build {
 		root * /site/releases/{re.build.1}
-		@build_asset path_regexp ^/b/[0-9a-f]{40}/assets/
+		# Only a file that exists: a 404 kept for a year would outlive a file that is there a moment later (З601).
+		@build_asset {
+			path_regexp ^/b/[0-9a-f]{40}/assets/
+			file
+		}
 		@build_page not path_regexp ^/b/[0-9a-f]{40}/assets/
 		header @build_page Cache-Control "no-cache"
 		header @build_asset Cache-Control "public, max-age=31536000, immutable"
-		file_server
+		import site_files
 	}
 
 	# Sign-in with Google, Apple, Discord (#109): the providers come back to {origin}/api/auth/callback/<provider> and
@@ -101,7 +113,7 @@
 		root * /site/releases
 		rewrite * {file_match.relative}
 		header Cache-Control "public, max-age=31536000, immutable"
-		file_server
+		import site_files
 	}
 
 	handle {
@@ -112,7 +124,11 @@
 		rewrite @app /index.html
 		@page not path /assets/* /skins/*
 		header @page Cache-Control "no-cache"
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		@asset {
+			path /assets/*
+			file
+		}
+		header @asset Cache-Control "public, max-age=31536000, immutable"
 		# Skin packs (#77): `/skins/<skinId>/<version>/` never changes once published, as in R2.
 		# Only for files that exist: a pack that is not there yet must not stay cached as a 404.
 		@skin {
@@ -120,7 +136,7 @@
 			file
 		}
 		header @skin Cache-Control "public, max-age=31536000, immutable"
-		file_server
+		import site_files
 	}
 }
 
