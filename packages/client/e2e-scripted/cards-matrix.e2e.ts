@@ -147,6 +147,8 @@ for (const size of SIZES) {
         // The rest plays itself until the friend's event card, with «Завершити хід», the draft and the offer on the way.
         const choice = friend.getByTestId('choice-card');
         const seen = { end: false, draft: false, offer: false };
+        // What each end-of-turn check met, for the message below: the CI misses (28.12) do not show locally.
+        const endChecks: string[] = [];
         let bought = false;
         const deadline = Date.now() + 300_000;
         while (Date.now() < deadline && !(await choice.isVisible())) {
@@ -177,6 +179,9 @@ for (const size of SIZES) {
                     .catch(() => null),
                 ]);
                 await eventLine(host, false);
+                endChecks.push(
+                  met === null ? 'nothing' : met === 'button' ? 'button' : `line ${met.length}`,
+                );
                 if (met === 'button') {
                   await mark(button, 'end');
                   await expectInView(host, `${label} end of the turn`, ['[data-e2e=end]']);
@@ -239,7 +244,10 @@ for (const size of SIZES) {
           }
           await host.waitForTimeout(200);
         }
-        expect(seen, `${label}: cards met on the way`).toEqual({
+        expect(
+          seen,
+          `${label}: cards met on the way (end checks: ${endChecks.join(', ') || 'none'})`,
+        ).toEqual({
           end: true,
           draft: true,
           offer: true,

@@ -51,7 +51,10 @@ test('360×640 phone at 200 %: «Пас» and the opening bid are in view', asyn
       await expect(page.getByRole('button', { name: 'Пас', exact: true })).toBeInViewport({
         ratio: 1,
       });
-      await expect(page.getByRole('button', { name: /^Почати з / })).toBeInViewport({ ratio: 1 });
+      // A bot can bid first on a slow runner: then the opening bid is «Підняти ставку до …» (as below).
+      await expect(
+        page.getByRole('button', { name: /^(Почати з|Підняти ставку до) / }).first(),
+      ).toBeInViewport({ ratio: 1 });
     },
   );
 });
@@ -107,15 +110,18 @@ test('keyboard: focus on the auction heading, then the bids and «Пас»; «Д
         if (el?.textContent) seen.push(el.textContent);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
-    await start.focus();
-    const bid = await start.getAttribute('data-amount');
-    await page.keyboard.press('Enter');
-    await expect
-      .poll(
-        () => page.evaluate(() => (window as unknown as { seenHigh: string[] }).seenHigh),
-        SETTLED,
-      )
-      .toContainEqual(expect.stringMatching(new RegExp(`^Ставка ${bid ?? ''},`)));
+    // A bot's bid between the focus and Enter replaces the focused bid (CI 28.12: «Ставка 39, Бот 2» only): then the
+    // keys go to the new opening bid.
+    await expect(async () => {
+      await start.focus();
+      const bid = await start.getAttribute('data-amount');
+      await page.keyboard.press('Enter');
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { seenHigh: string[] }).seenHigh), {
+          timeout: 4000,
+        })
+        .toContainEqual(expect.stringMatching(new RegExp(`^Ставка ${bid ?? ''}, (?!Бот )`)));
+    }).toPass(SETTLED);
   } finally {
     await context.close();
   }
