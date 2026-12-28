@@ -72,7 +72,9 @@ export function PastMatchSheet({
           </Banner>
         )}
       </div>
-      {shown !== null && <shown.View match={shown.match} loadPack={loadPack} />}
+      {shown !== null && (
+        <shown.View matchId={loaded?.matchId ?? ''} match={shown.match} loadPack={loadPack} />
+      )}
     </SheetOverlay>
   );
 }

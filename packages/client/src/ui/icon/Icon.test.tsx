@@ -11,8 +11,8 @@ import { SPRITE_ID, ensureIconSprite, spriteMarkup, symbolId } from './sprite.ts
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('icon set', () => {
-  it('has the 41 icons of the plan plus coin, alert, eye, mute, the 8 reactions and external, mail, code, undo, each drawn with path, circle and rect only', () => {
-    expect(ICON_NAMES).toHaveLength(56);
+  it('has the 41 icons of the plan plus coin, alert, eye, mute, the 8 reactions and external, mail, code, undo, play, pause, each drawn with path, circle and rect only', () => {
+    expect(ICON_NAMES).toHaveLength(58);
     for (const name of ICON_NAMES) {
       const tags = [...ICON_PATHS[name].matchAll(/<(\w+)/g)].map((m) => m[1]);
       expect(tags.length, name).toBeGreaterThan(0);
@@ -73,7 +73,7 @@ describe('<Icon>', () => {
     );
     ensureIconSprite();
     expect(document.querySelectorAll(`#${SPRITE_ID}`)).toHaveLength(1);
-    expect(document.querySelectorAll(`#${SPRITE_ID} symbol`)).toHaveLength(56);
+    expect(document.querySelectorAll(`#${SPRITE_ID} symbol`)).toHaveLength(58);
     const uses = [...host.querySelectorAll('use')].map((u) => u.getAttribute('href'));
     expect(uses).toEqual(['#rl-i-dice', '#rl-i-trade', '#rl-i-dice']);
   });
@@ -106,6 +106,6 @@ describe('<Icon>', () => {
   it('kit section lists every icon', () => {
     act(() => root.render(<KitSection />));
     expect(host.querySelector('[data-testid="kit-icon"]')).not.toBeNull();
-    expect(host.querySelectorAll('.kit-icons use')).toHaveLength(56);
+    expect(host.querySelectorAll('.kit-icons use')).toHaveLength(58);
   });
 });

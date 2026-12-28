@@ -36,6 +36,7 @@ import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
+import { closeOnBack } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -310,6 +311,7 @@ export function Home({
   }, [away]);
   useEffect(() => {
     const onPop = (): void => {
+      if (closeOnBack()) return;
       setSettings(false);
       setLinked(null);
       setTab('play');

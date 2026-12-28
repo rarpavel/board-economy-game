@@ -2289,7 +2289,11 @@ export class BoardView {
   placeTokens(positions: ReadonlyMap<number, number>): void {
     if (positions !== this.cellOf) {
       this.cellOf.clear();
-      for (const [player, cell] of positions) this.cellOf.set(player, cell);
+      for (const [player, cell] of positions) {
+        this.cellOf.set(player, cell);
+        // Back on the board after their leaving had played (a replay going back, З790).
+        this.left.delete(player);
+      }
     }
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();

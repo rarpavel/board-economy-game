@@ -74,6 +74,7 @@ import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
 import { roomSkins } from './shop/room-skins.ts';
 import { peopleOf } from './room-people.ts';
+import { handleMatchReplay, MATCH_REPLAY_PATH } from './meta/match-replay.ts';
 import { appearanceOf } from './shop/appearance.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
@@ -390,6 +391,10 @@ function mountAuth(
       // Safety audit r2 H1 (D338): the player's own copy of their data, for every way in.
       app.all(new RegExp(`^${ACCOUNT_EXPORT_PATH}$`), (req, res) => {
         void handleAccountExport(auth, db, limits, req, res);
+      });
+      // З790: a past match by turns, for those who sat in it.
+      app.all(MATCH_REPLAY_PATH, (req, res) => {
+        void handleMatchReplay(auth, db, limits, req, res);
       });
       // #120: a push goes in the background; the policy may drop it, a failure is only logged.
       const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
