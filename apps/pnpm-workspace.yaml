@@ -1,0 +1,6 @@
+# The app shells are a workspace of their own (ADR 0010): the game's install and lockfile stay without them.
+packages:
+  - mobile
+  - desktop
+onlyBuiltDependencies:
+  - electron

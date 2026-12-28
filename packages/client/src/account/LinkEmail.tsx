@@ -5,6 +5,7 @@
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ENDPOINT } from '../app/endpoint.ts';
+import { isNativeApp } from '../app/nativeApp.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import {
@@ -248,6 +249,12 @@ export function LinkEmail({
       {mode === 'link' && (
         <p className="meta" data-testid="link-email-why">
           {t('ui.account.linkWhy')}
+        </p>
+      )}
+      {/* ADR 0010, З515: an account linked by Google alone has no email code; the app says where its way in is. */}
+      {mode === 'signIn' && isNativeApp(navigator.userAgent) && (
+        <p className="meta" data-testid="link-app-google">
+          {t('ui.account.appGoogle')}
         </p>
       )}
       <label className="rl-link-field">

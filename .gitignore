@@ -39,3 +39,7 @@ CLAUDE.local.md
 
 # Python
 __pycache__/
+
+# Packaged desktop app (apps/desktop)
+apps/desktop/out/
+apps/shots/

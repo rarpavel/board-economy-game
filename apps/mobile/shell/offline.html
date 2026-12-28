@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Rollisle</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #fbf6ee;
+        color: #3b2a1e;
+        font:
+          400 1.05rem/1.4 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        color: #a84a22;
+        font-size: 2rem;
+      }
+      p {
+        margin: 0;
+      }
+      button {
+        min-height: 48px;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 12px;
+        background: #a84a22;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Rollisle</h1>
+    <p id="text">Немає зв'язку</p>
+    <button id="again" type="button">Спробувати ще</button>
+    <script>
+      if (!/^uk\b/i.test(navigator.language)) {
+        document.documentElement.lang = 'en';
+        document.getElementById('text').textContent = 'No connection';
+        document.getElementById('again').textContent = 'Try again';
+      }
+      document.getElementById('again').addEventListener('click', function () {
+        location.replace('https://play.rollisle.com/');
+      });
+    </script>
+  </body>
+</html>

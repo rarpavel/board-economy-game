@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ralevio.rollisle",
+      "sha256_cert_fingerprints": [
+        "3E:EB:3D:AF:A2:FB:46:55:67:90:FD:2E:1B:B1:0C:36:B8:4D:4F:F4:05:D2:8F:2D:56:40:94:2C:BF:4F:80:E4"
+      ]
+    }
+  }
+]

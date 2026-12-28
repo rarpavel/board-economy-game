@@ -4,6 +4,7 @@
 
 - running it, updates, a restore on the living machine: [playtest.md](playtest.md)
 - the machine is gone: [disaster-recovery.md](disaster-recovery.md)
+- trial apps for Android and Mac: [apps.md](apps.md)
 - backups: [backups.md](backups.md); secrets and how to replace each: [secrets.md](secrets.md)
 
 The Fly.io and Neon setup (fly.toml, `docs/ops/deploy.md`) is kept unused, for a later move (ADR 0009); rows below that name Fly describe that setup. This page lists every operations promise of spec §16 «Експлуатація», «Відновлення» and «Хостинг», marks it **авто** or **вручну** (D212), and names what keeps it. Target: manual work ≤ 60 min per week.

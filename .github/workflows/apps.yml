@@ -1,0 +1,143 @@
+name: Apps
+# The trial app shells (apps/, ADR 0010): builds the Android APK and the Mac app and starts both against the live site.
+# Only when the shells change: the game itself ships through the site. The files go to a draft release «apps-trial»
+# (only people with write access see a draft); the APK there is unsigned, docs/ops/apps.md says how to sign it.
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
+  workflow_dispatch:
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      API: '36'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm --dir apps install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: pnpm --dir apps/mobile sync
+      - run: ./gradlew --no-daemon assembleRelease assembleDebug
+        working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - name: Start an emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-$API;google_apis;x86_64"
+          # Where avdmanager writes and where the emulator looks differ on the runner unless this is set.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" apps/shots
+          (yes || true) | sdkmanager --install emulator platform-tools "$image" > apps/shots/sdk.log
+          echo no | avdmanager create avd --force -n phone -k "$image" -d pixel_6
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > apps/shots/emulator.log 2>&1 &
+          emulator=$!
+          for _ in $(seq 120); do
+            [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 "$emulator" 2> /dev/null || { echo "::error::the emulator stopped: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
+            sleep 3
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not boot: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Sign the release build with the runner's own debug key, for the test only
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
+            --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/release.apk \
+            apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Play on the emulator
+        run: |
+          pnpm --dir apps test:android 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+        env:
+          RELEASE_APK: /tmp/release.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-shots
+          path: apps/shots/
+  mac:
+    # After the merge: GitHub is short of free Mac runners, and a job that waited 15 minutes for one was cancelled and
+    # held the pull request.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm --dir apps install --frozen-lockfile
+      - run: pnpm --dir apps/desktop package:mac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: apps/desktop/out/Rollisle-mac.zip
+          if-no-files-found: error
+      - run: |
+          mkdir -p apps/shots
+          pnpm --dir apps test:mac 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-shots
+          path: apps/shots/
+  files:
+    # Runs none of the pull request's code: it only moves the built files.
+    needs: [android, mac]
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the draft release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+      - run: |
+          set -euo pipefail
+          cd files
+          for d in *-shots; do [ -d "$d" ] && (cd "$d" && zip -qr "../$d.zip" .); done
+          gh release view apps-trial > /dev/null 2>&1 ||
+            gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
+          find . -maxdepth 2 \( -name '*.apk' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
+            xargs -0 gh release upload apps-trial --clobber

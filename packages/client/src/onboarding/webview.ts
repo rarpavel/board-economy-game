@@ -4,6 +4,8 @@
  * always works.
  */
 
+import { isNativeApp } from '../app/nativeApp.ts';
+
 /** Markers of in-app browsers, one per app. */
 const IN_APP: readonly RegExp[] = [
   /\bInstagram\b/i,
@@ -25,6 +27,8 @@ const ANY_WEBVIEW = /;\s*wv\)/;
 const knownApp = (userAgent: string): boolean => IN_APP.some((re) => re.test(userAgent));
 
 export function isInAppBrowser(userAgent: string): boolean {
+  // Our own Android app is a WebView too (ADR 0010); it keeps its session, so nobody is sent out of it.
+  if (isNativeApp(userAgent)) return false;
   return knownApp(userAgent) || ANY_WEBVIEW.test(userAgent);
 }
 

@@ -611,6 +611,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.account.cancelDeletion': 'Cancel deletion',
   'ui.account.deletionCancelled': 'Deletion cancelled. Your account stays',
   'ui.account.withProvider': 'Continue with {provider}',
+  'ui.account.appGoogle':
+    'There is no Google sign-in in the app: do it in a browser at play.rollisle.com. To move your game here, tap “Move to another device” in Settings there and enter the code here',
   'ui.account.orEmail': 'Or with email',
   'ui.account.methods': 'Sign-in methods',
   'ui.account.methodLinked': 'Linked',

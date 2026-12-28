@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ENDPOINT } from '../app/endpoint.ts';
+import { isNativeApp } from '../app/nativeApp.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { AccountApi, SocialIntent, SocialProvider, SocialResult } from '../net/account.ts';
@@ -20,11 +21,14 @@ export type RunSocial = (
   intent: SocialIntent,
 ) => Promise<SocialResult>;
 
-/** The providers this server offers, in its order; `given` (tests) skips the request. */
+/**
+ * The providers this server offers, in its order; `given` (tests) skips the request. None in the app shells: Google
+ * refuses to sign in inside an embedded view (app/nativeApp.ts).
+ */
 export function useSocialProviders(given?: readonly SocialProvider[]): readonly SocialProvider[] {
   const [providers, setProviders] = useState<readonly SocialProvider[]>(given ?? []);
   useEffect(() => {
-    if (given !== undefined) return;
+    if (given !== undefined || isNativeApp(navigator.userAgent)) return;
     let live = true;
     void shopConfig(ENDPOINT).then((c) => {
       if (live) setProviders(c.logins.filter((l): l is SocialProvider => l !== 'email'));
