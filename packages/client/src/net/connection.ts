@@ -575,6 +575,6 @@ export function codeFromUrl(search: string): string | null {
   return raw === null ? null : normaliseCode(raw);
 }
 
-export function inviteLink(location: Location, code: string): string {
+export function inviteLink(location: Pick<Location, 'origin' | 'pathname'>, code: string): string {
   return `${location.origin}${location.pathname}?room=${code}`;
 }

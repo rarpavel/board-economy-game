@@ -1,0 +1,15 @@
+{
+  "appId": "com.ralevio.rollisle",
+  "appName": "Rollisle",
+  "webDir": "../../packages/client/dist-app",
+  "appendUserAgent": "RollisleApp/1.0 RollisleStore/1",
+  "backgroundColor": "#fbf6ee",
+  "ios": {
+    "path": "xcode"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  }
+}

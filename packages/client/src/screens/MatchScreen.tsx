@@ -99,6 +99,7 @@ import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { siteOrigin } from '../app/siteOrigin.ts';
 import { tabStorage } from '../app/storage.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
@@ -1094,7 +1095,7 @@ export function MatchScreen({
         await TOKENS.get(),
         session.matchId,
         seat,
-        location.origin,
+        siteOrigin(),
       );
       const say = text.current.t;
       if ('refused' in result) {
@@ -1124,7 +1125,7 @@ export function MatchScreen({
       ENDPOINT,
       await TOKENS.get(),
       session.matchId,
-      location.origin,
+      siteOrigin(),
     );
     const say = text.current.t;
     if ('refused' in result) {

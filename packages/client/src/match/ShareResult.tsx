@@ -4,6 +4,7 @@
  * where a download is dropped too it opens on the screen with the link beside it. Nothing goes to the server.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { siteOrigin } from '../app/siteOrigin.ts';
 import type { BoardLook } from '../board/looks.ts';
 import { playerOfSeat } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -61,9 +62,9 @@ export function ShareResult({
         ? []
         : [{ label: t('ui.results.shareClock'), value: clockText(clockMs) }]),
     ],
-    address: location.host,
+    address: new URL(siteOrigin()).host,
   };
-  const text = t('ui.results.shareText', { result: heading, link: location.origin });
+  const text = t('ui.results.shareText', { result: heading, link: siteOrigin() });
   // The facts as text: the picture is drawn again only when something on it changed (the language, a late clock).
   const key = JSON.stringify(facts);
   const drawn = useRef<{ readonly key: string; readonly picture: Promise<Blob> } | null>(null);
@@ -115,11 +116,11 @@ export function ShareResult({
       await navigator.share({ text }).catch(() => undefined);
       return;
     }
-    const copied = await navigator.clipboard?.writeText(location.origin).then(
+    const copied = await navigator.clipboard?.writeText(siteOrigin()).then(
       () => true,
       () => false,
     );
-    say(copied === true ? t('ui.friends.copied') : location.origin);
+    say(copied === true ? t('ui.friends.copied') : siteOrigin());
   };
 
   return (

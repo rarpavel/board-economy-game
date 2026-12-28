@@ -79,6 +79,7 @@ import {
 } from '../net/rematchFind.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
+import { siteOrigin } from './siteOrigin.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { matchSoon } from './warmUp.ts';
 import { resumeAfterReload } from '../net/roomSdk.ts';
@@ -1021,7 +1022,7 @@ export function App({
     if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get()
-      .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
+      .then((token) => createInviteLink(ENDPOINT, token, roomId, siteOrigin()))
       .then((link) => {
         if (live && link !== null) setApiLink({ code: lobbyCode, link });
       });
@@ -1382,7 +1383,10 @@ export function App({
           link={
             apiLink?.code === session.lobby.code
               ? apiLink.link
-              : inviteLink(location, session.lobby.code)
+              : inviteLink(
+                  { origin: siteOrigin(), pathname: location.pathname },
+                  session.lobby.code,
+                )
           }
           onStart={() => conn.current?.tapHost({ type: 'start' })}
           offline={dropped || restoring}

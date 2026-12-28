@@ -3,6 +3,7 @@
  * policy on the studio site, the licences of the open source code in the build, and who runs the game with the address to write to. Shown to every player, also before
  * the server answers, unlike «Приватність».
  */
+import { bundledSite } from '../app/siteOrigin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { Icon, type IconName } from '../ui/icon/index.ts';
@@ -42,7 +43,7 @@ export function LegalSetting() {
       {/* The licences of the bundled packages and fonts; the build writes the file (scripts/notices.ts). */}
       <a
         className="rl-set-row rl-set-link"
-        href={`${import.meta.env.BASE_URL}third-party-notices.txt`}
+        href={`${bundledSite() ?? ''}${import.meta.env.BASE_URL}third-party-notices.txt`}
         target="_blank"
         rel="noopener noreferrer"
         data-testid="legal-licenses"

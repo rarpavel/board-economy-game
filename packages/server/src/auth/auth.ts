@@ -124,6 +124,13 @@ export interface AuthOptions {
 const MERGING_SIGN_INS: ReadonlySet<string> = new Set(['/sign-in/social', '/sign-in/email-otp']);
 
 /**
+ * ADR 0011: the page of the iPhone app, whose client lies inside it (apps/ios; Capacitor's default address). It signs in
+ * with a bearer token: the session cookie never leaves the site. Any app can use this address in a page of its own, but
+ * only for that app's own requests, which carry no session of ours.
+ */
+export const APP_ORIGIN = 'capacitor://localhost';
+
+/**
  * Browser origins allowed to call the auth routes besides the server's own: WEB_ORIGIN, or outside production with
  * no WEB_ORIGIN the local dev and e2e pages (Vite on another port of localhost).
  */
@@ -237,6 +244,7 @@ export function createAuth(options: AuthOptions) {
     // Apple answers with a form post from its own origin (Better Auth's Apple guide).
     trustedOrigins: [
       ...trustedOrigins(options.webOrigin),
+      APP_ORIGIN,
       ...(options.socialLogins?.apple === undefined ? [] : ['https://appleid.apple.com']),
     ],
     database,

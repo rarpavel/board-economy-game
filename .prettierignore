@@ -8,3 +8,5 @@ packages/client/src/design/tokens.css
 packages/client/src/design/tokens.json
 packages/server/migrations/
 test/wire/**/*.json
+packages/client/dist-app/
+apps/ios/xcode/
