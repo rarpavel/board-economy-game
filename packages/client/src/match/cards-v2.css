@@ -441,6 +441,24 @@
       h3 {
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
     }
+    /* Spec §25 З530: another player's choice is a compact card (who, «думає…»), but at 200 % it stood 245 px high in a
+       165 px slot, which shows its end, and the event's name was cut. The card is no larger than at 150 %, and the bar
+       under it («Хід: …», the card says who) steps aside, as for the player's own choice. */
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .card-slot
+      > .event-card.small[data-testid='choice-card'] {
+      zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+    }
+    html[data-text-large]
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .match-area--panel:has(
+        > .card-slot > .event-card.small[data-testid='choice-card']:not([data-queued])
+      )
+      .match-dock
+      > .action-bar:not(:has(button, .debt-watch)) {
+      display: none;
+    }
     /* «Ставка: Бот 2» and the amount on one line, so the high bid stays over «Пас» with four players in the HUD. */
     html[data-text-large] .screen.match.frame:not(.tablet) .card-slot > .auction-card .auction-bid {
       flex-direction: row;
