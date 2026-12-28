@@ -80,7 +80,7 @@ final class GameTests: XCTestCase {
 
     /// WebKit gives a pressed or unpressed button (`aria-pressed`) as a switch.
     private var controls: XCUIElementQuery {
-        let types: [XCUIElement.ElementType] = [.button, .switch, .toggleButton, .link, .menuItem]
+        let types: [XCUIElement.ElementType] = [.button, .switch, .toggle, .link, .menuItem]
         return app.descendants(matching: .any)
             .matching(NSPredicate(format: "elementType IN %@", types.map(\.rawValue)))
     }
