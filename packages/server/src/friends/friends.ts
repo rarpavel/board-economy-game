@@ -679,6 +679,7 @@ export interface FriendRow {
 export interface IncomingRequest {
   readonly id: string;
   readonly fromUserId: string;
+  /** A 13–17 sender's alias until the request is accepted (D191, D431, D1050): a sender is not a friend yet. */
   readonly nick: string;
   readonly tag: number | null;
   readonly source: RequestSource;
@@ -790,17 +791,65 @@ function aliasRow(
 
 /**
  * Code security r4 L2 (D638): the alias scope of the latest match both sat in (a rematch's is the match it follows,
- * D438), so the blocked list names a 13–17 player as that match did; null when they shared none.
+ * D438), so the blocked list names a 13–17 player as that match did; null when they shared none. With `until`, the
+ * latest one created by then.
  */
-async function sharedAliasScope(tx: Tx, a: string, b: string): Promise<string | null> {
+async function sharedAliasScope(
+  tx: Pick<Tx, 'execute'>,
+  a: string,
+  b: string,
+  until: Date | null = null,
+): Promise<string | null> {
   const r = await tx.execute<{ scope: string }>(
     sql`select coalesce(m.alias_scope::text, m.id::text) as scope
       from match_seats x join match_seats y on y.match_id = x.match_id
       join matches m on m.id = x.match_id
       where x.user_id = ${a} and y.user_id = ${b}
+        ${until === null ? sql`` : sql`and m.created_at <= ${until.toISOString()}::timestamptz`}
       order by m.created_at desc limit 1`,
   );
   return r.rows[0]?.scope ?? null;
+}
+
+/** The scope of a 13–17 player's alias in this user's lists when the two shared no match (D638, D1050). */
+const listScope = (userId: string): string => `blocked:${userId}`;
+
+/**
+ * D1050: the alias scope a request keeps while it is open: the match it was sent from, or for a code or a link the
+ * latest match both sat in by then; the receiver's lists' own scope when they shared none.
+ */
+async function requestAliasScope(
+  db: Db,
+  r: { fromUser: string; toUser: string; matchId: string | null; createdAt: Date },
+): Promise<string> {
+  if (r.matchId === null)
+    return (await sharedAliasScope(db, r.toUser, r.fromUser, r.createdAt)) ?? listScope(r.toUser);
+  const [m] = await db
+    .select({ aliasScope: matches.aliasScope })
+    .from(matches)
+    .where(eq(matches.id, r.matchId));
+  return m?.aliasScope ?? r.matchId;
+}
+
+/** D1050: the scope of the open request from `fromId`, so a block from its row keeps the name it had; else null. */
+export async function openRequestAliasScope(
+  db: Db,
+  userId: string,
+  fromId: string,
+  now: Date,
+): Promise<string | null> {
+  const [r] = await db
+    .select()
+    .from(friendRequests)
+    .where(
+      and(
+        eq(friendRequests.fromUser, fromId),
+        eq(friendRequests.toUser, userId),
+        isNull(friendRequests.decidedAt),
+        gt(friendRequests.expiresAt, now),
+      ),
+    );
+  return r === undefined ? null : requestAliasScope(db, r);
 }
 
 export async function blockedOf(db: Db, userId: string, now = new Date()): Promise<BlockedRow[]> {
@@ -821,13 +870,14 @@ export async function blockedOf(db: Db, userId: string, now = new Date()): Promi
     isMinor(r, now)
       ? aliasRow(
           r.userId,
-          minorAlias(r.userId, r.aliasScope ?? `blocked:${userId}`, aliasLocale(r.nick)),
+          minorAlias(r.userId, r.aliasScope ?? listScope(userId), aliasLocale(r.nick)),
           r.tag,
         )
       : { userId: r.userId, nick: r.nick, tag: r.tag },
   );
 }
 
+/** Open requests to this user, newest first; a 13–17 sender is named by an alias until accepted (D1050). */
 export async function incomingOf(db: Db, userId: string, now: Date): Promise<IncomingRequest[]> {
   const rows = await db
     .select({
@@ -835,6 +885,8 @@ export async function incomingOf(db: Db, userId: string, now: Date): Promise<Inc
       fromUserId: friendRequests.fromUser,
       nick: users.nick,
       tag: users.tag,
+      minorUntil: users.minorUntil,
+      matchId: friendRequests.matchId,
       source: friendRequests.source,
       createdAt: friendRequests.createdAt,
     })
@@ -848,11 +900,24 @@ export async function incomingOf(db: Db, userId: string, now: Date): Promise<Inc
       ),
     )
     .orderBy(desc(friendRequests.createdAt));
-  return rows.map((r) => ({
-    ...r,
-    source: r.source as RequestSource,
-    createdAt: r.createdAt.toISOString(),
-  }));
+  return Promise.all(
+    rows.map(async (r) => {
+      let named = { nick: r.nick, tag: r.tag };
+      if (isMinor(r, now)) {
+        const request = { ...r, fromUser: r.fromUserId, toUser: userId };
+        const scope = await requestAliasScope(db, request);
+        const alias = minorAlias(r.fromUserId, scope, aliasLocale(r.nick));
+        named = { nick: alias.nick, tag: r.tag === null ? null : alias.tag };
+      }
+      return {
+        id: r.id,
+        fromUserId: r.fromUserId,
+        ...named,
+        source: r.source as RequestSource,
+        createdAt: r.createdAt.toISOString(),
+      };
+    }),
+  );
 }
 
 export interface RecentPlayer {
