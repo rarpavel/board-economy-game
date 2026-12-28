@@ -127,7 +127,7 @@ jobs:
             echo "No skin publish: the PR does not touch skin packs."
           fi
           # Same for the trial apps (ADR 0010): the Mac build runs only on main.
-          if grep -qE '^(apps/|\.github/workflows/apps\.yml$)' "$files"; then
+          if grep -qE '^(apps/|\.github/workflows/apps\.yml$)|^ANY$' "$files"; then
             gh workflow run apps.yml --repo "$REPO" --ref main \
               || echo "::warning::Could not start the app builds"
           fi
