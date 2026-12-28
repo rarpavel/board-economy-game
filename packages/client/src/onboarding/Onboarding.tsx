@@ -257,6 +257,8 @@ export function Onboarding({
       forgetLeft(deviceStorage());
       // Issue 120 decision 7: the push card never shows by itself for 13–17.
       rememberAge(deviceStorage(), age);
+      // D765: 13–17 are not asked about statistics; what the first steps kept goes now.
+      if (age !== null) analytics().minor();
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
       setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
     } catch (e) {

@@ -5,9 +5,13 @@
  *   DATABASE_URL=… pnpm --filter @rollisle/server support export <userId>   (JSON on stdout)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --yes        (in 7 days, as the game)
  *   DATABASE_URL=… pnpm --filter @rollisle/server support delete <userId> --now --yes  (child under 13 only)
+ *   DATABASE_URL=… pnpm --filter @rollisle/server support adult <userId> --yes         (a wrong year at the age step)
  */
 import { connect, databaseUrl } from '../src/db/client.ts';
+import { analyticsEvents } from '../src/db/schema.ts';
+import { pidKeyFromEnv } from '../src/analytics/analytics.ts';
 import {
+  correctToAdult,
   deleteUserNow,
   exportUser,
   FIND_LIMIT,
@@ -17,12 +21,25 @@ import {
 
 const [command, arg, ...flags] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: support find <who> | export <userId> | delete <userId> [--now] --yes');
+  console.error(
+    'usage: support find <who> | export <userId> | delete <userId> [--now] --yes | adult <userId> --yes',
+  );
   process.exit(2);
 };
 
 const h = connect(databaseUrl(), 1);
+/** D766: without the pid key the player's events can be neither copied nor deleted, and nobody would notice. */
+const eventsOutOfReach = async (): Promise<boolean> =>
+  pidKeyFromEnv() === null &&
+  (await h.db.select({ id: analyticsEvents.id }).from(analyticsEvents).limit(1)).length > 0;
 try {
+  if (
+    (command === 'export' || (command === 'delete' && flags.includes('--now'))) &&
+    (await eventsOutOfReach())
+  ) {
+    console.error('ANALYTICS_PID_KEY is not set: run it in the server container (support.md)');
+    process.exit(1);
+  }
   if (command === 'find' && arg !== undefined) {
     const list = await findUsers(h.db, arg);
     for (const u of list)
@@ -69,6 +86,30 @@ try {
           `scheduled: deleted for good on ${done.scheduled.toISOString().slice(0, 10)}, signed out; signing in before then can cancel it`,
         );
       else refused(done.refused);
+    }
+  } else if (
+    command === 'adult' &&
+    arg !== undefined &&
+    flags.length === 1 &&
+    flags[0] === '--yes'
+  ) {
+    const done = await correctToAdult(
+      h.db,
+      arg,
+      process.env['MODERATOR'] ?? 'operator',
+      new Date(),
+    );
+    if (done === 'corrected') console.log('the 13–17 mode is off for this account');
+    else {
+      console.error(
+        {
+          missing: 'no such user',
+          guest: 'a guest: cannot be recognised by email (support.md, template 7)',
+          notMinor: 'not in the 13–17 mode',
+          already: 'corrected once already (support.md, template 7)',
+        }[done],
+      );
+      process.exitCode = 1;
     }
   } else usage();
 } finally {

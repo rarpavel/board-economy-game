@@ -2,7 +2,8 @@
  * Analytics API (#100 decisions 3–4):
  * - `POST /api/events` `{ events: [...] }` (bearer session, the user agreed) → 204; 400 for any bad event (the whole
  *   batch), 403 `{ error: 'noConsent' }` without consent. 60 batches per user per hour.
- * - `GET|PUT /api/profile/analytics-consent` `{ consent }` (bearer session): read or set the consent.
+ * - `GET|PUT /api/profile/analytics-consent` `{ consent }` (bearer session): read or set the consent. A 13–17 player
+ *   (D765) reads `{ consent: false, allowed: false }`, and turning it on answers 403 `{ error: 'minor' }`.
  * - `POST /api/counters/{age-gate-blocked|consent-granted|consent-declined|consent-later}` `{ platform }` (no session,
  *   no ids) → 204: anonymous day counters, 20 per IP per hour.
  * With no ANALYTICS_PID_KEY the events are accepted and dropped (204), so clients clear their buffers.
@@ -13,6 +14,7 @@ import { z } from 'zod';
 import type { GameAuth } from '../auth/auth.ts';
 import type { Db } from '../db/client.ts';
 import { isDeleting } from '../accounts/deleting.ts';
+import { isMinor } from '../accounts/minor.ts';
 import { metrics } from '../metrics.ts';
 import { readBody, send } from '../profile.ts';
 import { CLIENT_IP_HEADER, isLoopback, type RateLimitStore } from '../rate-limit.ts';
@@ -106,11 +108,13 @@ export async function handleAnalytics(
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
 
     if (path === CONSENT_PATH && method === 'GET') {
-      return send(res, 200, { consent: await consentOf(deps.db, user.id) });
+      const consent = await consentOf(deps.db, user.id, now);
+      return send(res, 200, isMinor(user, now) ? { consent, allowed: false } : { consent });
     }
     if (path === CONSENT_PATH && method === 'PUT') {
       const body = await json(req, ConsentBody, 256);
       if (body === null) return send(res, 400, { error: 'invalid' });
+      if (body.consent && isMinor(user, now)) return send(res, 403, { error: 'minor' });
       await setConsent(deps.db, user.id, body.consent, now);
       return send(res, 204);
     }

@@ -6,6 +6,7 @@
  * #112–#114, entitlements #119).
  */
 import { eq, inArray, sql } from 'drizzle-orm';
+import { moveEvents } from '../analytics/analytics.ts';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
@@ -263,6 +264,11 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           select id from ${pushSubscriptions} where user_id = ${to.id}
           order by created_at desc, id desc offset ${MAX_SUBSCRIPTIONS})`);
     },
+  },
+  {
+    // D766: before the guest is deleted, or its events would go with it.
+    name: 'analytics',
+    run: (tx, from, to) => moveEvents(tx, from, to.id),
   },
   {
     // The account keeps its nick, time zone, bot ladder and consents. Finished matches follow the repointed seats

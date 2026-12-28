@@ -60,7 +60,7 @@ describe('consent UI', () => {
     act(() => root.render(<I18nProvider locale="uk">{el}</I18nProvider>));
   const card = () => host.querySelector('[data-testid=consent-card]');
 
-  it('only while pending and not during the fork; «Погодитися» saves and sends', async () => {
+  it('only while pending and not during the fork; «Погодитися» saves, and events go from then on', async () => {
     const s = server(false);
     render(<ConsentCard api={s.api} />);
     expect(card()).toBeNull();
@@ -69,7 +69,6 @@ describe('consent UI', () => {
     render(<ConsentCard api={s.api} hidden />);
     expect(card()).toBeNull();
     render(<ConsentCard api={s.api} />);
-    s.api.track('onboarding_step', { step: 'nick', action: 'done' });
     const buttons = [...(card()?.querySelectorAll('button') ?? [])];
     expect(buttons.map((b) => b.textContent)).toEqual(['Погодитися', 'Не зараз']);
     // Equal weight: the same component and classes.
@@ -78,6 +77,8 @@ describe('consent UI', () => {
     await flush();
     expect(s.consent()).toBe(true);
     expect(card()).toBeNull();
+    s.api.track('onboarding_step', { step: 'nick', action: 'done' });
+    await s.api.flush();
     expect(s.fetchFn.mock.calls.some(([u]) => String(u).endsWith('/api/events'))).toBe(true);
   });
 

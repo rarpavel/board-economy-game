@@ -1,7 +1,8 @@
 /**
- * Product analytics with consent (issue 100, texts-v1 §10, D244). Events wait in a device buffer (≤200, ≤24 h) while the
- * player onboards and until they answer the consent card; «Погодитися» sends the buffer, «Не зараз» wipes it. A device
- * that never went through this onboarding (`unasked`) keeps nothing: the player can turn it on in Settings.
+ * Product analytics with consent (issue 100, texts-v1 §10, D244, D767). Nothing is recorded, on the device either, before
+ * «Погодитися»; then events wait in a device buffer (≤200, ≤24 h) for the next batch. «Не зараз» keeps it so. A device
+ * that never went through the onboarding (`unasked`) is not asked: the player can turn it on in Settings.
+ * 13–17 (D765): never asked, nothing kept or sent; the state is `declined` until they turn it on in Settings as adults.
  * Under 13 every key of this module is wiped (#94: the device keeps only the retry mark).
  * Never sent: age, nick, email, IP, free text, device ids (the session id is new on every launch).
  */
@@ -38,7 +39,7 @@ export type ClientEventName = Exclude<
   | 'refund'
 >;
 
-/** `pending`: onboarding or the consent card is not answered yet, events wait on the device. */
+/** `pending`: onboarding or the consent card is not answered yet, nothing is recorded (D767). */
 export type Consent = 'unasked' | 'pending' | 'granted' | 'declined';
 
 export const CONSENT_KEY = 'rl.analytics.consent';
@@ -119,6 +120,8 @@ export class Analytics {
     this.now = deps.now ?? Date.now;
     this.fetchFn = deps.fetchFn ?? ((...a) => fetch(...a));
     this.schedule = deps.schedule ?? ((fn, ms) => void setTimeout(fn, ms));
+    // D767: an earlier version kept events and visit times while the card waited; they were never agreed to.
+    if (this.consent() !== 'granted') this.forget();
   }
 
   consent(): Consent {
@@ -135,17 +138,15 @@ export class Analytics {
   private setConsent(c: Consent): void {
     this.version += 1;
     write(this.deps.storage, CONSENT_KEY, c === 'unasked' ? null : c);
-    if (c !== 'pending' && c !== 'granted') write(this.deps.storage, BUFFER_KEY, null);
+    if (c !== 'granted') this.forget();
     for (const fn of this.listeners) fn();
   }
 
   /**
-   * A device starting the first-launch steps may be a new person: earlier answers and events do not carry over. A
-   * device already waiting (steps left half-way, or StrictMode's second call) keeps its buffer.
+   * A device starting the first-launch steps may be a new person: earlier answers and events do not carry over.
    */
   beginOnboarding(): void {
     if (this.consent() === 'pending') return;
-    write(this.deps.storage, BUFFER_KEY, null);
     this.setConsent('pending');
   }
 
@@ -158,17 +159,26 @@ export class Analytics {
     this.count('age_gate_blocked');
   }
 
-  private wipe(): void {
+  /** D765: the age step answered 13–17, or the server says so: the consent card never comes. */
+  minor(): void {
+    this.setConsent('declined');
+  }
+
+  /** Events and visit times on the device. */
+  private forget(): void {
     write(this.deps.storage, BUFFER_KEY, null);
     write(this.deps.storage, OPEN_KEY, null);
+  }
+
+  private wipe(): void {
+    this.forget();
     write(this.deps.storage, CONSENT_KEY, null);
     for (const fn of this.listeners) fn();
   }
 
   track<N extends ClientEventName>(name: N, props: EventProps<N>): void {
     if (SERVER_EVENTS.has(name)) return;
-    const c = this.consent();
-    if (c !== 'pending' && c !== 'granted') return;
+    if (this.consent() !== 'granted') return;
     const buffer = this.buffer();
     buffer.push({
       name,
@@ -178,10 +188,8 @@ export class Analytics {
       props,
     });
     this.save(buffer);
-    if (c === 'granted') {
-      if (buffer.length >= MAX_EVENTS_PER_BATCH) void this.flush();
-      else this.scheduleFlush();
-    }
+    if (buffer.length >= MAX_EVENTS_PER_BATCH) void this.flush();
+    else this.scheduleFlush();
   }
 
   /**
@@ -189,9 +197,8 @@ export class Analytics {
    * page hides, so reloads and StrictMode's double effects count once.
    */
   appOpen(entry: EventProps<'app_open'>['entry']): void {
-    const c = this.consent();
-    // Without a pending or given consent not even the visit times are kept.
-    if (c !== 'pending' && c !== 'granted') return;
+    // Without a given consent not even the visit times are kept.
+    if (this.consent() !== 'granted') return;
     const now = this.now();
     let open: number | null = null;
     let seen: number | null = null;
@@ -228,7 +235,7 @@ export class Analytics {
     void this.flush(true);
   }
 
-  /** «Погодитися» (card or Settings): the server keeps the answer first; the buffer leaves after it. */
+  /** «Погодитися» (card or Settings): the server keeps the answer first; events are recorded from here on. */
   async agree(fromCard: boolean): Promise<boolean> {
     if (!(await this.putConsent(true))) return false;
     this.setConsent('granted');
@@ -237,7 +244,7 @@ export class Analytics {
     return true;
   }
 
-  /** «Не зараз» on the card: the buffer is wiped and nothing is sent until Settings turns it on. */
+  /** «Не зараз» on the card: nothing is recorded until Settings turns it on. */
   later(): void {
     this.setConsent('declined');
     this.count('consent_later');
@@ -266,7 +273,7 @@ export class Analytics {
     } else if (server === false && local === 'granted') this.setConsent('declined');
   }
 
-  /** `GET /api/profile/analytics-consent`; null = no session or no answer. */
+  /** `GET /api/profile/analytics-consent`; null = no session, no answer, or a 13–17 player (Settings has no row then). */
   async serverConsent(): Promise<boolean | null> {
     try {
       const token = await this.deps.tokens.get();
@@ -275,7 +282,15 @@ export class Analytics {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) return null;
-      const v = ((await res.json().catch(() => null)) as { consent?: unknown } | null)?.consent;
+      const body = (await res.json().catch(() => null)) as {
+        consent?: unknown;
+        allowed?: unknown;
+      } | null;
+      if (body?.allowed === false) {
+        if (this.consent() !== 'declined') this.minor();
+        return null;
+      }
+      const v = body?.consent;
       return typeof v === 'boolean' ? v : null;
     } catch {
       return null;
@@ -291,6 +306,11 @@ export class Analytics {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ consent }),
       });
+      if (res.status === 403) {
+        // D765: the account signed in here is 13–17 though this device answered otherwise: the card goes for good.
+        const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        if (body?.error === 'minor') this.minor();
+      }
       return res.ok;
     } catch {
       return false;

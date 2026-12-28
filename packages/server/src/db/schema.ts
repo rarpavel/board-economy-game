@@ -399,7 +399,7 @@ export const moderationLog = pgTable(
   (t) => [
     check(
       'moderation_log_action',
-      sql`${t.action} in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report')`,
+      sql`${t.action} in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report', 'correct-age')`,
     ),
     index('moderation_log_target').on(t.targetUser, t.at),
   ],
@@ -560,6 +560,8 @@ export const analyticsEvents = pgTable(
   (t) => [
     index('analytics_events_ts').on(t.ts),
     index('analytics_events_name_ts').on(t.name, t.ts),
+    // D766: a deleted or merged player's events are found by the pid.
+    index('analytics_events_user_pid').on(t.userPid),
   ],
 );
 

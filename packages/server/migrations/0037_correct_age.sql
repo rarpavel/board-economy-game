@@ -1,0 +1,3 @@
+ALTER TABLE "moderation_log" DROP CONSTRAINT "moderation_log_action";--> statement-breakpoint
+CREATE INDEX "analytics_events_user_pid" ON "analytics_events" USING btree ("user_pid");--> statement-breakpoint
+ALTER TABLE "moderation_log" ADD CONSTRAINT "moderation_log_action" CHECK ("moderation_log"."action" in ('reset-nick', 'lock-nick', 'unlock-nick', 'suspend', 'unsuspend', 'close-report', 'correct-age'));

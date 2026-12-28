@@ -1,6 +1,6 @@
 /**
- * Issue 100 decisions 4–5 (D244): from app open to the hub nothing reaches `/api/events`; the consent card comes on the
- * hub once the solo fork is answered (here it was seen before), and «Погодитися» sends the buffered events in order. The server's analytics
+ * Issue 100 decisions 4–5 (D244, D767): from app open to the hub nothing is recorded, on the device either; the consent
+ * card comes on the hub once the solo fork is answered (here it was seen before), and events start after «Погодитися». The server's analytics
  * routes are mocked here (they need the DB); `e2e-db` covers the server side.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -9,6 +9,13 @@ interface Sent {
   readonly name: string;
   readonly props: Record<string, unknown>;
 }
+
+const kept = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    Object.keys(localStorage).filter(
+      (k) => k === 'rl.analytics.buffer' || k === 'rl.analytics.open',
+    ),
+  );
 
 async function mockAnalytics(page: Page) {
   const batches: Sent[][] = [];
@@ -31,7 +38,9 @@ async function mockAnalytics(page: Page) {
   return { batches, counters };
 }
 
-test('no event before consent; «Погодитися» sends the onboarding in order', async ({ browser }) => {
+test('nothing is recorded before consent; after «Погодитися» only what comes later is sent', async ({
+  browser,
+}) => {
   const context = await browser.newContext({
     // UI redesign S10: both answers of the solo fork start a match, so these tests skip it (as after a first offer
     // seen before); its events and the card hidden while it is up are covered in Fork and ConsentCard unit tests.
@@ -63,22 +72,24 @@ test('no event before consent; «Погодитися» sends the onboarding in 
     const card = page.getByTestId('consent-card');
     await expect(card).toBeVisible();
     expect(batches).toEqual([]);
+    expect(await kept(page)).toEqual([]);
     await card.getByRole('button', { name: 'Погодитися' }).click();
     await expect(card).toHaveCount(0);
-    await expect.poll(() => batches.length).toBeGreaterThan(0);
+    // The next visit is the first one recorded; hiding the page sends it.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect.poll(() => batches.flat().map((e) => e.name)).toContain('app_open');
     const sent = batches.flat();
-    expect(
-      sent.map((e) => (e.name === 'app_open' ? e.name : `${e.props['step']}:${e.props['action']}`)),
-    ).toEqual([
-      'app_open',
-      'lang:shown',
-      'lang:done',
-      'age:shown',
-      'age:done',
-      'nick:shown',
-      'nick:done',
-    ]);
-    expect(sent[0]?.props).toEqual({ is_new: true, days_since_last: null, entry: 'direct' });
+    expect(sent.filter((e) => e.name === 'onboarding_step')).toEqual([]);
+    expect(sent.find((e) => e.name === 'app_open')?.props).toEqual({
+      is_new: true,
+      days_since_last: null,
+      entry: 'direct',
+    });
     expect(counters).toEqual(['/api/counters/consent-granted']);
     // Never the nick or the birth answer (texts-v1 §10).
     expect(JSON.stringify(sent)).not.toContain(nick);
@@ -88,7 +99,7 @@ test('no event before consent; «Погодитися» sends the onboarding in 
   }
 });
 
-test('«Не зараз» wipes the buffer and nothing is sent later', async ({ browser }) => {
+test('«Не зараз»: nothing is kept and nothing is sent later', async ({ browser }) => {
   const context = await browser.newContext({
     // UI redesign S10: both answers of the solo fork start a match, so these tests skip it (as after a first offer
     // seen before); its events and the card hidden while it is up are covered in Fork and ConsentCard unit tests.
@@ -114,7 +125,7 @@ test('«Не зараз» wipes the buffer and nothing is sent later', async ({ 
     await page.getByRole('button', { name: 'Далі' }).click();
     await page.getByTestId('consent-card').getByRole('button', { name: 'Не зараз' }).click();
     await expect(page.getByTestId('consent-card')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('rl.analytics.buffer'))).toBeNull();
+    expect(await kept(page)).toEqual([]);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Як граємо?' })).toBeVisible();
     await expect(page.getByTestId('consent-card')).toHaveCount(0);
