@@ -73,8 +73,9 @@ try {
   await keptGuest(page);
 
   sh(`am start -W -a android.intent.action.VIEW -d '${SITE}/r/ZZZZZZ' ${PKG}`);
-  // The game takes the code out of the address at once, so look for what it says about a room that is not there.
-  await page.getByText('Цієї кімнати вже немає').first().waitFor();
+  // The guest still has a match, so the game offers that first and keeps the link in the address.
+  await page.waitForURL(`${SITE}/r/ZZZZZZ`);
+  await page.getByTestId('return-match').waitFor();
   console.log('ok: an invite link opens in the app');
   await settle(4000);
   shot('6-link.png');
