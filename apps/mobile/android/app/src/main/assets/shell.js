@@ -1,4 +1,4 @@
-// Runs in the page before the game (ShellPlugin.java): navigator.share and navigator.wakeLock, which WebView lacks.
+// Runs in the page before the game (ShellPlugin.java): navigator.share, canShare and wakeLock, which WebView lacks.
 (function () {
   if (window !== window.top) return;
   function call(method, args) {
@@ -10,9 +10,33 @@
     Object.defineProperty(navigator, name, { value: value, configurable: true });
   }
   if (typeof navigator.share !== 'function') {
+    var textOf = function (data) {
+      return [data && data.text, data && data.url].filter(Boolean).join(' ');
+    };
+    // Of files, one PNG: the picture of a result (packages/client/src/match/shareResult.ts).
+    var canShare = function (data) {
+      var files = data && data.files;
+      if (!files) return textOf(data) !== '';
+      return files.length === 1 && files[0].type === 'image/png' && files[0].size <= 8000000;
+    };
+    define('canShare', canShare);
     define('share', function (data) {
-      var text = [data && data.text, data && data.url].filter(Boolean).join(' ');
-      return call('share', { text: text }).then(function () {});
+      if (!canShare(data)) return Promise.reject(new TypeError('cannot share this'));
+      if (!data.files) return call('share', { text: textOf(data) }).then(function () {});
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+        };
+        reader.onerror = function () {
+          reject(reader.error);
+        };
+        reader.readAsDataURL(data.files[0]);
+      })
+        .then(function (png) {
+          return call('share', { text: textOf(data), png: png });
+        })
+        .then(function () {});
     });
   }
   // Android keeps the flag while the app is in front, so one lock lasts until release() (match/useWakeLock.ts).
