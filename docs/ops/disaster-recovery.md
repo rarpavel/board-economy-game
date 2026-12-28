@@ -25,8 +25,28 @@ first build. Write the time of every drill at the end of this page.
 Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH as the admin user.
 
 1. **New VPS.** In the provider's console: Ubuntu 24.04 LTS, at least the size of the old one, your SSH key, a
-   firewall that allows 22, 80 and 443. Note its IPv4. Make the admin user as on the old machine (`ops`, sudo, your
-   key) and check `ssh <admin>@<ip>` works. Then allow that user by name, because step 5 limits SSH to the users
+   firewall that allows 2222, 80 and 443. SSH listens on 2222, because some networks block outgoing port 22 (check
+   yours: `nc -vz -G 6 github.com 22`). Put this in the «Cloud config» field when you create the server:
+   ```yaml
+   #cloud-config
+   write_files:
+     - path: /etc/ssh/sshd_config.d/10-port.conf
+       content: |
+         Port 22
+         Port 2222
+   runcmd:
+     - systemctl daemon-reload
+     - systemctl restart ssh.socket
+     - systemctl try-restart ssh.service
+   ```
+   Note its IPv4 and add it to `~/.ssh/config` on the Mac, so that every `ssh`, `scp` and `install.sh` below uses the
+   port:
+   ```
+   Host <ip>
+     Port 2222
+     IdentityFile ~/.ssh/<admin key>
+   ```
+   Make the admin user as on the old machine (`ops`, sudo, your key) and check `ssh <admin>@<ip>` works. Then allow that user by name, because step 5 limits SSH to the users
    named in `AllowUsers` and refuses to run while only the deploy user would be left. **VPS:**
    ```bash
    echo 'AllowUsers <admin>' | sudo tee /etc/ssh/sshd_config.d/20-admin.conf && sudo sshd -t && sudo systemctl reload ssh
@@ -44,6 +64,8 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    # the newest pair: …/rollisle-<utc>.dump.age and …/rollisle-<utc>.env.age (the same <utc>)
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.dump.age db.dump.age
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.env.age env.age
+   # or download the pair in the Cloudflare dashboard (no token needed): the folder comes in front of the file names
+   # (backups_<yyyy>_<mm>_<dd>_rollisle-<utc>.dump.age); rename them to db.dump.age and env.age
    # the private key from the password manager into key.txt (umask 077), then:
    age --decrypt --identity key.txt --output db.dump db.dump.age
    age --decrypt --identity key.txt --output restore.env env.age
@@ -55,15 +77,32 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    ssh-keygen -t ed25519 -N '' -C rollisle-deploy -f deploy_key
    ```
    GitHub → Settings → Secrets: `PLAYTEST_DEPLOY_KEY` = the content of `deploy_key`. Variables: `PLAYTEST_HOST` = the
-   new SSH host name (for example `<ip>.sslip.io` or the IP), `PLAYTEST_SSH_PORT` = 22, `PLAYTEST_KNOWN_HOSTS` = the
-   output of `ssh-keyscan -t ed25519 -p 22 <ip>` (the line `[<host>]:22 ssh-ed25519 …` for a non-default port).
+   new SSH host name (for example `<ip>.sslip.io` or the IP), `PLAYTEST_SSH_PORT` = 2222, `PLAYTEST_KNOWN_HOSTS` =
+   the output of `ssh-keyscan -t ed25519 -p 2222 <ip>`, with the name of `PLAYTEST_HOST` in the brackets:
+   `[<host>]:2222 ssh-ed25519 …`.
 5. **Install, with the old secrets. Mac:**
    ```bash
-   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub
+   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ')
+   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "$aliases,<ip>.sslip.io"
    ```
-   The other host names come from `restore.env` too. The script refuses a file that is not a decrypted `.env.age`.
+   The fourth argument is the whole list of the other host names: those of the old machine plus the new
+   `<ip>.sslip.io`, because the deploy workflow checks `https://<PLAYTEST_HOST>/` (step 4). The script refuses a file
+   that is not a decrypted `.env.age`.
+
+   In a drill the site is `<ip>.sslip.io` and the fourth argument only `www.<ip>.sslip.io`: without it the production
+   names come from `restore.env`, and it must differ from the site.
 6. **First deploy.** GitHub → Actions → Deploy playtest → Run workflow (main). It writes `server.env` and
    `backup.env` and starts the newest release on an empty database. Wait for green.
+
+   By hand, in a drill or when Actions is down. **Mac** (`gh auth refresh -s read:packages` once; `<sha>` = the full
+   commit of the last green Deploy playtest run, `<site>` = the site of step 5):
+   ```bash
+   deploy() { ssh -i deploy_key -o IdentitiesOnly=yes -p 2222 rollisle-deploy@<ip> "$@"; }
+   printf 'WEB_ORIGIN=https://%s\nBETTER_AUTH_URL=https://%s\n' <site> <site> | deploy env
+   gh auth token | deploy "deploy <sha>"
+   ```
+   This leaves out the logins, email, Sentry and the off-site backup: after a real loss run the workflow as soon as
+   it works again. In a drill leave them out on purpose, so that the copy never writes to the production bucket.
 7. **Restore.** **Mac:** `scp db.dump <admin>@<ip>:/tmp/db.dump`. **VPS:**
    ```bash
    sudo rollisle-deploy restore /tmp/db.dump && sudo rm /tmp/db.dump
@@ -78,6 +117,9 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    - **VPS:** `sudo rollisle-backup` prints `off-site copy: …dump.age … and .env.age`; `sudo rollisle-hostcheck`
      prints `host check: ok`.
    - GitHub → Actions → Backup → Run workflow: green.
+   - In a drill: ask `https://<ip>.sslip.io/game/healthz` instead, `sudo rollisle-backup` prints `off-site copy: not set
+     up`, and skip the Backup workflow (it and `play.rollisle.com` are the live production). After a real recovery with a
+     deploy by hand, repeat the backup checks once the Deploy playtest workflow has run.
 10. **Clean up. Mac:** `rm -P db.dump db.dump.age env.age restore.env key.txt deploy_key deploy_key.pub` (or `rm` and
     empty the bin). Revoke the R2 token of step 3 if you made one. In the hosting console, delete the old VPS if it is
     still listed.
@@ -99,8 +141,10 @@ so this is a fallback, not the plan.
 
 ## Drills
 Once a quarter run steps 1–9 on a throwaway VPS against a copy (a different site name, for example `<ip>.sslip.io`,
-and skip step 2), then delete it. Write the date and the time from step 1 to a green step 9 here.
+with `www.<ip>.sslip.io` as the other name; skip step 2 and the GitHub part of step 4, deploy by hand in step 6), then
+delete it: it holds a copy of the players' data and the session secrets. Write the date and the time from step 1 to
+a green step 9 here.
 
 | Date | Time | Notes |
 | --- | --- | --- |
-| — | — | not yet run |
+| 28.12.2026 | 5 min | Passed, with a second try of steps 5–6 (the other name was the site itself; now refused), on a CPX22 (install 46 s, deploy 38 s, restore 10 s); a guest from the dump stayed signed in. Not covered: DNS, the R2 download by token, the GitHub secrets and workflows, the off-site copy, Grafana. The first server was replaced before the clock started: port 22 was blocked on the way (step 1). |

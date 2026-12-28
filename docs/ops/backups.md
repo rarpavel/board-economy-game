@@ -35,8 +35,8 @@ is older than 37 days or under `monthly/` older than 368 days (two days of slack
 
 - **RPO 24 h** for the loss of the VPS (the R2 copy); a bad migration or a mistake can go back to any of the last
   7 nightly dumps on the VPS.
-- **RTO**: about 2–4 hours by [disaster-recovery.md](disaster-recovery.md) (not yet measured on a spare VPS; the drill
-  there records the time). A restore on the living VPS (`rollisle-deploy restore`) takes minutes.
+- **RTO**: about 2–4 hours by [disaster-recovery.md](disaster-recovery.md) (the drill of 28.12.2026 on a spare
+  VPS took 5 minutes, without DNS, the R2 download by token and the GitHub workflows). A restore on the living VPS (`rollisle-deploy restore`) takes minutes.
 - Before an update with new migrations the VPS dumps the database first (`rollisle-deploy`), so going back past them
   loses minutes, not a day.
 - Matches live at the moment the database is lost are lost; finished ones survive up to the last dump.

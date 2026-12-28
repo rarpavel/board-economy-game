@@ -25,6 +25,8 @@ if [ -n "$restore_env" ]; then
 fi
 [[ "$site" =~ ^[a-z0-9.-]+$ ]] || { echo 'bad site host' >&2; exit 2; }
 [[ -z "$aliases" || "$aliases" =~ ^[a-z0-9.-]+(,[a-z0-9.-]+)*$ ]] || { echo 'bad other hosts' >&2; exit 2; }
+# Caddy refuses the whole config when one name is there twice («ambiguous site definition»).
+[[ ",$aliases," != *",$site,"* ]] || { echo 'the other hosts must not include the site itself' >&2; exit 2; }
 [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9._@-]+)?$ ]] || { echo 'bad public key' >&2; exit 2; }
 cd "$(dirname "$0")"
 
@@ -118,6 +120,9 @@ analytics_secret=$(take ANALYTICS_SECRET)
 aliases=${aliases//,/, }
 [ -n "$aliases" ] || aliases=$(take SITE_ALIASES)
 [ -n "$aliases" ] || aliases=www.$site
+# The same for names kept from the previous run or taken from RESTORE_ENV.
+[[ ", $aliases," != *", $site,"* ]] ||
+  { echo 'the other hosts include the site itself: pass them as the 4th argument; nothing was changed' >&2; exit 1; }
 old_env=$(cat /opt/rollisle/env 2>/dev/null || true)
 (umask 077; printf 'SITE_ADDRESS=%s\nSITE_ALIASES=%s\nDB_PASSWORD=%s\nAUTH_SECRET=%s\nINTERNAL_TOKEN=%s\nANALYTICS_SECRET=%s\n' \
   "$site" "$aliases" "$db_password" "$auth_secret" "$internal_token" "$analytics_secret" > /opt/rollisle/env.new
