@@ -3,7 +3,8 @@
  * and «Вимкнути все» once this browser is subscribed; otherwise «Увімкнути сповіщення». Where push cannot come it says
  * what to do instead (spec §25 З562): the install steps on iPhone outside the installed app, a browser for the app
  * shells. Hidden when the browser has no push at all, this browser has no guest yet, or the server has push off (no VAPID key). This is also where a minor and
- * anyone who said «Не зараз» turn push on (decisions 3, 7).
+ * anyone who said «Не зараз» turn push on (decisions 3, 7); a minor has no weekly switch, as that push never comes
+ * to 13–17 (spec 121 decision 6).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { analytics } from '../analytics/instance.ts';
@@ -131,7 +132,7 @@ export function NotificationsSetting() {
       <div className="rl-set-card">
         {view.kind === 'on' ? (
           <>
-            {SWITCHES.map((name) => (
+            {SWITCHES.filter((name) => name !== 'weekly' || !view.prefs.minor).map((name) => (
               <SettingSwitch
                 key={name}
                 icon={SWITCH_ICONS[name]}
