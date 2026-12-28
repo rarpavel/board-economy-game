@@ -822,6 +822,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     MatchRoom.endedAt.delete(matchId);
     MatchRoom.endedAt.set(matchId, now);
   }
+  /**
+   * Lobby crash (spec §25 З512): waiting rooms closed here without a start (expired, emptied), for an hour: their row
+   * may still read `waiting` while its abandon is written (or failed), and they were not lost with a crash.
+   */
+  private static readonly lobbyClosedAt = new Map<string, number>();
+  static noteLobbyClosed(matchId: string, now: number = Date.now()): void {
+    for (const [id, at] of MatchRoom.lobbyClosedAt) {
+      if (now - at < ENDED_HERE_MS) break;
+      MatchRoom.lobbyClosedAt.delete(id);
+    }
+    MatchRoom.lobbyClosedAt.set(matchId, now);
+  }
+  static lobbyClosedHere(matchId: string, now: number = Date.now()): boolean {
+    const at = MatchRoom.lobbyClosedAt.get(matchId);
+    return at !== undefined && now - at < ENDED_HERE_MS;
+  }
   static forgetEnded(matchId: string): void {
     MatchRoom.endedAt.delete(matchId);
   }
@@ -1961,6 +1977,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     MatchRoom.live.delete(this);
     // Backlog C15, D08 (З459): a rejoin of this match from now on hears that it is over.
     if (this.match?.state.status === 'finished') MatchRoom.noteEnded(this.roomId);
+    // З512: a waiting room closed here is not one lost with a crash.
+    if (this.match === null) MatchRoom.noteLobbyClosed(this.roomId);
     this.emptyWake?.clear();
     this.emptyWake = null;
     this.stopPaying();

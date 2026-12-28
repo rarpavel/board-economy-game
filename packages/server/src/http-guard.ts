@@ -151,17 +151,14 @@ export function guardMatchmaking(
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }
-      if (
+      // З459, З512: only a room that is not here at all (a locked live room answers 522 too).
+      const missing =
         method === 'joinById' &&
         (e as { code?: unknown }).code === INVALID_ROOM_ID &&
-        (await matchEnded(roomName).catch(() => false))
-      )
+        matchMaker.getLocalRoomById(roomName) === undefined;
+      if (missing && (await matchEnded(roomName).catch(() => false)))
         throw new ServerError(INVALID_ROOM_ID, MATCH_ENDED_MESSAGE);
-      if (
-        method === 'joinById' &&
-        (e as { code?: unknown }).code === INVALID_ROOM_ID &&
-        (await lobbyLost(roomName).catch(() => false))
-      )
+      if (missing && (await lobbyLost(roomName).catch(() => false)))
         throw new ServerError(INVALID_ROOM_ID, LOBBY_LOST_MESSAGE);
       throw e;
     }

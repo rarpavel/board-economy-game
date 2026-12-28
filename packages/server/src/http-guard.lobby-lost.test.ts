@@ -8,6 +8,7 @@ import { PROTOCOL_VERSION } from '@rollisle/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lobbyLost } from './deploy/routing.ts';
 import { LOBBY_LOST_MESSAGE, MATCH_ENDED_MESSAGE } from './http-guard.ts';
+import { MatchRoom } from './match-room.ts';
 import { createGameServer } from './server.ts';
 
 const freePort = (): Promise<number> =>
@@ -22,13 +23,16 @@ const freePort = (): Promise<number> =>
 
 const LOST = '11111111-2222-4333-8444-000000000011';
 const OTHER = '11111111-2222-4333-8444-000000000012';
+const CLOSED_HERE = '11111111-2222-4333-8444-000000000013';
 
 let server: Server;
 let base = '';
 beforeAll(async () => {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
-  server = createGameServer({ lobbyLost: (id) => Promise.resolve(id === LOST) });
+  server = createGameServer({
+    lobbyLost: (id) => Promise.resolve(id === LOST || id === CLOSED_HERE),
+  });
   await server.listen(port);
 });
 afterAll(async () => {
@@ -47,6 +51,11 @@ async function rejoin(matchId: string): Promise<{ code: unknown; error: unknown 
 describe('rejoin of a waiting room lost with a crash (З512)', () => {
   it('522 «lobby lost»', async () => {
     expect(await rejoin(LOST)).toMatchObject({ code: 522, error: LOBBY_LOST_MESSAGE });
+  });
+
+  it('a waiting room closed here (expired, emptied) is not lost with a crash, whatever its row still says', async () => {
+    MatchRoom.noteLobbyClosed(CLOSED_HERE);
+    expect((await rejoin(CLOSED_HERE)).error).not.toBe(LOBBY_LOST_MESSAGE);
   });
 
   it('any other missing room keeps the plain 522', async () => {
