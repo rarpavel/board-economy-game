@@ -28,22 +28,57 @@ const PATHS: Readonly<Record<string, string>> = {
   boat: '<path d="M3 15h18l-3 5H6z"/><path d="M12 15V4l6 9h-6"/>',
   saw: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   spiral: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 0 1-4-4 6 6 0 0 1 6-6 8 8 0 0 1 0 16"/>',
+  mushroom: '<path d="M3 12a9 8 0 0 1 18 0z"/><path d="M9 12l-1 8h8l-1-8"/>',
+  acorn: '<path d="M5 9a7 5 0 0 1 14 0z"/><path d="M6 9c0 6 3 9 6 12 3-3 6-6 6-12M12 4V2"/>',
+  crystal: '<path d="M12 2l5 5v14H7V7z"/><path d="M7 7l5 3 5-3M12 10v11"/>',
+  flame: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-2 2-5 1-9z"/>',
+  cloud: '<path d="M7 19a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1A3.5 3.5 0 0 1 17 19z"/>',
+  star: '<path d="M12 3l2.6 5.8 6.2.7-4.6 4.2 1.3 6.2-5.5-3.2-5.5 3.2 1.3-6.2-4.6-4.2 6.2-.7z"/>',
+  snail:
+    '<circle cx="10" cy="11" r="6"/><path d="M10 11a2 2 0 1 1 2 2M3 20h14c3 0 4-2 4-5V8M19 5l2 3 1-3"/>',
+  drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+  harp: '<path d="M6 21V4c6 0 6 5 12 4-1 6-5 10-12 13zM10 6v12M14 8v7"/>',
+  letter: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>',
+  arch: '<path d="M5 21V11a7 7 0 0 1 14 0v10M9 21v-9a3 3 0 0 1 6 0v9"/>',
+  moon: '<path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
+  mallet: '<rect x="4" y="4" width="14" height="7" rx="2"/><path d="M11 11v10"/>',
+  slide: '<path d="M5 21V4c6 1 5 14 15 14M5 11h5"/>',
+  leaf: '<path d="M5 19C4 9 10 4 20 4c0 10-5 16-15 15zM5 19l9-9"/>',
 };
 
 const INFRA = ['rail', 'port', 'power', 'tel'] as const;
 
-/** Corner and event symbols of a skin that differ from the base set (neutral-skin.md, artboard B02). */
-const BY_SKIN: Readonly<Record<string, Readonly<Partial<Record<Kind, string>>>>> = {
+/** Symbols of a skin that differ from the base set, by the base icon's name (neutral-skin.md, artboard B02; З543). */
+const BY_SKIN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   island: { start: 'pier', event: 'bottle', jail: 'boat', fair: 'saw', goToJail: 'spiral' },
+  fantasy: {
+    a: 'mushroom',
+    b: 'acorn',
+    c: 'crystal',
+    d: 'flame',
+    e: 'cloud',
+    f: 'star',
+    rail: 'snail',
+    port: 'drop',
+    power: 'harp',
+    tel: 'letter',
+    start: 'arch',
+    event: 'leaf',
+    jail: 'moon',
+    fair: 'mallet',
+    goToJail: 'slide',
+  },
 };
 
 /** Icon name of a cell: its kind, the group of an object, or the `nth` infrastructure cell along the road. */
 export function cellIcon(kind: Kind, group: string | null, nth: number, skinId?: string): string {
-  const own = skinId === undefined ? undefined : BY_SKIN[skinId]?.[kind];
-  if (own !== undefined) return own;
-  if (kind === 'property') return (group ?? 'a').toLowerCase();
-  if (kind === 'infra') return INFRA[nth % INFRA.length] ?? 'rail';
-  return kind;
+  const base =
+    kind === 'property'
+      ? (group ?? 'a').toLowerCase()
+      : kind === 'infra'
+        ? (INFRA[nth % INFRA.length] ?? 'rail')
+        : kind;
+  return (skinId === undefined ? undefined : BY_SKIN[skinId]?.[base]) ?? base;
 }
 
 /** A 24 × 24 SVG of the icon, stroked in `color` (0xrrggbb). */

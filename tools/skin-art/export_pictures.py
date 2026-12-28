@@ -34,6 +34,8 @@ for kind, field in (('cards', 'art'), ('roles', 'portrait')):
         if old.endswith('.svg') and os.path.exists(old):
             os.remove(old)
 
+# Asset ids are lower-case (manifest.ts) and keep clear of the words in forbidden-words.test.ts.
+ASSET = {'jail': 'delay', 'goToJail': 'sent'}
 OWN = {'start': (0,), 'event': (2, 7, 18, 23), 'tax': (6, 22), 'jail': (8,), 'fair': (16,), 'goToJail': (24,)}
 
 
@@ -49,12 +51,13 @@ if len(sys.argv) > 5 and os.path.exists(os.path.join(sys.argv[5], f'{SKIN}-centr
         manifest.setdefault('environment', {})[field] = f'environment/{field}.webp'
         cut_out(f'{SKIN}-{field}', manifest['environment'][field], size)
     for name, cells in OWN.items():
+        asset = f'pieces/{ASSET.get(name, name)}.webp'
         part, size = ('cell', (184, 192)) if name in ('event', 'tax') else ('corner', (276, 288))  # the client sheet's sizes
-        cut_out(f'{SKIN}-{part}-{name}', f'pieces/{name}.webp', size)
+        cut_out(f'{SKIN}-{part}-{name}', asset, size)
         for n in cells:
-            manifest['cells'][str(n)].update(asset=f'pieces/{name}.webp', silhouette=f'pieces/{name}.webp')
+            manifest['cells'][str(n)].update(asset=asset, silhouette=asset)
     manifest['firstFrame'] = sorted({f for f in manifest['firstFrame'] if not f.startswith(('placeholder/', 'environment/', 'pieces/'))}
-                                    | {f'environment/{f}.webp' for f in ('centre', 'ornament')} | {f'pieces/{n}.webp' for n in OWN})
+                                    | {f'environment/{f}.webp' for f in ('centre', 'ornament')} | {f'pieces/{ASSET.get(n, n)}.webp' for n in OWN})
     named = json.dumps({k: v for k, v in manifest.items() if k != 'legal'})
     for folder in ('placeholder', 'environment'):  # what the copied pack had and nothing names any more
         there = os.path.join(PACK, 'assets', folder)
