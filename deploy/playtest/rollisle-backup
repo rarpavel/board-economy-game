@@ -7,6 +7,12 @@
 # the restore test (.github/workflows/restore-test.yml) and the daily check (backup.yml) read. Next to the dump goes
 # rollisle-<utc>.env.age: the few lines of $APP_DIR/env a new machine must have to keep its players signed in
 # (RESTORE_NAMES below), encrypted to the same key. Nothing else of that file leaves the machine.
+# The list of deleted players (З830, view `deletion_list`: ids and times) goes outside the database too: a dump does not
+# know the deletions after it, and `rollisle-deploy restore` repeats them from the list. `rollisle-backup deletions`
+# (every 5 minutes, rollisle-hostcheck) writes it to BACKUP_DIR/deletions.list and uploads a changed one as
+# backups/YYYY/MM/DD/rollisle-<utc>.deletions.age; the nightly run uploads it next to the dump whether it changed or
+# not, so R2 always has one younger than its 35 days. `deletions --local` only writes the file. The dump leaves the
+# rows of `deleted_users` out: a monthly dump must not keep the ids for a year more than they are needed.
 # Exit 0: dumped (and copied off-site when set up); 3: dumped here, the off-site copy failed; other: no dump.
 # Restore: docs/ops/disaster-recovery.md.
 set -euo pipefail
@@ -22,13 +28,50 @@ id=$(docker ps -q --filter label=com.docker.compose.project=rollisle \
 
 mkdir -p "$BACKUP_DIR"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-name="rollisle-$stamp.dump"
-# Written under a temporary name, so a failed dump never looks like a good one.
-docker exec "$id" pg_dump -U rollisle -d rollisle --format=custom > "$BACKUP_DIR/.$name.part"
-mv "$BACKUP_DIR/.$name.part" "$BACKUP_DIR/$name"
-find "$BACKUP_DIR" -maxdepth 1 -name 'rollisle-*.dump' -mtime +"$((KEEP_DAYS - 1))" -delete
-find "$BACKUP_DIR" -maxdepth 1 -name '.rollisle-*.part' -mmin +60 -delete
-echo "saved $BACKUP_DIR/$name ($(stat -c %s "$BACKUP_DIR/$name") bytes)"
+list=$BACKUP_DIR/deletions.list
+sent=$BACKUP_DIR/.deletions.sent # the list R2 has
+
+# Replaces $list only with a whole new one. Returns 4 while the database has no such view (a version before З830).
+write_deletions() {
+  local part=$BACKUP_DIR/.deletions.part.$$ query rows
+  query="select id || ',' || to_char(at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from deletion_list order by id, at"
+  rows=$(docker exec "$id" psql -U rollisle -d rollisle -v ON_ERROR_STOP=1 -XAtqc \
+    "select to_regclass('public.deletion_list') is not null") || return 1
+  [ "$rows" = t ] || return 4
+  rows=$(docker exec "$id" psql -U rollisle -d rollisle -v ON_ERROR_STOP=1 -XAtqc "$query") || return 1
+  # The count in the first line lets the reader refuse a cut file (packages/server/src/accounts/deletion-list.ts).
+  if [ -z "$rows" ]; then
+    echo '# rollisle deletions 0' > "$part" || return 1
+  else
+    printf '# rollisle deletions %s\n%s\n' "$(wc -l <<< "$rows")" "$rows" > "$part" || return 1
+  fi
+  mv "$part" "$list"
+}
+
+mode=${1:-dump}
+listed=0
+if [ "$mode" = deletions ]; then
+  write_deletions || listed=$?
+  [ "$listed" -ne 4 ] || { echo 'list of deletions: this version of the game has none yet'; exit 0; }
+  [ "$listed" -eq 0 ] || { echo 'cannot read the list of deletions' >&2; exit 1; }
+  echo "list of deletions: $(($(wc -l < "$list") - 1)) players"
+  [ "${2:-}" != --local ] || exit 0
+  # Nothing new. A first empty list stays here: on a new machine it must not look newer in R2 than the real one.
+  if [ -f "$sent" ]; then cmp -s "$list" "$sent" && exit 0; else [ "$(wc -l < "$list")" -gt 1 ] || exit 0; fi
+elif [ "$mode" = dump ]; then
+  name="rollisle-$stamp.dump"
+  # Written under a temporary name, so a failed dump never looks like a good one.
+  docker exec "$id" pg_dump -U rollisle -d rollisle --format=custom --exclude-table-data=deleted_users > "$BACKUP_DIR/.$name.part"
+  mv "$BACKUP_DIR/.$name.part" "$BACKUP_DIR/$name"
+  find "$BACKUP_DIR" -maxdepth 1 -name 'rollisle-*.dump' -mtime +"$((KEEP_DAYS - 1))" -delete
+  find "$BACKUP_DIR" -maxdepth 1 -name '.rollisle-*.part' -mmin +60 -delete
+  echo "saved $BACKUP_DIR/$name ($(stat -c %s "$BACKUP_DIR/$name") bytes)"
+  # After the dump, so the list knows every deletion the dump does not. The dump goes on without it; the run fails at the end.
+  write_deletions || listed=$?
+else
+  echo 'usage: rollisle-backup [deletions [--local]]' >&2
+  exit 2
+fi
 # From here on the dump is safe on this machine: any failure of the off-site copy exits 3, so rollisle-deploy can tell
 # «no dump» from «dump here, copy not uploaded».
 set -E
@@ -36,7 +79,7 @@ trap 'exit 3' ERR
 
 settings=$APP_DIR/backup.env
 if [ ! -s "$settings" ]; then
-  echo 'off-site copy: not set up (backup.env); the dump stays on this machine only'
+  echo 'off-site copy: not set up (backup.env); it stays on this machine only'
   exit 0
 fi
 BACKUP_AGE_RECIPIENT='' R2_ACCOUNT_ID='' R2_BUCKET='' R2_ACCESS_KEY_ID='' R2_SECRET_ACCESS_KEY='' R2_ENDPOINT=''
@@ -61,8 +104,24 @@ case "$(age --version 2> /dev/null || true)" in
 esac
 encrypted=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
 encrypted_env=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
-trap 'rm -f "$encrypted" "$encrypted_env"' EXIT
-find "$BACKUP_DIR" -maxdepth 1 -name '.upload-*' -mmin +60 -delete
+encrypted_list=$(mktemp "$BACKUP_DIR/.upload-XXXXXX")
+copy=$(mktemp "$BACKUP_DIR/.upload-XXXXXX") # the list that goes up, whatever another run writes to $list meanwhile
+trap 'rm -f "$encrypted" "$encrypted_env" "$encrypted_list" "$copy"' EXIT
+find "$BACKUP_DIR" -maxdepth 1 \( -name '.upload-*' -o -name '.deletions.part.*' \) -mmin +60 -delete
+upload() { # upload <file> <object key>; the secret goes to curl on stdin, never on the command line
+  printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" |
+    curl -fsS --retry 3 --retry-all-errors --config - --aws-sigv4 "aws:amz:$region:s3" \
+      -H 'content-type: application/octet-stream' -T "$1" "$endpoint/$R2_BUCKET/$2" > /dev/null
+}
+if [ "$listed" -eq 0 ]; then
+  cp "$list" "$copy"
+  age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted_list" "$copy"
+  upload "$encrypted_list" "backups/$(date -u +%Y/%m/%d)/rollisle-$stamp.deletions.age"
+  mv "$copy" "$sent"
+  echo "off-site copy of the list of deletions: rollisle-$stamp.deletions.age"
+fi
+[ "$mode" = dump ] || exit 0
+
 age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted" "$BACKUP_DIR/$name"
 
 # The session secrets (and the previous one during a rotation), the analytics key and the site's names: with them a
@@ -71,11 +130,6 @@ age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted" "$BACKUP
 RESTORE_NAMES='AUTH_SECRET|AUTH_SECRET_PREVIOUS|KEYS_SECRET|ANALYTICS_SECRET|SITE_ADDRESS|SITE_ALIASES'
 grep -E "^($RESTORE_NAMES)=" "$APP_DIR/env" | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$encrypted_env"
 
-upload() { # upload <file> <object key>; the secret goes to curl on stdin, never on the command line
-  printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" |
-    curl -fsS --retry 3 --retry-all-errors --config - --aws-sigv4 "aws:amz:$region:s3" \
-      -H 'content-type: application/octet-stream' -T "$1" "$endpoint/$R2_BUCKET/$2" > /dev/null
-}
 # monthly/ gets the first dump of the 1st: with an hourly timer (docs/ops/backups.md) the later ones of that day stay
 # under backups/ only.
 first_today=$(find "$BACKUP_DIR" -maxdepth 1 -name "rollisle-$(date -u +%Y%m%d)T*.dump" | wc -l)
@@ -86,3 +140,7 @@ for prefix in "backups/$(date -u +%Y/%m/%d)" "monthly/$(date -u +%Y/%m)"; do
   upload "$encrypted" "$prefix/rollisle-$stamp.dump.age"
   echo "off-site copy: $prefix/rollisle-$stamp.dump.age ($(stat -c %s "$encrypted") bytes) and .env.age"
 done
+if [ "$listed" -ne 0 ] && [ "$listed" -ne 4 ]; then
+  echo 'cannot read the list of deletions: the dump went without it' >&2
+  exit 3
+fi
