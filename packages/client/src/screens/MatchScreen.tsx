@@ -14,7 +14,7 @@ import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
 import { loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
-import { packUrl } from '../skin/roomSkin.ts';
+import { hasSea, packUrl } from '../skin/roomSkin.ts';
 import { retrySkinLoad } from '../skin/retryLoad.ts';
 import { skinSource } from '../skin/source.ts';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
@@ -809,6 +809,7 @@ export function MatchScreen({
     welcome: session.welcome,
     layout,
     motion,
+    sea: hasSea(session.roomSkin),
     seatRef,
     latest,
     onEvent,
