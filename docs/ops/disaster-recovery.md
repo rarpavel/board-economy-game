@@ -82,11 +82,15 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    `[<host>]:2222 ssh-ed25519 …`.
 5. **Install, with the old secrets. Mac:**
    ```bash
-   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub
+   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ')
+   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "$aliases,<ip>.sslip.io"
    ```
-   The other host names come from `restore.env` too. The script refuses a file that is not a decrypted `.env.age`.
-   In a drill the site is `<ip>.sslip.io` and a fourth argument, `www.<ip>.sslip.io`, is required: without it the
-   production names come from `restore.env`. It must differ from the site.
+   The fourth argument is the whole list of the other host names: those of the old machine plus the new
+   `<ip>.sslip.io`, because the deploy workflow checks `https://<PLAYTEST_HOST>/` (step 4). The script refuses a file
+   that is not a decrypted `.env.age`.
+
+   In a drill the site is `<ip>.sslip.io` and the fourth argument only `www.<ip>.sslip.io`: without it the production
+   names come from `restore.env`, and it must differ from the site.
 6. **First deploy.** GitHub → Actions → Deploy playtest → Run workflow (main). It writes `server.env` and
    `backup.env` and starts the newest release on an empty database. Wait for green.
 
@@ -113,6 +117,9 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    - **VPS:** `sudo rollisle-backup` prints `off-site copy: …dump.age … and .env.age`; `sudo rollisle-hostcheck`
      prints `host check: ok`.
    - GitHub → Actions → Backup → Run workflow: green.
+   - In a drill: ask `https://<ip>.sslip.io/game/healthz` instead, `sudo rollisle-backup` prints `off-site copy: not set
+     up`, and skip the Backup workflow (it and `play.rollisle.com` are the live production). After a real recovery with a
+     deploy by hand, repeat the backup checks once the Deploy playtest workflow has run.
 10. **Clean up. Mac:** `rm -P db.dump db.dump.age env.age restore.env key.txt deploy_key deploy_key.pub` (or `rm` and
     empty the bin). Revoke the R2 token of step 3 if you made one. In the hosting console, delete the old VPS if it is
     still listed.
