@@ -1,0 +1,924 @@
+{
+  "id": "steam",
+  "version": "1.0.0",
+  "coreRuleset": "core-v9",
+  "draft": false,
+  "firstFrame": [
+    "buildings/steam-a-l1-tile.webp",
+    "buildings/steam-b-l1-tile.webp",
+    "buildings/steam-c-l1-tile.webp",
+    "buildings/steam-d-l1-tile.webp",
+    "buildings/steam-e-l1-tile.webp",
+    "buildings/steam-f-l1-tile.webp",
+    "buildings/steam-infra-boiler-tile.webp",
+    "buildings/steam-infra-boiler.webp",
+    "buildings/steam-infra-bridge-tile.webp",
+    "buildings/steam-infra-bridge.webp",
+    "buildings/steam-infra-gondola-tile.webp",
+    "buildings/steam-infra-gondola.webp",
+    "buildings/steam-infra-tubes-tile.webp",
+    "buildings/steam-infra-tubes.webp",
+    "environment/centre.webp",
+    "environment/ornament.webp",
+    "pieces/delay.webp",
+    "pieces/event.webp",
+    "pieces/fair.webp",
+    "pieces/sent.webp",
+    "pieces/start.webp",
+    "pieces/tax.webp"
+  ],
+  "cells": {
+    "0": {
+      "name": "Заводний ключ",
+      "shortName": "Заводний ключ",
+      "a11y": "Великий латунний ключ",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/start.webp",
+      "silhouette": "pieces/start.webp"
+    },
+    "1": {
+      "name": "Сонний чайник",
+      "shortName": "Сонний чайник",
+      "a11y": "Чайник з дверима й вікном",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-a-l1-tile.webp",
+      "silhouette": "buildings/steam-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-a-l1.webp",
+        "buildings/steam-a-l2.webp",
+        "buildings/steam-a-l3.webp"
+      ]
+    },
+    "2": {
+      "name": "Пневмокапсула",
+      "shortName": "Капсула",
+      "a11y": "Капсула, що вилітає з труби",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "3": {
+      "name": "Цукроварня",
+      "shortName": "Цукроварня",
+      "a11y": "Гора кубиків цукру під дашком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-a-l1-tile.webp",
+      "silhouette": "buildings/steam-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-a-l1.webp",
+        "buildings/steam-a-l2.webp",
+        "buildings/steam-a-l3.webp"
+      ]
+    },
+    "4": {
+      "name": "Самоварний ріг",
+      "shortName": "Самоварний ріг",
+      "a11y": "Самовар на круглому столі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-a-l1-tile.webp",
+      "silhouette": "buildings/steam-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-a-l1.webp",
+        "buildings/steam-a-l2.webp",
+        "buildings/steam-a-l3.webp"
+      ]
+    },
+    "5": {
+      "name": "Підвісні кабінки",
+      "shortName": "Кабінки",
+      "a11y": "Кабінка на тросі між щоглами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-infra-gondola.webp",
+      "silhouette": "buildings/steam-infra-gondola-tile.webp"
+    },
+    "6": {
+      "name": "Вугільний збір",
+      "shortName": "Вугільний збір",
+      "a11y": "Мідна свинка-скарбничка",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "7": {
+      "name": "Пневмокапсула",
+      "shortName": "Капсула",
+      "a11y": "Капсула, що вилітає з труби",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "8": {
+      "name": "Перерва на мастило",
+      "shortName": "Перерва",
+      "a11y": "Маслянка над шестернею",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/delay.webp",
+      "silhouette": "pieces/delay.webp"
+    },
+    "9": {
+      "name": "Майстерня зозуль",
+      "shortName": "Дім зозуль",
+      "a11y": "Будиночок-ходики із зозулею",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-b-l1-tile.webp",
+      "silhouette": "buildings/steam-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-b-l1.webp",
+        "buildings/steam-b-l2.webp",
+        "buildings/steam-b-l3.webp"
+      ]
+    },
+    "10": {
+      "name": "Площа маятника",
+      "shortName": "Площа маятника",
+      "a11y": "Великий маятник в арці",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-b-l1-tile.webp",
+      "silhouette": "buildings/steam-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-b-l1.webp",
+        "buildings/steam-b-l2.webp",
+        "buildings/steam-b-l3.webp"
+      ]
+    },
+    "11": {
+      "name": "Вежа-поспішайка",
+      "shortName": "Поспішайка",
+      "a11y": "Вежа з годинником",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-b-l1-tile.webp",
+      "silhouette": "buildings/steam-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-b-l1.webp",
+        "buildings/steam-b-l2.webp",
+        "buildings/steam-b-l3.webp"
+      ]
+    },
+    "12": {
+      "name": "Великий казан",
+      "shortName": "Великий казан",
+      "a11y": "Круглий казан з трубою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-infra-boiler.webp",
+      "silhouette": "buildings/steam-infra-boiler-tile.webp"
+    },
+    "13": {
+      "name": "Дротяна теплиця",
+      "shortName": "Теплиця",
+      "a11y": "Скляний купол з квітами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-c-l1-tile.webp",
+      "silhouette": "buildings/steam-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-c-l1.webp",
+        "buildings/steam-c-l2.webp",
+        "buildings/steam-c-l3.webp"
+      ]
+    },
+    "14": {
+      "name": "Заводні метелики",
+      "shortName": "Метелики",
+      "a11y": "Метелик з ключиком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-c-l1-tile.webp",
+      "silhouette": "buildings/steam-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-c-l1.webp",
+        "buildings/steam-c-l2.webp",
+        "buildings/steam-c-l3.webp"
+      ]
+    },
+    "15": {
+      "name": "Бляшане дерево",
+      "shortName": "Бляшане дерево",
+      "a11y": "Дерево з металевим листям",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-c-l1-tile.webp",
+      "silhouette": "buildings/steam-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-c-l1.webp",
+        "buildings/steam-c-l2.webp",
+        "buildings/steam-c-l3.webp"
+      ]
+    },
+    "16": {
+      "name": "Складальний цех",
+      "shortName": "Цех",
+      "a11y": "Гайковий ключ і гайка",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/fair.webp",
+      "silhouette": "pieces/fair.webp"
+    },
+    "17": {
+      "name": "Завод пружин",
+      "shortName": "Завод пружин",
+      "a11y": "Велика пружина на даху",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-d-l1-tile.webp",
+      "silhouette": "buildings/steam-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-d-l1.webp",
+        "buildings/steam-d-l2.webp",
+        "buildings/steam-d-l3.webp"
+      ]
+    },
+    "18": {
+      "name": "Пневмокапсула",
+      "shortName": "Капсула",
+      "a11y": "Капсула, що вилітає з труби",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "19": {
+      "name": "Школа автоматів",
+      "shortName": "Автомати",
+      "a11y": "Автомат з портфелем",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-d-l1-tile.webp",
+      "silhouette": "buildings/steam-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-d-l1.webp",
+        "buildings/steam-d-l2.webp",
+        "buildings/steam-d-l3.webp"
+      ]
+    },
+    "20": {
+      "name": "Бюро диваків",
+      "shortName": "Бюро диваків",
+      "a11y": "Цех з великою шестернею",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-d-l1-tile.webp",
+      "silhouette": "buildings/steam-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-d-l1.webp",
+        "buildings/steam-d-l2.webp",
+        "buildings/steam-d-l3.webp"
+      ]
+    },
+    "21": {
+      "name": "Розвідний міст",
+      "shortName": "Розвідний міст",
+      "a11y": "Міст, що піднявся над водою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-infra-bridge.webp",
+      "silhouette": "buildings/steam-infra-bridge-tile.webp"
+    },
+    "22": {
+      "name": "Плата за тиск",
+      "shortName": "Плата за тиск",
+      "a11y": "Мідна свинка-скарбничка",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "23": {
+      "name": "Пневмокапсула",
+      "shortName": "Капсула",
+      "a11y": "Капсула, що вилітає з труби",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "24": {
+      "name": "Заїли шестерні",
+      "shortName": "Заїли шестерні",
+      "a11y": "Дві шестерні зі схрещеними зубцями",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/sent.webp",
+      "silhouette": "pieces/sent.webp"
+    },
+    "25": {
+      "name": "Швартова щогла",
+      "shortName": "Швартова щогла",
+      "a11y": "Щогла з вимпелом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-e-l1-tile.webp",
+      "silhouette": "buildings/steam-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-e-l1.webp",
+        "buildings/steam-e-l2.webp",
+        "buildings/steam-e-l3.webp"
+      ]
+    },
+    "26": {
+      "name": "Вітрильна майстерня",
+      "shortName": "Вітрильня",
+      "a11y": "Майстерня з вітрилом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-e-l1-tile.webp",
+      "silhouette": "buildings/steam-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-e-l1.webp",
+        "buildings/steam-e-l2.webp",
+        "buildings/steam-e-l3.webp"
+      ]
+    },
+    "27": {
+      "name": "Порт дирижаблів",
+      "shortName": "Дирижаблі",
+      "a11y": "Дирижабль над причалом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-e-l1-tile.webp",
+      "silhouette": "buildings/steam-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-e-l1.webp",
+        "buildings/steam-e-l2.webp",
+        "buildings/steam-e-l3.webp"
+      ]
+    },
+    "28": {
+      "name": "Пневмопошта",
+      "shortName": "Пневмопошта",
+      "a11y": "Будиночок з кільцями труб",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-infra-tubes.webp",
+      "silhouette": "buildings/steam-infra-tubes-tile.webp"
+    },
+    "29": {
+      "name": "Паровий орган",
+      "shortName": "Паровий орган",
+      "a11y": "Ряд органних труб",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-f-l1-tile.webp",
+      "silhouette": "buildings/steam-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-f-l1.webp",
+        "buildings/steam-f-l2.webp",
+        "buildings/steam-f-l3.webp"
+      ]
+    },
+    "30": {
+      "name": "Латунна обсерваторія",
+      "shortName": "Обсерваторія",
+      "a11y": "Купол з телескопом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-f-l1-tile.webp",
+      "silhouette": "buildings/steam-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-f-l1.webp",
+        "buildings/steam-f-l2.webp",
+        "buildings/steam-f-l3.webp"
+      ]
+    },
+    "31": {
+      "name": "Опера-скринька",
+      "shortName": "Опера-скринька",
+      "a11y": "Театр-музична скринька",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/steam-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/steam-f-l1-tile.webp",
+      "silhouette": "buildings/steam-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/steam-f-l1.webp",
+        "buildings/steam-f-l2.webp",
+        "buildings/steam-f-l3.webp"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Перлина гавані"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Ряд",
+      "group.B.badge": "Берег",
+      "group.C.badge": "Сад",
+      "group.D.badge": "Двір",
+      "group.E.badge": "Причали",
+      "group.F.badge": "Бульвар"
+    },
+    "en": {
+      "cell.0": "Winding Key",
+      "cell.0.short": "Winding Key",
+      "cell.0.a11y": "Big brass winding key",
+      "cell.1": "Sleepy Teapot",
+      "cell.1.short": "Sleepy Teapot",
+      "cell.1.a11y": "Teapot with a door and a window",
+      "cell.2": "Tube Capsule",
+      "cell.2.short": "Tube Capsule",
+      "cell.2.a11y": "Capsule flying out of a tube",
+      "cell.3": "Sugar Cube Mill",
+      "cell.3.short": "Sugar Mill",
+      "cell.3.a11y": "Heap of sugar cubes under a roof",
+      "cell.4": "Samovar Corner",
+      "cell.4.short": "Samovar Corner",
+      "cell.4.a11y": "Samovar on a round table",
+      "cell.5": "Cable Gondolas",
+      "cell.5.short": "Gondolas",
+      "cell.5.a11y": "Gondola on a cable between masts",
+      "cell.6": "Coal Levy",
+      "cell.6.short": "Coal Levy",
+      "cell.6.a11y": "Copper piggy bank",
+      "cell.7": "Tube Capsule",
+      "cell.7.short": "Tube Capsule",
+      "cell.7.a11y": "Capsule flying out of a tube",
+      "cell.8": "Oil Break",
+      "cell.8.short": "Oil Break",
+      "cell.8.a11y": "Oil can over a cog",
+      "cell.9": "Cuckoo Workshop",
+      "cell.9.short": "Cuckoo Shop",
+      "cell.9.a11y": "Cuckoo clock house",
+      "cell.10": "Pendulum Yard",
+      "cell.10.short": "Pendulum Yard",
+      "cell.10.a11y": "Big pendulum in an arch",
+      "cell.11": "Hasty Clock Tower",
+      "cell.11.short": "Hasty Tower",
+      "cell.11.a11y": "Tower with a clock",
+      "cell.12": "Great Boiler",
+      "cell.12.short": "Great Boiler",
+      "cell.12.a11y": "Round boiler with a chimney",
+      "cell.13": "Wirework Greenhouse",
+      "cell.13.short": "Greenhouse",
+      "cell.13.a11y": "Glass dome with flowers",
+      "cell.14": "Wind-up Butterflies",
+      "cell.14.short": "Butterflies",
+      "cell.14.a11y": "Butterfly with a winding key",
+      "cell.15": "Tinleaf Tree",
+      "cell.15.short": "Tinleaf Tree",
+      "cell.15.a11y": "Tree with metal leaves",
+      "cell.16": "Assembly Shop",
+      "cell.16.short": "Assembly Shop",
+      "cell.16.a11y": "Spanner and a nut",
+      "cell.17": "Spring Works",
+      "cell.17.short": "Spring Works",
+      "cell.17.a11y": "Big spring on a roof",
+      "cell.18": "Tube Capsule",
+      "cell.18.short": "Tube Capsule",
+      "cell.18.a11y": "Capsule flying out of a tube",
+      "cell.19": "Automaton School",
+      "cell.19.short": "Automatons",
+      "cell.19.a11y": "Automaton with a satchel",
+      "cell.20": "Bureau of Odd Ideas",
+      "cell.20.short": "Odd Ideas",
+      "cell.20.a11y": "Workshop with a big cog",
+      "cell.21": "Swing Bridge",
+      "cell.21.short": "Swing Bridge",
+      "cell.21.a11y": "Bridge raised over the water",
+      "cell.22": "Pressure Fee",
+      "cell.22.short": "Pressure Fee",
+      "cell.22.a11y": "Copper piggy bank",
+      "cell.23": "Tube Capsule",
+      "cell.23.short": "Tube Capsule",
+      "cell.23.a11y": "Capsule flying out of a tube",
+      "cell.24": "Jammed Gears",
+      "cell.24.short": "Jammed Gears",
+      "cell.24.a11y": "Two cogs with crossed teeth",
+      "cell.25": "Mooring Mast",
+      "cell.25.short": "Mooring Mast",
+      "cell.25.a11y": "Mast with a pennant",
+      "cell.26": "Sail Loft",
+      "cell.26.short": "Sail Loft",
+      "cell.26.a11y": "Workshop with a sail",
+      "cell.27": "Airship Dock",
+      "cell.27.short": "Airship Dock",
+      "cell.27.a11y": "Airship over a dock",
+      "cell.28": "Tube Post",
+      "cell.28.short": "Tube Post",
+      "cell.28.a11y": "Little house with loops of tubes",
+      "cell.29": "Steam Organ",
+      "cell.29.short": "Steam Organ",
+      "cell.29.a11y": "Row of organ pipes",
+      "cell.30": "Brass Observatory",
+      "cell.30.short": "Observatory",
+      "cell.30.a11y": "Dome with a telescope",
+      "cell.31": "Music Box Opera",
+      "cell.31.short": "Box Opera",
+      "cell.31.a11y": "Theatre like a music box",
+      "group.A": "Teapot Row",
+      "group.A.badge": "Row",
+      "group.B": "Clockside",
+      "group.B.badge": "Clockside",
+      "group.C": "Mechanical Garden",
+      "group.C.badge": "Garden",
+      "group.D": "Inventors' Yard",
+      "group.D.badge": "Yard",
+      "group.E": "Sky Docks",
+      "group.E.badge": "Docks",
+      "group.F": "Upper Crescent",
+      "group.F.badge": "Crescent",
+      "term.start": "Winding Key",
+      "term.jail": "Oil Break",
+      "term.fair": "Assembly Shop",
+      "term.goToJail": "Jammed Gears",
+      "term.event": "Tube Capsule",
+      "term.deck": "Capsules",
+      "term.pass": "Full Oil Can",
+      "term.tax": "Levy",
+      "term.property": "Property",
+      "term.islandEvent": "Haven event",
+      "card.1.title": "Rare Screw",
+      "card.1.text": "A collector was looking for exactly this one.",
+      "card.2.title": "Stuck in the Tube",
+      "card.2.text": "There's a gift, and something else behind it.",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Keep pulling",
+      "card.3.title": "Rusty Wonder",
+      "card.3.text": "The rusty box turned out to be an old music box.",
+      "card.4.title": "Runaway Teapot",
+      "card.4.text": "Your wind-up teapot ran off and broke a shop window.",
+      "card.5.title": "Broken Spring",
+      "card.5.text": "Your scooter stopped in the middle of the bridge.",
+      "card.5.opt1": "Pay the mechanic {amount}",
+      "card.5.opt2": "Fix it yourself (skip a turn)",
+      "card.6.title": "Sooty Chimneys",
+      "card.6.text": "All your chimneys are sneezing. Time to sweep them.",
+      "card.7.title": "Deck Auction",
+      "card.7.text": "Buyers gather on an airship's deck. Put something up for auction?",
+      "card.7.opt1": "Auction a property",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Automaton Crew",
+      "card.8.text": "The automatons turned up with spanners and oil cans.",
+      "card.8.badge": "Crew",
+      "card.9.title": "Full Steam",
+      "card.9.text": "Pressure is great and the wheels turn by themselves.",
+      "card.10.title": "Front Row Seat",
+      "card.10.text": "The steam organ plays in five minutes!",
+      "card.11.title": "Wind-up Bird",
+      "card.11.text": "It calls you back to the square with the key.",
+      "card.11.opt1": "Back: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Run Down",
+      "card.12.text": "Your spring has unwound. Wait until someone winds it.",
+      "card.13.title": "Airship Hook",
+      "card.13.text": "An airship scoops you up on its hook.",
+      "card.14.title": "Full Oil Can",
+      "card.14.text": "A mechanic hands you her oil can.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Sell the oil: {amount}",
+      "card.G1.title": "Airship Parade",
+      "card.G1.text": "Guests are flying in from all over the sky.",
+      "card.G1.badge": "Parade",
+      "card.G2.title": "Copper Caravan",
+      "card.G2.text": "Copper and rivets are cheap.",
+      "card.G2.badge": "Copper",
+      "card.G3.title": "New Boiler Pipe",
+      "card.G3.text": "Everyone chips in for the city boiler.",
+      "card.G4.title": "Invention Fair",
+      "card.G4.text": "Everyone's out spending.",
+      "card.G4.badge": "Fair",
+      "card.G5.title": "The Big Steam",
+      "card.G5.text": "Nobody can see a thing. Everyone stays home.",
+      "card.G5.badge": "Steam",
+      "card.G6.title": "Big Key Day",
+      "card.G6.text": "A holiday for the whole haven.",
+      "role.builder.character": "Bohdana the Riveter",
+      "role.builder.line": "Rivet by rivet!",
+      "role.negotiator.character": "Stefan the Tea Master",
+      "role.negotiator.line": "Let's settle it over tea.",
+      "role.auctioneer.character": "Ding the Auction Automaton",
+      "role.auctioneer.line": "Ding! Sold!",
+      "role.logist.character": "Marta the Airship Captain",
+      "role.logist.line": "The cargo is in the clouds.",
+      "role.financier.character": "Zakhar the Clockmaker",
+      "role.financier.line": "It adds up to the second.",
+      "role.traveler.character": "Lina the Scooter Rider",
+      "role.traveler.line": "Wherever the needle points!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Haven Gem"
+    }
+  },
+  "terms": {
+    "term.start": "Заводний ключ",
+    "term.jail": "Перерва на мастило",
+    "term.fair": "Складальний цех",
+    "term.goToJail": "Заїли шестерні",
+    "term.event": "Пневмокапсула",
+    "term.deck": "Капсули",
+    "term.pass": "Повна маслянка",
+    "term.tax": "Збір",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія гавані"
+  },
+  "groups": {
+    "A": {
+      "name": "Чайний ряд",
+      "color": "#ad3a2c",
+      "icon": "buildings/steam-a-l1-tile.webp"
+    },
+    "B": {
+      "name": "Годинниковий берег",
+      "color": "#8a6200",
+      "icon": "buildings/steam-b-l1-tile.webp"
+    },
+    "C": {
+      "name": "Механічний сад",
+      "color": "#1f7350",
+      "icon": "buildings/steam-c-l1-tile.webp"
+    },
+    "D": {
+      "name": "Двір винахідників",
+      "color": "#5f44a8",
+      "icon": "buildings/steam-d-l1-tile.webp"
+    },
+    "E": {
+      "name": "Небесні причали",
+      "color": "#22659f",
+      "icon": "buildings/steam-e-l1-tile.webp"
+    },
+    "F": {
+      "name": "Верхній бульвар",
+      "color": "#9c2f6e",
+      "icon": "buildings/steam-f-l1-tile.webp"
+    }
+  },
+  "corners": {
+    "start": "Заводний ключ",
+    "jail": "Перерва на мастило",
+    "fair": "Складальний цех",
+    "goToJail": "Заїли шестерні"
+  },
+  "cards": {
+    "1": {
+      "title": "Рідкісний гвинтик",
+      "text": "Колекціонер шукав саме такий.",
+      "art": "cards/1.webp"
+    },
+    "2": {
+      "title": "Застрягло в трубі",
+      "text": "Там подарунок, а за ним ще щось.",
+      "art": "cards/2.webp",
+      "opt1": "Взяти {amount}",
+      "opt2": "Тягнути далі"
+    },
+    "3": {
+      "title": "Іржаве диво",
+      "text": "Іржава коробка виявилась старою музичною скринькою.",
+      "art": "cards/3.webp"
+    },
+    "4": {
+      "title": "Чайник-утікач",
+      "text": "Твій заводний чайник утік і розбив вітрину.",
+      "art": "cards/4.webp"
+    },
+    "5": {
+      "title": "Лопнула пружина",
+      "text": "Твій самокат став посеред мосту.",
+      "art": "cards/5.webp",
+      "opt1": "Заплатити майстру {amount}",
+      "opt2": "Лагодити самому (пропустиш хід)"
+    },
+    "6": {
+      "title": "Сажа в димарях",
+      "text": "Усі твої димарі чхають. Час їх чистити.",
+      "art": "cards/6.webp"
+    },
+    "7": {
+      "title": "Торги на палубі",
+      "text": "Покупці зібралися на палубі дирижабля. Виставиш щось на торги?",
+      "art": "cards/7.webp",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Бригада автоматів",
+      "text": "Автомати прийшли з ключами й маслянками.",
+      "art": "cards/8.webp",
+      "badge": "Бригада"
+    },
+    "9": {
+      "title": "Повний пар",
+      "text": "Тиск чудовий, колеса крутяться самі.",
+      "art": "cards/9.webp"
+    },
+    "10": {
+      "title": "Місце в першому ряду",
+      "text": "Паровий орган грає за п'ять хвилин!",
+      "art": "cards/10.webp"
+    },
+    "11": {
+      "title": "Заводна пташка",
+      "text": "Вона кличе тебе назад, на площу з ключем.",
+      "art": "cards/11.webp",
+      "opt1": "Назад: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Закінчився завод",
+      "text": "Твоя пружина розкрутилась. Чекай, поки заведуть.",
+      "art": "cards/12.webp"
+    },
+    "13": {
+      "title": "Гак дирижабля",
+      "text": "Дирижабль підхопив тебе гаком.",
+      "art": "cards/13.webp"
+    },
+    "14": {
+      "title": "Повна маслянка",
+      "text": "Майстриня дала тобі свою маслянку.",
+      "art": "cards/14.webp",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Продати мастило: {amount}"
+    },
+    "G1": {
+      "title": "Парад дирижаблів",
+      "text": "Гості злітаються з усього неба.",
+      "art": "cards/g1.webp",
+      "badge": "Парад"
+    },
+    "G2": {
+      "title": "Караван з міддю",
+      "text": "Мідь і заклепки подешевшали.",
+      "art": "cards/g2.webp",
+      "badge": "Мідь"
+    },
+    "G3": {
+      "title": "Нова труба для казана",
+      "text": "Усі скидаються на міський казан.",
+      "art": "cards/g3.webp"
+    },
+    "G4": {
+      "title": "Ярмарок винаходів",
+      "text": "Усі гуляють і витрачають.",
+      "art": "cards/g4.webp",
+      "badge": "Ярмарок"
+    },
+    "G5": {
+      "title": "Велика пара",
+      "text": "Нічого не видно. Усі сидять удома.",
+      "art": "cards/g5.webp",
+      "badge": "Пара"
+    },
+    "G6": {
+      "title": "День великого ключа",
+      "text": "Свято для всієї гавані.",
+      "art": "cards/g6.webp"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Богдана, клепальниця",
+      "portrait": "roles/builder.webp",
+      "toastLine": "Заклепка до заклепки!"
+    },
+    "negotiator": {
+      "characterName": "Стефан, чайний майстер",
+      "portrait": "roles/negotiator.webp",
+      "toastLine": "За чаєм домовимось."
+    },
+    "auctioneer": {
+      "characterName": "Дінь, автомат-аукціоніст",
+      "portrait": "roles/auctioneer.webp",
+      "toastLine": "Дінь! Продано!"
+    },
+    "logist": {
+      "characterName": "Марта, капітанка дирижабля",
+      "portrait": "roles/logist.webp",
+      "toastLine": "Вантаж уже в хмарах."
+    },
+    "financier": {
+      "characterName": "Захар, годинникар",
+      "portrait": "roles/financier.webp",
+      "toastLine": "Сходиться до секунди."
+    },
+    "traveler": {
+      "characterName": "Ліна, самокатниця",
+      "portrait": "roles/traveler.webp",
+      "toastLine": "Куди стрілка, туди і я!"
+    }
+  },
+  "environment": {
+    "water": "#a9d3bd",
+    "shore": "#f1e0c4",
+    "ground": "#d9cfbb",
+    "centre": "environment/centre.webp",
+    "ornament": "environment/ornament.webp"
+  },
+  "currency": {
+    "name": "коліщатка",
+    "symbol": "⚙️"
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.webp: modelled in code (tools/skin-art/steam_buildings.py) and rendered in Blender (Cycles) by tools/skin-art/render.py, style «Blender: глина» chosen by the owner on 18.12.2026; an own world, no other franchise; no image generator, no third-party models or textures",
+      "cards/*.webp, roles/*.webp, environment/*.webp, pieces/*.webp: modelled and rendered in Blender (Cycles) by tools/skin-art/cards.py, portraits.py and pieces.py from steam_pictures.py, style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures"
+    ],
+    "permissions": []
+  }
+}
