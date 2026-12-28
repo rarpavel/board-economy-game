@@ -59,6 +59,7 @@ import { CardSeen } from '../analytics/CardSeen.tsx';
 import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
+import { InstallCard } from '../push/InstallCard.tsx';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
@@ -719,6 +720,8 @@ export function Home({
           readers took the question for part of the error. */}
       <LegalUpdated hidden={quiet} />
       <ConsentCard hidden={quiet} />
+      {/* З800: from the second match on, and not while a match waits for the player. */}
+      <InstallCard hidden={quiet || returnShown || newcomer !== false} />
     </>
   );
   // Group 4 M3: a friend's room invite reaches every hub screen, not only «Грати». One banner at a time, so the

@@ -5,7 +5,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BoardLook } from '../board/looks.ts';
-import { playerOfSeat } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { skinName } from '../og/og.ts';
@@ -14,6 +13,7 @@ import { Icon } from '../ui/icon/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
 import { resultPicture as drawDefault, type PictureFacts } from './resultPicture.ts';
 import { clockText } from './results.ts';
+import { useSeatColour } from './seatColours.ts';
 import { shareResult } from './shareResult.ts';
 
 /** The picture is drawn once the win sequence (≤ 3.5 s) is over, so the menu opens within the tap that asked for it. */
@@ -45,11 +45,13 @@ export function ShareResult({
   draw = drawDefault,
 }: ShareResultProps) {
   const { t, locale } = useI18n();
+  /** The pawn on the picture has the colour the player had on the board (З570), not the colour of the turn order. */
+  const colour = useSeatColour()(seat);
   const won = place === 1;
   const heading = won ? t('ui.results.won') : t('ui.results.placeTitle', { place });
   const facts: PictureFacts = {
     skin,
-    player: playerOfSeat(seat),
+    player: colour,
     look,
     won,
     heading,

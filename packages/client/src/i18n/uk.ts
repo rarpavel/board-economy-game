@@ -437,9 +437,19 @@ export const uk = {
   'ui.push.ask.install': 'Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран',
   'ui.push.ask.installGuest':
     "Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів",
-  'ui.push.ask.step1': '1. Натисни «Поширити» внизу екрана',
+  'ui.push.ask.step1':
+    '1. Натисни «Поширити» в Safari. Якщо кнопки не видно, спершу натисни «•••» біля адреси',
   'ui.push.ask.step2': '2. Обери «На початковий екран»',
   'ui.push.ask.ok': 'Зрозуміло',
+  'ui.install.title': 'Додати Rollisle на екран?',
+  'ui.install.text': 'Гра відкриватиметься з іконки, як застосунок. Магазин не потрібен',
+  'ui.install.textSteps': 'Відкривай гру з іконки, як застосунок, і отримуй сповіщення',
+  'ui.install.add': 'Додати',
+  'ui.install.how': 'Як додати',
+  'ui.install.stepsTitle': 'Як додати гру на екран',
+  'ui.install.guest':
+    "Спершу прив'яжи вхід у Профілі: гра з екрана може почати з нового гравця, а вхід поверне твій рівень і друзів",
+  'ui.install.settings': 'Додати Rollisle на екран',
   'ui.room.paying': 'в оплаті',
   'ui.room.payingHold': 'Старт чекає, поки триває оплата. Не довше 2 хвилин',
   'ui.room.payingReleased': 'Партія почалася без тебе: оплата тривала довше 2 хвилин',
@@ -1263,6 +1273,10 @@ export const uk = {
   'ui.dock.label': 'Дії ходу',
   'ui.panel.tabs': 'Панель ходу',
   'ui.panel.turn': 'Хід',
+  // texts-v1 §4.315 Чужий хід у бічній панелі
+  'ui.panel.next': 'Далі: {names}',
+  'ui.panel.nextThenYou': 'Далі: {names}, потім ти',
+  'ui.panel.nextIsYou': 'Далі твій хід',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Бот {n}',
   'ui.player.holdings':
@@ -1377,6 +1391,19 @@ export const uk = {
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
+  // texts-v1 §4.290 Як складалася партія
+  'ui.story.title': 'Як складалася партія',
+  'ui.story.start': 'Початок партії',
+  'ui.story.capitalAt': 'Капітал: {when}',
+  'ui.story.slider': 'Раунд на графіку',
+  'ui.story.lead.you': 'Ти попереду, і вже до кінця',
+  'ui.story.lead.other': 'Попереду {nick}, і вже до кінця',
+  'ui.story.group.you': 'Уся група «{group}» твоя: {amount} ренти за партію',
+  'ui.story.group.other': '{nick} має всю групу «{group}»: {amount} ренти за партію',
+  'ui.story.paid': 'Твоя найдорожча рента: {cell}, {amount}. Отримує {nick}',
+  'ui.story.got': 'Найбільша рента для тебе: {cell}, {amount}. Платить {nick}',
+  'ui.story.bankrupt': 'Твоє банкрутство',
+  'ui.story.surrender': 'Ти здаєшся',
 } as const;
 
 export type MessageKey = keyof typeof uk;

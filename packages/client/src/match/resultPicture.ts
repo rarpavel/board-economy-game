@@ -14,7 +14,7 @@ export const PICTURE = { width: 1080, height: 1350 } as const;
 
 export interface PictureFacts {
   readonly skin: string;
-  /** The player's number at the table (1–5): the colour of the base. */
+  /** The player's colour on the board (1–5, `useSeatColour`): the base and the pawn. */
   readonly player: number;
   readonly look: Pick<BoardLook, 'pawn' | 'pawnSet'> | undefined;
   /** First place: confetti over the island. */
