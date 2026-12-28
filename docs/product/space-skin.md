@@ -50,7 +50,7 @@
 | 11 | B3 | Зоряна пекарня | Пекарня | Starlight Bakery | Star Bakery | Купольна піч з трубою / Domed oven with a chimney |
 | 12 | Інфра 2 | Ліфт до зірок | Ліфт до зірок | Star Lift | Star Lift | Кабіна на тросі в небо / Cabin on a cable to the sky |
 | 13 | C1 | Кристальня | Кристальня | Crystal Works | Crystal Works | Кристали під навісом / Crystals under a canopy |
-| 14 | C2 | Лікарня роботів | Для роботів | Robot Clinic | Robot Clinic | Робот на підставці / Robot on a stand |
+| 14 | C2 | Лікарня роботів | Роболікарня | Robot Clinic | Robot Clinic | Робот на підставці / Robot on a stand |
 | 15 | C3 | Метеоритна кузня | Кузня | Meteor Smithy | Meteor Smithy | Метеорит у жаркому горнилі / Meteorite in a hot forge |
 | 16 | Ярмарок | Фабрикатор | Фабрикатор | Fabricator | Fabricator | Машина, що друкує деталі / Machine printing parts |
 | 17 | D1 | Кафе «Пір'їнка» | Пір'їнка | Feather Café | Feather Café | Кіоск з чашкою, що літає / Kiosk with a floating cup |

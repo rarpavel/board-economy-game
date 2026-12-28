@@ -20,7 +20,12 @@
     "buildings/space-infra-solar.webp",
     "environment/centre.webp",
     "environment/ornament.webp",
-    "placeholder/placeholder.svg"
+    "pieces/delay.webp",
+    "pieces/event.webp",
+    "pieces/fair.webp",
+    "pieces/sent.webp",
+    "pieces/start.webp",
+    "pieces/tax.webp"
   ],
   "cells": {
     "0": {
@@ -32,8 +37,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/start.webp",
+      "silhouette": "pieces/start.webp"
     },
     "1": {
       "name": "Гараж роверів",
@@ -61,8 +66,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
     },
     "3": {
       "name": "Льодокопня",
@@ -119,8 +124,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
     },
     "7": {
       "name": "Сигнал здалеку",
@@ -131,8 +136,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
     },
     "8": {
       "name": "Магнітна буря",
@@ -143,8 +148,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/delay.webp",
+      "silhouette": "pieces/delay.webp"
     },
     "9": {
       "name": "Грибна ферма",
@@ -228,7 +233,7 @@
     },
     "14": {
       "name": "Лікарня роботів",
-      "shortName": "Для роботів",
+      "shortName": "Роболікарня",
       "a11y": "Робот на підставці",
       "nameCheck": {
         "source": "agent",
@@ -269,8 +274,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/fair.webp",
+      "silhouette": "pieces/fair.webp"
     },
     "17": {
       "name": "Кафе «Пір'їнка»",
@@ -298,8 +303,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
     },
     "19": {
       "name": "Стрибкопарк",
@@ -356,8 +361,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
     },
     "23": {
       "name": "Сигнал здалеку",
@@ -368,8 +373,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
     },
     "24": {
       "name": "Вир гравітації",
@@ -380,8 +385,8 @@
         "date": "2026-12-28",
         "result": "a descriptive name made up for this skin; the name of the skin and five unusual cell names were searched on the web and not found as a brand (docs/product/space-skin.md §8); the lawyer review stays in #123"
       },
-      "asset": "placeholder/placeholder.svg",
-      "silhouette": "placeholder/placeholder.svg"
+      "asset": "pieces/sent.webp",
+      "silhouette": "pieces/sent.webp"
     },
     "25": {
       "name": "Планетарій",
@@ -912,8 +917,7 @@
   },
   "legal": {
     "sources": [
-      "buildings/*.webp, cards/*.webp, roles/*.webp, environment/*.webp: modelled in code (tools/skin-art/space_art.py) and rendered in Blender (Cycles) by tools/skin-art, style «Blender: глина» chosen by the owner on 18.12.2026; an own world, no other franchise; no image generator, no third-party models or textures",
-      "placeholder/placeholder.svg: copied from the ua pack"
+      "buildings/*.webp, cards/*.webp, roles/*.webp, environment/*.webp, pieces/*.webp: modelled in code (tools/skin-art/space_art.py) and rendered in Blender (Cycles) by tools/skin-art, style «Blender: глина» chosen by the owner on 18.12.2026; an own world, no other franchise; no image generator, no third-party models or textures"
     ],
     "permissions": []
   }
