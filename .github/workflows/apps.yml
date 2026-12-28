@@ -77,6 +77,13 @@ jobs:
         shell: bash # with pipefail
         env:
           RELEASE_APK: /tmp/release.apk
+      # Last: it starts Chrome, whose first run keeps the emulator busy.
+      - name: Back from Google on the emulator
+        run: |
+          adb uninstall com.ralevio.rollisle
+          adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          pnpm --dir apps test:android-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -105,6 +112,7 @@ jobs:
           if-no-files-found: error
       - run: |
           mkdir -p apps/shots
+          pnpm --dir apps test:mac-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
           pnpm --dir apps test:mac 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
         shell: bash # with pipefail
       - if: always()

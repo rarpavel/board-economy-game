@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Rollisle</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      body {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        text-align: center;
+        font:
+          1.125rem/1.45 system-ui,
+          sans-serif;
+        color: #3b2a20;
+        background: #fbf6ee;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        line-height: 1.25;
+      }
+      p {
+        margin: 0;
+        max-width: 28rem;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 52px;
+        padding: 0 28px;
+        border-radius: 16px;
+        font-weight: 700;
+        color: #fff;
+        background: #a84a22;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 3px solid #3b2a20;
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Go back to the Rollisle app</h1>
+    <p id="text">You'll finish signing in there. You can close this tab</p>
+    <a id="open" hidden>Open Rollisle</a>
+    <script src="/app-return.js"></script>
+  </body>
+</html>

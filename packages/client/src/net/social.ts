@@ -21,6 +21,8 @@ import {
   type SocialProvider,
   type SocialResult,
 } from './account.ts';
+import { hasAppSignIn } from '../app/nativeApp.ts';
+import { parseAppReturn, runAppSocial, settleAppReturn } from './appSocial.ts';
 
 /** Provider names are brands: never translated. */
 export const PROVIDER_NAMES: Readonly<Record<SocialProvider, string>> = {
@@ -105,6 +107,8 @@ export async function runSocial(
   intent: SocialIntent,
   env: SocialEnv = browserEnv,
 ): Promise<SocialResult> {
+  if (env === browserEnv && hasAppSignIn(navigator.userAgent))
+    return runAppSocial(api, provider, intent);
   current?.('cancelled');
   const popup = env.open('about:blank', POPUP_NAME, POPUP_FEATURES);
   const started = await api.startSocial(provider, intent, popup !== null);
@@ -145,7 +149,7 @@ export async function runSocial(
   });
 }
 
-/** After a same-window flow: the result the return page kept, claimed once. Null when there is none. */
+/** After a same-window flow or an app shell's cold start: the result the return page kept, claimed once; null = none. */
 export async function resumeSocialReturn(
   api: AccountApi,
   storage: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage,
@@ -153,6 +157,9 @@ export async function resumeSocialReturn(
   const raw = storage.getItem(SOCIAL_RETURN_KEY);
   if (raw === null) return null;
   storage.removeItem(SOCIAL_RETURN_KEY);
+  // An app shell whose page was gone when the player came back from Google (net/appSocial.ts).
+  const app = parseAppReturn(raw);
+  if (app !== null) return settleAppReturn(api, app);
   const r = parseSocialReturn(raw);
   return r === null ? null : settle(api, r);
 }

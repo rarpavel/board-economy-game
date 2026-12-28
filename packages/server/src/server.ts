@@ -108,6 +108,14 @@ import {
   type SocialDeps,
 } from './accounts/social.ts';
 import {
+  handleSocialAppCallback,
+  handleSocialAppClaim,
+  handleSocialAppStart,
+  isAppCallback,
+  SOCIAL_APP_CLAIM_PATH,
+  SOCIAL_APP_START_PATH,
+} from './accounts/social-app.ts';
+import {
   handleSessionClaim,
   handleSessionTransfer,
   SESSION_CLAIM_PATH,
@@ -304,6 +312,8 @@ function mountAuth(
     all(path: RegExp, fn: (req: IncomingMessage, res: ServerResponse) => void): unknown;
   }): void => {
     app.all(path, (req, res) => {
+      // The app shells' sign-in comes back to the same address as the browser's (social-app.ts).
+      if (isAppCallback(req.url)) return void handleSocialAppCallback(social, req, res);
       handler(req, res).catch((e: unknown) => {
         console.error('auth request failed', (e as Error).message);
         if (!res.headersSent) res.writeHead(500);
@@ -510,6 +520,12 @@ function mountAuth(
     });
     app.all(new RegExp(`^${SOCIAL_CLAIM_PATH}$`), (req, res) => {
       void handleSocialClaim(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_APP_START_PATH}$`), (req, res) => {
+      void handleSocialAppStart(social, req, res);
+    });
+    app.all(new RegExp(`^${SOCIAL_APP_CLAIM_PATH}$`), (req, res) => {
+      void handleSocialAppClaim(social, req, res);
     });
   };
 }

@@ -26,7 +26,49 @@ function openOutside(url) {
   if (/^(https|mailto):/i.test(url)) void shell.openExternal(url);
 }
 
-function createWindow() {
+/**
+ * The way back from Google, `com.ralevio.rollisle://signin?code=…` or `?error=…`, as the page's fragment. Any program or
+ * page can open this address, so only a well-formed code or a known error goes on, and the server takes the code from
+ * the session that began the sign-in alone (packages/client/src/net/appSocial.ts).
+ * @param {string} url
+ */
+function signInFragment(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'com.ralevio.rollisle:' || u.host !== 'signin') return null;
+  const code = u.searchParams.get('code') ?? '';
+  const error = u.searchParams.get('error') ?? '';
+  if (/^[A-Za-z0-9]{32}$/.test(code)) return `app=${code}`;
+  return error === 'cancelled' || error === 'failed' ? `app-error=${error}` : null;
+}
+
+/** @param {string} url */
+async function signInReturn(url) {
+  const fragment = signInFragment(url);
+  if (fragment === null) return;
+  await app.whenReady();
+  const open = BrowserWindow.getAllWindows()[0];
+  const cold = `${SITE}/auth-return.html#${fragment}`;
+  if (open === undefined) return createWindow(cold);
+  if (open.isMinimized()) open.restore();
+  open.show();
+  app.focus({ steal: true });
+  const taken =
+    isSite(open.webContents.getURL()) &&
+    (await open.webContents
+      .executeJavaScript(
+        `typeof rollisleSignInReturn === 'function' && rollisleSignInReturn('${fragment}')`,
+      )
+      .catch(() => false));
+  // The page is not the game right now (offline, still loading): it starts with the code.
+  if (taken !== true) void open.loadURL(cold).catch(() => undefined);
+}
+
+function createWindow(url = SITE) {
   const win = new BrowserWindow({
     title: 'Rollisle',
     width: 1280,
@@ -56,7 +98,7 @@ function createWindow() {
   page.on('render-process-gone', (_e, details) => {
     if (details.reason !== 'clean-exit') void win.loadURL(SITE).catch(() => undefined);
   });
-  void win.loadURL(SITE).catch(() => undefined);
+  void win.loadURL(url).catch(() => undefined);
 }
 
 function setMenu() {
@@ -85,12 +127,17 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   // The game knows its shells by this mark (packages/client/src/app/nativeApp.ts).
-  app.userAgentFallback = `${app.userAgentFallback} RollisleApp/1`;
+  app.userAgentFallback = `${app.userAgentFallback} RollisleApp/1.1`;
   app.on('second-instance', () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (win === undefined) return;
     if (win.isMinimized()) win.restore();
     win.focus();
+  });
+  // macOS hands over the address the player's browser opened, also the one that started the app.
+  app.on('open-url', (e, url) => {
+    e.preventDefault();
+    void signInReturn(url);
   });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

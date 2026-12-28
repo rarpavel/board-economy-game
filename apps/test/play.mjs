@@ -15,7 +15,13 @@ export async function startFirstMatch(page) {
   await page.getByTestId('nick').waitFor();
   await page.getByRole('button', { name: 'Далі' }).click();
   await page.getByRole('button', { name: 'Так, почати навчальну партію' }).click();
-  await page.getByTestId('first-role').waitFor({ timeout: 60_000 });
+  // The bots pick their roles in about 3 s, so on a slow device the role card may be gone before the page draws it: the
+  // goal card, which waits for the player, says as well that the match is on.
+  await page
+    .getByTestId('first-role')
+    .or(page.getByTestId('goal-card'))
+    .first()
+    .waitFor({ timeout: 60_000 });
 }
 
 /** After a restart: the hub or the match again, not the first steps. */
