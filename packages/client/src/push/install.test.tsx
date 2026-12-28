@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analytics } from '../analytics/instance.ts';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { InstallSetting } from '../settings/InstallSetting.tsx';
+import { ASKED_KEY } from './ask.ts';
 import { INSTALL_ANSWERED_KEY, installWay, listenInstall } from './install.ts';
 import { InstallCard } from './InstallCard.tsx';
 
@@ -148,11 +149,28 @@ describe('install the game from the browser (З800)', () => {
     await render(<InstallCard />);
     await tap('install-add');
     const steps = q('install-steps');
+    // Remembered before the steps close: the player may go straight to «Share».
+    expect(localStorage.getItem(INSTALL_ANSWERED_KEY)).toBe('1');
     expect(steps?.querySelectorAll('li')).toHaveLength(2);
     expect(steps?.textContent).toContain("Спершу прив'яжи вхід у Профілі");
     await tap('install-steps-ok');
     expect(q('install-card')).toBeNull();
-    expect(localStorage.getItem(INSTALL_ANSWERED_KEY)).toBe('1');
+  });
+
+  it('Safari on iPhone: the push card has shown the same steps, so the hub does not', async () => {
+    setUa(SAFARI);
+    localStorage.setItem(ASKED_KEY, '1');
+    await render(<InstallCard />);
+    expect(q('install-card')).toBeNull();
+  });
+
+  it('a copy at /b/<build>/ keeps the browser banner back and offers nothing', () => {
+    vi.stubEnv('BASE_URL', '/b/1/');
+    setUa(ANDROID);
+    const { e } = offer();
+    vi.unstubAllEnvs();
+    expect(e.defaultPrevented).toBe(true);
+    expect(installWay()).toBeNull();
   });
 
   it('a linked player on iPhone reads only the steps', async () => {

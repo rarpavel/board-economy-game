@@ -42,10 +42,10 @@ function setOffered(e: InstallPromptEvent | null): void {
 
 /** Before the first render: the browser may send its event early, and only once. */
 export function listenInstall(target: Window = window): void {
-  // A copy at `/b/<build>/` (#72) only finishes a match on an old machine.
-  if (import.meta.env.BASE_URL !== '/') return;
   target.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
+    // A copy at `/b/<build>/` (#72) only finishes a match on an old machine: no banner there and no offer either.
+    if (import.meta.env.BASE_URL !== '/') return;
     setOffered(e as InstallPromptEvent);
   });
   // Installed from here or from the browser's own menu.
