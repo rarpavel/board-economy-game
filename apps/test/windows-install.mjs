@@ -1,11 +1,12 @@
-/* global document, window */
+/* global window */
 /**
  * The Windows installer and the shell's part of the Google sign-in (docs/specs/109-app-google-sign-in.md): it installs
  * without questions, Google's address leaves for the browser, and Windows brings the way back to the running app. No
  * match is started.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, until } from './play.mjs';
 import { addressCommand, exe, root, shortcut, start } from './windows-app.mjs';
@@ -57,11 +58,12 @@ check(
 );
 await app.close();
 
-// The app was closed meanwhile: it starts with the code.
-({ app, page } = await start('--', `com.ralevio.rollisle://signin?code=${CODE}`));
-await until(
-  async () =>
-    (await page.evaluate(() => document.referrer).catch(() => '')).endsWith('/auth-return.html'),
+// The app was closed meanwhile: it starts with the code. The page is gone at once (it takes the code and opens the game),
+// so the test looks for it in the network log.
+const log = join(mkdtempSync(join(tmpdir(), 'rollisle-')), 'net.json');
+({ app } = await start(`--log-net-log=${log}`, '--', `com.ralevio.rollisle://signin?code=${CODE}`));
+await app.close();
+check(
+  readFileSync(log, 'utf8').includes('https://play.rollisle.com/auth-return.html'),
   'a closed app starts with the code',
 );
-await app.close();
