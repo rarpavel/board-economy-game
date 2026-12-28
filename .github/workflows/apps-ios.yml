@@ -74,6 +74,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Server and site of the next protocol
+        if: ${{ !cancelled() }}
         run: |
           kill "$(cat server.pid)"
           perl -pi -e 's/^(export const PROTOCOL_VERSION = )(\d+)/$1.($2+1)/e' packages/protocol/src/version.ts
@@ -83,6 +84,7 @@ jobs:
           nohup pnpm exec vite --port 4173 --strictPort --host localhost > ../../shots/site.log 2>&1 &
           curl -sS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$SITE"
       - name: Old app, new server
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project apps/ios/xcode/App/App.xcodeproj -scheme App \

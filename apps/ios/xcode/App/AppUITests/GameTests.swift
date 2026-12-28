@@ -68,13 +68,25 @@ final class GameTests: XCTestCase {
     private func startMatchWithBots() {
         // The question about statistics pushes the button off a phone's screen.
         if button("Не зараз").waitForExistence(timeout: 15) { button("Не зараз").tap() }
-        press("Грати")
+        see(button("Грати"))
         shot("play")
+        // The hub's big button and its tab have the same name; the tab only stays on the hub.
+        for play in controls.matching(NSPredicate(format: "label == %@", "Грати")).allElementsBoundByIndex {
+            play.tap()
+            if button("Почати з ботами").waitForExistence(timeout: 5) { break }
+        }
         press("Почати з ботами")
     }
 
+    /// WebKit gives a pressed or unpressed button (`aria-pressed`) as a switch.
+    private var controls: XCUIElementQuery {
+        let types: [XCUIElement.ElementType] = [.button, .switch, .toggleButton, .link, .menuItem]
+        return app.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType IN %@", types.map(\.rawValue)))
+    }
+
     private func button(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch
+        controls.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
     }
 
     private func text(_ part: String) -> XCUIElement {
@@ -92,12 +104,22 @@ final class GameTests: XCTestCase {
     }
 
     private func choose(_ list: String, _ option: String) {
-        let field = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] %@", list)).allElementsBoundByIndex
-            .first { [.popUpButton, .button, .comboBox, .other].contains($0.elementType) && $0.isHittable }
-        guard let field else { return fail("no list \(list)") }
+        // A list and its caption have the same name.
+        let named = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", list)).allElementsBoundByIndex
+            .filter { $0.elementType != .staticText }
+        guard let field = named.first(where: { $0.elementType != .other }) ?? named.last else {
+            return fail("no list \(list)")
+        }
         field.tap()
-        press(option)
+        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", option)).firstMatch
+        _ = item.waitForExistence(timeout: 5)
+        shot("list-\(option)")
+        // A long list opens as a menu that scrolls.
+        let menu = app.collectionViews.firstMatch
+        for _ in 0..<8 where !(item.exists && item.isHittable) && menu.exists { menu.swipeUp(velocity: .slow) }
+        see(item)
+        item.tap()
     }
 
     private func fail(_ what: String) {
