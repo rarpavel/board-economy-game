@@ -2521,6 +2521,25 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.290 Як складалася партія ✎ v1.12
+
+Картка на підсумках (spec §25 З640, D900, 28.12): капітал кожного по раундах і до трьох моментів, що пояснюють результат. Перед моментом стоїть `ui.plan.round`. `{group}` і `{cell}` = назви з поля, `{when}` = `ui.plan.round` або `ui.story.start`. Дієслова в теперішньому часі, щоб не вгадувати рід гравця. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.story.title` | Як складалася партія | How the match went |
+| `ui.story.start` | Початок партії | Start of the match |
+| `ui.story.capitalAt` | Капітал: {when} | Net worth: {when} |
+| `ui.story.slider` | Раунд на графіку | Round on the chart |
+| `ui.story.lead.you` | Ти попереду, і вже до кінця | You take the lead and keep it to the end |
+| `ui.story.lead.other` | Попереду {nick}, і вже до кінця | {nick} takes the lead and keeps it to the end |
+| `ui.story.group.you` | Уся група «{group}» твоя: {amount} ренти за партію | You own all of {group}: {amount} in rent over the match |
+| `ui.story.group.other` | {nick} має всю групу «{group}»: {amount} ренти за партію | {nick} owns all of {group}: {amount} in rent over the match |
+| `ui.story.paid` | Твоя найдорожча рента: {cell}, {amount}. Отримує {nick} | Your most expensive rent: {cell}, {amount}. Paid to {nick} |
+| `ui.story.got` | Найбільша рента для тебе: {cell}, {amount}. Платить {nick} | Your biggest rent received: {cell}, {amount}. Paid by {nick} |
+| `ui.story.bankrupt` | Твоє банкрутство | You go bankrupt |
+| `ui.story.surrender` | Ти здаєшся | You surrender |
+
 ### 4.295 Твоя статистика в профілі ✎ v1.12
 
 Блок у «Профілі» над «Останніми партіями» (spec §25 З650, D910, 28.12). Числа бачить лише сам гравець. Назва ролі = `role.*.name`. `ui.profile.stats.empty` стоїть замість чисел, доки немає жодної дограної партії. Рекомендоване, прийнято за дорученням Pasha.

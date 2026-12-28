@@ -1377,6 +1377,19 @@ export const uk = {
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
+  // texts-v1 §4.290 Як складалася партія
+  'ui.story.title': 'Як складалася партія',
+  'ui.story.start': 'Початок партії',
+  'ui.story.capitalAt': 'Капітал: {when}',
+  'ui.story.slider': 'Раунд на графіку',
+  'ui.story.lead.you': 'Ти попереду, і вже до кінця',
+  'ui.story.lead.other': 'Попереду {nick}, і вже до кінця',
+  'ui.story.group.you': 'Уся група «{group}» твоя: {amount} ренти за партію',
+  'ui.story.group.other': '{nick} має всю групу «{group}»: {amount} ренти за партію',
+  'ui.story.paid': 'Твоя найдорожча рента: {cell}, {amount}. Отримує {nick}',
+  'ui.story.got': 'Найбільша рента для тебе: {cell}, {amount}. Платить {nick}',
+  'ui.story.bankrupt': 'Твоє банкрутство',
+  'ui.story.surrender': 'Ти здаєшся',
 } as const;
 
 export type MessageKey = keyof typeof uk;

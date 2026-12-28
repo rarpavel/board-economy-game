@@ -1366,4 +1366,17 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',
+  // texts-v1 §4.290 Як складалася партія
+  'ui.story.title': 'How the match went',
+  'ui.story.start': 'Start of the match',
+  'ui.story.capitalAt': 'Net worth: {when}',
+  'ui.story.slider': 'Round on the chart',
+  'ui.story.lead.you': 'You take the lead and keep it to the end',
+  'ui.story.lead.other': '{nick} takes the lead and keeps it to the end',
+  'ui.story.group.you': 'You own all of {group}: {amount} in rent over the match',
+  'ui.story.group.other': '{nick} owns all of {group}: {amount} in rent over the match',
+  'ui.story.paid': 'Your most expensive rent: {cell}, {amount}. Paid to {nick}',
+  'ui.story.got': 'Your biggest rent received: {cell}, {amount}. Paid by {nick}',
+  'ui.story.bankrupt': 'You go bankrupt',
+  'ui.story.surrender': 'You surrender',
 };
