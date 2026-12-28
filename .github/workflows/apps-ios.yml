@@ -13,7 +13,7 @@ on:
     - cron: '20 5 * * 1' # the client moves on without touching apps/ios
   workflow_dispatch:
 concurrency:
-  group: apps-ios-${{ github.ref }}
+  group: apps-ios-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read

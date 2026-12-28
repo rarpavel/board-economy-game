@@ -15,13 +15,7 @@ final class GameTests: XCTestCase {
     /// The first steps and the first match with bots, then the same player after the app was closed.
     func test1FirstMatchAndRestart() {
         app.launch()
-        press("Українська", within: slow)
-        shot("1-age")
-        choose("Місяць", "березень")
-        choose("Рік", "2000")
-        press("Далі")
-        shot("2-nick")
-        press("Далі")
+        firstSteps()
         press("Так, почати навчальну партію")
         see(text("Мета"), within: slow)
         shot("3-match")
@@ -43,26 +37,40 @@ final class GameTests: XCTestCase {
     }
 
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
+    /// That server keeps nothing of the first one, so the player starts over, still in the app's own client.
     func test3OldAppNewServer() {
         app.launch()
-        see(button("Грати"), within: slow)
+        firstSteps()
         startMatchWithBots()
-        // The app's own client is refused here, so the match can only come from the site's.
-        see(button("Грати").exists ? button("Грати") : button("Меню"), within: slow)
-        sleep(15)
-        shot("6-moved-to-site")
+        // Refused: the site's client opens on its hub, past the first steps, because it is the same guest.
+        sleep(20)
+        shot("6-on-the-site")
         XCTAssertFalse(button("Українська").exists, "the same player on the site's client")
-        if button("Грати").exists { startMatchWithBots() }
+        // Only the site's client speaks this server's protocol.
+        startMatchWithBots()
         see(button("Меню"), within: slow)
-        shot("7-match-on-site")
+        shot("7-match")
     }
 
     // MARK: - Steps
 
+    private func firstSteps() {
+        press("Українська", within: slow)
+        shot("1-age")
+        choose("Місяць", "березень")
+        choose("Рік", "2000")
+        press("Далі")
+        see(text("Нік"))
+        shot("2-nick")
+        press("Далі")
+    }
+
     private func startMatchWithBots() {
+        // The question about statistics pushes the button off a phone's screen.
+        if button("Не зараз").waitForExistence(timeout: 15) { button("Не зараз").tap() }
         press("Грати")
-        shot("play-sheet")
-        press("Почати")
+        shot("play")
+        press("Почати з ботами")
     }
 
     private func button(_ name: String) -> XCUIElement {
