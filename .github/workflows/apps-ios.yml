@@ -25,6 +25,8 @@ jobs:
   iphone:
     runs-on: xcode-27
     timeout-minutes: 45
+    outputs:
+      shots: ${{ steps.shots.outputs.shots }} # none when GitHub had no Mac and dropped the job
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -92,8 +94,10 @@ jobs:
             -only-testing:AppUITests/GameTests/test3OldAppNewServer 2>&1 | tee shots/next.log | tail -40 ||
             { echo "::error::$(grep -E 'error:' shots/next.log | sort -u | head -c 3000 | tr '\n' ' ')"; exit 1; }
       - name: Pictures
+        id: shots
         if: always()
         run: |
+          mkdir -p shots; echo shots=yes >> "$GITHUB_OUTPUT"
           for run in first next; do
             [ -d shots/$run.xcresult ] || continue
             xcrun xcresulttool export attachments --path shots/$run.xcresult --output-path shots/$run
@@ -107,7 +111,7 @@ jobs:
   file:
     # Runs none of the pull request's code: the pictures go beside the other trial builds (docs/ops/apps.md).
     needs: iphone
-    if: ${{ !cancelled() && needs.iphone.result != 'cancelled' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ !cancelled() && needs.iphone.outputs.shots == 'yes' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
