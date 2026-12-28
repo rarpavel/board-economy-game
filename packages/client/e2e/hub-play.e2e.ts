@@ -14,7 +14,9 @@ test('a phone opens the ways to play in the «Грати» sheet', async ({ brow
     // The big button and the tiles sit above the tab bar, without scrolling.
     const box = await hero.boundingBox();
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(640);
-    await expect(page.getByRole('button', { name: 'Створити кімнату' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Створити кімнату', exact: true })).toHaveCount(
+      0,
+    );
 
     await hero.click();
     const sheet = page.getByTestId('play-sheet');

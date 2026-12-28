@@ -631,47 +631,31 @@ export function Home({
       {/* Inert under the modal sheet; also hidden from the accessibility tree so only the sheet's «Ввести код» is a
           button with that name. */}
       <div className="hub-play-actions" {...(playSheet ? { 'aria-hidden': true } : {})}>
+        {/* З770, WCAG 2.5.3: the big line and the small one are the button's name together, so it can be said by voice as
+            it reads. The space keeps the last word of one and the first of the other apart. */}
         <button
           type="button"
           className="rl-cta hub-play-hero"
           data-testid="hub-play"
-          aria-labelledby="hub-play-label"
-          aria-describedby="hub-play-sub"
           onClick={() => openPlay()}
         >
           <Icon name="dice" size={32} />
-          <span id="hub-play-label" className="hub-play-label">
-            {t('ui.hub.play')}
-          </span>
-          <span id="hub-play-sub" className="sub">
-            {summary}
-          </span>
+          <span className="hub-play-label">{t('ui.hub.play')}</span>{' '}
+          <span className="sub">{summary}</span>
         </button>
         <div className="hub-tiles">
-          <button
-            type="button"
-            className="hub-tile"
-            aria-labelledby="hub-tile-friends-t"
-            aria-describedby="hub-tile-friends"
-            onClick={() => openPlay('friends')}
-          >
+          <button type="button" className="hub-tile" onClick={() => openPlay('friends')}>
             <span className="hub-tile-icon teal" aria-hidden="true">
               <Icon name="people" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-friends-t" className="hub-tile-title">
-                {t('ui.hub.withFriends')}
-              </span>
-              <span id="hub-tile-friends" className="hub-tile-desc">
-                {t('ui.hub.createRoom')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.withFriends')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.createRoom')}</span>
             </span>
           </button>
           <button
             type="button"
             className="hub-tile"
-            aria-labelledby="hub-tile-code-t"
-            aria-describedby="hub-tile-code"
             data-testid="hub-code"
             onClick={() => openPlay('code')}
           >
@@ -679,12 +663,8 @@ export function Home({
               <Icon name="key" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-code-t" className="hub-tile-title">
-                {t('ui.hub.enterCode')}
-              </span>
-              <span id="hub-tile-code" className="hub-tile-desc">
-                {t('ui.hub.enterCodeDesc')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.enterCode')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.enterCodeDesc')}</span>
             </span>
           </button>
         </div>

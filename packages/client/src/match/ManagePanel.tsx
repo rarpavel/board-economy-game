@@ -1003,10 +1003,14 @@ function PropertyList({
                     <button
                       type="button"
                       aria-disabled={off}
-                      aria-label={`${t('ui.property.mortgage', { amount: amount(h.mortgage) })} · ${name(h.cell)}`}
+                      // З770, WCAG 2.5.3: the name keeps every word on the button, the small line too.
+                      aria-label={`${t('ui.property.mortgage', { amount: amount(h.mortgage) })} ${t(
+                        'ui.property.mortgageNote',
+                        { amount: amount(redeemAfterMortgage(state, config, me, h.cell)) },
+                      )} · ${name(h.cell)}`}
                       onClick={() => !off && act({ type: 'MORTGAGE', cell: h.cell })}
                     >
-                      {t('ui.property.mortgage', { amount: amount(h.mortgage) })}
+                      {t('ui.property.mortgage', { amount: amount(h.mortgage) })}{' '}
                       <small className="btn-note">
                         {t('ui.property.mortgageNote', {
                           amount: amount(redeemAfterMortgage(state, config, me, h.cell)),

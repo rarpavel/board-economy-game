@@ -1002,7 +1002,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.appearance.default` | Стандартний | Standard |
 | `ui.appearance.choose` | Обрати | Choose |
 | `ui.appearance.chosen` | Обрано | Chosen |
-| `ui.appearance.level` | Рівень {n} | Level {n} |
+| `ui.appearance.level` | На рівні {n} | Level {n} |
 | `ui.appearance.levelA11y` | Відкриється на рівні {n} | Unlocks at level {n} |
 | `ui.appearance.achievement` | За досягнення | Achievement reward |
 

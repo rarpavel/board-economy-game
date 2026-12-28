@@ -262,7 +262,7 @@ export const uk = {
   'ui.appearance.default': 'Стандартний',
   'ui.appearance.choose': 'Обрати',
   'ui.appearance.chosen': 'Обрано',
-  'ui.appearance.level': 'Рівень {n}',
+  'ui.appearance.level': 'На рівні {n}',
   'ui.appearance.levelA11y': 'Відкриється на рівні {n}',
   'ui.appearance.achievement': 'За досягнення',
   'ui.call.button': 'Покликати друга',

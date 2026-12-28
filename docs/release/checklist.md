@@ -11,7 +11,7 @@ Owner: **agent** = done and checked by an agent, **Pasha** = needs Pasha's accou
 | 3 | Browsers (decision 4): Playwright release smoke (`packages/client/e2e/release.e2e.ts`, `@release`) on chromium, firefox, webkit, Pixel 7, iPhone 13 | agent | auto | nightly run on main green | | | pending |
 | 4 | Browsers on real devices: #7 Android in Chrome; #7 iPhone in Safari and as installed PWA (push arrives, Wake Lock holds) | Pasha | manual | all three pass | | | pending |
 | 5 | Minimum device (decision 5), full Ukrainian and neutral skins: ≥ 55 fps, p95 frame ≤ 20 ms, 0 frames > 50 ms in `normal`; first board frame ≤ 8 s cold / ≤ 2 s warm on «Fast 4G»; 40-min match without a crash, heap at end ≤ 1.5× minute 5; 360×640 without horizontal scroll | Pasha (devices), agent (Remote Control) | manual | every number within its limit; device model, OS, browser version recorded | | | pending |
-| 6 | WCAG report passed (#108) | agent | auto | report has no open failure | | | pending |
+| 6 | WCAG report passed (#108) | agent | auto | report has no open failure | [wcag-report.md](../a11y/wcag-report.md): no known failure; real screen readers and the flash measurement still to do | 28.12 | pending |
 | 7 | Restore test passed within the last 30 days (#75) | agent | auto | `restore-test.yml` green, run ≤ 30 days old | | | pending |
 | 8 | Cost alerts live (#73) | agent + Pasha (billing) | auto + one-time setup | 50/80/100% alerts fired in a test | | | pending |
 | 9 | Sentry alerts and uptime monitor live (#74) | Pasha (account), agent | one-time setup | `docs/ops/README.md` setup steps dated; a test event reached email | | | pending |
