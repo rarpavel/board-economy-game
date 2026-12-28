@@ -484,6 +484,8 @@ def render_skin(skin, out, k, samples):
             frame(11.5, 12, 24, 0, cz, 32, k, samples), light(), draw(), shoot(f'{out}/{skin}-{part}-{name}.png')
     frame(13, 10, 40, 0, -2.5, 30, k, samples), light(), art.CENTRE(), shoot(f'{out}/{skin}-centre.png')
     frame(12, 6, 32, 0, 0, 12, k, samples), light(), art.ORNAMENT(), shoot(f'{out}/{skin}-ornament.png')
+    for name, (draw, (w, h, cz)) in getattr(art, 'HUB', {}).items():  # what drifts around the hub's still
+        frame(w, h, 60, 0, cz, 24, k, samples), light(), draw(), shoot(f'{out}/{skin}-hub-{name}.png')
 
 
 ALL = [('pawns', n) for n in PAWNS] + [('dice', n) for n in DICE] + [('corners', f'{s}-{c}') for s in CORNERS for c in CORNERS[s]] + \
