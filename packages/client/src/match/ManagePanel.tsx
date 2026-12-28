@@ -41,7 +41,7 @@ import { useArmed } from './useArmed.ts';
 import { SellLevel } from './SellLevel.tsx';
 import { cellRent, rentAtLevel } from './why.ts';
 import { Button, Chip } from '../ui/index.ts';
-import { Segmented } from '../ui/forms/index.ts';
+import { Segmented, Select } from '../ui/forms/index.ts';
 import { DecisionCard, Money } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
@@ -71,6 +71,8 @@ export interface ManagePanelProps {
   readonly onPickCell?: (cell: number) => void;
   /** Island plan I-A2: the cell picked on the board; its row shows it. */
   readonly pickedCell?: number | null;
+  /** Spec §25 З700: under the side panel's tabs «Чиє майно» is a list, not a second row of tabs. */
+  readonly whoseList?: boolean;
   /**
    * Re-audit r4 i2 M1, u4 M2: the basket «Збудувати» sent was built; on a phone the sheet steps aside so the buildings
    * are seen growing.
@@ -113,6 +115,7 @@ export function ManagePanel({
   listAlways = false,
   onPickCell,
   pickedCell = null,
+  whoseList = false,
   onBuild,
   closeBasketAfterBuild = false,
   onBasket,
@@ -771,6 +774,7 @@ export function ManagePanel({
           recommended={step?.cell ?? null}
           onPick={onPickCell}
           picked={pickedCell}
+          whoseList={whoseList}
         />
       )}
 
@@ -868,6 +872,8 @@ interface PropertyListProps {
   readonly onPick: ((cell: number) => void) | undefined;
   /** Island plan I-A2: the cell picked on the board, or null. */
   readonly picked: number | null;
+  /** З700: «Чиє майно» as a list, not a second row of tabs. */
+  readonly whoseList: boolean;
 }
 
 /**
@@ -887,6 +893,7 @@ function PropertyList({
   recommended,
   onPick,
   picked,
+  whoseList,
 }: PropertyListProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -914,6 +921,7 @@ function PropertyList({
   const own = seat === me;
   const cash = state.seats.find((s) => s.seat === me)?.cash ?? 0;
   const amount = (n: number): string => formatAmount(locale, n);
+  const Whose = whoseList ? Select : Segmented;
   const off = mode === 'none' || busy;
   const rows = sheetRows(state, config, seat);
   const summary = sheetSummary(rows);
@@ -927,7 +935,7 @@ function PropertyList({
     <div className="holdings" data-testid="holdings">
       <div className="holdings-head">
         {others.length > 0 && (
-          <Segmented
+          <Whose
             value={String(seat)}
             label={t('ui.sheet.whose')}
             hideLabel
