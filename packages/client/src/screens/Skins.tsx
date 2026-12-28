@@ -6,6 +6,7 @@
  * скін» records demand (D71). Purchases live only here and on the host's showcase, never in a match.
  * A field the player does not have, and the client can draw, also offers «Спробувати з ботами» (D76, D208): one solo
  * match with bots on it, with a single-use trial token from the server (3 a day per skin).
+ * In a build for an app store (З850) items for sale are not listed at all; what was bought elsewhere is.
  * UI redesign S8 (mockup «Скіни»): a grid of tiles, each with a preview (shop/SkinPreview.tsx), the name and the state
  * button; the chosen item has a honey outline.
  */
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
+import { isStoreApp } from '../app/nativeApp.ts';
 import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -36,6 +38,7 @@ import {
   boughtItem,
   SKIN_TABS,
   withOffer,
+  withoutSales,
   skinRows,
   type ShopView,
   type SkinRow,
@@ -139,7 +142,14 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     setRefunded((wardrobe.refunded ?? []).filter((id) => !seen.includes(id)));
     // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
     setRoomSkin(forgetUnowned(wardrobe.owned, undefined, undefined, packs));
-    setSale({ catalogue: withOffer(COSMETICS, offer?.items ?? null), offer, country });
+    const catalogue = withOffer(COSMETICS, offer?.items ?? null);
+    setSale({
+      catalogue: isStoreApp(navigator.userAgent)
+        ? withoutSales(catalogue, wardrobe.owned)
+        : catalogue,
+      offer,
+      country,
+    });
     setView({
       owned: wardrobe.owned,
       wanted: items?.wanted ?? [],
