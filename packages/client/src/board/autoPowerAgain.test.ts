@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   AUTO_POWER_REST_MS,
+  AUTO_POWER_ROW_MS,
   AUTO_POWER_WARMUP_MS,
   AUTO_POWER_WINDOW_MS,
   FrameWatch,
@@ -57,5 +58,32 @@ describe('a match that turns slow later (З711)', () => {
     feed(watch, SLOW, AUTO_POWER_REST_MS - SLOW);
     feed(watch, SMOOTH, 3 * AUTO_POWER_WINDOW_MS);
     expect(powerStep()).toBe(0);
+  });
+
+  it.each([48, 50, 40])('a display that drops to an even %i Hz is not a slow phone', (hz) => {
+    const watch = kept();
+    feed(watch, SMOOTH, AUTO_POWER_REST_MS);
+    for (let k = 0; k < 60 * hz; k++) watch.frame(1000 / hz + (k % 2 === 0 ? 0.3 : -0.3));
+    expect(powerStep()).toBe(0);
+  });
+
+  it('uneven frames of the same average still step down', () => {
+    const watch = kept();
+    feed(watch, SMOOTH, AUTO_POWER_REST_MS);
+    for (let k = 0; k < 600; k++) watch.frame(k % 3 === 0 ? 33.4 : 16.7);
+    expect(powerStep()).toBe(1);
+  });
+
+  it('two slow windows with a long pause between them are not in a row', () => {
+    const watch = kept();
+    feed(watch, SMOOTH, AUTO_POWER_REST_MS);
+    const slowWindow = (from: number): void => {
+      for (let t = 0; t < AUTO_POWER_WINDOW_MS; t += SLOW) watch.frame(SLOW, from + t);
+    };
+    slowWindow(0);
+    slowWindow(AUTO_POWER_WINDOW_MS + 2 * AUTO_POWER_ROW_MS);
+    expect(powerStep()).toBe(0);
+    slowWindow(2 * AUTO_POWER_WINDOW_MS + 2 * AUTO_POWER_ROW_MS);
+    expect(powerStep()).toBe(1);
   });
 });

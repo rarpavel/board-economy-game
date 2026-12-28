@@ -2,8 +2,9 @@
  * #79 decision 3 and island re-audit r2 H19: the board steps itself down when the device cannot keep up. It watches
  * the gaps between animation frames while the island lives; when a window of AUTO_POWER_WINDOW_MS shows a p95 gap
  * over AUTO_POWER_P95_MS, it takes one step: first economy (15 life frames, 30 fps cap, fewer particles, resolution
- * 1.5), then no life at all. A window that keeps up ends the watch. The step holds for the page's session, so the next
- * match starts where this one ended. The player's own settings are never changed: this only adds to them.
+ * 1.5), then no life at all. A window that keeps up ends the watch, or with `again` (a match's board, З711) is followed
+ * by a rest and another look. The step holds for the page's session, so the next match starts where this one ended. The
+ * player's own settings are never changed: this only adds to them.
  */
 
 /** Gaps between animation frames over this, in ms at the 95th percentile, mean the device does not keep up. */
@@ -40,6 +41,8 @@ export interface PowerWindow {
  * whole match one busy window is chance.
  */
 export const AUTO_POWER_REST_MS = 60_000;
+/** Two slow windows further apart than this (another tab or an open sheet between them) are not in a row. */
+export const AUTO_POWER_ROW_MS = 30_000;
 
 export interface FrameWatchOptions {
   /** Look again after `AUTO_POWER_REST_MS` instead of ending with the first window that keeps up; off by default. */
@@ -57,9 +60,12 @@ export function median(samples: readonly number[]): number {
   return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
 }
 
-/** Whether a slow window's gaps are a browser's 30 fps frame cap: even, about 33 ms (`CAP_MIN_MS`…`CAP_MAX_MS`, `CAP_SPREAD`). */
-export function cappedWindow(medianMs: number, p95Ms: number): boolean {
-  return medianMs >= CAP_MIN_MS && medianMs <= CAP_MAX_MS && p95Ms <= medianMs * CAP_SPREAD;
+/**
+ * Whether a slow window's gaps are a browser's frame cap: even, and from `minMs` to `CAP_MAX_MS` (`CAP_SPREAD`). The
+ * default is the 30 fps cap, about 33 ms.
+ */
+export function cappedWindow(medianMs: number, p95Ms: number, minMs = CAP_MIN_MS): boolean {
+  return medianMs >= minMs && medianMs <= CAP_MAX_MS && p95Ms <= medianMs * CAP_SPREAD;
 }
 
 /** 0: full; 1: economy; 2: economy and no life. */
@@ -150,7 +156,8 @@ export class FrameWatch {
   private rest = 0;
   /** The first window has kept up: from here on a step takes two slow windows in a row. */
   private kept = false;
-  private slowBefore = false;
+  /** When the slow window that waits for a second one ended. */
+  private slowAt: number | null = null;
   private readonly options: FrameWatchOptions;
 
   constructor(options: FrameWatchOptions = {}) {
@@ -161,7 +168,8 @@ export class FrameWatch {
     return !this.done;
   }
 
-  frame(gap: number): void {
+  /** `at` is the frame's own time: it tells windows in a row from windows with a pause between them. */
+  frame(gap: number, at = 0): void {
     if (this.done || !(gap > 0) || gap >= PAUSE_MS) return;
     if (this.rest > 0) {
       this.rest -= gap;
@@ -177,7 +185,9 @@ export class FrameWatch {
     const p95Ms = p95(this.gaps);
     const medianMs = median(this.gaps);
     const slow = p95Ms > AUTO_POWER_P95_MS;
-    const capped = slow && this.options.capAware === true && cappedWindow(medianMs, p95Ms);
+    // A device that has kept up and now gives even 40-50 fps has a display that lowered its refresh rate, not a slow GPU.
+    const capMin = this.kept ? 0 : CAP_MIN_MS;
+    const capped = slow && this.options.capAware === true && cappedWindow(medianMs, p95Ms, capMin);
     this.gaps = [];
     this.sum = 0;
     const report = (): void =>
@@ -190,16 +200,16 @@ export class FrameWatch {
     if (!slow || capped) {
       if (!this.kept) report();
       this.kept = true;
-      this.slowBefore = false;
+      this.slowAt = null;
       this.rest = AUTO_POWER_REST_MS;
       this.done = this.options.again !== true;
       return;
     }
-    if (this.kept && !this.slowBefore) {
-      this.slowBefore = true;
+    if (this.kept && (this.slowAt === null || at - this.slowAt > AUTO_POWER_ROW_MS)) {
+      this.slowAt = at;
       return;
     }
-    this.slowBefore = false;
+    this.slowAt = null;
     stepDown();
     report();
     // The new step settles (a new resolution caches the island again) before the next window counts.
