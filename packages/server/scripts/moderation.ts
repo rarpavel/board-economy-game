@@ -117,7 +117,7 @@ try {
       console.log(
         `${r.at}  ${r.action.padEnd(12)}  by ${r.actor}${r.until === null ? '' : `  until ${r.until}`}${
           r.reportId === null ? '' : `  report ${r.reportId}`
-        }  ${r.reason}`,
+        }${r.rule === null ? '' : `  rule ${r.rule}`}  ${r.reason}`,
       );
     console.log(`${rows.length} decisions`);
   } else usage();

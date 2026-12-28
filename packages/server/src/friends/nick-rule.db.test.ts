@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { moderationLog, users } from '../db/schema.ts';
-import { nickReplacement, resetNick, NICK_RULES } from './moderation.ts';
+import { decisionsAbout, nickReplacement, resetNick, NICK_RULES } from './moderation.ts';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/moderation.ts', import.meta.url));
 const NOW = new Date('2027-04-01T10:00:00Z');
@@ -50,5 +50,8 @@ it('the CLI keeps the named rule and refuses a mistyped one without touching the
   await expect(cli('insults')).rejects.toThrow();
   expect(await nickReplacement(h.db, target, new Date())).toBeNull();
   await cli('insult');
+  expect((await decisionsAbout(h.db, target)).find((r) => r.action === 'reset-nick')?.rule).toBe(
+    'insult',
+  );
   expect((await nickReplacement(h.db, target, new Date(Date.now() + 1000)))?.rule).toBe('insult');
 });

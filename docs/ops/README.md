@@ -67,6 +67,10 @@ labelled `ops:alert` stay as a log only.
 
 Призупинений гравець бачить на головному екрані, до коли, причину за видом скарги і адресу для оскарження (D769), тож завжди додавай `--report <reportId>`: без нього причина буде загальна. Той, хто скаржився, після `close` бачить, чи знайшли порушення (D770). Твій текст у лапках не бачить ніхто з них.
 
+## Зміна Умов чи Політики (D773)
+
+Тексти живуть на ralevio.com. Умови обіцяють казати в грі про суттєві зміни щонайменше за 30 днів, тож разом із такою зміною постав у грі нову дату, з якої вона діє: `LEGAL_VERSION` у `packages/client/src/legal/links.ts`, і виклади гру. Кожен гравець один раз побачить картку на головному екрані. Дрібні правки (одруківки, контакти) дати не міняють.
+
 ## Metrics
 
 `GET /metrics` on `METRICS_PORT` (9091 in production), internal only: Fly scrapes it through the `[metrics]` section of `fly.toml` (`port = 9091`, `path = "/metrics"`) into its managed Prometheus; Grafana at fly-metrics.net. Labels are fixed words, never ids. Series: `rooms_active{phase}`, `matches_active`, `clients_connected`, `action_latency_seconds`, `journal_write_seconds`, `journal_queue_depth`, `journal_oldest_unwritten_seconds`, `storage_paused_matches`, `journal_write_errors_total`, `journal_conflicts_total`, `reconnects_total{kind}`, `substitutions_total{reason}`, `rate_limited_total{what}`, `matches_finished_total{how}`, `retention_deleted_total{rule}`, `reports_open`, `reports_oldest_open_seconds`, plus Node process metrics (`nodejs_eventloop_lag_p99_seconds`, `process_resident_memory_bytes`, CPU).

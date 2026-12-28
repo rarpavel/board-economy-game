@@ -255,6 +255,8 @@ export interface LogRow {
   readonly reason: string;
   readonly reportId: string | null;
   readonly until: string | null;
+  /** D774: the nick rule the player was told; null for the other actions and older rows. */
+  readonly rule: string | null;
 }
 
 /** The decisions about one player, newest first (an appeal is answered from this). */
@@ -271,6 +273,7 @@ export async function decisionsAbout(db: Db, userId: string): Promise<LogRow[]> 
     reason: r.reason,
     reportId: r.reportId,
     until: r.until?.toISOString() ?? null,
+    rule: r.rule,
   }));
 }
 
