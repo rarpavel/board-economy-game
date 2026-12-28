@@ -1,0 +1,76 @@
+name: Apps Windows
+# The Windows installer of the trial app (apps/desktop, ADR 0010): builds it, installs it and starts it against the live
+# site. Apart from apps.yml, so that a change here neither waits for a Mac nor cancels one. The installer goes to the
+# same draft release «apps-trial» (docs/ops/apps.md). A merge does not build it again: the pull request already did.
+on:
+  push: # TEMP
+    branches: [claude/project-thread-ic8kxd]
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/test/play.mjs'
+      - 'apps/test/windows*.mjs'
+      - 'apps/pnpm-lock.yaml'
+      - '.github/workflows/apps-windows.yml'
+  workflow_dispatch:
+concurrency:
+  group: apps-windows-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash # with pipefail
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm --dir apps install --frozen-lockfile
+      - run: pnpm --dir apps/desktop package:windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: apps/desktop/out/windows/Rollisle-windows.exe
+          if-no-files-found: error
+      - name: Install, start, come back from Google
+        run: |
+          mkdir -p apps/shots
+          pnpm --dir apps test:windows-install 2>&1 | tee apps/shots/install.log || { echo "::error::$(tail -c 900 apps/shots/install.log | tr '\n' ' ')"; exit 1; }
+      - if: github.event_name != 'push' # TEMP
+        name: Play, start again, uninstall
+        run: |
+          pnpm --dir apps test:windows 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-shots
+          path: apps/shots/
+  file:
+    # Runs none of the pull request's code: it only moves the built file. Only a file that passed.
+    needs: windows
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the draft release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+      - run: |
+          set -euo pipefail
+          (cd files/windows-shots && zip -qr ../windows-shots.zip .)
+          gh release view apps-trial > /dev/null 2>&1 ||
+            gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
+          gh release upload apps-trial --clobber files/windows/Rollisle-windows.exe files/windows-shots.zip
