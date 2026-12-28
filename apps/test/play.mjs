@@ -1,14 +1,7 @@
 /** The first steps of a new player, the same in every shell: language, age, name, then the first match against bots. */
 export async function startFirstMatch(page) {
-  const language = page.getByRole('button', { name: 'Українська' });
-  // A site older than the shell takes it for a messenger's browser and asks to leave it first (packages/client, webview.ts).
-  const stay = page.getByRole('button', { name: /^(Continue here|Продовжити тут)$/ });
-  await language.or(stay).first().waitFor({ timeout: 60_000 });
-  if (await stay.isVisible()) {
-    console.log('note: the site does not know the app yet');
-    await stay.click();
-  }
-  await language.click();
+  // First thing on the screen: a site that takes the shell for a messenger's browser would ask to leave it (webview.ts).
+  await page.getByRole('button', { name: 'Українська' }).click({ timeout: 60_000 });
   await page.getByTestId('birth-month').selectOption('3');
   await page.getByTestId('birth-year').selectOption('2000');
   await page.getByRole('button', { name: 'Далі' }).click();
