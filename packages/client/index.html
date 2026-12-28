@@ -101,8 +101,8 @@
          is not a failure. After BOOT_SLOW_MS (well past 3G's ~10 s) without the app it says the game is still loading,
          with no button (a reload starts the download over); only after BOOT_GIVE_UP_MS it offers the reload. A reload
          asks again only for the scripts that failed. Old syntax on purpose, so the oldest browsers run it too. Texts
-         from texts-v1 (ui.crash.title, ui.oldBrowser.text, ui.crash.reload, ui.boot.slow); the app, once it starts,
-         replaces all of it. -->
+         from texts-v1 (ui.crash.title, ui.oldBrowser.text, ui.appOld.text, ui.crash.reload, ui.boot.slow); the app, once
+         it starts, replaces all of it. -->
     <script>
       (function () {
         var BOOT_SLOW_MS = 20000;
@@ -111,12 +111,14 @@
           uk: {
             slow: 'Повільна мережа: гра ще завантажується',
             title: 'Щось зламалось',
+            app: 'Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом.',
             old: 'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
             reload: 'Перезавантажити',
           },
           en: {
             slow: 'Slow network: the game is still loading',
             title: 'Something broke',
+            app: 'This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way.',
             old: 'This browser is out of date, so some things may not work. Update it or open the game in another one.',
             reload: 'Reload',
           },
@@ -185,7 +187,9 @@
           var t = T[locale()];
           var box = messageBox();
           var p = document.createElement('p');
-          p.appendChild(document.createTextNode(old ? t.old : t.title));
+          // Our own app (spec §25 З761): the player cannot update the browser inside it.
+          var why = /\bRollisleApp\//.test(navigator.userAgent) ? t.app : t.old;
+          p.appendChild(document.createTextNode(old ? why : t.title));
           var b = document.createElement('button');
           b.type = 'button';
           b.appendChild(document.createTextNode(t.reload));

@@ -2532,6 +2532,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
 | `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
 
+### 4.340 Новіша версія застосунку ✎ v1.12
+
+Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налаштуваннях, лише в застосунку, встановленому файлом, і лише коли є новіший файл і публічне місце, де його взяти (зараз місця немає, тож ніхто її не бачить). `ui.appOld.text`: замість `ui.oldBrowser.text` у застосунку, чий вбудований браузер старіший за мінімум гри (§4.34); той самий текст у заставці `index.html`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.appUpdate.title` | Є новіша версія застосунку | A newer app version is out |
+| `ui.appUpdate.note` | Застосунок сам не оновлюється. Встанови новий поверх старого: прогрес залишиться | The app doesn't update itself. Install the new one over the old one: your progress stays |
+| `ui.appOld.text` | Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом. | This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way. |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

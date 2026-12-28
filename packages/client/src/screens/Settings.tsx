@@ -13,6 +13,7 @@ import { MotionSettings } from '../settings/MotionSettings.tsx';
 import { SoundSettings } from '../settings/SoundSettings.tsx';
 import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
+import { AppUpdateSetting } from '../settings/AppUpdateSetting.tsx';
 import { AnalyticsSetting } from '../settings/AnalyticsSetting.tsx';
 import { HelpSetting } from '../settings/HelpSetting.tsx';
 import { LegalSetting } from '../settings/LegalSetting.tsx';
@@ -67,6 +68,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
       <div className="rl-set-card rl-set-card--more">
         <HowToPlay />
       </div>
+      <AppUpdateSetting />
       <Section title={t('ui.settings.sound')}>
         <SoundSettings />
       </Section>

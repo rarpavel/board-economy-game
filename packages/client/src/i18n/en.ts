@@ -1061,6 +1061,11 @@ export const en: Partial<Record<MessageKey, string>> = {
     'On the new device, open the game, tap «Moving from another device» and enter the code',
   'ui.oldBrowser.text':
     'This browser is out of date, so some things may not work. Update it or open the game in another one.',
+  'ui.appOld.text':
+    'This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way.',
+  'ui.appUpdate.title': 'A newer app version is out',
+  'ui.appUpdate.note':
+    "The app doesn't update itself. Install the new one over the old one: your progress stays",
   'ui.oldBrowser.dismiss': 'Got it',
   'ui.crash.title': 'Something broke',
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
