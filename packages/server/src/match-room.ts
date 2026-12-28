@@ -142,6 +142,8 @@ export const LOBBY_RECONNECT_WINDOW_SEC = WAITING_ROOM_TTL_MS / 1000;
 
 /** Codes of waiting rooms in this process (one machine at launch, ADR 0006). */
 export const roomCodes = new RoomCodes(cryptoRng);
+/** Backlog C15, D08 (spec §25 З459): how long this process remembers a match it closed after the end. */
+export const ENDED_HERE_MS = 60 * 60 * 1000;
 
 /**
  * Matches the boot code loaded and claimed, waiting for their room (#64): `matchMaker.createRoom('match',
@@ -807,6 +809,26 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** #93: results room after the end and the rematch vote window (tests shorten them). */
   static resultsWindowMs = RESULTS_WINDOW_MS;
   static rematchWindowMs = REMATCH_WINDOW_MS;
+  /**
+   * Backlog C15, D08 (spec §25 З459): matches whose room closed here after the end (results and rematch vote over),
+   * and when, for an hour (`ENDED_HERE_MS`): a rejoin hears at once that the match is over.
+   */
+  private static readonly endedAt = new Map<string, number>();
+  static noteEnded(matchId: string, now: number = Date.now()): void {
+    for (const [id, at] of MatchRoom.endedAt) {
+      if (now - at < ENDED_HERE_MS) break;
+      MatchRoom.endedAt.delete(id);
+    }
+    MatchRoom.endedAt.delete(matchId);
+    MatchRoom.endedAt.set(matchId, now);
+  }
+  static forgetEnded(matchId: string): void {
+    MatchRoom.endedAt.delete(matchId);
+  }
+  static endedHere(matchId: string, now: number = Date.now()): boolean {
+    const at = MatchRoom.endedAt.get(matchId);
+    return at !== undefined && now - at < ENDED_HERE_MS;
+  }
   /** A code join found no waiting room: did a match of this process start from a room with this code? */
   static startedWithCode(code: string): boolean {
     return [...MatchRoom.live].some((r) => r.startedCode === code);
@@ -1937,6 +1959,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override async onDispose(): Promise<void> {
     MatchRoom.live.delete(this);
+    // Backlog C15, D08 (З459): a rejoin of this match from now on hears that it is over.
+    if (this.match?.state.status === 'finished') MatchRoom.noteEnded(this.roomId);
     this.emptyWake?.clear();
     this.emptyWake = null;
     this.stopPaying();
@@ -3336,6 +3360,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // The effective room settings stored at the start (#63, #68); the protocol version they came with does not matter.
     const settings = StoredSettings.parse(rec.match.settings);
     this.roomId = rec.match.id;
+    // З459: a match rebuilt here is no longer one that ended here.
+    MatchRoom.forgetEnded(rec.match.id);
     this.aliasScopeSet = rec.match.aliasScope ?? undefined;
     this.preset = settings.preset === 'firstGame';
     this.newcomerBots = settings.newcomerBots === true;

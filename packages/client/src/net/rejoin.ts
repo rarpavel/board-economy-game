@@ -74,11 +74,22 @@ export function lobbyGoneNotice(serverSideSeen: boolean): 'serverRestarted' | 'e
   return serverSideSeen ? 'serverRestarted' : 'expired';
 }
 
+/**
+ * Backlog C15, D08 (spec §25 З459): the server says its «no such room» is for a match that has ended for good (an
+ * older server never does; the 15 s rule above still covers it).
+ */
+export function isMatchEnded(e: unknown): boolean {
+  return isRoomMissing(e) && (e as { message?: unknown } | null)?.message === 'match ended';
+}
+
 /** The rejoin's final «room gone» (joinFailure: 410 → roomGone; not retried). */
 export class RoomGoneError extends Error {
   readonly code = 410;
-  constructor() {
+  /** З459: the server said the match ended (a waiting room seat too: it started and ended without this player). */
+  readonly ended: boolean;
+  constructor(ended = false) {
     super('room gone');
+    this.ended = ended;
   }
 }
 

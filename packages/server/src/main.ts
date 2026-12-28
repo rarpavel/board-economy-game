@@ -41,11 +41,11 @@ import {
   shutdown,
   startLeaseRenewal,
 } from './recovery.ts';
-import { heldElsewhere, routeByCode, routeById } from './db/matches-repo.ts';
+import { endRowById, heldElsewhere, routeByCode, routeById } from './db/matches-repo.ts';
 import { DeployDrain } from './deploy/drain.ts';
 import { slotOptions } from './deploy/slot-options.ts';
 import { installOpsRoutes } from './deploy/ops-http.ts';
-import { installRouting, type ClaimOutcome } from './deploy/routing.ts';
+import { endedForGood, installRouting, MATCH_ID, type ClaimOutcome } from './deploy/routing.ts';
 import { onceForResultsRoom, parseRematchBody } from './deploy/rematch-elsewhere.ts';
 import { forwardMatchmaking, INSTANCE_ID, peersFromEnv } from './deploy/forward.ts';
 import { matchMaker } from '@colyseus/core';
@@ -231,6 +231,13 @@ const server = createGameServer({
   devProgress,
   elsewhereMatchOf: slots.elsewhereMatchOf,
   startedElsewhere: slots.startedElsewhere,
+  // Backlog C15, D08 (spec §25 З459): a rejoin of a match that ended for good hears so at once.
+  matchEnded:
+    db === null
+      ? null
+      : async (matchId) =>
+          MATCH_ID.test(matchId) &&
+          endedForGood(await endRowById(db.db, matchId), machineId, Date.now()),
   relayInvite: slots.relayInvite,
   peerInviteCodes: slots.peerInviteCodes,
   seatElsewhere: slots.seatElsewhere,

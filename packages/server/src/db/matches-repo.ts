@@ -371,6 +371,30 @@ export async function routeById(db: Db, matchId: string): Promise<RouteRow | nul
   return r === undefined ? null : { ...r, leaseUntil: r.leaseUntil.getTime() };
 }
 
+/** Backlog C15, D08 (spec §25 З459): the routing row of a match and whether it ever started. */
+export async function endRowById(
+  db: Db,
+  matchId: string,
+): Promise<(RouteRow & { readonly started: boolean }) | null> {
+  const [r] = await db
+    .select({
+      ownerMachine: matches.ownerMachine,
+      leaseUntil: matches.leaseUntil,
+      status: matches.status,
+      startedAt: matches.startedAt,
+    })
+    .from(matches)
+    .where(eq(matches.id, matchId));
+  return r === undefined
+    ? null
+    : {
+        ownerMachine: r.ownerMachine,
+        leaseUntil: r.leaseUntil.getTime(),
+        status: r.status,
+        started: r.startedAt !== null,
+      };
+}
+
 /** Routing row (#72): who holds the waiting room with this code (D86 codes are unique among waiting rooms). */
 export async function routeByCode(db: Db, code: string): Promise<RouteRow | null> {
   const [r] = await db

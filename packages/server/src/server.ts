@@ -169,6 +169,11 @@ export interface GameServerOptions {
    * code join answers «Партія вже йде», not «Цієї кімнати вже немає».
    */
   readonly startedElsewhere?: ((code: string) => Promise<boolean>) | null;
+  /**
+   * Backlog C15, D08 (spec §25 З459): the match of a rejoin that found no room here has ended for good (its results
+   * room closed), so the answer says so and the client stops asking.
+   */
+  readonly matchEnded?: ((matchId: string) => Promise<boolean>) | null;
   /** Network audit r2 N9: answers an invite request about a room of the other server container there. */
   readonly relayInvite?: NonNullable<InvitesDeps['relay']> | null;
   /** Network audit r3 M3: codes of invited-to waiting rooms of the other server container (friends inbox). */
@@ -211,6 +216,8 @@ export function createGameServer(options: GameServerOptions = {}): Server {
       MatchRoom.startedWithCode(code) || ((await options.startedElsewhere?.(code)) ?? false),
     (code) => roomCodes.wasRecent(code),
     (code) => MatchRoom.startedCallable(code),
+    async (matchId) =>
+      MatchRoom.endedHere(matchId) || ((await options.matchEnded?.(matchId)) ?? false),
   );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.

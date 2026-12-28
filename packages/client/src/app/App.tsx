@@ -29,6 +29,7 @@ import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
   LOBBY_REJOIN_WINDOW_MS,
+  isMatchEnded,
   rejoinWithBackoff,
   RoomGoneError,
   lobbyGoneNotice,
@@ -439,6 +440,8 @@ export function App({
                   ? { ...v, serverSide }
                   : v,
               );
+              // Backlog C15, D08 (З459): the server says the match ended for good: no need to wait out the 15 s.
+              if (isMatchEnded(e)) throw new RoomGoneError(true);
               // A server that answers rebuilt its rooms before it listened (#64): a room it keeps saying it does not
               // have is gone (a match that ended meanwhile, a waiting room lost with a crash), not coming back.
               if (roomGone(e, Date.now())) throw new RoomGoneError();
@@ -504,13 +507,17 @@ export function App({
         // Network audit r2 N7, N8: a match that is gone ended while the player was away (the hub tells its result);
         // a waiting room that is gone was closed by a server restart. «Попроси в друга новий код» fits neither.
         // Only the 522 path: a seat the server refused (403, 404, 410) keeps its own notice.
+        // Backlog C15 (З459): a waiting room whose match started and ended without this player is told by the hub's
+        // «Поки тебе не було» card (З455), not «Кімната закрилася».
+        const ended = e instanceof RoomGoneError && e.ended;
         const notice = !(e instanceof RoomGoneError)
           ? failure
-          : lobby
+          : lobby && !ended
             ? lobbyGoneNotice(serverSideSeen)
             : null;
         // Backlog D09 (З454): the match's server may come back (a slot down for half a minute): the card asks again.
-        const matchLost = e instanceof RoomGoneError && !lobby;
+        // A match that ended for good does not come back.
+        const matchLost = e instanceof RoomGoneError && !lobby && !ended;
         setView({ kind: 'home', notice, busy: false, ...(matchLost ? { matchLost: true } : {}) });
       }
     },

@@ -41,6 +41,13 @@ export function matchStarted(callable = true): ServerError {
   return new ServerError(409, callable ? 'match started' : 'match started, rematch only');
 }
 
+/**
+ * Backlog C15, D08 (spec §25 З459): the message of a rejoin's «no such room» (Colyseus 522, kept so older clients read
+ * it as before) when the match has ended for good: the client stops asking at once instead of after 15 s.
+ */
+export const MATCH_ENDED_MESSAGE = 'match ended';
+const INVALID_ROOM_ID = 522;
+
 /** A 429 matchmaking answer; the body names the wait in seconds. */
 export function tooManyRequests(retryAfterMs: number, what: RateLimitedWhat): ServerError {
   metrics.rateLimited.inc(what);
@@ -114,6 +121,8 @@ export function guardMatchmaking(
   startedWithCode: (code: string) => boolean | Promise<boolean> = () => false,
   recentCode: (code: string) => boolean = () => false,
   callFriendOpen: (code: string) => boolean = () => true,
+  /** Backlog C15, D08 (З459): the match of a rejoin that found no room has ended for good. */
+  matchEnded: (matchId: string) => Promise<boolean> = () => Promise.resolve(false),
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
@@ -135,6 +144,12 @@ export function guardMatchmaking(
         // Scenario audit r1 H-3, H-4: a code of a room that ended here lately is a gone room, not a guess.
         if (byCode.success && recentCode(byCode.data.code)) throw roomGone();
       }
+      if (
+        method === 'joinById' &&
+        (e as { code?: unknown }).code === INVALID_ROOM_ID &&
+        (await matchEnded(roomName).catch(() => false))
+      )
+        throw new ServerError(INVALID_ROOM_ID, MATCH_ENDED_MESSAGE);
       throw e;
     }
   };
