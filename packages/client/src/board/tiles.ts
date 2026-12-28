@@ -192,7 +192,12 @@ export function bandSign(
  * The group's (or infrastructure's) sign in each band, in the card's cream: the group reads without colour too. Goes
  * into the cached island next to the cell icons.
  */
-export function drawBandSigns(into: Container, geo: IslandGeometry, config: Config): void {
+export function drawBandSigns(
+  into: Container,
+  geo: IslandGeometry,
+  config: Config,
+  skinId?: string,
+): void {
   const shapes = tileShapes(geo, config);
   const cream = colorNumber('card');
   let infra = 0;
@@ -200,7 +205,7 @@ export function drawBandSigns(into: Container, geo: IslandGeometry, config: Conf
     const band = shapes[i]?.band;
     const nth = def.kind === 'infra' ? infra++ : 0;
     if (band === null || band === undefined) return;
-    const name = cellIcon(def.kind, def.kind === 'property' ? def.group : null, nth);
+    const name = cellIcon(def.kind, def.kind === 'property' ? def.group : null, nth, skinId);
     const { centre, size } = bandSign(band, geo.unit);
     const icon = new Graphics().svg(iconSvg(name, cream));
     icon.label = `band-sign-${i}`;

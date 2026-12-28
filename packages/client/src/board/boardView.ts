@@ -2711,7 +2711,7 @@ export class BoardView {
     });
     // Far to near: a sign standing on a nearer tile covers the one behind it.
     this.icons.children.sort((a, b) => a.y - b.y);
-    drawBandSigns(this.icons, this.geo, this.config);
+    drawBandSigns(this.icons, this.geo, this.config, this.skin?.id);
   }
 
   /** A lock badge (mortgage) centred on `p`, over the buildings. */
