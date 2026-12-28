@@ -112,6 +112,7 @@ export const sessions = pgTable(
     token: text('token').notNull().unique(),
     createdAt: at('created_at').notNull().defaultNow(),
     updatedAt: at('updated_at').notNull().defaultNow(),
+    /** Emptied with `userAgent` 30 days after the sign-in (З821, retention `sessionDevices`). */
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
     userId: text('user_id')
@@ -130,6 +131,7 @@ export const accounts = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** The provider's tokens are never written (З821, auth.ts `NO_PROVIDER_TOKENS`). */
     accessToken: text('access_token'),
     refreshToken: text('refresh_token'),
     idToken: text('id_token'),
