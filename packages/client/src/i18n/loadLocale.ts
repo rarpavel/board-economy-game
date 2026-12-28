@@ -8,9 +8,25 @@ import { retryImport } from '../app/retryImport.ts';
 import { addEnglish, localeReady, type Locale } from './i18n.ts';
 import { localeStore, resolveLocale, useLocaleChoice } from './localeSettings.ts';
 
+type English = { readonly en: Parameters<typeof addEnglish>[0] };
+
+/**
+ * WebKit and Firefox before 155 remember a module that failed to load and never fetch it again (retryImport.ts), so a
+ * second try asks for the built file (`en-texts` in index.html) under another address. It imports nothing itself.
+ */
+async function importEnglish(): Promise<English> {
+  try {
+    return await import('./en.ts');
+  } catch (e) {
+    const file = document.querySelector('meta[name="en-texts"]')?.getAttribute('content');
+    if (file == null) throw e;
+    return (await import(/* @vite-ignore */ `${file}?again=${Date.now()}`)) as English;
+  }
+}
+
 export async function loadLocale(
   locale: Locale,
-  load: () => Promise<{ readonly en: Parameters<typeof addEnglish>[0] }> = () => import('./en.ts'),
+  load: () => Promise<English> = importEnglish,
   waitsMs?: readonly number[],
 ): Promise<void> {
   if (localeReady(locale)) return;

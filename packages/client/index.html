@@ -201,7 +201,8 @@
           ) {
             var url = el.src || el.href;
             if (url) failedFiles.push(url);
-            fail(false);
+            // The English texts are asked for again by the main script, which says when they did not come (З781).
+            if (el !== textsLink) fail(false);
           } else if (e.error && e.error.name === 'SyntaxError') {
             // A truncated or corrupt cached file shows up here: Reload fetches it again (compat r2 N1).
             if (e.filename) failedFiles.push(e.filename);
@@ -211,12 +212,13 @@
         window.addEventListener('error', onError, true);
         // З781: the English texts are a file of their own (scripts/warmFiles.ts names it here). An English player's page
         // asks for it at once, not after the main script has run; main.tsx says when it did not come.
+        var textsLink = null;
         var texts = document.querySelector('meta[name="en-texts"]');
         if (texts !== null && locale() === 'en') {
-          var link = document.createElement('link');
-          link.rel = 'modulepreload';
-          link.href = texts.getAttribute('content');
-          document.head.appendChild(link);
+          textsLink = document.createElement('link');
+          textsLink.rel = 'modulepreload';
+          textsLink.href = texts.getAttribute('content');
+          document.head.appendChild(textsLink);
         }
         window.addEventListener('rl-boot-fail', function () {
           if (texts !== null) failedFiles.push(texts.getAttribute('content'));

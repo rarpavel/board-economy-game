@@ -59,3 +59,9 @@ it('says in English that the game did not start when the texts did not come', ()
   window.dispatchEvent(new Event('rl-boot-fail'));
   expect(document.querySelector('.boot-fail')?.textContent).toBe('Something brokeReload');
 });
+
+it('leaves a dropped early request to the main script, which asks again', () => {
+  boot('en-GB');
+  document.querySelector('link[rel=modulepreload]')?.dispatchEvent(new Event('error'));
+  expect(document.querySelector('.boot-fail')).toBeNull();
+});
