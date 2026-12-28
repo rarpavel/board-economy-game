@@ -504,6 +504,8 @@ export const uk = {
   'ui.account.cancelDeletion': 'Скасувати видалення',
   'ui.account.deletionCancelled': 'Видалення скасовано. Акаунт лишається',
   'ui.account.withProvider': 'Увійти через {provider}',
+  'ui.account.appGoogle':
+    'У застосунку немає входу через Google: зроби це в браузері на play.rollisle.com. Щоб перенести гру сюди, натисни там у Налаштуваннях «Перейти на інший пристрій» і введи код тут',
   'ui.account.orEmail': 'Або поштою',
   'ui.account.methods': 'Способи входу',
   'ui.account.methodLinked': "Прив'язано",

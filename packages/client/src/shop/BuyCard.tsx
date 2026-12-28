@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { isNativeApp } from '../app/nativeApp.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { checkoutUrl, geoCountry, type PurchaseStart, type ShopApi } from '../net/shop.ts';
@@ -60,7 +61,8 @@ export function BuyCard({
   const [note, setNote] = useState<Note>(null);
   /** Compat audit r3 L3 (З333): where no intent opens the browser (iPhone), the link is copied as on onboarding. */
   const [copied, setCopied] = useState<boolean | null>(null);
-  const inApp = isInAppBrowser(navigator.userAgent);
+  // ADR 0010: the trial app shells take no payment either; stores have their own billing rules.
+  const inApp = isInAppBrowser(navigator.userAgent) || isNativeApp(navigator.userAgent);
   const [accountApi] = useState(() => account ?? new AccountApi(ENDPOINT, TOKENS));
 
   useEffect(() => {

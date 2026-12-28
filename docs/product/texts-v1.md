@@ -2468,6 +2468,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.profile.nickReplaced.staff` | нік видавав себе за нашу команду | the nickname pretended to be our team |
 | `ui.profile.nickReplaced.other` | нік порушував правила гри | the nickname broke the game rules |
 
+### 4.220 Пробний застосунок: вхід через Google ✎ v1.12
+
+Рядок у формі входу поштою, лише в пробному застосунку для Android і Mac (spec §25 З515, D775, 28.12): Google не дає входити у вбудованому вікні, тож кнопки Google там немає.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.account.appGoogle` | У застосунку немає входу через Google: зроби це в браузері на play.rollisle.com. Щоб перенести гру сюди, натисни там у Налаштуваннях «Перейти на інший пристрій» і введи код тут | There is no Google sign-in in the app: do it in a browser at play.rollisle.com. To move your game here, tap “Move to another device” in Settings there and enter the code here |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

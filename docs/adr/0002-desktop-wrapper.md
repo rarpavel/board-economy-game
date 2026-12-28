@@ -17,3 +17,4 @@ Electron.
 ## Consequences
 - Electron with `contextIsolation` and `sandbox`; tokens in `safeStorage` (D89).
 - Electron work starts after the web release (D217); no `apps/desktop` package until then.
+  Amended 28.12.2026 by [0010](0010-app-shells-open-the-live-site.md): `apps/desktop` holds a trial build before that.
