@@ -112,7 +112,7 @@ import {
   groupSiblings,
   type Highlights,
 } from './highlights.ts';
-import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSpot } from './spots.ts';
+import { buildingSpot, flagSpot, levelPips, pipEdge, tokenSize, tokenSpot } from './spots.ts';
 import { bandColors, drawBandSigns, drawTiles, tileShapes, type TileShape } from './tiles.ts';
 import { BASE_DICE, type BoardLook } from './looks.ts';
 import { drawSetFigure } from './pawnShapes.ts';
@@ -201,8 +201,8 @@ export const BUILDING_MAX_LOD = 1;
 const GROUND_SHARPNESS = 1.5;
 /** Quiet time after the last resize before the texture pool is freed (re-audit r2 i4 M1). */
 const POOL_CLEAR_MS = 2000;
-/** Two pawns on one cell stand this far apart, in world units. */
-const PAWN_GAP = 9;
+/** A pawn's base is this wide, in units of its own scale (`drawToken`): the measure for pawns that share a cell. */
+const PAWN_WIDTH = 10;
 /**
  * Island plan I-G3: the zoom a picked cell that is `size` CSS px on screen at the zoom shown now (`shown`) needs to be
  * `target` px, never below where the camera already heads (`aim`) and at most MAX_MANUAL_ZOOM; null when it is big
@@ -383,6 +383,8 @@ export class BoardView {
   private readonly spots = new Map<number, Point>();
   /** The cell each shown token stands on (or hops to): a tap on the figurine picks it (island audit H5). */
   private readonly tokenCells = new Map<number, number>();
+  /** Tokens that share a cell: the `k`-th of `n` there (spots.ts); a token on its own or on the move is not here. */
+  private readonly crowd = new Map<number, { readonly k: number; readonly n: number }>();
   /** The running tap bounce, if any. */
   private bouncing: { cell: number; elapsed: number } | null = null;
   /**
@@ -1383,8 +1385,8 @@ export class BoardView {
   }
 
   /**
-   * The pieces again at the size the board now has on the page, when that changes them. Tokens keep their spots (only
-   * the gap on a shared cell changes, with the next placement), so a hop in flight goes on.
+   * The pieces again at the size the board now has on the page, when that changes them. Tokens keep their spots until
+   * the next placement, so a hop in flight goes on.
    */
   private sizePieces(): void {
     const gain = pieceGain(this.geo.cellLength * this.display);
@@ -1924,14 +1926,16 @@ export class BoardView {
    */
   leap(player: number, to: number, durationMs: number): Playing {
     this.cellOf.set(player, to);
+    this.leaveCrowd(player);
     const g = this.token(player);
     g.visible = true;
     stopMotionOf(g);
     g.alpha = 1;
-    const land = this.tokenSpot(to, 0, 1);
+    const land = this.landingSpot(player, to);
     const start = this.spots.get(player) ?? land;
     this.spots.set(player, land);
     this.tokenCells.set(player, to);
+    this.makeRoom(player, to);
     const ms = this.mode === 'none' ? 0 : durationMs;
     // Island plan I-M2: the shadow waits on the landing spot, where the token is going to come down.
     const ground = this.groundOf(player);
@@ -2029,7 +2033,7 @@ export class BoardView {
     this.focusToken(player);
     if (this.mode === 'none') return;
     const grow = this.mode !== 'reduced';
-    const at = { x: g.x, y: g.y - 8 * PAWN * this.gain };
+    const at = { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
     const color = colorNumber(`player-${player}`);
     for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
       this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
@@ -2138,7 +2142,7 @@ export class BoardView {
     // Re-audit r5 i3 L6: a player who left pays from the plaza, not from the token melting away.
     if (g === undefined || !g.visible || this.left.has(player)) return this.geo.centre;
     // From the pawn's chest, not its feet.
-    return { x: g.x, y: g.y - 8 * PAWN * this.gain };
+    return { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
   }
 
   private tile(cell: number): readonly Point[] {
@@ -2159,20 +2163,24 @@ export class BoardView {
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
     this.tokenCells.clear();
+    const sizes = new Map([...this.tokens.keys()].map((p) => [p, this.pawnSize(p)]));
+    this.crowd.clear();
     const byCell = new Map<number, number[]>();
     for (const [player, cell] of [...positions].sort((a, b) => a[0] - b[0])) {
       byCell.set(cell, [...(byCell.get(cell) ?? []), player]);
     }
     for (const [cell, players] of byCell) {
-      players.forEach((player, k) => {
+      this.frontFirst(players).forEach((player, k) => {
+        if (players.length > 1) this.crowd.set(player, { k, n: players.length });
         this.spots.set(player, this.tokenSpot(cell, k, players.length));
         this.tokenCells.set(player, cell);
       });
     }
+    for (const [player, was] of sizes) if (was !== this.pawnSize(player)) this.redrawPawn(player);
     for (const [player, spot] of this.spots) {
       const g = this.token(player);
       g.position.set(spot.x, spot.y);
-      // The second row stands behind the first.
+      // The lower one on the screen stands in front.
       g.zIndex = spot.y;
       g.alpha = 1;
       g.visible = true;
@@ -2203,12 +2211,13 @@ export class BoardView {
     onLand?: (pan: number) => void,
   ): Playing {
     this.cellOf.set(player, to);
+    this.leaveCrowd(player);
     const g = this.token(player);
     g.visible = true;
     dropMotionOf(g);
     g.alpha = 1;
     const path = forwardPath(from, to);
-    const land = this.tokenSpot(to, 0, 1);
+    const land = this.landingSpot(player, to);
     const start = this.spots.get(player) ?? this.tokenSpot(from, 0, 1);
     // The moving token draws over the tokens it lands among (the layer sorts by depth, placeTokens).
     this.token(player).zIndex = Number.MAX_SAFE_INTEGER;
@@ -2224,6 +2233,7 @@ export class BoardView {
     ground.alpha = 1;
     if (mode === 'reduced') {
       stopMotionOf(g);
+      this.makeRoom(player, to);
       g.position.set(land.x, land.y);
       ground.position.set(land.x, land.y);
       ground.scale.set(1);
@@ -2255,6 +2265,7 @@ export class BoardView {
             onHop(index, Math.max(-1, Math.min(1, (x - half) / half)));
           },
       () => {
+        this.makeRoom(player, to);
         this.arrived(to, player);
         if (onLand === undefined) return;
         const half = this.app.screen.width / 2;
@@ -2340,7 +2351,7 @@ export class BoardView {
 
   /** A soft shadow away from the light (from the left); the ring in the player's colour while it is their turn. */
   private drawGround(g: Graphics, player: number): void {
-    const s = this.geo.unit * PAWN * this.gain;
+    const s = this.geo.unit * PAWN * this.pawnSize(player);
     g.clear()
       .ellipse(0.8 * s, 0.5 * s, 5.6 * s, 2.6 * s)
       .fill({ color: colorNumber('ink'), alpha: 0.3 });
@@ -2355,11 +2366,71 @@ export class BoardView {
     return this.geo.cells[i] ?? { x: 0, y: 0 };
   }
 
-  /** Tokens stand on the tile's inner edge (the road), up to two rows (spots.ts). */
+  /** A pawn's size over the figure's own: the board's gain, less where several share a cell (spots.ts). */
+  private pawnSize(player: number): number {
+    const c = this.crowd.get(player);
+    return c === undefined ? this.gain : tokenSize(c.k, c.n, this.gain);
+  }
+
+  private redrawPawn(player: number): void {
+    const [g, ground] = [this.tokens.get(player), this.grounds.get(player)];
+    if (g !== undefined) this.drawToken(g, player);
+    if (ground !== undefined) this.drawGround(ground, player);
+  }
+
+  /** The players on one cell, the viewer first: their own token stands in front of the others. */
+  private frontFirst(players: readonly number[]): readonly number[] {
+    return [...players].sort(
+      (a, b) => Number(b === this.viewer) - Number(a === this.viewer) || a - b,
+    );
+  }
+
+  /** Who stands on `cell` once `player` is there too, the front one first. */
+  private sharing(player: number, cell: number): readonly number[] {
+    const others = [...this.cellOf]
+      .filter(([p, c]) => c === cell && p !== player && !this.left.has(p))
+      .map(([p]) => p)
+      .filter((p) => this.tokens.get(p)?.visible === true);
+    return this.frontFirst([player, ...others]);
+  }
+
+  /** Where `player` lands on `cell`: beside the tokens already there, not on top of them. */
+  private landingSpot(player: number, cell: number): Point {
+    const players = this.sharing(player, cell);
+    return this.tokenSpot(cell, players.indexOf(player), players.length);
+  }
+
+  /**
+   * `player` lands on `cell`: the tokens there step aside now, not when the queue settles after the rent and the
+   * cards. The landing token is on its spot already (`landingSpot`) or on the way to it.
+   */
+  private makeRoom(player: number, cell: number): void {
+    const players = this.sharing(player, cell);
+    if (players.length < 2) return;
+    players.forEach((p, k) => {
+      const spot = this.tokenSpot(cell, k, players.length);
+      this.crowd.set(p, { k, n: players.length });
+      this.redrawPawn(p);
+      const g = this.token(p);
+      g.zIndex = spot.y;
+      if (p === player) return;
+      this.spots.set(p, spot);
+      g.position.set(spot.x, spot.y);
+      this.groundOf(p).position.set(spot.x, spot.y);
+    });
+  }
+
+  /** A token sets off: it has its full size again. */
+  private leaveCrowd(player: number): void {
+    const was = this.pawnSize(player);
+    if (this.crowd.delete(player) && was !== this.pawnSize(player)) this.redrawPawn(player);
+  }
+
+  /** Tokens stand towards the tile's inner edge (the road), several of them side by side (spots.ts). */
   private tokenSpot(cell: number, k: number, n: number): Point {
     const top = this.shapes[cell]?.top ?? this.geo.tiles[cell];
     if (top === undefined) return this.cellCenter(cell);
-    return tokenSpot(top, k, n, PAWN_GAP * this.geo.unit * this.gain);
+    return tokenSpot(top, k, n, PAWN_WIDTH * PAWN * this.geo.unit * tokenSize(n - 1, n, this.gain));
   }
 
   /** Ground point of a cell's building, towards the tile's outer edge (spots.ts). */
@@ -2723,7 +2794,7 @@ export class BoardView {
    * their pawn set if they wear one (issue 112).
    */
   private drawToken(g: Graphics, player: number): void {
-    const s = this.geo.unit * PAWN * this.gain;
+    const s = this.geo.unit * PAWN * this.pawnSize(player);
     const look = this.looks.get(player);
     const seat = colorNumber(`player-${player}`);
     const fill = colorNumber(look?.pawn ?? `player-${player}`);
