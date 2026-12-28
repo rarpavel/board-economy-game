@@ -116,8 +116,8 @@ export function drawRandomField(
   storage: Pick<Storage, 'getItem' | 'setItem'> = deviceStorage(),
   draw: () => number = chance,
   fields: readonly string[] = freeFields(),
+  now: string = roomSkinPref(storage),
 ): string {
-  const now = roomSkinPref(storage);
   const others = fields.filter((f) => f !== now);
   const skin = others[Math.floor(draw() * others.length)] ?? now;
   store(skin, true, storage);
@@ -127,9 +127,9 @@ export function drawRandomField(
 /** What was tapped in the picker: a field by its id, or «Випадкове». */
 export type FieldChoice = { readonly skin: string } | 'random';
 
-/** Keeps the choice as the field of the player's matches and returns the field it means. */
-export function pickField(choice: FieldChoice): string {
-  if (choice === 'random') return drawRandomField();
+/** Keeps the choice as the field of the player's matches and returns the field it means; `now` = the field on screen. */
+export function pickField(choice: FieldChoice, now: string = roomSkinPref()): string {
+  if (choice === 'random') return drawRandomField(undefined, undefined, undefined, now);
   setRoomSkinPref(choice.skin);
   return choice.skin;
 }

@@ -433,7 +433,12 @@ export function Home({
   const modes = (
     <>
       {/* Spec §25 З740: one field for both ways to play, with its picture. */}
-      <FieldPicker testId="hub-field" skin={field} random={randomField} onPick={pickField} />
+      <FieldPicker
+        testId="hub-field"
+        skin={field}
+        random={randomField}
+        onPick={(choice) => pickField(choice)}
+      />
       {onSolo !== undefined && (
         <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
           <h2 id="bots-h">

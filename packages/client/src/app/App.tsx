@@ -960,6 +960,8 @@ export function App({
   const skinAsked = useRef<string | null>(null);
   /** Spec §25 З740: the room this device hosts on its own field; once its match runs, «Випадкове» draws the next one. */
   const ownFieldRoom = useRef<string | null>(null);
+  /** The own field the room was last seen on: a room that gave it back (another host for a while) is asked once more. */
+  const heldField = useRef<string | null>(null);
   const randomField = useRandomField();
   // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
   const soloMatch = useRef<string | null>(null);
@@ -977,6 +979,11 @@ export function App({
     // «Перша гра» starts itself on the default field and refuses another (#95).
     const firstGame = lobbyMatch !== null && isFirstGame(tabStorage(), lobbyMatch);
     ownFieldRoom.current = trial === undefined && !firstGame ? lobbyMatch : null;
+    if (roomSkinNow === skin) heldField.current = skin;
+    else if (options === null && heldField.current === skin) {
+      heldField.current = null;
+      skinAsked.current = null;
+    }
     if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
       skinAsked.current = asked;
       conn.current?.sendHost(
@@ -1416,12 +1423,12 @@ export function App({
           botLevel={session.lobbyBotLevel}
           skin={session.roomSkin}
           field={{
-            random: randomField,
+            random: randomField && session.roomSkin === ownField,
             onPick: (choice) => {
               const lobby = session.lobby;
               // The choice made here is the one this room was asked for: the effect above does not ask again.
               if (lobby !== null) skinAsked.current = `${lobby.code}:${lobby.host}`;
-              conn.current?.tapHost({ type: 'skin', skin: pickField(choice) });
+              conn.current?.tapHost({ type: 'skin', skin: pickField(choice, session.roomSkin) });
             },
           }}
           onLeave={leaveRoom}
