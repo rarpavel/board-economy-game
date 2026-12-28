@@ -11,7 +11,7 @@ from PIL import Image
 SRC, OUT = sys.argv[1:3]
 WIDTH = 1024
 GAP = 2
-SIZES = {'pawns': (160, 240), 'dice': (192, 192), 'corners': (276, 288)}
+SIZES = {'pawns': (160, 240), 'dice': (192, 192), 'corners': (276, 288), 'cells': (184, 192)}
 # The denoiser leaves a haze of alpha 1-5 over the empty part of a frame: cut it to clean transparency.
 HAZE = 6
 

@@ -1,8 +1,8 @@
-"""The small things on the board in «Blender: глина»: pawns (#87, #211), dice materials (#211), corner signs (#86, #210),
+"""The small things on the board in «Blender: глина»: pawns (#87, #211), dice materials (#211), corner signs (#86, #210), event and tax cells and the hub's boat and cloud (#82),
 the fair in the middle of the Ukrainian board (#82) and the island's volcano and shell (#210). None of them is a token,
 corner picture or card figure of a classic board game (D41).
 
-    python3 pieces.py <png_dir> [pawns dice corners plaza volcano ornament | one name …] [k=1] [samples=64]
+    python3 pieces.py <png_dir> [pawns dice corners cells hub plaza volcano ornament | one name …] [k=1] [samples=64]
 
 Pawns are rendered in near-white clay: the client multiplies them by the seat's or the pawn's colour. `k` scales the
 frames. export_pictures.py puts the volcano and the shell into the island's pack.
@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay import (CREAM, GOLD, WOOD, at, ball, box, camera, circle_pts, lathe, light, reset, ring, rod, shade, sheet, shoot,  # noqa: E402
                   slab, tube)
-from props import boat, bush, coins, envelope, logs, paper, stall  # noqa: E402
+from props import boat, bush, cloud, coin, coins, envelope, logs, paper, stall  # noqa: E402
 
 N, M, D = '#f6f6f6', '#cfcfcf', '#8f8f8f'  # light, mid and dark of a pawn before its colour
 
@@ -297,6 +297,71 @@ CORNERS = {'ua': {'start': ua_start, 'jail': ua_jail, 'fair': ua_fair, 'goToJail
            'island': {'start': isle_start, 'jail': isle_jail, 'fair': isle_fair, 'goToJail': isle_go}}
 
 
+# ---- event and tax cells (#82): one bold thing each, no plaque, so they stay below the corners ----
+
+def bubble(x, y, z, w, h, col, dots, tail):
+    """A speech bubble in clay, its front to the camera; (x, z) is its middle."""
+    with at(x, y, z):
+        n, pts = 28, []
+        for k in range(n):  # a rounded box
+            a = 2 * math.pi * k / n
+            c, q = math.cos(a), math.sin(a)
+            pts.append((w / 2 * math.copysign(abs(c) ** .55, c), h / 2 * math.copysign(abs(q) ** .55, q)))
+        slab(pts, 1.5, col, bevel=.3)
+        rod((tail * 1.2, 0, -h / 2 + 1.0), (tail * 2.3, 0, -h / 2 - 1.4), .95, col, .12)
+        for k in range(3):
+            ball((k - 1) * w * .24, -.85, 0, .62, dots, s=(1, .5, 1), seg=20)
+
+
+def ua_event():  # Чутки з базару: two voices at once
+    bubble(1.7, 1.6, 5.3, 7.0, 4.6, '#e9a53a', '#7a4a12', 1), bubble(-1.2, -1.2, 3.0, 7.4, 4.8, '#fff6e4', '#b4482c', -1)
+
+
+def ua_tax():  # Комуналка: a bill under a dripping tap's money
+    with at(-1.0, .6, 0, rz=-6):
+        box(0, 0, 0, 6.2, .5, 8.8, '#fffaf0', .12), box(0, -.3, 7.0, 6.2, .3, 1.8, '#b4482c', .08)
+        for k, w in enumerate((4.4, 4.4, 2.8)):
+            box(-(4.4 - w) / 2, -.34, 5.3 - k * 1.35, w, .2, .55, '#8a7a66', .05)
+    with at(2.7, -1.6, 0, 1.0):
+        coins(0, 0, 5, 2.1)
+    with at(-2.6, -2.4, 0):
+        coins(0, 0, 2, 1.7)
+
+
+def isle_event():  # Пляшка з запискою: a bottle in the sand
+    lathe([(0, 0), (4.6, 0), (3.6, .7), (0, 1.0)], '#ecd3a0', s=(1.05, .8, 1), sub=1)
+    with at(-2.6, -.3, 2.4, 1.0, ry=62):
+        lathe([(0, -1.2), (1.9, -1.2), (2.1, -.8), (2.1, 3.4), (1.6, 4.6), (.8, 5.4), (.8, 7.0), (0, 7.0)], '#3f9a86', 'gloss', sub=1)
+        rod((0, 0, 6.8), (0, 0, 8.2), .78, '#b98a4e', bevel=.1)
+        with at(0, -1.75, .1):  # the note, drawn on the glass so that it reads
+            box(0, 0, 0, 2.2, .7, 3.0, '#fffaf0', .25), box(0, -.32, 1.2, 2.3, .3, .55, '#c0402e', .08)
+
+
+def isle_tax():  # Портовий збір, Штормовий фонд: a sea chest that takes the money
+    box(0, .4, 0, 7.6, 4.6, 3.4, '#a4682f', .25), box(0, .4, 3.0, 7.8, 4.8, .7, '#7a4a22', .12)
+    with at(0, 2.6, 3.7, rx=-62):  # the open lid
+        box(0, -2.2, 0, 7.6, 4.4, 1.3, '#a4682f', .4)
+        for x in (-2.5, 2.5):
+            box(x, -2.2, -.1, .8, 4.6, 1.5, '#4a4f57', .1)
+    for x in (-2.5, 2.5):
+        box(x, .4, -.05, .8, 4.8, 3.5, '#4a4f57', .1)
+    box(0, -2.05, 1.7, 1.6, .5, 1.7, '#e9b23c', .15, 'metal')
+    lathe([(0, 5.2), (1.8, 4.9), (3.3, 3.6), (0, 3.4)], GOLD, 'metal', s=(1.05, .62, 1), pos=(0, .4, 0), sub=1)
+    for x, y, z, r in ((-1.9, -.7, 4.0, 1.0), (.2, -1.0, 4.5, 1.1), (2.0, -.5, 4.0, 1.0), (-.8, .3, 5.1, 1.0), (1.1, .4, 5.0, 1.0)):
+        with at(x, y, z, rx=28, ry=x * 9):
+            coin(0, 0, 0, r)
+    with at(3.6, -3.0, 0):
+        coins(0, 0, 2, 1.4)
+
+
+CELLS = {'ua': {'event': ua_event, 'tax': ua_tax}, 'island': {'event': isle_event, 'tax': isle_tax}}
+
+
+# ---- the hub's sea (#82): a sailing boat and a cloud over the water around the still ----
+
+HUB = {'boat': lambda: boat('#b4482c', CREAM), 'cloud': lambda: cloud(0, 0, 0, 1)}
+
+
 # ---- centre pieces ----
 
 def tent(x, y, c, s=1.0):
@@ -391,6 +456,12 @@ def render(kind, name, out, k, samples):
     elif kind == 'corners':
         skin, corner = name.split('-')
         frame(11.5, 12, 24, 0, -3.1, 32, k, samples), light(), CORNERS[skin][corner]()
+    elif kind == 'cells':
+        skin, cell = name.split('-')
+        frame(11.5, 12, 24, 0, -3.6, 32, k, samples), light(), CELLS[skin][cell]()
+    elif kind == 'hub':
+        w, h, cz = (4.6, 5.0, -1.85) if name == 'boat' else (4.4, 2.4, 0)
+        frame(w, h, 60, 0, cz, 24, k, samples), light(), HUB[name]()
     elif kind == 'plaza':
         frame(96, 62, 10, 0, -4.5, 31.4, k, samples), light(), plaza()
     elif kind == 'volcano':
@@ -401,6 +472,7 @@ def render(kind, name, out, k, samples):
 
 
 ALL = [('pawns', n) for n in PAWNS] + [('dice', n) for n in DICE] + [('corners', f'{s}-{c}') for s in CORNERS for c in CORNERS[s]] + \
+      [('cells', f'{s}-{c}') for s in CELLS for c in CELLS[s]] + [('hub', n) for n in HUB] + \
       [('plaza', ''), ('volcano', ''), ('ornament', '')]
 
 if __name__ == '__main__':

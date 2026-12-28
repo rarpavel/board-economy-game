@@ -177,6 +177,93 @@
       transform: translateY(-1.5%);
     }
   }
+  /* #82 M4, the hub's atmosphere: a pool of sunlight on the water, clouds with their shadows and boats around the
+     island. A stage too low for them has none: a short phone, larger text, a card above it (the first
+     run, an invite). */
+  .hub-stage::before {
+    display: none;
+    content: '';
+    position: absolute;
+    inset: 0 calc(-1 * var(--space-3));
+    z-index: var(--z-raise);
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--card) 22%, transparent),
+      transparent
+    );
+  }
+  .hub-drift {
+    display: none;
+    position: absolute;
+    z-index: var(--z-raise);
+    animation: hub-drift 26s ease-in-out infinite alternate;
+  }
+  .hub-drift > img {
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+  .hub-drift::before {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .hub-drift.boat {
+    bottom: 5%;
+    left: 9%;
+    width: 46px;
+    --drift: 34px;
+  }
+  .hub-drift.boat.far {
+    top: 13%;
+    bottom: auto;
+    left: 78%;
+    width: 27px;
+    --drift: -22px;
+    animation-duration: 34s;
+  }
+  .hub-drift.boat::before {
+    inset: auto -6% -5% -10%;
+    height: 18%;
+  }
+  .hub-drift.cloud {
+    top: 2%;
+    left: 14%;
+    width: 92px;
+    --drift: 46px;
+    animation-duration: 40s;
+  }
+  .hub-drift.cloud.far {
+    top: auto;
+    bottom: 9%;
+    left: 68%;
+    width: 66px;
+    --drift: -30px;
+    animation-duration: 48s;
+  }
+  /* The cloud flies: its shadow lies on the water below and to the right, away from the light. */
+  .hub-drift.cloud::before {
+    top: 105%;
+    left: 22%;
+    width: 86%;
+    height: 34%;
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  @media (min-height: 700px) {
+    html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-stage::before,
+    html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-drift {
+      display: block;
+    }
+  }
+  @keyframes hub-drift {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(var(--drift));
+    }
+  }
   /* Re-audit r5 u1 M1: the first-run question's shadow falls on the island still too; under the still it was cut by
      the still's straight top edge, a box across the island's water. */
   .hub-home > .rl-card {

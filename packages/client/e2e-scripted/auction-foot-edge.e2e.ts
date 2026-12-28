@@ -33,6 +33,9 @@ for (const scale of [130, 100]) {
       const body = page.locator('.auction-card > .body');
       const foot = body.locator('> .foot');
       await expect(foot.getByRole('button', { name: 'Пас' })).toBeVisible(SETTLED);
+      // The bots' opening bid (D133, ~2 s in) adds the high bid and a bidders' row and grows the card; measured before
+      // it, the middle could still scroll by a few pixels when the poll below read a card that already fit.
+      await expect(page.getByTestId('auction-high')).toHaveText(/^Ставка /, SETTLED);
       await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
       const scrolls = await body.evaluate((b) => b.scrollHeight > b.clientHeight + 1);
       // At 130 % the middle always scrolls; at 100 % it fits once the bidders' row has settled.

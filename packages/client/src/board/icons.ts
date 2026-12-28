@@ -15,10 +15,10 @@ const PATHS: Readonly<Record<string, string>> = {
   rail: '<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 11h12M9 20l-2 2M15 20l2 2"/>',
   port: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 14a7 7 0 0 0 14 0M8 11h8"/>',
   power: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
-  tel: '<path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 14 0M2 9.5a15 15 0 0 1 20 0"/>',
+  tel: '<path d="M12 9v12M7 21l5-12 5 12M9 16h6"/><path d="M8 3a7 7 0 0 0 0 8M16 3a7 7 0 0 1 0 8"/>',
   event:
     '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 4v-4H6a2 2 0 0 1-2-2z"/><path d="M8 9h8M8 12h5"/>',
-  tax: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  tax: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   start: '<path d="M12 21V4"/><path d="M12 6h6l2 2-2 2h-6M12 12H6l-2 2 2 2h6"/>',
   jail: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   fair: '<path d="M3 10l9-6 9 6"/><path d="M5 10v10h14V10M9 20v-6h6v6"/>',
