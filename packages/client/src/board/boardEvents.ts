@@ -78,6 +78,8 @@ export interface BoardEventsOptions {
   readonly welcome: unknown;
   readonly layout: LayoutClass;
   readonly motion: MotionSettings;
+  /** The board lies in the sea, which is heard under the match; false for a skin in the sky (З551). */
+  readonly sea?: boolean;
   /** The viewer's seat (null for a spectator), read when an event plays. */
   readonly seatRef: RefObject<number | null>;
   /** Latest server state, read by queue callbacks. */
@@ -194,6 +196,7 @@ export function useBoardEvents({
   welcome,
   layout,
   motion,
+  sea = true,
   seatRef,
   latest,
   onEvent,
@@ -953,7 +956,7 @@ export function useBoardEvents({
 
   // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
   useEffect(() => {
-    if (board === null) return;
+    if (board === null || !sea) return;
     const follow = (): void => audio().setSea(document.visibilityState === 'visible');
     follow();
     document.addEventListener('visibilitychange', follow);
@@ -961,7 +964,7 @@ export function useBoardEvents({
       document.removeEventListener('visibilitychange', follow);
       audio().setSea(false);
     };
-  }, [board]);
+  }, [board, sea]);
 
   // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
   useEffect(() => {

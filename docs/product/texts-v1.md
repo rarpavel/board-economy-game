@@ -2521,6 +2521,53 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.295 Твоя статистика в профілі ✎ v1.12
+
+Блок у «Профілі» над «Останніми партіями» (spec §25 З650, D910, 28.12). Числа бачить лише сам гравець. Назва ролі = `role.*.name`. `ui.profile.stats.empty` стоїть замість чисел, доки немає жодної дограної партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.stats.title` | Твоя статистика | Your stats |
+| `ui.profile.stats.empty` | Дограй першу партію, і тут з’являться твої перемоги, улюблена роль і рента | Finish your first match to see your wins, favourite role and rent here |
+| `ui.profile.stats.matches` | Дограні партії | Matches finished |
+| `ui.profile.stats.wins` | Перемоги | Wins |
+| `ui.profile.stats.role` | Улюблена роль | Favourite role |
+| `ui.profile.stats.rents` | Скільки разів тобі платили ренту | Times you were paid rent |
+
+### 4.300 QR-код кімнати ✎ v1.12
+
+Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.room.qr` | QR-код | QR code |
+| `ui.room.qrTitle` | QR-код кімнати | Room QR code |
+| `ui.room.qrHow` | Хто наведе на нього камеру телефона, сяде на вільне місце | Whoever points a phone's camera at it takes an open seat |
+| `ui.room.qrA11y` | QR-код із посиланням у кімнату {code} | QR code with the link to room {code} |
+
+### 4.305 Повідомити про проблему ✎ v1.12
+
+Рядок у «Допомозі» Налаштувань, у меню партії й на екрані збою (spec §25 З670, D930, 28.12). Дотик відкриває лист у пошті гравця з темою `ui.problem.subject`; тіло листа складають рядки від `ui.problem.what` до `ui.problem.error` (`ui.problem.match` лише коли в цій вкладці була партія, `ui.problem.error` лише на екрані збою). Після дотику під рядком видно `ui.problem.fallback`, адресу й той самий текст із кнопками копіювання; після копіювання кнопка каже `ui.friends.copied`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.problem.title` | Повідомити про проблему | Report a problem |
+| `ui.problem.subject` | Rollisle: проблема | Rollisle: problem |
+| `ui.problem.what` | Що сталося: | What happened: |
+| `ui.problem.details` | Дані для підтримки: | Details for support: |
+| `ui.problem.version` | Версія гри: {value} | Game version: {value} |
+| `ui.problem.device` | Пристрій: {value} | Device: {value} |
+| `ui.problem.screen` | Екран: {value} | Screen: {value} |
+| `ui.problem.match` | Партія: {value} | Match: {value} |
+| `ui.problem.time` | Час: {value} | Time: {value} |
+| `ui.problem.error` | Помилка: {value} | Error: {value} |
+| `ui.problem.fallback` | Лист не відкрився? Скопіюй адресу й текст і надішли зі своєї пошти | No email opened? Copy the address and the text and send them from your own email |
+| `ui.problem.address` | Адреса підтримки | Support address |
+| `ui.problem.text` | Текст листа | Email text |
+| `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
+| `ui.problem.copyText` | Скопіювати текст | Copy the text |
+| `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

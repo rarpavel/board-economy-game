@@ -34,5 +34,8 @@ export {
   TEMPOS,
 } from './sim/match.ts';
 export type { MatchRun, MatchSetup, SeatTime, Tempo } from './sim/match.ts';
+export { createExploiterBot } from './sim/exploiter.ts';
+export { createNewbieBot, POST_FIRST_GAME } from './sim/newbie.ts';
+export { createGiver, createTaker, type GiverParams, type TakerParams } from './sim/people.ts';
 export { createSubstituteBot, type SubstituteBot, type SubstituteMove } from './substitute.ts';
 export { cashQuote, swapQuote, type QuoteInput } from './quote.ts';
