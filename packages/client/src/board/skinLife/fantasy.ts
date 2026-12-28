@@ -10,12 +10,12 @@ import {
   Bob,
   glow,
   near,
-  Rare,
   smooth,
   sparkle,
   TAU,
   Warp,
   wave,
+  type Rare,
   type SkinLife,
   type SkinLifeFactory,
   type SkinStage,
@@ -95,9 +95,10 @@ class Dragon {
       .stroke({ width: 3, color: DREAM, cap: 'round', join: 'round' });
   });
   private odd = false;
-  private readonly stir = new Rare(STIR_GAPS_MS, STIR_MS);
+  private readonly stir: Rare;
 
   constructor(stage: SkinStage, centre: NonNullable<SkinStage['centre']>) {
+    this.stir = stage.rare('stir', STIR_GAPS_MS, STIR_MS);
     this.warp = new Warp(centre, stage.layer);
     for (const c of CRYSTALS) this.crystals.poly([...c], true).fill({ color: 0xffffff });
     this.eye
@@ -208,12 +209,13 @@ class Fireflies {
 class Flyer {
   private readonly g = new Container();
   private readonly wings: readonly [Graphics, Graphics];
-  private readonly rare = new Rare(FLIGHT_GAPS_MS, FLIGHT_MS);
+  private readonly rare: Rare;
   private readonly width: number;
   /** Over the water between the canvas's top and the island, nearer the island on a tall phone canvas. */
   private readonly y: number;
 
   constructor(stage: SkinStage) {
+    this.rare = stage.rare('flight', FLIGHT_GAPS_MS, FLIGHT_MS);
     this.width = stage.width;
     const shore = Math.min(...stage.geo.shore.map((p) => p.y));
     this.y = Math.max(stage.height * 0.09, shore * 0.72);

@@ -21,6 +21,11 @@ export interface SkinStage {
   readonly ornaments: readonly Sprite[];
   /** CSS px per canvas px at the overview now (0 = unknown), for sizes that must read on a phone (`onScreen`). */
   readonly cssPerPx: () => number;
+  /**
+   * The skin's rare scene `name` (see `Rare`). The board keeps it while the life is built again for a new size, so a
+   * scene does not come again sooner because a card opened and the board shrank.
+   */
+  readonly rare: (name: string, gaps: readonly number[], lengthMs: number) => Rare;
 }
 
 export interface SkinLife {
@@ -99,10 +104,10 @@ export class Rare {
     return null;
   }
 
-  /** Cuts a scene short; the wait starts again. */
+  /** Cuts a scene short, and its wait starts again; a wait under way goes on where it stopped. */
   stop(): void {
+    if (this.at >= 0) this.wait = 0;
     this.at = -1;
-    this.wait = 0;
   }
 }
 

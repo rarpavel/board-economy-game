@@ -102,7 +102,7 @@ import {
 } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
 import { hasSkinLife, loadSkinLife } from './skinLife/index.ts';
-import type { SkinLife, SkinLifeFactory } from './skinLife/kit.ts';
+import { Rare, type SkinLife, type SkinLifeFactory } from './skinLife/kit.ts';
 import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
@@ -437,6 +437,8 @@ export class BoardView {
   private skinLifeModule: { readonly id: string; readonly create: SkinLifeFactory | null } | null =
     null;
   private skinLifeOn = false;
+  /** The rare scenes of that module, kept when its things are built again. */
+  private readonly skinRares = new Map<string, Rare>();
   /** Economy as the player's settings ask (D32). */
   private economy = false;
   /** #79 decision 3 / re-audit r2 H19: the board's own step down on a slow device (`setAutoPower`), 0 when off. */
@@ -964,6 +966,7 @@ export class BoardView {
       this.lifeOn && !this.economy && this.power === 0 && id !== undefined && hasSkinLife(id);
     if (on && this.skinLifeModule?.id !== id) {
       this.skinLifeModule = { id, create: null };
+      this.skinRares.clear();
       void loadSkinLife(id).then((create) => {
         if (this.gone || create === null || this.skinLifeModule?.id !== id) return;
         this.skinLifeModule = { id, create };
@@ -981,7 +984,14 @@ export class BoardView {
         centre: env('env-centre')[0] ?? null,
         ornaments: env('env-ornament'),
         cssPerPx: () => this.cssPerWorldAtOverview(),
+        rare: (name, gaps, lengthMs) => {
+          const r = this.skinRares.get(name) ?? new Rare(gaps, lengthMs);
+          this.skinRares.set(name, r);
+          return r;
+        },
       });
+      // Everything in its place before the first frame that shows it.
+      this.skinLife.step(0, false);
     }
     const runs = on && this.skinLife !== null;
     if (runs === this.skinLifeOn) return;

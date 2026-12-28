@@ -32,6 +32,7 @@ function stage(): SkinStage {
     centre,
     ornaments,
     cssPerPx: () => 0.6,
+    rare: (_, gaps, lengthMs) => new Rare(gaps, lengthMs),
   };
 }
 
@@ -98,8 +99,11 @@ describe('Rare', () => {
     expect(r.past).toBe(1);
     expect(r.step(2900, true)).toBeNull();
     expect(r.step(100, true)).toBe(0);
+    // Cut short: the wait starts again. Stopped while it waits: the wait goes on.
     r.stop();
-    expect(r.step(100, true)).toBeNull();
+    expect(r.step(900, true)).toBeNull();
+    r.stop();
+    expect(r.step(100, true)).toBe(0);
   });
 });
 
