@@ -250,10 +250,27 @@
     height: 34%;
     background: color-mix(in srgb, var(--ink) 9%, transparent);
   }
+  /* Nothing to cast a shadow on between the stars. */
+  .hub-stage.sky .hub-drift::before {
+    content: none;
+  }
+  /* A ship has a nose and a flame: it hovers in place, so it never flies backwards. */
+  .hub-stage.sky .hub-drift.boat {
+    animation-name: hub-hover;
+    animation-duration: 6s;
+  }
   @media (min-height: 700px) {
     html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-stage::before,
     html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-drift {
       display: block;
+    }
+  }
+  @keyframes hub-hover {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-10px);
     }
   }
   @keyframes hub-drift {
