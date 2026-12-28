@@ -22,12 +22,16 @@ permissions:
   checks: read
   statuses: read
 jobs:
+  # 28.12: a run that did not succeed (failed, or cancelled by a newer push) cannot make its PR mergeable, so it does not
+  # take a runner: the condition is read before one is assigned. With about a dozen PRs at once these empty runs queued
+  # in front of the merges.
   merge:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     env:
       GH_TOKEN: ${{ github.token }}
