@@ -1237,6 +1237,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.dock.label': 'Turn actions',
   'ui.panel.tabs': 'Turn panel',
   'ui.panel.turn': 'Turn',
+  // texts-v1 §4.315 Others' turn in the side panel
+  'ui.panel.next': 'Next: {names}',
+  'ui.panel.nextThenYou': 'Next: {names}, then you',
+  'ui.panel.nextIsYou': 'You are next',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Bot {n}',
   'ui.player.holdings': '{n, plural, one {# property} other {# properties}}',

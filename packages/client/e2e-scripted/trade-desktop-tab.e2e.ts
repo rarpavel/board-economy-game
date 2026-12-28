@@ -1,11 +1,11 @@
 /**
- * Round 2 audit u2 L8: on desktop the «Обмін» tab at rest offers a draft to each opponent, not one lone button in an
- * empty panel. A press opens the draft to that player.
+ * Round 2 audit u2 L8, spec §25 З701: on desktop the «Обмін» tab is the draft itself, with the opponent picked in it,
+ * not an empty panel with buttons that lead there. Left untouched or cancelled, it leaves nothing behind.
  */
 import { expect, test } from '@playwright/test';
 import { openPlay } from '../e2e/hub.ts';
 
-test('1440×900: the «Обмін» tab lists a draft per opponent', async ({ browser }) => {
+test('1440×900: the «Обмін» tab opens a draft at once', async ({ browser }) => {
   test.setTimeout(60_000);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -20,14 +20,20 @@ test('1440×900: the «Обмін» tab lists a draft per opponent', async ({ br
       timeout: 20_000,
     });
     await page.getByRole('tab', { name: 'Обмін' }).click();
-    const partners = page.getByRole('group', { name: 'З ким' });
-    await expect(partners.getByRole('button')).toHaveCount(2);
-    const second = partners.getByRole('button').nth(1);
-    const label = (await second.textContent()) ?? '';
-    await second.click();
     const draft = page.getByTestId('trade-draft');
     await expect(draft).toBeVisible();
-    await expect(draft).toContainText(label);
+    const partners = draft.getByRole('radio');
+    await expect(partners).toHaveCount(2);
+    await partners.nth(1).check({ force: true });
+    await expect(partners.nth(1)).toBeChecked();
+    // Untouched, it goes with the tab.
+    await page.getByRole('tab', { name: 'Моє майно' }).click();
+    await expect(draft).toHaveCount(0);
+    // Cancelled, it gives the panel back to the turn.
+    await page.getByRole('tab', { name: 'Обмін' }).click();
+    await draft.getByRole('button', { name: 'Скасувати' }).click();
+    await expect(draft).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Хід' })).toHaveAttribute('aria-selected', 'true');
   } finally {
     await context.close();
   }

@@ -7,7 +7,14 @@
  * Other panels open a filled draft through `requestHintAction({ kind: 'trade', … })` (hint L04, «Хочу це» on the board).
  */
 import { onHintAction } from './hintAction.ts';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { SkinManifest } from '@rollisle/skins';
 import type { Config, State } from '../board/model.ts';
@@ -64,6 +71,11 @@ export interface TradePanelProps {
   readonly onOffer?: (to: number, maxed: boolean) => void;
   /** Clarity audit r4 M7 (D496): a trade draft opens (true) or closes (false), so «Кинути» steps back meanwhile. */
   readonly onDraft?: (open: boolean) => void;
+  /**
+   * Spec §25 З701: the panel is the «Обмін» tab of a wide screen. Shown with nothing in it, it opens a draft; a draft
+   * left untouched goes with the tab; once its last card is gone `onRest` leaves the empty tab.
+   */
+  readonly tab?: { readonly shown: boolean; readonly onRest: () => void };
 }
 
 interface Editing {
@@ -71,6 +83,12 @@ interface Editing {
   /** Set when the draft answers an incoming offer (TRADE_COUNTER). */
   readonly counter: Offer | null;
 }
+
+const emptyBundle = (b: Bundle): boolean =>
+  b.cash === 0 && b.jailPass === 0 && b.cells.length === 0;
+/** A new draft nobody has put anything into. */
+const untouched = ({ draft, counter }: Editing): boolean =>
+  counter === null && emptyBundle(draft.give) && emptyBundle(draft.get);
 
 /** What a keyboard can land on in the draft (not an icon's `<use href>`). */
 const DRAFT_FOCUSABLE = 'button:not([disabled]), a[href], input, select, textarea, [tabindex="0"]';
@@ -83,6 +101,7 @@ export function TradePanel({
   blockedSeat,
   onOffer,
   onDraft,
+  tab,
 }: TradePanelProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -161,6 +180,43 @@ export function TradePanel({
     }
   }, [state, me, blockedSeat, send]);
 
+  const playing =
+    state !== null &&
+    config !== null &&
+    me !== null &&
+    state.status === 'playing' &&
+    state.seats.some((s) => s.seat === me && s.status === 'active');
+  const offers = playing ? Object.values(state.trades) : [];
+  const outgoing = offers.filter((o) => o.from === me);
+  const incoming = offers.filter((o) => o.to === me && blockedSeat?.(o.from) !== true);
+  const others = playing ? state.seats.filter((s) => s.seat !== me && s.status === 'active') : [];
+  // Backlog A14 (З467): «Обмін» opens on a person, not on the bot that happens to sit first.
+  const isPerson = (seat: number): boolean =>
+    session.players.some((p) => p.seat === seat) &&
+    session.leftSeats?.seats.some((x) => x === seat) !== true &&
+    blockedSeat?.(seat) !== true;
+  const first = others.find((s) => isPerson(s.seat)) ?? others[0];
+  const startDraft = (from: Seat, to: Seat): void =>
+    setEditing({ draft: { from, to, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE }, counter: null });
+
+  const tabShown = tab?.shown;
+  const cards = (editing === null ? 0 : 1) + outgoing.length + incoming.length;
+  useLayoutEffect(() => {
+    if (tabShown === undefined) return;
+    if (!tabShown) setEditing((e) => (e !== null && untouched(e) ? null : e));
+    else if (cards === 0 && playing && !state.lastRound && first !== undefined)
+      startDraft(me, first.seat);
+    // Only when the tab is shown or left: a draft closed there does not open again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabShown]);
+  const onRestRef = useRef(tab?.onRest);
+  onRestRef.current = tab?.onRest;
+  const hadCards = useRef(false);
+  useEffect(() => {
+    if (hadCards.current && cards === 0 && tabShown === true) onRestRef.current?.();
+    hadCards.current = cards > 0;
+  }, [cards, tabShown]);
+
   if (state === null || config === null || me === null || state.status !== 'playing') {
     return beside === null ? null : <div className="trade-open">{beside}</div>;
   }
@@ -178,19 +234,6 @@ export function TradePanel({
     send(action);
   };
   const name: CellNamer = (cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell);
-  const offers = Object.values(state.trades);
-  const outgoing = offers.filter((o) => o.from === me);
-  const incoming = offers.filter((o) => o.to === me && blockedSeat?.(o.from) !== true);
-  const others = state.seats.filter((s) => s.seat !== me && s.status === 'active');
-
-  const startDraft = (to: Seat): void =>
-    setEditing({ draft: { from: me, to, give: EMPTY_BUNDLE, get: EMPTY_BUNDLE }, counter: null });
-  // Backlog A14 (З467): «Обмін» opens on a person, not on the bot that happens to sit first.
-  const isPerson = (seat: number): boolean =>
-    session.players.some((p) => p.seat === seat) &&
-    session.leftSeats?.seats.some((x) => x === seat) !== true &&
-    blockedSeat?.(seat) !== true;
-  const first = others.find((s) => isPerson(s.seat)) ?? others[0];
 
   return (
     <section className="trade-panel" data-testid="trades">
@@ -243,12 +286,13 @@ export function TradePanel({
       ))}
       {editing === null && outgoing.length === 0 && first !== undefined ? (
         <div className="trade-open">
+          {/* Out of sight on every layout: the phone's dock and the key «T» press it (З701: the desktop tab opens the draft). */}
           <button
             type="button"
             data-key="trade"
             aria-disabled={state.lastRound}
             aria-describedby={state.lastRound ? 'trades-closed' : undefined}
-            onClick={() => !state.lastRound && startDraft(first.seat)}
+            onClick={() => !state.lastRound && startDraft(me, first.seat)}
           >
             {t('ui.trade.open')}
           </button>
@@ -256,17 +300,6 @@ export function TradePanel({
             <span id="trades-closed" className="hint">
               {t('ui.trade.closed')}
             </span>
-          )}
-          {/* Wide screens show the tab at rest: a draft straight to each opponent fills it (round 2, u2 L8).
-              The phone frame hides this row; its dock opens the draft through the button above. */}
-          {!state.lastRound && (
-            <div className="trade-partners" role="group" aria-label={t('ui.trade.with')}>
-              {others.map((s) => (
-                <Button key={s.seat} variant="secondary" onClick={() => startDraft(s.seat)}>
-                  {t('ui.trade.title', { nick: seatName(s.seat) })}
-                </Button>
-              ))}
-            </div>
           )}
           {beside}
         </div>
