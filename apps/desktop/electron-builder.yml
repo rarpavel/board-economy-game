@@ -1,0 +1,34 @@
+# The Windows installer (`pnpm package:windows`, on Windows): one file, for the current player only, no questions asked.
+# The Mac app is built by package.mjs. Not signed: Windows warns at the first start (docs/ops/apps.md).
+appId: com.ralevio.rollisle
+productName: Rollisle
+copyright: Ralevio
+extraMetadata:
+  # The folder the app is installed into, and the publisher Windows shows in its list of apps.
+  name: rollisle
+  author: Ralevio
+  description: Rollisle
+directories:
+  output: out/windows
+files:
+  - package.json
+  - main.cjs
+  - offline.html
+# As in package.mjs.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+electronLanguages: [uk, en-US]
+win:
+  icon: icon.png
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  artifactName: Rollisle-windows.exe
+  installerLanguages: [uk_UA, en_US]
+  include: windows.nsh
+  # No updates over the network: the game itself comes from the site.
+  differentialPackage: false
+publish: null

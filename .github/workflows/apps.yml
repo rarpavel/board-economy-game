@@ -71,6 +71,10 @@ jobs:
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not boot: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Share a picture on the emulator
+        run: |
+          pnpm --dir apps test:android-share 2>&1 | tee apps/shots/share.log || { echo "::error::$(tail -c 900 apps/shots/share.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
       - name: Sign the release build with the runner's own debug key, for the test only
         run: |
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \

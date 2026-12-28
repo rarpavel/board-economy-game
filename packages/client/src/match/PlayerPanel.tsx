@@ -14,6 +14,7 @@ import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { playerOfSeat, type State } from '../board/model.ts';
 import { EMOJI_ICONS, isEmoji, reactionText } from '../reactions/reactions.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useSeatColour } from './seatColours.ts';
 import { useSeatName } from './seatNames.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import type { SeatPresence } from './presence.ts';
@@ -157,7 +158,6 @@ export function PlayerPanel({
   return (
     <ol className="players" data-testid="players" ref={list}>
       {state.seats.map((s) => {
-        const n = playerOfSeat(s.seat);
         const who = seatName(s.seat);
         const p = presence.get(s.seat);
         const bubble = bubbles.get(s.seat);
@@ -205,12 +205,12 @@ export function PlayerPanel({
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}
               >
                 <FrameRing frame={worn?.frame}>
-                  <SeatAvatar player={n} role={s.role} skin={skin} />
+                  <SeatAvatar seat={s.seat} role={s.role} skin={skin} />
                 </FrameRing>
               </button>
             ) : (
               <FrameRing frame={worn?.frame}>
-                <SeatAvatar player={n} role={s.role} skin={skin} />
+                <SeatAvatar seat={s.seat} role={s.role} skin={skin} />
               </FrameRing>
             )}
           </>
@@ -455,14 +455,15 @@ export function PlayerPanel({
  * number (the pawn's flag) until a role is picked or the portrait loads.
  */
 function SeatAvatar({
-  player,
+  seat,
   role,
   skin,
 }: {
-  player: number;
+  seat: number;
   role: State['seats'][number]['role'];
   skin: SkinManifest | null;
 }) {
   const src = useSkinArtUrl(role === null ? undefined : skin?.roles[role]?.portrait);
-  return <Avatar player={player} initials={String(player)} src={src} />;
+  const colour = useSeatColour()(seat);
+  return <Avatar player={colour} initials={String(playerOfSeat(seat))} src={src} />;
 }

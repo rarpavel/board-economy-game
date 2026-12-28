@@ -1,8 +1,7 @@
 /**
  * How the result's picture leaves the game (spec §25 З590): the system's share menu where it takes a file, else a
- * download, and where neither works (the Android app's WebView and messengers' own browsers drop a download without a
- * word) the caller shows the picture on the screen instead. When the Android shell learns to share files, it only has
- * to answer `navigator.canShare`.
+ * download, and where neither works (the Android app before 0.3.0 and messengers' own browsers drop a download without
+ * a word) the caller shows the picture on the screen instead. The Android shell answers `navigator.canShare` from 0.3.0.
  */
 import { isNativeApp } from '../app/nativeApp.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
