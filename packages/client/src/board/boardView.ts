@@ -102,6 +102,8 @@ import {
   type PowerStep,
 } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
+import { hasSkinLife, loadSkinLife } from './skinLife/index.ts';
+import { Rare, type SkinLife, type SkinLifeFactory } from './skinLife/kit.ts';
 import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
@@ -430,6 +432,14 @@ export class BoardView {
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
   private lifeOn = false;
+  /** Spec §25 З610: the skin's own life (skinLife/): its things, its loaded module and whether it runs now. */
+  private readonly skinLifeLayer = new Container();
+  private skinLife: SkinLife | null = null;
+  private skinLifeModule: { readonly id: string; readonly create: SkinLifeFactory | null } | null =
+    null;
+  private skinLifeOn = false;
+  /** The rare scenes of that module, kept when its things are built again. */
+  private readonly skinRares = new Map<string, Rare>();
   /** Economy as the player's settings ask (D32). */
   private economy = false;
   /** #79 decision 3 / re-audit r2 H19: the board's own step down on a slow device (`setAutoPower`), 0 when off. */
@@ -480,6 +490,8 @@ export class BoardView {
     this.world.addChild(
       this.ground,
       this.env,
+      // Over the ground and the centre piece, under everything a player reads.
+      this.skinLifeLayer,
       this.marks,
       // Over the owner marks: the dimmed tiles keep their owners readable through the veil.
       this.highlightLayer,
@@ -503,6 +515,7 @@ export class BoardView {
     this.world.addChildAt(this.life.water, this.world.getChildIndex(this.ground) + 1);
     this.life.water.visible = false;
     this.life.sky.visible = false;
+    this.skinLifeLayer.label = 'skin-life';
     this.flagLayer.label = 'flags';
     this.flagLayer.addChild(this.flags);
     this.life.setRoofs(() => this.diorama?.roofs() ?? []);
@@ -681,6 +694,7 @@ export class BoardView {
     this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
+    if (this.skinLifeOn) this.skinLife?.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
     const raising = this.stepFlags(dtMs);
     const lowering = this.stepLowering(dtMs);
@@ -824,9 +838,13 @@ export class BoardView {
     this.applyEconomy();
   }
 
-  /** What the board does now (dev server e2e and the bench read it): the auto step and whether the island lives. */
-  get powerState(): { readonly step: PowerStep; readonly life: boolean } {
-    return { step: this.power, life: this.lifeOn };
+  /** What the board does now (dev server e2e and the bench read it): the auto step, whether the island and its skin live. */
+  get powerState(): {
+    readonly step: PowerStep;
+    readonly life: boolean;
+    readonly skinLife: boolean;
+  } {
+    return { step: this.power, life: this.lifeOn, skinLife: this.skinLifeOn };
   }
 
   /** Re-audit r2 H19: something lies over the board (`by`: a modal or the results, or the match sheet); life rests. */
@@ -926,8 +944,10 @@ export class BoardView {
       this.power < 2 &&
       (this.mode === 'normal' || this.mode === 'fast');
     this.lifeClock.set(on, this.economy || this.power >= 1);
-    if (on === this.lifeOn) return;
+    const was = this.lifeOn;
     this.lifeOn = on;
+    this.updateSkinLife();
+    if (on === was) return;
     // Without life the moving ripples and the sky leave the scene: the cached island has its own still ripples.
     this.life.water.visible = on;
     this.life.sky.visible = on;
@@ -937,6 +957,63 @@ export class BoardView {
     }
   }
 
+  /**
+   * Spec §25 З610: the skin's own life runs with the island's, but not in «Економія» or on a device that stepped down.
+   * Its module is asked for the first time it may run, so other skins and still boards never load it.
+   */
+  private updateSkinLife(): void {
+    const id = this.skin?.id;
+    const on =
+      this.lifeOn && !this.economy && this.power === 0 && id !== undefined && hasSkinLife(id);
+    if (on && this.skinLifeModule?.id !== id) {
+      this.skinLifeModule = { id, create: null };
+      this.skinRares.clear();
+      void loadSkinLife(id).then((create) => {
+        if (this.gone || create === null || this.skinLifeModule?.id !== id) return;
+        this.skinLifeModule = { id, create };
+        this.updateSkinLife();
+      });
+    }
+    if (on && this.skinLife === null && this.skinLifeModule?.create != null) {
+      const env = (label: string): Sprite[] =>
+        this.env.children.filter((c): c is Sprite => c instanceof Sprite && c.label === label);
+      this.skinLife = this.skinLifeModule.create({
+        layer: this.skinLifeLayer,
+        geo: this.geo,
+        width: this.app.screen.width,
+        height: this.app.screen.height,
+        centre: env('env-centre')[0] ?? null,
+        ornaments: env('env-ornament'),
+        cssPerPx: () => this.cssPerWorldAtOverview(),
+        rare: (name, gaps, lengthMs) => {
+          const r = this.skinRares.get(name) ?? new Rare(gaps, lengthMs);
+          this.skinRares.set(name, r);
+          return r;
+        },
+      });
+      // Everything in its place before the first frame that shows it.
+      this.skinLife.step(0, false);
+    }
+    const runs = on && this.skinLife !== null;
+    if (runs === this.skinLifeOn) return;
+    this.skinLifeOn = runs;
+    this.skinLifeLayer.visible = runs;
+    this.life.setGull(!runs);
+    if (!runs) {
+      this.skinLife?.rest();
+      this.redraw();
+    }
+  }
+
+  /** The skin's life stands on the centre piece and the ornaments: it goes with them (a new size, a new pack). */
+  private dropSkinLife(): void {
+    this.skinLife?.rest();
+    this.skinLife = null;
+    this.skinLifeOn = false;
+    this.life.setGull(true);
+    for (const c of this.skinLifeLayer.removeChildren()) c.destroy({ children: true });
+  }
+
   /** A frame of the slow life clock; the board's own ticker steps the layer itself while it runs. */
   private lifeFrame(dtMs: number): void {
     // The app may already be gone: BoardCanvas destroys it before the view (destroy() stops this clock).
@@ -944,6 +1021,7 @@ export class BoardView {
     // The camera's fit settles with the safe area: life sizes follow it while the board is still.
     this.life.setScreen(this.cssPerWorldAtOverview());
     this.life.step(dtMs, true);
+    if (this.skinLifeOn) this.skinLife?.step(dtMs, true);
     this.app.render();
   }
 
@@ -1778,6 +1856,7 @@ export class BoardView {
     this.select(this.selected);
     this.drawGroundArt();
     this.drawEnvironment(skin.environment, texture);
+    this.updateSkinLife();
     // The pack's group colours go into the names' dots too.
     if (this.cellNames.length > 0) this.setNames(this.cellNames);
     this.redraw();
@@ -2496,6 +2575,7 @@ export class BoardView {
     env: SkinManifest['environment'],
     texture: (id: string) => Texture | undefined,
   ): void {
+    this.dropSkinLife();
     for (const c of this.env.removeChildren()) c.destroy();
     if (env === undefined) return;
     const { width, height } = this.app.screen;
