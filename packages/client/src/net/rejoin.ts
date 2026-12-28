@@ -82,6 +82,14 @@ export function isMatchEnded(e: unknown): boolean {
   return isRoomMissing(e) && (e as { message?: unknown } | null)?.message === 'match ended';
 }
 
+/**
+ * Lobby crash (spec §25 З512): the server says its «no such room» is for a waiting room lost with a server crash (an
+ * older server never does; the 15 s rule above still covers it).
+ */
+export function isLobbyLost(e: unknown): boolean {
+  return isRoomMissing(e) && (e as { message?: unknown } | null)?.message === 'lobby lost';
+}
+
 /** The rejoin's final «room gone» (joinFailure: 410 → roomGone; not retried). */
 export class RoomGoneError extends Error {
   readonly code = 410;
