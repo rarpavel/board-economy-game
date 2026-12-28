@@ -216,6 +216,8 @@ export class LifeLayer {
     readonly shore: readonly (readonly Point[])[];
     readonly foam: readonly Point[];
     readonly unit: number;
+    /** The island floats in a starry sky: twinkling stars for ripples, no foam, a comet for the gull. */
+    readonly sky: boolean;
   } | null = null;
   /** CSS px per canvas px at the overview (`setScreen`); 0 = unknown, canvas sizes only. */
   private css = 0;
@@ -278,19 +280,37 @@ export class LifeLayer {
     colors: LifeColors,
     shore: readonly (readonly Point[])[] = [],
     foam: readonly Point[] = [],
+    sky = false,
   ): void {
     this.width = width;
     this.height = height;
     this.colors = colors;
-    this.shape = { land, shore, foam, unit };
+    this.shape = { land, shore, foam, unit, sky };
     this.drawWater();
+    this.gull.clear().scale.set(1);
+    if (sky) this.drawComet(unit, colors.gull);
+    else this.drawGull(unit, colors.gull);
+    this.apply(false);
+  }
+
+  /** A comet flying to the right, its tail behind it; `stepGull` turns it for the way back. */
+  private drawComet(unit: number, color: number): void {
+    for (const [length, half, alpha] of [
+      [34, 1.1, 0.25],
+      [20, 1.6, 0.35],
+    ] as const)
+      this.gull
+        .poly([-length * unit, -length * 0.32 * unit, 0, -half * unit, 0, half * unit], true)
+        .fill({ color, alpha });
+    this.gull.circle(0, 0, 2 * unit).fill({ color });
+  }
+
+  private drawGull(unit: number, color: number): void {
     this.gull
-      .clear()
       .moveTo(-6 * unit, 0)
       .quadraticCurveTo(-3 * unit, -3.5 * unit, 0, 0)
       .quadraticCurveTo(3 * unit, -3.5 * unit, 6 * unit, 0)
-      .stroke({ width: Math.max(1, 0.7 * unit), color: colors.gull, alpha: 0.8, cap: 'round' });
-    this.apply(false);
+      .stroke({ width: Math.max(1, 0.7 * unit), color, alpha: 0.8, cap: 'round' });
   }
 
   /**
@@ -313,7 +333,7 @@ export class LifeLayer {
     const margin = 16 * unit;
     const stroke = onScreen(RIPPLE_WIDTH_CSS, this.css, Math.max(1, 0.8 * unit));
     const length = onScreen(RIPPLE_LENGTH_CSS, this.css, 16 * unit);
-    this.drift = onScreen(RIPPLE_DRIFT_CSS, this.css, RIPPLE_DRIFT_PX);
+    this.drift = shape.sky ? 0 : onScreen(RIPPLE_DRIFT_CSS, this.css, RIPPLE_DRIFT_PX);
     this.ripples.forEach((layer, k) => {
       for (const c of layer.removeChildren()) c.destroy();
       const g = new Graphics();
@@ -327,6 +347,10 @@ export class LifeLayer {
         { left: this.drift, right: length + this.drift },
       )) {
         const s = (k === 0 ? 1 : 0.8) * (length / 16);
+        if (shape.sky) {
+          g.star(p.x, p.y, 4, 4.5 * s, 1.2 * s).fill({ color: colors.ripple });
+          continue;
+        }
         g.moveTo(p.x, p.y)
           .quadraticCurveTo(p.x + 4 * s, p.y - 3 * s, p.x + 8 * s, p.y)
           .quadraticCurveTo(p.x + 12 * s, p.y + 3 * s, p.x + 16 * s, p.y)
@@ -335,6 +359,7 @@ export class LifeLayer {
       layer.addChild(g);
     });
     this.foam.clear();
+    if (shape.sky) return;
     const width = onScreen(FOAM_WIDTH_CSS, this.css, 1.2 * unit);
     for (const run of visibleRuns(shape.foam, shape.shore)) {
       this.foam.poly(
@@ -478,6 +503,10 @@ export class LifeLayer {
     const x = -20 + (this.width + 40) * (ltr ? k : 1 - k);
     const y = this.height * (0.08 + 0.04 * (this.gulls % 3)) + 6 * Math.sin(k * TAU);
     this.gull.position.set(x, y);
+    if (this.shape?.sky === true) {
+      this.gull.scale.x = ltr ? 1 : -1;
+      return;
+    }
     this.gull.scale.y =
       0.55 + 0.45 * Math.abs(Math.sin((Math.PI * this.gullFlight) / GULL_FLAP_MS));
   }

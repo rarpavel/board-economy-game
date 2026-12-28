@@ -27,7 +27,7 @@ describe('«Скіни» rows', () => {
 
   it('board skins are unlocked, pawn sets and dice are chosen here, locked ones by level', () => {
     const skins = skinRows('skin', view());
-    expect(skins.map((r) => r.item.id)).toEqual(['skin.ua', 'skin.island']);
+    expect(skins.map((r) => r.item.id)).toEqual(['skin.ua', 'skin.island', 'skin.space']);
     expect(skins.every((r) => r.state.kind === 'unlocked')).toBe(true);
     const dice = skinRows(
       'diceMaterial',

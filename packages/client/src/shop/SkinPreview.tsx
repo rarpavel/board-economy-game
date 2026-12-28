@@ -10,6 +10,10 @@ import { defaultLimitMin } from '@rollisle/protocol';
 import type { CosmeticItem } from '@rollisle/skins';
 import { useId } from 'react';
 import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
+import {
+  environment as spaceEnvironment,
+  groups as spaceGroups,
+} from '@rollisle/skins/packs/space/1.0.0/manifest.json';
 import { diceLook } from '../board/looks.ts';
 import {
   diePiece,
@@ -44,13 +48,16 @@ const TOKEN_FIELD: FieldColors = {
  * draws them (skin/palette.ts). The version is the one `skin/roomSkin.ts` loads (skinPreview.test.tsx).
  */
 const OWN_BOARDS: Readonly<Record<string, FieldColors>> = {
-  'skin.island': {
-    water: environment.water,
-    shore: environment.shore,
-    ground: environment.ground,
-    group: (g) => groups[g].color,
-  },
+  'skin.island': packColors(environment, groups),
+  'skin.space': packColors(spaceEnvironment, spaceGroups),
 };
+
+function packColors(
+  env: Pick<typeof environment, 'water' | 'shore' | 'ground'>,
+  own: Readonly<Record<GroupId, { readonly color: string }>>,
+): FieldColors {
+  return { water: env.water, shore: env.shore, ground: env.ground, group: (g) => own[g].color };
+}
 
 export function fieldColors(skin: string): FieldColors {
   return Object.hasOwn(OWN_BOARDS, skin) ? (OWN_BOARDS[skin] ?? TOKEN_FIELD) : TOKEN_FIELD;

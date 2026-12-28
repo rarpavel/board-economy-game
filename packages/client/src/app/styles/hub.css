@@ -250,6 +250,10 @@
     height: 34%;
     background: color-mix(in srgb, var(--ink) 9%, transparent);
   }
+  /* Nothing to cast a shadow on between the stars. */
+  .hub-stage.sky .hub-drift::before {
+    content: none;
+  }
   @media (min-height: 700px) {
     html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-stage::before,
     html:not([data-text-grown]) .hub-home:not(:has(> :is(.rl-card, .rl-banner))) .hub-drift {

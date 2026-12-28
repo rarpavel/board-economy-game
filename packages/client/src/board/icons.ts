@@ -28,21 +28,54 @@ const PATHS: Readonly<Record<string, string>> = {
   boat: '<path d="M3 15h18l-3 5H6z"/><path d="M12 15V4l6 9h-6"/>',
   saw: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   spiral: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 0 1-4-4 6 6 0 0 1 6-6 8 8 0 0 1 0 16"/>',
+  rocket:
+    '<path d="M12 3c3 2.5 4 6 4 9l-1.5 4h-5L8 12c0-3 1-6.5 4-9z"/><path d="M8 12l-3 5 4-1M16 12l3 5-4-1M12 19v2"/>',
+  rover:
+    '<path d="M4 14h16v-3l-4-4H8l-4 4z"/><circle cx="8" cy="17" r="2.5"/><circle cx="16" cy="17" r="2.5"/>',
+  mushroom: '<path d="M4 12a8 7 0 0 1 16 0z"/><path d="M10 12l-1 8h6l-1-8"/>',
+  crystal: '<path d="M12 3l5 6-5 12L7 9z"/><path d="M7 9h10"/>',
+  balloon: '<circle cx="12" cy="9" r="6"/><path d="M12 15v6M9 21h6"/>',
+  planet:
+    '<circle cx="12" cy="12" r="5"/><path d="M7.5 14.5c-4 3-5 5-2 5 4 0 15-9 15-13 0-2-2-1.5-5 .5"/>',
+  panel: '<path d="M6 4h12l3 11H3z"/><path d="M12 4v16M4.5 9.5h15M8 20h8"/>',
+  lift: '<rect x="7" y="7" width="10" height="10" rx="3"/><path d="M12 2v5M12 17v5"/>',
+  beacon:
+    '<path d="M12 10l-3 11h6z"/><circle cx="12" cy="7" r="2"/><path d="M6 3a6 6 0 0 0 0 8M18 3a6 6 0 0 1 0 8"/>',
+  drone:
+    '<path d="M3 6h7M14 6h7M6.5 6v4M17.5 6v4M5 10h14v3H5z"/><rect x="9" y="16" width="6" height="5"/>',
+  dish: '<path d="M4 9a9 9 0 0 0 11 11z"/><path d="M10 14l4-4M9 21H5M15 4a5 5 0 0 1 5 5"/>',
 };
 
 const INFRA = ['rail', 'port', 'power', 'tel'] as const;
 
+interface SkinSymbols extends Readonly<Partial<Record<Kind, string>>> {
+  /** A symbol per group and per infrastructure cell along the road; the base set without them. */
+  readonly groups?: Readonly<Record<string, string>>;
+  readonly infras?: readonly string[];
+}
+
 /** Corner and event symbols of a skin that differ from the base set (neutral-skin.md, artboard B02). */
-const BY_SKIN: Readonly<Record<string, Readonly<Partial<Record<Kind, string>>>>> = {
+const BY_SKIN: Readonly<Record<string, SkinSymbols>> = {
   island: { start: 'pier', event: 'bottle', jail: 'boat', fair: 'saw', goToJail: 'spiral' },
+  space: {
+    start: 'rocket',
+    event: 'dish',
+    jail: 'power',
+    fair: 'saw',
+    goToJail: 'spiral',
+    groups: { A: 'rover', B: 'mushroom', C: 'crystal', D: 'balloon', E: 'tel', F: 'planet' },
+    infras: ['panel', 'lift', 'beacon', 'drone'],
+  },
 };
 
 /** Icon name of a cell: its kind, the group of an object, or the `nth` infrastructure cell along the road. */
 export function cellIcon(kind: Kind, group: string | null, nth: number, skinId?: string): string {
-  const own = skinId === undefined ? undefined : BY_SKIN[skinId]?.[kind];
+  const skin = skinId === undefined ? undefined : BY_SKIN[skinId];
+  const own = skin?.[kind];
   if (own !== undefined) return own;
-  if (kind === 'property') return (group ?? 'a').toLowerCase();
-  if (kind === 'infra') return INFRA[nth % INFRA.length] ?? 'rail';
+  if (kind === 'property') return skin?.groups?.[group ?? 'A'] ?? (group ?? 'a').toLowerCase();
+  const infras = skin?.infras ?? INFRA;
+  if (kind === 'infra') return infras[nth % infras.length] ?? 'rail';
   return kind;
 }
 

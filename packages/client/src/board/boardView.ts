@@ -72,6 +72,7 @@ import {
   cssHex,
   drawPlaque,
   drawCliff,
+  drawSky,
   drawEdgeVignette,
   drawWater,
   LAND_SATURATION,
@@ -2512,20 +2513,23 @@ export class BoardView {
     // takes its open water too (no band of another colour beside it on desktop).
     this.app.renderer.background.color = tones.deep;
     this.setWater(tones.deep);
-    drawWater(g, geo, width, height, tones);
+    const sky = env?.surround === 'sky';
+    if (sky) drawSky(g, geo, width, height, tones, colorNumber('card'));
+    else drawWater(g, geo, width, height, tones);
     this.life.setWater(
       geo.shoal[0] ?? geo.shadow,
       width,
       height,
       u,
       {
-        ripple: tones.ripple,
+        ripple: sky ? colorNumber('card') : tones.ripple,
         foam: colorNumber('card'),
         smoke: colorNumber('card'),
-        gull: colorNumber('ink'),
+        gull: colorNumber(sky ? 'card' : 'ink'),
       },
       [geo.shore, geo.cliff],
       geo.shoal[geo.shoal.length - 1] ?? [],
+      sky,
     );
     this.life.setScreen(this.cssPerWorldAtOverview());
     const face = mix(cliff, colorNumber('ink'), 0.8);
@@ -2665,7 +2669,7 @@ export class BoardView {
     });
     // Far to near: a sign standing on a nearer tile covers the one behind it.
     this.icons.children.sort((a, b) => a.y - b.y);
-    drawBandSigns(this.icons, this.geo, this.config);
+    drawBandSigns(this.icons, this.geo, this.config, this.skin?.id);
   }
 
   /** A lock badge (mortgage) centred on `p`, over the buildings. */
