@@ -28,10 +28,8 @@ final class GameTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(
-            text("Мета").waitForExistence(timeout: slow) || button("Повернутися").exists || button("Грати").exists,
-            "the match or the hub, not the first steps")
-        XCTAssertFalse(button("Українська").exists, "the guest is kept after a restart")
+        // The hub knows this guest's match, so it is the same one.
+        see(button("Повернутися в партію"), within: slow)
         shot("4-restart")
     }
 
@@ -39,7 +37,8 @@ final class GameTests: XCTestCase {
     func test2InviteLink() throws {
         app.launch()
         app.open(try XCTUnwrap(URL(string: "com.ralevio.rollisle://open/r/ABCDEF")))
-        sleep(10)
+        // The room does not exist, and the guest's own match still runs: the hub says why it did not open.
+        see(text("Посилання друга"), within: slow)
         shot("5-link")
     }
 
