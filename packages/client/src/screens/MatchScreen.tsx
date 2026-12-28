@@ -809,6 +809,7 @@ export function MatchScreen({
     welcome: session.welcome,
     layout,
     motion,
+    sea: (skin ?? earlySkin?.manifest)?.environment?.surround !== 'sky',
     seatRef,
     latest,
     onEvent,
