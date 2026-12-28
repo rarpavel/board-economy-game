@@ -10,19 +10,29 @@ android {
     defaultConfig {
         applicationId "com.ralevio.rollisle"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 3
-        versionName "0.3.0"
+        versionCode 4
+        versionName "0.4.0"
+        buildConfigField "boolean", "STORE", "false"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
         release {
             // Unsigned on purpose: the trial key is not in the repository (docs/ops/apps.md).
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // For Google Play (docs/ops/apps.md): the same app, and the game sells nothing in it (ShellPlugin.java).
+        store {
+            initWith release
+            matchingFallbacks = ['release']
+            buildConfigField "boolean", "STORE", "true"
         }
     }
 }
