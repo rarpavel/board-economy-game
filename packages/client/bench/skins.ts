@@ -63,8 +63,8 @@ const regions: Record<string, { x: number; y: number; r: number }> = {
   shore: { x: low.x, y: (low.y + lowCliff.y) / 2, r: 2 },
   // The plaza, near its edge: clear of the centre piece.
   ground: { ...along(0.8), r: 3 },
-  // The volcano's cone, just under its crater (BoardView: anchor 0.5/0.75, 0.32 of the road's width).
-  centre: { x: c.x, y: c.y, r: 3 },
+  // The middle of the centre piece, the volcano's cone or the fair's well and roofs, not one plank or stone of it.
+  centre: { x: c.x, y: c.y, r: width * 0.03 },
   // The shell of the top-left ornament (ornament.webp: shell at 104,20 of 120×60; sprite 0.07 of the width).
   ornament: {
     x: width * 0.07 + (44 / 120) * width * 0.07,
