@@ -16,6 +16,7 @@ import { App } from './App.tsx';
 import { callFromLocation, callLinkGone, inviteFromUrl } from '../net/invite.ts';
 import { ENDPOINT } from './endpoint.ts';
 import { deviceStorage } from './storage.ts';
+import { startWarmUp } from './warmUp.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
 
 type Phase =
@@ -111,6 +112,8 @@ export function Gate() {
     // The server's answer (another device, or the account signed in here) once the app opens.
     if (phase.kind === 'app') void analytics().sync();
     if (phase.kind === 'onboarding') setScreen('onboarding');
+    // З600: a player who may play: the first match's files come while they are still on this screen.
+    if (phase.kind !== 'blocked') startWarmUp();
   }, [phase.kind]);
   if (phase.kind === 'blocked') return <AgeBlocked />;
   if (phase.kind === 'onboarding') {

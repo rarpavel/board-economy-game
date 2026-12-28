@@ -8,7 +8,7 @@
  */
 import { SKIN_PUBLIC_KEY } from '@rollisle/skins/public-key';
 
-/** Pack paths in the client start here (loadSkin.ts DEV_SKIN_URL, roomSkin.ts). */
+/** Pack paths in the client start here (defaultPack.ts, roomSkin.ts). */
 const PACK_ROOT = '/skins/';
 
 export interface SkinSource {
