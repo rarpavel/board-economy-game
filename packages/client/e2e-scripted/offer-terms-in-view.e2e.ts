@@ -52,13 +52,16 @@ async function phone(browser: Browser, contexts: BrowserContext[]): Promise<Page
   return context.newPage();
 }
 
-/** Each size on a fresh offer: one lives 30 s (tradeTtlSec), less than the whole matrix takes. */
+/**
+ * A fresh offer when the last one is gone: one lives 30 s (tradeTtlSec), less than the whole matrix takes, and on a
+ * slow runner less than one size's scales (CI 28.12: the card had gone at 150 %), so the check is before each scale.
+ */
 async function everySize(host: Page, friend: Page, when: string): Promise<void> {
   const page = host;
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    if (!(await host.getByTestId('trade-incoming').isVisible())) await offer(host, friend);
     for (const scale of SCALES) {
+      if (!(await host.getByTestId('trade-incoming').isVisible())) await offer(host, friend);
       await setScale(page, scale);
       await expectInView(page, `${when}, ${size.width}×${size.height} at ${scale} %`, OFFER);
     }
@@ -83,7 +86,16 @@ async function room(
   await friend.getByRole('button', { name: 'Зайти' }).click();
   await expect(host.locator('[data-testid=seat][data-kind=member]')).toHaveCount(2);
   await host.getByRole('button', { name: 'Старт' }).click();
-  for (const p of [host, friend]) await p.locator('.role-card').first().click({ timeout: 20_000 });
+  // On a slow runner the room's role timer can give a role first and take the pick away under the click; the match
+  // starting below is what counts.
+  for (const p of [host, friend])
+    await p
+      .locator('.role-card')
+      .first()
+      .click({ timeout: 20_000 })
+      .catch(async (e: unknown) => {
+        if ((await p.locator('.role-card').count()) > 0) throw e;
+      });
   const match = host.getByTestId('match');
   await expect(match).toHaveAttribute('data-seat', '0', { timeout: 20_000 });
   await expect(host.getByRole('button', { name: 'Кинути', exact: true })).toBeVisible(SETTLED);
