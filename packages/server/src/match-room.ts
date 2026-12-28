@@ -2539,7 +2539,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Room steps after an action; a failure is a room bug, logged, and the action itself stays journaled. */
   private roomSteps(): void {
     try {
-      this.match?.advance();
+      this.match?.advance(this.humanSeats());
     } catch (e) {
       console.error('room step failed', e);
       reportError('room step', e);

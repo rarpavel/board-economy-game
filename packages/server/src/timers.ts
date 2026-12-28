@@ -25,8 +25,7 @@ import type {
   SeatId,
   TimeoutScope,
 } from '@rollisle/engine';
-import type { SystemPayload } from './match.ts';
-import { shuffle } from './random.ts';
+import { freeRoleOrder, type SystemPayload } from './match.ts';
 
 /** engine-draft §5 «+до 3 с за ставку»: a bid keeps at least this much on the auction timer, up to the cap. */
 export const AUCTION_BID_EXTEND_MS = 3000;
@@ -1044,7 +1043,7 @@ export class RoomTimers {
     return {
       type: 'SYS_ROLE_RESOLVE',
       randomPicks,
-      freeOrder: shuffle(rng, Object.keys(s.config.roles) as RoleId[]),
+      freeOrder: freeRoleOrder(s, rng, [...this.people], randomPicks),
     };
   }
 }
