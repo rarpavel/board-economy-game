@@ -1295,6 +1295,18 @@ export const uk = {
   'ui.results.placeTitle':
     '{place, plural, =1 {#-ше} =2 {#-ге} =3 {#-тє} =7 {#-ме} =8 {#-ме} other {#-те}} місце',
   'ui.results.won': 'Перемога',
+  'ui.results.share': 'Поділитися',
+  'ui.results.shareA11y': 'Поділитися картинкою з результатом',
+  'ui.results.shareText': 'Моя партія в Rollisle: {result}. Спробуй і ти: {link}',
+  'ui.results.shareField': 'Поле «{skin}»',
+  'ui.results.sharePlayers': 'Гравців',
+  'ui.results.shareClock': 'Час партії',
+  'ui.results.shareSaved': 'Картинку завантажено: надішли її друзям',
+  'ui.results.shareFailed': 'Картинка не вийшла. Спробуй ще раз',
+  'ui.results.shareShowTitle': 'Твій результат',
+  'ui.results.shareShow':
+    'Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру',
+  'ui.results.shareLink': 'Надіслати посилання',
   'ui.results.gap': 'До лідера бракувало {amount}',
   'ui.results.yourCapital': 'Твій капітал',
   'ui.results.other':

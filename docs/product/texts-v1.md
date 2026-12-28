@@ -2486,6 +2486,24 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Рядок | Вхід завершиться там. Цю вкладку можна закрити | You'll finish signing in there. You can close this tab |
 | Кнопка | Відкрити Rollisle | Open Rollisle |
 
+### 4.265 Картинка з результатом партії ✎ v1.12
+
+Кнопка «Поділитися» на підсумках і слова на картинці (spec §25 З590, D850, 28.12). На картинці немає жодного ніка, і свого теж. `{result}` = `ui.results.won` або `ui.results.placeTitle`, `{link}` = адреса гри. `ui.results.shareShow` бачить лише той, у кого не працює ні меню «Поділитися» з файлом, ні завантаження (застосунок Android, вбудовані браузери месенджерів). Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.results.share` | Поділитися | Share |
+| `ui.results.shareA11y` | Поділитися картинкою з результатом | Share a picture of your result |
+| `ui.results.shareText` | Моя партія в Rollisle: {result}. Спробуй і ти: {link} | My Rollisle match: {result}. Try it too: {link} |
+| `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
+| `ui.results.sharePlayers` | Гравців | Players |
+| `ui.results.shareClock` | Час партії | Match time |
+| `ui.results.shareSaved` | Картинку завантажено: надішли її друзям | Picture downloaded: send it to your friends |
+| `ui.results.shareFailed` | Картинка не вийшла. Спробуй ще раз | The picture did not work. Try again |
+| `ui.results.shareShowTitle` | Твій результат | Your result |
+| `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
+| `ui.results.shareLink` | Надіслати посилання | Send the link |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

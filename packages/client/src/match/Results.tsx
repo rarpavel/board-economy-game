@@ -43,6 +43,7 @@ import {
 } from './rewards.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { WinScene } from './WinScene.tsx';
+import { ShareResult, type ShareResultProps } from './ShareResult.tsx';
 import type { GoalsView } from '../net/goals.ts';
 import { LevelReward, type Wear } from './LevelReward.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
@@ -129,6 +130,8 @@ export interface ResultsProps {
   readonly newcomerRoom?: boolean;
   /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
   readonly goalsBefore?: GoalsView | null;
+  /** З590: «Поділитися» with a picture of the player's own result; without it (tests) there is no button. */
+  readonly share?: Pick<ShareResultProps, 'skin' | 'look' | 'say'>;
 }
 
 /**
@@ -239,6 +242,7 @@ export function Results({
   loadRewards = loadRewardsDefault,
   xpCut,
   goalsBefore = null,
+  share,
   left,
 }: ResultsProps) {
   const { t, locale } = useI18n();
@@ -436,6 +440,17 @@ export function Results({
             })}
           </p>
         ))}
+        {/* З590: outside the sheet, so «Реванш» and its row at the foot keep their place on a small phone. */}
+        {share !== undefined && me !== undefined && (
+          <ShareResult
+            {...share}
+            seat={me.seat}
+            place={me.place}
+            players={rows.length}
+            capital={me.capital.total}
+            clockMs={clockMs}
+          />
+        )}
       </div>
       <div className="results-body">
         {/* Retention audit M5: a loss teaches one thing; the first game's «Чому так сталося» already does. Retention

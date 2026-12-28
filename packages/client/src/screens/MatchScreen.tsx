@@ -849,15 +849,16 @@ export function MatchScreen({
     );
   }, [view, config, skin, locale]);
   // Issue 112: pawn colours and dice materials the seats wear.
-  useEffect(() => {
-    view?.setLooks(
+  const looks = useMemo(
+    () =>
       boardLooks(
         appearanceMap(session.appearance, 'seat'),
         playerOfSeat,
         (t) => colors[t] !== undefined,
       ),
-    );
-  }, [view, session.appearance]);
+    [session.appearance],
+  );
+  useEffect(() => view?.setLooks(looks), [view, looks]);
   // Issues 117/119: the pack of the room's skin, the Ukrainian one where this client has none for it.
   const skinUrl = packUrl(session.roomSkin);
   // Network audit r6 M1: a pack that failed to load (no network at the start) is asked for again.
@@ -1796,6 +1797,11 @@ export function MatchScreen({
             xpZero={session.xpZero}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
+            share={{
+              skin: session.roomSkin,
+              look: looks.get(playerOfSeat(session.welcome?.seat ?? 0)),
+              say: pushToast,
+            }}
             {...(together && onRematch !== undefined
               ? { onRematchTogether: () => void rematchTogether() }
               : {})}
