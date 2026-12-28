@@ -73,6 +73,7 @@ import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { matchSoon } from './warmUp.ts';
+import { resumeAfterReload } from '../net/roomSdk.ts';
 import { leftCodeIs, rememberLeftCode } from '../net/leftMatch.ts';
 import { useOwnNick } from './ownNick.ts';
 import {
@@ -91,6 +92,7 @@ import {
   onBuildCopy,
   reloadBuild,
   reloadOnce,
+  resumeQuery,
   RELOADED_FOR_BUILD_KEY,
   serverBuildSeen,
   type Resume,
@@ -538,6 +540,7 @@ export function App({
       void matchSoon()
         .then(importMatchScreen)
         .catch(() => undefined);
+      resumeAfterReload(resumeQuery(resume) ?? null);
       outbox.clear();
       resend.current = null;
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.

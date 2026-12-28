@@ -35,3 +35,9 @@ it('reloads once when the site answers and the module still fails (WebKit keeps 
   await expect(roomSdk(never, async () => true, reload, [])).rejects.toBe(dropped);
   expect(reload).toHaveBeenCalledOnce();
 });
+
+it('after an SDK that loads, the match screen’s code may reload the page again', async () => {
+  sessionStorage.setItem('rl.reloadedForCode', '1');
+  await roomSdk(async () => sdk);
+  expect(sessionStorage.getItem('rl.reloadedForCode')).toBeNull();
+});

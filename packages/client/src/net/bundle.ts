@@ -121,6 +121,13 @@ export interface Resume {
   readonly call?: string;
 }
 
+/** The query that opens the same room or call link on a fresh page. */
+export function resumeQuery(resume: Resume | undefined): string | undefined {
+  if (resume?.code !== undefined) return `?room=${encodeURIComponent(resume.code)}`;
+  if (resume?.call !== undefined) return `?call=${encodeURIComponent(resume.call)}`;
+  return undefined;
+}
+
 /**
  * Network audit r3 H1: any join that the server refused with 426 follows the match's build, not only a rejoin of a
  * stored seat. The seat goes to the tab's storage first (the copy rejoins it on load), a code or a call link goes in
@@ -135,11 +142,5 @@ export async function followWithResume(
 ): Promise<boolean> {
   if (resume?.stay === true) return false;
   if (resume?.seat !== undefined) saveSeat(storage, resume.seat);
-  const search =
-    resume?.code !== undefined
-      ? `?room=${encodeURIComponent(resume.code)}`
-      : resume?.call !== undefined
-        ? `?call=${encodeURIComponent(resume.call)}`
-        : undefined;
-  return followMatchBuild(e, fetchFn, here, search);
+  return followMatchBuild(e, fetchFn, here, resumeQuery(resume));
 }
