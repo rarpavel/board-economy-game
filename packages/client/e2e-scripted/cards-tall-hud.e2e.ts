@@ -282,7 +282,8 @@ test('a room of two on 360×640 phones with a taller HUD: the friend’s auction
             offered = true;
             break;
           }
-          await draft.getByRole('button', { name: 'Скасувати' }).click();
+          // The draft closes by itself when the turn moves on: nothing to cancel then.
+          await tap(draft.getByRole('button', { name: 'Скасувати' }));
         }
         await tap(p.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід|Сплатити.*)$/ }));
       }
