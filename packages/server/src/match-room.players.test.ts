@@ -1,6 +1,7 @@
 /**
- * #110 decision 9 on a real server with guest sessions: `players` gives the members with a seat the user id, nick and
- * tag of each human seat (a 13–17 player's are the alias of this match, D191, D431); spectators never get it.
+ * #110 decision 9 on a real server with guest sessions: `players` gives the members with a seat the nick and tag of
+ * each human seat (a 13–17 player's are the alias of this match, D191, D431) and their own user id, the others only by
+ * a seat reference (D771); spectators never get it.
  */
 import { type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
@@ -80,7 +81,7 @@ function last<T extends Msg['type']>(p: Player, type: T): Extract<Msg, { type: T
 }
 
 describe('players (#110 decision 9)', () => {
-  it('members get user id, nick and tag per human seat; a minor has an alias; spectators get nothing', async () => {
+  it('members get a reference, nick and tag per human seat, a user id only for their own; a minor has an alias; spectators get nothing', async () => {
     const adult = await guest();
     const minor = await guest({ minorUntil: `${new Date().getUTCFullYear() + 3}-07-01` });
     const a = track(
@@ -103,10 +104,10 @@ describe('players (#110 decision 9)', () => {
       (x.seat ?? 0) - (y.seat ?? 0);
     const expected = [
       { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
-      { seat: seatB, userId: minor.id, nick: alias.nick, tag: null },
+      { seat: seatB, userId: `seat:${a.room.roomId}:${seatB}`, nick: alias.nick, tag: null },
     ].sort(bySeat);
     const toMinor = [
-      { seat: seatA, userId: adult.id, nick: adult.nick, tag: null },
+      { seat: seatA, userId: `seat:${a.room.roomId}:${seatA}`, nick: adult.nick, tag: null },
       { seat: seatB, userId: minor.id, nick: null, tag: null },
     ].sort(bySeat);
     for (const p of [a, b]) {

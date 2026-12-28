@@ -73,6 +73,7 @@ import { RoomSnapshot, roomSnapshot, ROOM_SNAPSHOT_VERSION } from './room-snapsh
 import type { Recovery, SeatRow } from './db/matches-repo.ts';
 import { deviceHash } from './device.ts';
 import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
+import { seatRef } from './friends/seat-ref.ts';
 import type { NickLocale } from './auth/nick.ts';
 import { pendingDecisions, type BotLevel } from '@rollisle/bots';
 import { z } from 'zod';
@@ -2409,7 +2410,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return [
         {
           seat: seat as SeatId,
-          userId,
+          // D771: never the permanent id of another player (seat-ref.ts); the viewer knows their own.
+          userId: userId === viewer ? userId : seatRef(this.roomId, seat),
           nick: own ? null : person.nick,
           tag: own ? null : person.tag,
         },

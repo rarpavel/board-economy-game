@@ -4,7 +4,7 @@
  * - `POST /api/friends/requests` `{ source: 'after_game', toUserId, matchId }` | `{ source: 'code' | 'link', code }`
  *   → `{ ok: 'sent' | 'accepted' }` or 409 `{ refused }` (a block answers like an unknown code)
  * - `POST /api/friends/requests/{id}/accept|decline`, `DELETE /api/friends/{userId}`
- * - `GET  /api/friends/recent` → `{ players }` (last 10 matches)
+ * - `GET  /api/friends/recent` → `{ players }` (last 10 matches; `userId` there is a seat reference, D771)
  * - `POST /api/blocks` `{ userId }`, `DELETE /api/blocks` `{ userId }` (lifts the caller's own block), `POST /api/reports` `{ userId, kind, matchId? }`
  * - `GET|PUT /api/profile/show-online` → `{ show }` (Settings «Показувати, що я в мережі»; 13–17 always false)
  * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
@@ -16,6 +16,9 @@
  *   friend code (the old one stops working), 5 a day. A refused request may answer 409 `{ refused: 'closed' }`.
  * - Scenario audit r2 group 4 H-1: `GET /api/friends/code/{code}` → `{ own: true }` | `{ own: false, nick, tag }`
  *   (nick and tag null unless anyone may send to the owner and the owner is 18+), 404 for an unknown code or a block.
+ * - D771: `players` of a match and `recent` name others by a seat reference (seat-ref.ts), which the after-game request,
+ *   blocks and reports take like an id. `GET /api/friends?match=` adds `refs: [{ userId, ref }]` for the friends, senders
+ *   of open requests and blocked players seated in that match of the caller's.
  * Each call counts as activity for the status. Code requests and lookups: 10 a minute per user together (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -42,13 +45,14 @@ import {
   incomingOf,
   ownerOfCode,
   blockedOf,
-  recentPlayers,
+  recentPlayersView,
   removeFriend,
   report,
   sendRequest,
   touch,
   unblock,
 } from './friends.ts';
+import { seatRefsOf, userOfRef } from './seat-ref.ts';
 import { answerInvite, inviteFriend, invitesTo } from './room-invites.ts';
 import { INVITE_ID } from '../invites/invites.ts';
 import type { PushPayload } from '../push/push.ts';
@@ -219,20 +223,35 @@ export async function handleFriends(
       const friends = await friendsOf(db, me, now, deps.connected);
       // Clarity audit r3 M13 (D443): `?room=` names the friends already seated in a room the caller sits in, so
       // «Покликати друга» does not offer them; any other room answers nothing extra.
-      const roomId = new URLSearchParams((req.url ?? '').split('?')[1] ?? '').get('room');
+      const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+      const roomId = query.get('room');
       const room = roomId === null ? null : (deps.rooms?.byId(roomId) ?? null);
       const seated =
         room !== null && room.holdsSeat(me)
           ? friends.filter((f) => room.holdsSeat(f.userId)).map((f) => f.userId)
           : undefined;
+      const incoming = await incomingOf(db, me, now);
+      const blocked = await blockedOf(db, me, now);
+      const matchId = query.get('match');
+      const known = [...friends, ...blocked].map((p) => p.userId);
+      const refs =
+        matchId === null
+          ? undefined
+          : await seatRefsOf(
+              db,
+              me,
+              matchId,
+              new Set([...known, ...incoming.map((r) => r.fromUserId)]),
+            );
       return send(res, 200, {
         code,
         tag,
         requestsFrom: await requestsFromFor(db, me, now),
         friends,
-        incoming: await incomingOf(db, me, now),
-        blocked: await blockedOf(db, me, now),
+        incoming,
+        blocked,
         ...(seated === undefined ? {} : { seated }),
+        ...(refs === undefined ? {} : { refs }),
       });
     }
     if (path === '/api/friends/requests-from' && method === 'PUT') {
@@ -274,7 +293,7 @@ export async function handleFriends(
       return owner === null ? send(res, 404) : send(res, 200, owner);
     }
     if (path === '/api/friends/recent' && method === 'GET') {
-      return send(res, 200, { players: await recentPlayers(db, me, now) });
+      return send(res, 200, { players: await recentPlayersView(db, me, now) });
     }
     if (path === '/api/friends/requests' && method === 'POST') {
       // D313: a suspended account sends no requests (accepting, declining, blocking and reporting stay open).
@@ -293,7 +312,13 @@ export async function handleFriends(
           return send(res, 429);
         }
       }
-      const result = await sendRequest(db, me, body, now);
+      let input = body;
+      if (body.source === 'after_game') {
+        const toUserId = await userOfRef(db, me, body.toUserId);
+        if (toUserId === null) return send(res, 409, { refused: 'notShared' });
+        input = { ...body, toUserId };
+      }
+      const result = await sendRequest(db, me, input, now);
       if ('ok' in result) {
         const name = result.ok === 'sent' ? 'friend_request' : 'friend_added';
         void deps.analytics?.track(me, name, { source: body.source }, now);
@@ -434,7 +459,8 @@ export async function handleFriends(
       const body = parse(raw, BlockBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
       if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
-      const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
+      const other =
+        'userId' in body ? await userOfRef(db, me, body.userId) : userInRoom(deps, me, body);
       if (other === me) return send(res, 400, { error: 'invalid' });
       if (other === null) return send(res, 404);
       const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, other));
@@ -448,8 +474,9 @@ export async function handleFriends(
     }
     if (path === BLOCKS_PATH && method === 'DELETE') {
       const body = await json(req, UserBody);
-      if (body === null || body.userId === me) return send(res, 400, { error: 'invalid' });
-      await unblock(db, me, body.userId);
+      const other = body === null ? null : await userOfRef(db, me, body.userId);
+      if (body === null || other === me) return send(res, 400, { error: 'invalid' });
+      if (other !== null) await unblock(db, me, other);
       // The same answer whether a row went: nothing is learned about blocks from the other side.
       return send(res, 200);
     }
@@ -458,7 +485,8 @@ export async function handleFriends(
       const body = parse(raw, ReportBody);
       if (body === null) return send(res, 400, { error: 'invalid' });
       if ('roomId' in body && (await relayRoom(body.roomId, raw))) return;
-      const other = 'userId' in body ? body.userId : userInRoom(deps, me, body);
+      const other =
+        'userId' in body ? await userOfRef(db, me, body.userId) : userInRoom(deps, me, body);
       if (other === null) return send(res, 404);
       const matchId = 'matchId' in body ? (body.matchId ?? null) : null;
       const ok = await report(db, me, other, body.kind, matchId, now);

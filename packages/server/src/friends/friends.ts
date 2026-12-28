@@ -22,6 +22,7 @@ import {
   reports,
   users,
 } from '../db/schema.ts';
+import { seatRef } from './seat-ref.ts';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -865,6 +866,23 @@ export interface RecentPlayer {
 
 /** Decision 8: humans of the user's last 10 finished matches, without friends and blocks, newest first. */
 export async function recentPlayers(db: Db, userId: string, now: Date): Promise<RecentPlayer[]> {
+  return (await recentOf(db, userId, now)).map((r) => r.player);
+}
+
+/** D771: `recentPlayers` as the client gets it: `userId` is the seat reference `userOfRef` reads back. */
+export async function recentPlayersView(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<RecentPlayer[]> {
+  return (await recentOf(db, userId, now)).map((r) => ({ ...r.player, userId: r.ref }));
+}
+
+async function recentOf(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<{ player: RecentPlayer; ref: string }[]> {
   const mine = await db
     .select({
       matchId: matches.id,
@@ -880,6 +898,7 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
   const others = await db
     .select({
       matchId: matchSeats.matchId,
+      seat: matchSeats.seat,
       userId: users.id,
       nick: users.nick,
       tag: users.tag,
@@ -910,7 +929,7 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
   // D438: a rematch's alias comes from the match it followed, as the room showed it.
   const scopes = new Map(mine.map((m) => [m.matchId, m.aliasScope ?? m.matchId]));
   const seen = new Set<string>();
-  const out: RecentPlayer[] = [];
+  const out: { player: RecentPlayer; ref: string }[] = [];
   for (const o of [...others].sort(
     (a, b) => (order.get(a.matchId) ?? 0) - (order.get(b.matchId) ?? 0),
   )) {
@@ -922,10 +941,13 @@ export async function recentPlayers(db: Db, userId: string, now: Date): Promise<
     const scope = scopes.get(o.matchId) ?? o.matchId;
     const alias = minor ? minorAlias(o.userId, scope, aliasLocale(o.nick)) : null;
     out.push({
-      userId: o.userId,
-      nick: alias === null ? o.nick : alias.nick,
-      tag: alias === null || o.tag === null ? o.tag : alias.tag,
-      matchId: end !== null && now.getTime() - end.getTime() <= AFTER_GAME_MS ? o.matchId : null,
+      player: {
+        userId: o.userId,
+        nick: alias === null ? o.nick : alias.nick,
+        tag: alias === null || o.tag === null ? o.tag : alias.tag,
+        matchId: end !== null && now.getTime() - end.getTime() <= AFTER_GAME_MS ? o.matchId : null,
+      },
+      ref: seatRef(o.matchId, o.seat),
     });
   }
   return out;

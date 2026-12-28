@@ -14,6 +14,7 @@ import type { RoomSession } from '../net/session.ts';
 
 export interface Person {
   readonly seat: number;
+  /** How the room names this person in this match: a seat reference (D771), not a permanent id. */
   readonly userId: string;
   readonly nick: string | null;
   readonly tag: number | null;
@@ -49,10 +50,6 @@ export interface PeopleView {
 /** How often a match with other people asks whether one of them sent a friend request. */
 export const INCOMING_EVERY_MS = 30_000;
 
-function incomingOf(list: readonly { readonly fromUserId: string | null }[]): ReadonlySet<string> {
-  return new Set(list.flatMap((r) => (r.fromUserId === null ? [] : [r.fromUserId])));
-}
-
 const REFUSAL_TEXT: Partial<Record<RequestRefusal, MessageKey>> = {
   alreadyFriends: 'ui.friends.err.alreadyFriends',
   requestOpen: 'ui.friends.err.requestOpen',
@@ -65,12 +62,9 @@ const REFUSAL_TEXT: Partial<Record<RequestRefusal, MessageKey>> = {
  * player's trade cards and reactions. Read once when the match opens (later the match's own blocks and unblocks are the
  * truth); a block made here meanwhile stays even if this answer predates it.
  */
-function withBlocked(
-  prev: ReadonlySet<string>,
-  blocked: readonly { readonly userId: string }[],
-): ReadonlySet<string> {
-  if (blocked.every((b) => prev.has(b.userId))) return prev;
-  return new Set([...prev, ...blocked.map((b) => b.userId)]);
+function withBlocked(prev: ReadonlySet<string>, blocked: ReadonlySet<string>): ReadonlySet<string> {
+  if ([...blocked].every((id) => prev.has(id))) return prev;
+  return new Set([...prev, ...blocked]);
 }
 
 export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): PeopleView {
@@ -81,13 +75,13 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     [session.players, you],
   );
   const [api, setApi] = useState<FriendsApi | null>(null);
-  /** Friends by user id; null until GET /api/friends answered. */
+  /** Friends as this match names them; null until GET /api/friends answered. */
   const [friends, setFriends] = useState<ReadonlySet<string> | null>(null);
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const [blockedIds, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [notes, setNotes] = useState<ReadonlyMap<string, MessageKey>>(new Map());
   const [busy, setBusy] = useState(false);
-  /** Senders of the open requests to this player (user ids). */
+  /** Senders of the open requests to this player, as this match names them. */
   const [incoming, setIncoming] = useState<ReadonlySet<string>>(new Set());
   /** Taps faster than a render must not send twice. */
   const inFlight = useRef(false);
@@ -99,36 +93,38 @@ export function usePeople(session: RoomSession, fetchFn: typeof fetch = fetch): 
     void TOKENS.get().then(async (token) => {
       if (token === null || !live) return;
       const a = new FriendsApi(ENDPOINT, token, fetchFn);
-      const view = await a.load();
+      const view = await a.knownInMatch(matchId);
       if (!live) return;
       setApi(a);
       if (view !== null) {
-        setFriends(new Set(view.friends.map((f) => f.userId)));
-        setIncoming(incomingOf(view.incoming));
+        setFriends(view.friends);
+        setIncoming(view.incoming);
         setBlocked((prev) => withBlocked(prev, view.blocked));
       }
     });
     return () => {
       live = false;
+      // Another match names the same people anew: nobody is «not a friend» until its own answer.
+      setFriends(null);
     };
-  }, [named, fetchFn]);
+  }, [named, fetchFn, matchId]);
 
   // Scenario audit r2 group 4 M-2: a request sent during the match is seen in the match, not only on the hub after it.
   useEffect(() => {
     if (api === null) return;
     let live = true;
     const id = window.setInterval(() => {
-      void api.load().then((view) => {
+      void api.knownInMatch(matchId).then((view) => {
         if (!live || view === null) return;
-        setFriends(new Set(view.friends.map((f) => f.userId)));
-        setIncoming(incomingOf(view.incoming));
+        setFriends(view.friends);
+        setIncoming(view.incoming);
       });
     }, INCOMING_EVERY_MS);
     return () => {
       live = false;
       window.clearInterval(id);
     };
-  }, [api]);
+  }, [api, matchId]);
 
   const noteFor = (userId: string, key: MessageKey): void =>
     setNotes((m) => new Map(m).set(userId, key));
