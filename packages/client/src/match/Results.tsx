@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -325,6 +326,10 @@ export function Results({
   const layer = useRef<HTMLElement | null>(null);
   const { economy } = useMotionSettings();
   const skip = (): void => setSkipped(true);
+  // З712: a press on a button must not skip: the page would move under the finger and the tap would miss the button.
+  const skipOnPress = (e: PointerEvent<HTMLElement>): void => {
+    if ((e.target as Element).closest('button, a, input, select, summary') === null) skip();
+  };
   const winScene =
     scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -369,7 +374,7 @@ export function Results({
       aria-labelledby="results-title"
       data-sequence={moving && !skipped ? 'on' : undefined}
       style={{ '--seq-k': SEQUENCE_K[mode] } as CSSProperties}
-      onPointerDown={skip}
+      onPointerDown={skipOnPress}
       onKeyDown={skip}
     >
       <div className="results-stage" data-testid="results-stage">
