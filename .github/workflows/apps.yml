@@ -9,6 +9,10 @@ on:
       - '.github/workflows/apps.yml'
   # After a merge auto-merge.yml starts it on main (a merge by GITHUB_TOKEN gives no `push` run).
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: Above 1 builds only the Mac app, after GitHub had no Mac for the run before (job «again»).
+        default: '1'
 concurrency:
   group: apps-${{ github.ref }}
   cancel-in-progress: true
@@ -16,6 +20,7 @@ permissions:
   contents: read
 jobs:
   android:
+    if: (inputs.attempt || '1') == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -125,7 +130,8 @@ jobs:
     needs: [android, mac]
     if: >-
       !cancelled() &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      !(needs.android.result == 'skipped' && needs.mac.result == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -145,3 +151,20 @@ jobs:
             gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
           find . -maxdepth 2 \( -name '*.apk' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
             xargs -0 gh release upload apps-trial --clobber
+  again:
+    # GitHub cancels a job that got no Mac within 15 minutes. Three more tries; a Mac job that failed is not repeated.
+    # After `files`: the new run cancels what is left of this one (concurrency).
+    needs: [mac, files]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      needs.mac.result == 'cancelled' && fromJSON(inputs.attempt) < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start this workflow again
+    steps:
+      - run: gh workflow run apps.yml --ref "$GITHUB_REF_NAME" -f attempt=$((ATTEMPT + 1))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ATTEMPT: ${{ fromJSON(inputs.attempt) }}
