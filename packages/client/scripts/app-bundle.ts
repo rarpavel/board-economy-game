@@ -10,7 +10,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'vite';
 import { buildPack, throwawayKeys } from '@rollisle/skins/builder';
-import { listPacks } from '@rollisle/skins/pack';
+import { packUrls } from '../src/skin/roomSkin.ts';
 
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'dist-app');
@@ -24,6 +24,11 @@ process.env['VITE_RELEASE'] = `ios-${process.env['APP_VERSION'] ?? 'dev'}`;
 
 rmSync(out, { recursive: true, force: true });
 await build({ root, build: { outDir: out } });
+// Only the versions this client asks for (З922): the older ones serve open tabs of the site, and nobody opens them here.
 // The packs' text files are named and hashed in the manifests, so they are copied as built.
-for (const dir of listPacks(join(root, '..', 'skins', 'packs')))
-  await buildPack(dir, join(out, 'skins'), keys.privateKey);
+for (const url of packUrls())
+  await buildPack(
+    join(root, '..', 'skins', 'packs', url.replace(/^\/skins\//, '')),
+    join(out, 'skins'),
+    keys.privateKey,
+  );
