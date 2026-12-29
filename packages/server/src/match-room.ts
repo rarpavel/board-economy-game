@@ -1530,6 +1530,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** З930: moves with everything a running access check depends on, so a stale answer is asked again. */
   private watchEpoch = 0;
   private watchWake: Delayed | null = null;
+  private watchCheck: Promise<void> | null = null;
+  private watchAgain = false;
   /** Per member slot, so a reconnect does not refill it. */
   private readonly buckets = new Map<number, TokenBucket>();
   private readonly spectatorBuckets = new Map<string, TokenBucket>();
@@ -1877,11 +1879,27 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   }
 
   /** З930: who watches may have changed: a friend left, a block, a hidden status, a new person at the table. */
-  private async recheckWatchers(): Promise<void> {
+  private recheckWatchers(): Promise<void> {
     this.watchEpoch += 1;
+    // One check at a time: whatever changes meanwhile is one more check after it, however many changes there are.
+    this.watchAgain = true;
+    this.watchCheck ??= this.checkWatchers();
+    return this.watchCheck;
+  }
+
+  private async checkWatchers(): Promise<void> {
+    while (this.watchAgain) {
+      this.watchAgain = false;
+      await this.checkWatchersOnce();
+    }
+    // Together with the last look at `watchAgain`: a change after it starts a check of its own.
+    this.watchCheck = null;
+  }
+
+  private async checkWatchersOnce(): Promise<void> {
     if (this.watchers.size === 0) return;
     const here = new Set([...this.clients].map((c) => c.sessionId));
-    // A socket that closed while its join was still being checked gets no onLeave after it.
+    // Whatever has no socket any more has nothing to watch with.
     this.dropWatchers([...this.watchers.keys()].filter((id) => !here.has(id)));
     if (MatchRoom.full()) return this.dropWatchers();
     await Promise.all(
@@ -2224,7 +2242,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
-    if (slot === undefined) return;
+    if (slot === undefined) {
+      // З930: the last one out may have been a watcher.
+      this.closeEmptyResults();
+      return;
+    }
     this.awayWakes.get(slot)?.clear();
     this.awayWakes.delete(slot);
     // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
@@ -3064,9 +3086,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       this.openResults();
       // З930: the friends saw the end; the results and the rematch are the table's.
-      if (this.watchers.size > 0)
+      if (this.watchAllowed)
         this.clock.setTimeout(
-          () => this.dropWatchers(),
+          () => this.setWatch(false),
           MatchRoom.watchEndMs * MatchRoom.timeScale,
         );
     } else this.maybeOfferPlayOn();
@@ -3417,6 +3439,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const timers = this.timers;
     if (match === null || timers === null) return;
     const now = MatchRoom.now();
+    // З930: a friend gets the match clock alone. The seats' own times tell who plays with the personal ×2 timers.
+    if (this.watchers.has(client.sessionId)) {
+      send(client, {
+        type: 'timers',
+        seq: match.state.seq,
+        clockMs: Math.floor(timers.clockMs),
+        limitMs: match.state.settings.matchLimitMin * 60_000,
+        deadlines: [],
+      });
+      return;
+    }
     send(client, {
       type: 'timers',
       seq: match.state.seq,

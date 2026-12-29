@@ -370,7 +370,6 @@ describe('what a watcher gets', () => {
         'presence',
         'leftSeats',
         'timers',
-        'zapasRun',
         'notice',
         'reaction',
         'watchSeats',
@@ -390,6 +389,11 @@ describe('what a watcher gets', () => {
         'seat:',
       ])
         expect(all.includes(secret), secret).toBe(false);
+      // The seats' own times would tell who plays with the personal ×2 timers.
+      for (const m of w.inbox)
+        if (m.type === 'timers')
+          expect(Object.keys(m).sort()).toEqual(['clockMs', 'deadlines', 'limitMs', 'seq', 'type']);
+      expect(last(w, 'timers')?.deadlines).toEqual([]);
       // The table hears how many watch, never who.
       for (const p of [t.host, t.other]) {
         const heard = JSON.stringify(p.inbox);
@@ -442,6 +446,23 @@ describe('watching goes on only while it may', () => {
     expect(await until(() => wb.closed ?? undefined, 'close')).toBe(WATCH_ENDED_CLOSE_CODE);
   });
 
+  it('many changes at once are one check under way and one after it', async () => {
+    const t = await started();
+    const friend = await friendOf(t);
+    const w = track(await watch(friend, t.matchId));
+    await watching(t.host, { allowed: true, count: 1, mine: true });
+    const asks = asked.length;
+    for (let i = 0; i < 50; i++) MatchRoom.watchChanged(t.hostUser.id);
+    await quiet();
+    expect(asked.length - asks).toBeLessThanOrEqual(3);
+    expect(w.closed).toBeNull();
+    // The last change of a burst counts too.
+    for (let i = 0; i < 5; i++) MatchRoom.watchChanged(t.hostUser.id);
+    FRIENDS.delete(friend.id);
+    MatchRoom.watchChanged(t.hostUser.id);
+    expect(await until(() => w.closed ?? undefined, 'close')).toBe(WATCH_ENDED_CLOSE_CODE);
+  });
+
   it('is asked again on a timer', async () => {
     MatchRoom.watchRecheckMs = 50;
     const t = await started();
@@ -468,6 +489,7 @@ describe('watching goes on only while it may', () => {
       await new Promise((r) => setTimeout(r, 50));
     }
     expect(await until(() => w.closed ?? undefined, 'close')).toBe(WATCH_ENDED_CLOSE_CODE);
+    await watching(t.host, { allowed: false, count: 0, mine: false });
     real();
     expect(last(w, 'state')?.state.status).toBe('finished');
     expect(await refusal(watch(friend, t.matchId))).toEqual(REFUSED);

@@ -1119,6 +1119,8 @@ export function MatchScreen({
   useEffect(() => {
     if (seenWatch.current === watchOn) return;
     seenWatch.current = watchOn;
+    // It ends with the match by itself: no news on the results.
+    if (latest.current?.status === 'finished') return;
     pushToast(text.current.t(watchOn ? 'ui.watch.on' : 'ui.watch.off'));
   }, [watchOn, pushToast]);
 

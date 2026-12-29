@@ -239,7 +239,14 @@ export async function handleFriends(
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
     const me = user.id;
     const { db } = deps;
-    if (req.method !== 'GET') res.once('finish', () => deps.changed?.(me));
+    // Only what was written, and not the settings of requests and codes: nobody watches by those.
+    if (
+      req.method !== 'GET' &&
+      !/\/(requests-from|code)$/.test((req.url ?? '').split('?')[0] ?? '')
+    )
+      res.once('finish', () => {
+        if (res.statusCode < 300) deps.changed?.(me);
+      });
     const live = (matchId: string) => deps.rooms?.byId(matchId)?.seatedUsers?.() ?? null;
     // Network audit r3 M3: counted once, on the slot the client reached (only where relaying is set up).
     const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
