@@ -50,7 +50,7 @@ describe('«Мідна гавань»', () => {
 
   it('shows its own still on the hub, on its own water', () => {
     const still = hubStill('skin.steam');
-    expect(still.src).toMatch(/still-steam/);
+    expect(still.src).toMatch(/\/steam\/[\d.]+\/hub\/still\.webp$/);
     expect(still.water).toBe('var(--hub-water-steam)');
     expect(renderToStaticMarkup(<HubStage still={still} />)).toMatch(/boat/);
   });

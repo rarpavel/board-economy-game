@@ -56,7 +56,8 @@ test('the hub’s choice is the field of a match with bots', async ({ page }) =>
   await page.getByTestId('hub-field-change').click();
   await page.locator('[data-testid=field-picker] [data-field="skin.island"]').click();
   await expect(page.getByTestId('hub-field')).toHaveText('Поле: Острів Rollisle');
-  const pack = page.waitForRequest((r) => r.url().includes('/skins/island/'));
+  // The manifest: the hub itself shows the pack's own pictures (З963), only the match reads the pack.
+  const pack = page.waitForRequest((r) => /\/skins\/island\/[^/]+\/manifest\.json$/.test(r.url()));
   await page.getByRole('button', { name: 'Почати' }).click();
   await pack;
 });

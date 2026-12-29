@@ -167,6 +167,8 @@ export function drawPicture(
 
 async function image(src: string): Promise<HTMLImageElement> {
   const img = new Image();
+  // The island comes from the pack (З963): from another origin than the page's it would lock the canvas without this.
+  img.crossOrigin = 'anonymous';
   img.src = src;
   await img.decode();
   return img;

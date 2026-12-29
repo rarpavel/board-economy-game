@@ -1,0 +1,933 @@
+{
+  "id": "reef",
+  "version": "1.1.0",
+  "coreRuleset": "core-v9",
+  "draft": false,
+  "firstFrame": [
+    "buildings/reef-a-l1-tile.webp",
+    "buildings/reef-b-l1-tile.webp",
+    "buildings/reef-c-l1-tile.webp",
+    "buildings/reef-d-l1-tile.webp",
+    "buildings/reef-e-l1-tile.webp",
+    "buildings/reef-f-l1-tile.webp",
+    "buildings/reef-infra-bubble-tile.webp",
+    "buildings/reef-infra-bubble.webp",
+    "buildings/reef-infra-dock-tile.webp",
+    "buildings/reef-infra-dock.webp",
+    "buildings/reef-infra-lift-tile.webp",
+    "buildings/reef-infra-lift.webp",
+    "buildings/reef-infra-turbine-tile.webp",
+    "buildings/reef-infra-turbine.webp",
+    "environment/centre.webp",
+    "environment/ornament.webp",
+    "pieces/delay.webp",
+    "pieces/event.webp",
+    "pieces/fair.webp",
+    "pieces/sent.webp",
+    "pieces/start.webp",
+    "pieces/tax.webp"
+  ],
+  "cells": {
+    "0": {
+      "name": "Головний шлюз",
+      "shortName": "Головний шлюз",
+      "a11y": "Круглі двері шлюзу",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/start.webp",
+      "silhouette": "pieces/start.webp"
+    },
+    "1": {
+      "name": "Крамниця мушель",
+      "shortName": "Мушлі",
+      "a11y": "Спіральна мушля з дверима",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-a-l1-tile.webp",
+      "silhouette": "buildings/reef-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-a-l1.webp",
+        "buildings/reef-a-l2.webp",
+        "buildings/reef-a-l3.webp"
+      ]
+    },
+    "2": {
+      "name": "Рибка-ліхтарик",
+      "shortName": "Ліхтарик",
+      "a11y": "Рибка з ліхтариком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "3": {
+      "name": "Школа пірнання",
+      "shortName": "Школа пірнання",
+      "a11y": "Водолазний шолом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-a-l1-tile.webp",
+      "silhouette": "buildings/reef-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-a-l1.webp",
+        "buildings/reef-a-l2.webp",
+        "buildings/reef-a-l3.webp"
+      ]
+    },
+    "4": {
+      "name": "Пляж під куполом",
+      "shortName": "Пляж-купол",
+      "a11y": "Скляний купол з пальмою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-a-l1-tile.webp",
+      "silhouette": "buildings/reef-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-a-l1.webp",
+        "buildings/reef-a-l2.webp",
+        "buildings/reef-a-l3.webp"
+      ]
+    },
+    "5": {
+      "name": "Припливна турбіна",
+      "shortName": "Турбіна",
+      "a11y": "Гвинт на підводній щоглі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-infra-turbine.webp",
+      "silhouette": "buildings/reef-infra-turbine-tile.webp"
+    },
+    "6": {
+      "name": "Плата за занурення",
+      "shortName": "Занурення",
+      "a11y": "Мушля з перлинами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "7": {
+      "name": "Рибка-ліхтарик",
+      "shortName": "Ліхтарик",
+      "a11y": "Рибка з ліхтариком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "8": {
+      "name": "Декомпресія",
+      "shortName": "Декомпресія",
+      "a11y": "Кругла камера з ілюмінатором",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/delay.webp",
+      "silhouette": "pieces/delay.webp"
+    },
+    "9": {
+      "name": "Стайня коників",
+      "shortName": "Стайня коників",
+      "a11y": "Морський коник над дверима",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-b-l1-tile.webp",
+      "silhouette": "buildings/reef-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-b-l1.webp",
+        "buildings/reef-b-l2.webp",
+        "buildings/reef-b-l3.webp"
+      ]
+    },
+    "10": {
+      "name": "Коралова оранжерея",
+      "shortName": "Оранжерея",
+      "a11y": "Корали в горщиках під склом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-b-l1-tile.webp",
+      "silhouette": "buildings/reef-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-b-l1.webp",
+        "buildings/reef-b-l2.webp",
+        "buildings/reef-b-l3.webp"
+      ]
+    },
+    "11": {
+      "name": "Кафе «Восьминіг»",
+      "shortName": "Восьминіг",
+      "a11y": "Восьминіг на даху",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-b-l1-tile.webp",
+      "silhouette": "buildings/reef-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-b-l1.webp",
+        "buildings/reef-b-l2.webp",
+        "buildings/reef-b-l3.webp"
+      ]
+    },
+    "12": {
+      "name": "Ліфт на поверхню",
+      "shortName": "Ліфт нагору",
+      "a11y": "Водолазний дзвін на тросі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-infra-lift.webp",
+      "silhouette": "buildings/reef-infra-lift-tile.webp"
+    },
+    "13": {
+      "name": "Книгарня в трюмі",
+      "shortName": "Книгарня",
+      "a11y": "Ніс корабля з дверима",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-c-l1-tile.webp",
+      "silhouette": "buildings/reef-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-c-l1.webp",
+        "buildings/reef-c-l2.webp",
+        "buildings/reef-c-l3.webp"
+      ]
+    },
+    "14": {
+      "name": "Музей скарбів",
+      "shortName": "Музей скарбів",
+      "a11y": "Відкрита скриня",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-c-l1-tile.webp",
+      "silhouette": "buildings/reef-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-c-l1.webp",
+        "buildings/reef-c-l2.webp",
+        "buildings/reef-c-l3.webp"
+      ]
+    },
+    "15": {
+      "name": "Готель «Щогла»",
+      "shortName": "Щогла",
+      "a11y": "Щогла з вітрилами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-c-l1-tile.webp",
+      "silhouette": "buildings/reef-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-c-l1.webp",
+        "buildings/reef-c-l2.webp",
+        "buildings/reef-c-l3.webp"
+      ]
+    },
+    "16": {
+      "name": "Затонулий ярмарок",
+      "shortName": "Ярмарок",
+      "a11y": "Намет на дні з кораловим молотком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/fair.webp",
+      "silhouette": "pieces/fair.webp"
+    },
+    "17": {
+      "name": "Ферма водоростей",
+      "shortName": "Ферма",
+      "a11y": "Рядки водоростей",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-d-l1-tile.webp",
+      "silhouette": "buildings/reef-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-d-l1.webp",
+        "buildings/reef-d-l2.webp",
+        "buildings/reef-d-l3.webp"
+      ]
+    },
+    "18": {
+      "name": "Рибка-ліхтарик",
+      "shortName": "Ліхтарик",
+      "a11y": "Рибка з ліхтариком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "19": {
+      "name": "Притулок черепах",
+      "shortName": "Черепахи",
+      "a11y": "Дім-черепаха",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-d-l1-tile.webp",
+      "silhouette": "buildings/reef-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-d-l1.webp",
+        "buildings/reef-d-l2.webp",
+        "buildings/reef-d-l3.webp"
+      ]
+    },
+    "20": {
+      "name": "Школа рибок",
+      "shortName": "Школа рибок",
+      "a11y": "Вежа з рибкою на шпилі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-d-l1-tile.webp",
+      "silhouette": "buildings/reef-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-d-l1.webp",
+        "buildings/reef-d-l2.webp",
+        "buildings/reef-d-l3.webp"
+      ]
+    },
+    "21": {
+      "name": "Млин бульбашок",
+      "shortName": "Млин бульбашок",
+      "a11y": "Колесо, що пускає бульбашки",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-infra-bubble.webp",
+      "silhouette": "buildings/reef-infra-bubble-tile.webp"
+    },
+    "22": {
+      "name": "Фонд рифу",
+      "shortName": "Фонд рифу",
+      "a11y": "Мушля з перлинами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "23": {
+      "name": "Рибка-ліхтарик",
+      "shortName": "Ліхтарик",
+      "a11y": "Рибка з ліхтариком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "24": {
+      "name": "Стрімка течія",
+      "shortName": "Стрімка течія",
+      "a11y": "Вир зі стрілкою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/sent.webp",
+      "silhouette": "pieces/sent.webp"
+    },
+    "25": {
+      "name": "Гейзерні купальні",
+      "shortName": "Купальні",
+      "a11y": "Кам'яні чаші з бульбашками",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-e-l1-tile.webp",
+      "silhouette": "buildings/reef-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-e-l1.webp",
+        "buildings/reef-e-l2.webp",
+        "buildings/reef-e-l3.webp"
+      ]
+    },
+    "26": {
+      "name": "Лавове скло",
+      "shortName": "Лавове скло",
+      "a11y": "Піч-вулкан і скляні кулі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-e-l1-tile.webp",
+      "silhouette": "buildings/reef-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-e-l1.webp",
+        "buildings/reef-e-l2.webp",
+        "buildings/reef-e-l3.webp"
+      ]
+    },
+    "27": {
+      "name": "Обсерваторія глибин",
+      "shortName": "Обсерваторія",
+      "a11y": "Куля з великим склом на скелі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-e-l1-tile.webp",
+      "silhouette": "buildings/reef-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-e-l1.webp",
+        "buildings/reef-e-l2.webp",
+        "buildings/reef-e-l3.webp"
+      ]
+    },
+    "28": {
+      "name": "Причал субмарин",
+      "shortName": "Субмарини",
+      "a11y": "Субмарина біля причалу",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-infra-dock.webp",
+      "silhouette": "buildings/reef-infra-dock-tile.webp"
+    },
+    "29": {
+      "name": "Опера китів",
+      "shortName": "Опера китів",
+      "a11y": "Театр-кит",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-f-l1-tile.webp",
+      "silhouette": "buildings/reef-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-f-l1.webp",
+        "buildings/reef-f-l2.webp",
+        "buildings/reef-f-l3.webp"
+      ]
+    },
+    "30": {
+      "name": "Сад медуз",
+      "shortName": "Сад медуз",
+      "a11y": "Медузи-ліхтарі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-f-l1-tile.webp",
+      "silhouette": "buildings/reef-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-f-l1.webp",
+        "buildings/reef-f-l2.webp",
+        "buildings/reef-f-l3.webp"
+      ]
+    },
+    "31": {
+      "name": "Перламутровий палац",
+      "shortName": "Палац",
+      "a11y": "Палац із мушель",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-29",
+        "result": "a descriptive name made up for this skin; which names were searched in the WIPO Global Brand Database is in docs/product/reef-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/reef-f-l1-tile.webp",
+      "silhouette": "buildings/reef-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/reef-f-l1.webp",
+        "buildings/reef-f-l2.webp",
+        "buildings/reef-f-l3.webp"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Перлина рифу"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Мілина",
+      "group.B.badge": "Корали",
+      "group.C.badge": "Квартал",
+      "group.D.badge": "Гай",
+      "group.E.badge": "Западина",
+      "group.F.badge": "Перлини"
+    },
+    "en": {
+      "cell.0": "Main Airlock",
+      "cell.0.short": "Main Airlock",
+      "cell.0.a11y": "Round airlock door",
+      "cell.1": "Seashell Shop",
+      "cell.1.short": "Seashell Shop",
+      "cell.1.a11y": "Spiral shell with a door",
+      "cell.2": "Lantern Fish",
+      "cell.2.short": "Lantern Fish",
+      "cell.2.a11y": "Fish with a little lantern",
+      "cell.3": "Diving School",
+      "cell.3.short": "Diving School",
+      "cell.3.a11y": "Diving helmet",
+      "cell.4": "Dome Beach",
+      "cell.4.short": "Dome Beach",
+      "cell.4.a11y": "Glass dome with a palm",
+      "cell.5": "Tidal Turbine",
+      "cell.5.short": "Tidal Turbine",
+      "cell.5.a11y": "Propeller on an underwater mast",
+      "cell.6": "Diving Fee",
+      "cell.6.short": "Diving Fee",
+      "cell.6.a11y": "Shell full of pearls",
+      "cell.7": "Lantern Fish",
+      "cell.7.short": "Lantern Fish",
+      "cell.7.a11y": "Fish with a little lantern",
+      "cell.8": "Decompression",
+      "cell.8.short": "Decompression",
+      "cell.8.a11y": "Round chamber with a porthole",
+      "cell.9": "Seahorse Stable",
+      "cell.9.short": "Seahorses",
+      "cell.9.a11y": "Seahorse above a door",
+      "cell.10": "Coral Nursery",
+      "cell.10.short": "Coral Nursery",
+      "cell.10.a11y": "Potted corals under glass",
+      "cell.11": "Octopus Café",
+      "cell.11.short": "Octopus Café",
+      "cell.11.a11y": "Octopus on a roof",
+      "cell.12": "Surface Lift",
+      "cell.12.short": "Surface Lift",
+      "cell.12.a11y": "Diving bell on a cable",
+      "cell.13": "Bookshop in the Hold",
+      "cell.13.short": "Hold Bookshop",
+      "cell.13.a11y": "Ship's bow with a door",
+      "cell.14": "Treasure Museum",
+      "cell.14.short": "Treasures",
+      "cell.14.a11y": "Open treasure chest",
+      "cell.15": "Mast Hotel",
+      "cell.15.short": "Mast Hotel",
+      "cell.15.a11y": "Mast with sails",
+      "cell.16": "Sunken Fair",
+      "cell.16.short": "Sunken Fair",
+      "cell.16.a11y": "Tent on the seabed with a coral hammer",
+      "cell.17": "Seaweed Farm",
+      "cell.17.short": "Seaweed Farm",
+      "cell.17.a11y": "Rows of seaweed",
+      "cell.18": "Lantern Fish",
+      "cell.18.short": "Lantern Fish",
+      "cell.18.a11y": "Fish with a little lantern",
+      "cell.19": "Turtle Rest",
+      "cell.19.short": "Turtle Rest",
+      "cell.19.a11y": "House like a turtle",
+      "cell.20": "School of Fish",
+      "cell.20.short": "School of Fish",
+      "cell.20.a11y": "Tower with a fish on its spire",
+      "cell.21": "Bubble Mill",
+      "cell.21.short": "Bubble Mill",
+      "cell.21.a11y": "Wheel that blows bubbles",
+      "cell.22": "Reef Fund",
+      "cell.22.short": "Reef Fund",
+      "cell.22.a11y": "Shell full of pearls",
+      "cell.23": "Lantern Fish",
+      "cell.23.short": "Lantern Fish",
+      "cell.23.a11y": "Fish with a little lantern",
+      "cell.24": "Swift Current",
+      "cell.24.short": "Swift Current",
+      "cell.24.a11y": "Swirl with an arrow",
+      "cell.25": "Geyser Baths",
+      "cell.25.short": "Geyser Baths",
+      "cell.25.a11y": "Stone basins with bubbles",
+      "cell.26": "Lava Glass",
+      "cell.26.short": "Lava Glass",
+      "cell.26.a11y": "Volcano kiln and glass globes",
+      "cell.27": "Deep Observatory",
+      "cell.27.short": "Observatory",
+      "cell.27.a11y": "Globe with a big lens on a rock",
+      "cell.28": "Submarine Dock",
+      "cell.28.short": "Submarine Dock",
+      "cell.28.a11y": "Submarine at a dock",
+      "cell.29": "Whale Opera",
+      "cell.29.short": "Whale Opera",
+      "cell.29.a11y": "Theatre like a whale",
+      "cell.30": "Jellyfish Garden",
+      "cell.30.short": "Jelly Garden",
+      "cell.30.a11y": "Jellyfish lamps",
+      "cell.31": "Nacre Palace",
+      "cell.31.short": "Nacre Palace",
+      "cell.31.a11y": "Palace of shells",
+      "group.A": "Sunlit Shallows",
+      "group.A.badge": "Shallows",
+      "group.B": "Coral Garden",
+      "group.B.badge": "Corals",
+      "group.C": "Sunken Quarter",
+      "group.C.badge": "Quarter",
+      "group.D": "Kelp Grove",
+      "group.D.badge": "Grove",
+      "group.E": "Warm Hollow",
+      "group.E.badge": "Hollow",
+      "group.F": "Pearl Terraces",
+      "group.F.badge": "Pearls",
+      "term.start": "Main Airlock",
+      "term.jail": "Decompression",
+      "term.fair": "Sunken Fair",
+      "term.goToJail": "Swift Current",
+      "term.event": "Lantern Fish",
+      "term.deck": "Lanterns",
+      "term.pass": "Full Air Tank",
+      "term.tax": "Levy",
+      "term.property": "Property",
+      "term.islandEvent": "Reef event",
+      "card.1.title": "Pearl in the Soup",
+      "card.1.text": "A jeweller bought it, spoon included.",
+      "card.2.title": "Gift in a Shell",
+      "card.2.text": "There's another shell inside, still shut.",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Open the second one",
+      "card.3.title": "Old Compass",
+      "card.3.text": "The museum has been looking for one like this.",
+      "card.4.title": "Magpie Fish",
+      "card.4.text": "It swam off with your shiny button and your purse.",
+      "card.5.title": "Kelp in the Propeller",
+      "card.5.text": "Your submarine won't go any further.",
+      "card.5.opt1": "Pay the divers {amount}",
+      "card.5.opt2": "Untangle it yourself (skip a turn)",
+      "card.6.title": "Leaky Dome",
+      "card.6.text": "Drip, drip. Time for new seals.",
+      "card.7.title": "Grotto Auction",
+      "card.7.text": "Buyers have swum up to the grotto. Put something up for auction?",
+      "card.7.opt1": "Auction a property",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Crab Crew",
+      "card.8.text": "Crabs turn up with trowels in their claws.",
+      "card.8.badge": "Crabs",
+      "card.9.title": "Helpful Current",
+      "card.9.text": "Lie on your back and it will carry you.",
+      "card.10.title": "The Whale Is Singing",
+      "card.10.text": "The premiere is in five minutes and there's a seat for you!",
+      "card.11.title": "Signal from the Airlock",
+      "card.11.text": "They're waving a lantern for you at home.",
+      "card.11.opt1": "Home: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Ink Cloud",
+      "card.12.text": "An octopus got a fright and inked the street.",
+      "card.13.title": "Ray Ride",
+      "card.13.text": "A ray picks you up on its back.",
+      "card.14.title": "Full Air Tank",
+      "card.14.text": "A diver hands you her spare tank.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Sell the air: {amount}",
+      "card.G1.title": "Glowing Night",
+      "card.G1.text": "The whole sea is glowing and guests swim in from everywhere.",
+      "card.G1.badge": "Glow",
+      "card.G2.title": "Sand Barge",
+      "card.G2.text": "Sand and glass are cheap.",
+      "card.G2.badge": "Barge",
+      "card.G3.title": "New Coral Cuttings",
+      "card.G3.text": "Everyone chips in for the young reef.",
+      "card.G4.title": "Jellyfish Festival",
+      "card.G4.text": "Everyone's out spending.",
+      "card.G4.badge": "Festival",
+      "card.G5.title": "Murky Water",
+      "card.G5.text": "You can't see past your nose. Everyone stays home.",
+      "card.G5.badge": "Murk",
+      "card.G6.title": "First Dome Day",
+      "card.G6.text": "A holiday for the whole reef.",
+      "role.builder.character": "Hlib the Dome Blower",
+      "role.builder.line": "One breath, one dome!",
+      "role.negotiator.character": "Maryna the Mermaid Trader",
+      "role.negotiator.line": "Shall we deal before the tide?",
+      "role.auctioneer.character": "Octavia the Octopus",
+      "role.auctioneer.line": "Eight arms, one price!",
+      "role.logist.character": "Severyn the Submarine Captain",
+      "role.logist.line": "Cargo at depth.",
+      "role.financier.character": "Lukiia the Pearl Keeper",
+      "role.financier.line": "Every pearl accounted for.",
+      "role.traveler.character": "Dara the Diver",
+      "role.traveler.line": "Deeper is where the fun is!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Reef Gem"
+    }
+  },
+  "terms": {
+    "term.start": "Головний шлюз",
+    "term.jail": "Декомпресія",
+    "term.fair": "Затонулий ярмарок",
+    "term.goToJail": "Стрімка течія",
+    "term.event": "Рибка-ліхтарик",
+    "term.deck": "Ліхтарики",
+    "term.pass": "Повний балон",
+    "term.tax": "Збір",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія рифу"
+  },
+  "groups": {
+    "A": {
+      "name": "Сонячна мілина",
+      "color": "#22659f",
+      "icon": "buildings/reef-a-l1-tile.webp"
+    },
+    "B": {
+      "name": "Кораловий сад",
+      "color": "#ad3a2c",
+      "icon": "buildings/reef-b-l1-tile.webp"
+    },
+    "C": {
+      "name": "Затонулий квартал",
+      "color": "#5f44a8",
+      "icon": "buildings/reef-c-l1-tile.webp"
+    },
+    "D": {
+      "name": "Ламінарієвий гай",
+      "color": "#1f7350",
+      "icon": "buildings/reef-d-l1-tile.webp"
+    },
+    "E": {
+      "name": "Тепла западина",
+      "color": "#8a6200",
+      "icon": "buildings/reef-e-l1-tile.webp"
+    },
+    "F": {
+      "name": "Перлинні тераси",
+      "color": "#9c2f6e",
+      "icon": "buildings/reef-f-l1-tile.webp"
+    }
+  },
+  "corners": {
+    "start": "Головний шлюз",
+    "jail": "Декомпресія",
+    "fair": "Затонулий ярмарок",
+    "goToJail": "Стрімка течія"
+  },
+  "cards": {
+    "1": {
+      "title": "Перлина в супі",
+      "text": "Ювелірка викупила її разом з ложкою.",
+      "art": "cards/1.webp"
+    },
+    "2": {
+      "title": "Подарунок у мушлі",
+      "text": "Усередині ще одна мушля, зачинена.",
+      "art": "cards/2.webp",
+      "opt1": "Взяти {amount}",
+      "opt2": "Відчинити другу"
+    },
+    "3": {
+      "title": "Старий компас",
+      "text": "Музей давно шукав саме такий.",
+      "art": "cards/3.webp"
+    },
+    "4": {
+      "title": "Рибка-сорока",
+      "text": "Вона потягла твій блискучий ґудзик і гаманець.",
+      "art": "cards/4.webp"
+    },
+    "5": {
+      "title": "Гвинт у водоростях",
+      "text": "Твоя субмарина далі не пливе.",
+      "art": "cards/5.webp",
+      "opt1": "Заплатити водолазам {amount}",
+      "opt2": "Розплутувати без них (пропустиш хід)"
+    },
+    "6": {
+      "title": "Купол протікає",
+      "text": "Кап, кап. Час міняти прокладки.",
+      "art": "cards/6.webp"
+    },
+    "7": {
+      "title": "Торги в гроті",
+      "text": "Покупці припливли до грота. Виставиш щось на торги?",
+      "art": "cards/7.webp",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Краби-будівельники",
+      "text": "Краби прийшли з кельмами в клешнях.",
+      "art": "cards/8.webp",
+      "badge": "Краби"
+    },
+    "9": {
+      "title": "Попутна течія",
+      "text": "Лягай на спину, вона тебе донесе.",
+      "art": "cards/9.webp"
+    },
+    "10": {
+      "title": "Кит співає",
+      "text": "Прем'єра за п'ять хвилин, тобі лишили місце!",
+      "art": "cards/10.webp"
+    },
+    "11": {
+      "title": "Сигнал зі шлюзу",
+      "text": "Удома світять ліхтарем і чекають на тебе.",
+      "art": "cards/11.webp",
+      "opt1": "Додому: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Чорнильна хмара",
+      "text": "Восьминіг злякався й напустив чорнила.",
+      "art": "cards/12.webp"
+    },
+    "13": {
+      "title": "Скат-таксі",
+      "text": "Скат підхопив тебе на спину.",
+      "art": "cards/13.webp"
+    },
+    "14": {
+      "title": "Повний балон",
+      "text": "Водолазка дала тобі запасний балон повітря.",
+      "art": "cards/14.webp",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Продати повітря: {amount}"
+    },
+    "G1": {
+      "title": "Ніч сяйва",
+      "text": "Уся вода світиться, гості пливуть звідусіль.",
+      "art": "cards/g1.webp",
+      "badge": "Сяйво"
+    },
+    "G2": {
+      "title": "Баржа з піском",
+      "text": "Пісок і скло подешевшали.",
+      "art": "cards/g2.webp",
+      "badge": "Баржа"
+    },
+    "G3": {
+      "title": "Нові коралові саджанці",
+      "text": "Усі скидаються на молодий риф.",
+      "art": "cards/g3.webp"
+    },
+    "G4": {
+      "title": "Фестиваль медуз",
+      "text": "Усі гуляють і витрачають.",
+      "art": "cards/g4.webp",
+      "badge": "Фестиваль"
+    },
+    "G5": {
+      "title": "Каламутна вода",
+      "text": "Далі носа не видно. Усі сидять удома.",
+      "art": "cards/g5.webp",
+      "badge": "Каламуть"
+    },
+    "G6": {
+      "title": "День першого купола",
+      "text": "Свято для всього рифу.",
+      "art": "cards/g6.webp"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Гліб, склодув куполів",
+      "portrait": "roles/builder.webp",
+      "toastLine": "Один подих, один купол!"
+    },
+    "negotiator": {
+      "characterName": "Марина, русалка-крамарка",
+      "portrait": "roles/negotiator.webp",
+      "toastLine": "Домовимось до припливу?"
+    },
+    "auctioneer": {
+      "characterName": "Октавія, восьминіжка-ведуча",
+      "portrait": "roles/auctioneer.webp",
+      "toastLine": "Вісім рук, одна ціна!"
+    },
+    "logist": {
+      "characterName": "Северин, капітан субмарини",
+      "portrait": "roles/logist.webp",
+      "toastLine": "Вантаж на глибині."
+    },
+    "financier": {
+      "characterName": "Лукія, хранителька перлин",
+      "portrait": "roles/financier.webp",
+      "toastLine": "Кожна перлина на місці."
+    },
+    "traveler": {
+      "characterName": "Дара, водолазка",
+      "portrait": "roles/traveler.webp",
+      "toastLine": "Глибше, там цікавіше!"
+    }
+  },
+  "environment": {
+    "water": "#2b93bf",
+    "shore": "#f2c3b0",
+    "ground": "#cfe2dc",
+    "centre": "environment/centre.webp",
+    "ornament": "environment/ornament.webp",
+    "surround": "deep"
+  },
+  "currency": {
+    "name": "перлини",
+    "symbol": "🦪"
+  },
+  "hub": {
+    "still": "hub/still.webp",
+    "thumb": "hub/thumb.webp",
+    "drift": {
+      "near": "hub/near.webp",
+      "high": "hub/high.webp"
+    }
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.webp: modelled in code (tools/skin-art/reef_buildings.py) and rendered in Blender (Cycles) by tools/skin-art/render.py, style «Blender: глина» chosen by the owner on 18.12.2026; an own world, no other franchise; no image generator, no third-party models or textures",
+      "cards/*.webp, roles/*.webp, environment/*.webp, pieces/*.webp: modelled and rendered in Blender (Cycles) by tools/skin-art/cards.py, portraits.py and pieces.py from reef_pictures.py, style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures"
+    ],
+    "permissions": []
+  }
+}

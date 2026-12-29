@@ -3,12 +3,12 @@
  * so screens without a room pack (hub, «План» outside a match, the moments before the pack arrives) read the Ukrainian
  * pack the client draws by default. Only `terms`, `cards` and `locales` of the manifest reach the bundle.
  */
-import { cards, locales, terms } from '@rollisle/skins/packs/ua/1.2.1/manifest.json';
+import { cards, locales, terms } from '@rollisle/skins/packs/ua/1.3.0/manifest.json';
 import { skinTerms, type SkinTerms } from '../skin/terms.ts';
 import type { Locale } from './i18n.ts';
 
 /** The pack version above; skinFallback.test.ts keeps it the version the client draws (DEV_SKIN_URL). */
-export const FALLBACK_SKIN_VERSION = '1.2.1';
+export const FALLBACK_SKIN_VERSION = '1.3.0';
 
 const source = { terms, cards, locales };
 

@@ -179,6 +179,20 @@ export const SkinManifest = z
         surround: z.enum(['sea', 'sky', 'deep']).optional(),
       })
       .optional(),
+    /**
+     * З963: the field outside a match. `still`: the built-up board on open water (1440×920), for the hub, «Скіни» and the
+     * picture of a result; `thumb`: its 400×250 cut for the field picker; `drift`: what floats around it where boats and
+     * clouds do not belong. The client asks for these files by name (client/src/skin/hubArt.ts), before any manifest.
+     */
+    hub: z
+      .strictObject({
+        still: z.literal('hub/still.webp'),
+        thumb: z.literal('hub/thumb.webp'),
+        drift: z
+          .strictObject({ near: z.literal('hub/near.webp'), high: z.literal('hub/high.webp') })
+          .optional(),
+      })
+      .optional(),
     /** T1: the Ukrainian skin has none (a coin mark only). */
     currency: z.strictObject({ name: Text, symbol: z.string().min(1).max(4) }).optional(),
     /** Written by the build (#77 decision 4): hashed output files and where each asset ended up. */
@@ -270,6 +284,10 @@ export function referencedAssets(m: SkinManifest): string[] {
   for (const c of Object.values(m.cards)) out.add(c.art);
   for (const r of Object.values(m.roles)) out.add(r.portrait);
   if (m.environment !== undefined) out.add(m.environment.centre).add(m.environment.ornament);
+  if (m.hub !== undefined) {
+    out.add(m.hub.still).add(m.hub.thumb);
+    if (m.hub.drift !== undefined) out.add(m.hub.drift.near).add(m.hub.drift.high);
+  }
   return [...out].sort();
 }
 

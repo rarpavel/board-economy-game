@@ -15,6 +15,11 @@ import { manifestDigest, sha256Hex, signDigest } from './integrity.ts';
 
 /** Raster art under this prefix goes into atlases; everything else is copied as one file per asset. */
 export const ATLAS_PREFIX = 'buildings/';
+/**
+ * The hub's pictures (З963) keep their names: the client asks for them before it has the manifest that would tell a
+ * hashed one. A published version never changes, so the name is as good for the cache as a hash.
+ */
+export const HUB_PREFIX = 'hub/';
 const WEBP_QUALITY = 85;
 
 export interface BuildResult {
@@ -85,7 +90,7 @@ export async function buildPack(
   for (const id of pack.files) {
     if (place[id] !== undefined) continue;
     const bytes = read(id);
-    const path = hashedName(id, bytes);
+    const path = id.startsWith(HUB_PREFIX) ? id : hashedName(id, bytes);
     files.set(path, bytes);
     place[id] = { file: path };
   }
@@ -127,5 +132,8 @@ export async function buildPack(
       firstFrame.set(f, transferSize(f, files.get(f) ?? new Uint8Array()));
     }
   }
+  // What the hub shows of the field before the match (З963).
+  for (const id of [manifest.hub?.still, manifest.hub?.drift?.near, manifest.hub?.drift?.high])
+    if (id !== undefined) firstFrame.set(id, transferSize(id, files.get(id) ?? new Uint8Array()));
   return { outDir, manifest: built, budget: budgetReport(firstFrame, clientBytes) };
 }
