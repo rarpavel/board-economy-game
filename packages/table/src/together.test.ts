@@ -226,14 +226,14 @@ describe('several people on one device (З1000)', { timeout: 60_000 }, () => {
     );
     const seller = p.holder as SeatId;
     p.act(seller, { type: 'DECLINE_BUY' });
-    expect(p.ask).toEqual({ kind: 'auction' });
+    expect(p.ask).toEqual({ kind: 'auction', open: true });
     expect(p.holder).toBeNull();
     // No time runs out on people who talk it over, and the match clock does not count it.
     expect(p.last('timers').deadlines).toEqual([]);
     const { clockMs } = p.last('timers');
     p.now += 600_000;
     p.wake?.fn();
-    expect(p.ask).toEqual({ kind: 'auction' });
+    expect(p.ask).toEqual({ kind: 'auction', open: true });
     const other = p.table.people.find((s) => s !== seller) as SeatId;
     const au = top(p);
     if (au?.kind !== 'auction') throw new Error('no auction');
@@ -247,6 +247,25 @@ describe('several people on one device (З1000)', { timeout: 60_000 }, () => {
     expect(p.last('timers').clockMs - clockMs).toBeLessThan(1000);
     expect(p.ask).toBeNull();
     expect(p.holder).toBe(seller);
+  });
+
+  it('after «Більше ніхто» the bots go on alone: the table says nobody of the people bids now', () => {
+    let seen = 0;
+    for (let seed = 1; seed < 30 && seen === 0; seed++) {
+      const p = new Party(seed, 2, 3).play((q) => q.over || q.ask?.kind === 'auction');
+      if (p.ask?.kind !== 'auction') continue;
+      const au = top(p);
+      p.table.noMoreBids();
+      const after = top(p);
+      if (after?.kind !== 'auction' || after.cell !== (au?.kind === 'auction' ? au.cell : -1))
+        continue;
+      seen++;
+      expect(p.ask).toEqual({ kind: 'auction', open: false });
+      const { interrupts } = p.truth;
+      p.table.noMoreBids();
+      expect(p.truth.interrupts).toEqual(interrupts);
+    }
+    expect(seen).toBe(1);
   });
 
   it('only the auctioneer may ask who has passed', () => {

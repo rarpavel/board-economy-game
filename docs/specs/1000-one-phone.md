@@ -23,7 +23,7 @@ not change.
 | The turn, a card, a debt of another person | «Передай телефон: {ім'я}» |
 | An answer to an offer from another person | Goes to them at once, then back |
 | An answer to an offer from a bot | Waits until that person has the device anyway |
-| An auction | Not passed on. One card for everyone: pick the sum, tap who bids; «Більше ніхто» closes it. Then whoever had the device goes on without being asked |
+| An auction | Not passed on. One card for everyone: pick the sum, tap who bids; «Більше ніхто» closes it; if bots still bid, the card stays with nothing to tap until they are done (`open: false`). Then whoever had the device goes on without being asked |
 | A bot | Nothing; the last holder's view stays |
 
 In an auction nobody presses «Пас» in front of the others: a pass is hidden by the rules (§16), so silence is the pass

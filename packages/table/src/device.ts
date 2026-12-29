@@ -90,8 +90,11 @@ export type TableAsk =
       readonly why: PassWhy;
       readonly from?: SeatId;
     }
-  /** The device lies on the table: everyone bids on the same card. */
-  | { readonly kind: 'auction' };
+  /**
+   * The device lies on the table: everyone bids on the same card. `open` = one of the people may bid now or lead and
+   * have to bid again; false = they said «Більше ніхто» and the bots go on without them (passes are final).
+   */
+  | { readonly kind: 'auction'; readonly open: boolean };
 
 /** An unfinished match as the device keeps it. Read back only by the same engine (`savedMatch`). */
 export interface DeviceSave {
@@ -385,6 +388,21 @@ export class DeviceTable {
     return shown?.kind === 'auction' ? (shown.passed ?? null) : null;
   }
 
+  /** З1000: a person who has not passed, the leader too: they may be outbid. */
+  private mayBid(): boolean {
+    const { state } = this.match;
+    const top = state.interrupts.at(-1);
+    return (
+      top?.kind === 'auction' &&
+      this.people.some(
+        (seat) =>
+          top.eligible.includes(seat) &&
+          !top.passed.includes(seat) &&
+          state.seats[seat]?.status === 'active',
+      )
+    );
+  }
+
   /**
    * З1000: whom the match waits for among the people: everyone (an auction), one person, or nobody. An offer from one
    * person to another is answered first; an offer from a bot waits until its receiver has the device anyway, so it does
@@ -436,7 +454,7 @@ export class DeviceTable {
     this.asked = null;
     if (need === 'auction') {
       this.holder = null;
-      this.asked = { kind: 'auction' };
+      this.asked = { kind: 'auction', open: this.mayBid() };
     } else if (need === null) {
       // After an auction in a bot's turn the device is again with the one who had it.
       const seat = this.holder ?? this.lastHolder;
