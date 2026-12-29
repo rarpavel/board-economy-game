@@ -159,6 +159,8 @@ export interface MatchScreenProps {
   readonly onPlayOn?: () => void;
   /** issue 101: send a quick phrase or emoji. */
   readonly onReact?: (id: ReactionId) => void;
+  /** З930: the host lets friends of the players watch, or stops it. */
+  readonly onWatch?: (allowed: boolean) => void;
   /** «Перша гра» results (#95 decision 7): «Зіграти з друзями». */
   readonly onFriends?: () => void;
   /** «Нова гра» after a bankruptcy in the first game. */
@@ -183,6 +185,7 @@ export function MatchScreen({
   rematchOpenUntil = null,
   onPlayOn,
   onReact,
+  onWatch,
   onFriends,
   onNewGame,
   onPlayAgain,
@@ -1110,6 +1113,17 @@ export function MatchScreen({
       showToast(text.current.t('ui.hud.leftToast', { nick: text.current.name(seat) }));
   }, [session.leftSeats, showToast]);
 
+  // З930: the table hears when friends may start or may no longer watch, also at the start of the match.
+  const watchOn = session.watching?.allowed ?? false;
+  const seenWatch = useRef(false);
+  useEffect(() => {
+    if (seenWatch.current === watchOn) return;
+    seenWatch.current = watchOn;
+    // It ends with the match by itself: no news on the results.
+    if (latest.current?.status === 'finished') return;
+    pushToast(text.current.t(watchOn ? 'ui.watch.on' : 'ui.watch.off'));
+  }, [watchOn, pushToast]);
+
   /** issue 99 «Покликати друга»: a one-time link to this bot seat, shared or copied. */
   const callFriend = useCallback(
     async (seat: number): Promise<void> => {
@@ -1635,6 +1649,8 @@ export function MatchScreen({
       withLabels={layout !== 'desktop'}
       side={sideGrid}
       soloPause={(session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1}
+      watching={session.watching}
+      {...(onWatch === undefined ? {} : { onWatch })}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });

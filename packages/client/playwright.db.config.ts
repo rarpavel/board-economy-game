@@ -47,6 +47,8 @@ export default defineConfig({
         DEV_EMAIL_CODES: '1',
         DEV_PROGRESS: '1',
         SHOP_ENABLED: 'true',
+        // З930: friends may watch a match (off in production until the lawyer's answer).
+        WATCH_FRIENDS: 'on',
         WEB_ORIGIN: `http://127.0.0.1:${WEB_PORT}`,
       },
       port: DB_SERVER_PORT,

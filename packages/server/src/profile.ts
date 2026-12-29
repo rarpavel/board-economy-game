@@ -173,6 +173,8 @@ export async function handleMeMinor(
   req: IncomingMessage,
   res: ServerResponse,
   db: Db | null = null,
+  /** З930: the player is 13–17 from now on. */
+  changed: (userId: string) => void = () => undefined,
 ): Promise<void> {
   try {
     if (req.method !== 'POST') return send(res, 405);
@@ -222,6 +224,7 @@ export async function handleMeMinor(
         showOnline: false,
       });
     }
+    changed(session.user.id);
     return send(res, 200, { policy: minorPolicy({ minorUntil: given }, now) });
   } catch (e) {
     console.error('me minor request failed', (e as Error).message);

@@ -5,6 +5,7 @@
  * ConfirmModal with its consequence (texts-v1 `ui.match.*Info`), in place of the inline consequence card. Every layout
  * has it since M4b: in the phone and tablet frame it sits in the HUD, on desktop and a sideways tablet it heads the panel.
  */
+import { WatchAllow, type Watching } from './WatchAllow.tsx';
 import { surrenderInfoKey } from './surrenderInfo.ts';
 import { useEffect, useState } from 'react';
 import type { Config } from '../board/model.ts';
@@ -61,6 +62,9 @@ export interface MatchMenuProps {
   readonly onCallFriend?: (seat: number) => void;
   /** «Реванш разом» once the window for a bot's seat is over (D19), with why the seat can't be given now. */
   readonly onRematchTogether?: () => void;
+  /** З930: friends watching; null = this room has none of it. */
+  readonly watching?: Watching | null;
+  readonly onWatch?: (allowed: boolean) => void;
 }
 
 /** The history entry the match keeps while the player plays (З429). */
@@ -82,6 +86,8 @@ export function MatchMenu({
   callSeats = [],
   onCallFriend,
   onRematchTogether,
+  watching = null,
+  onWatch = () => undefined,
 }: MatchMenuProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -127,13 +133,24 @@ export function MatchMenu({
       <button
         type="button"
         className="match-menu-open"
-        aria-label={t('ui.menu.open')}
+        aria-label={
+          watching?.allowed === true
+            ? `${t('ui.menu.open')}. ${t('ui.watch.allow')}. ${t('ui.watch.count', { n: watching.count })}`
+            : t('ui.menu.open')
+        }
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="menu-open"
         onClick={() => setOpen(true)}
       >
         <Icon name="menu" size={22} />
+        {/* З930: everyone at the table sees that they may be watched, and by how many. */}
+        {watching?.allowed === true && (
+          <span className="watch-badge num" data-testid="watch-badge" aria-hidden="true">
+            <Icon name="eye" size={12} />
+            {watching.count}
+          </span>
+        )}
       </button>
       <SheetOverlay
         open={open}
@@ -148,6 +165,11 @@ export function MatchMenu({
         <div className="rl-set-card rl-set-card--more">
           <HowToPlay config={config} skin={skin} dialog />
         </div>
+        {watching !== null && (watching.mine || watching.allowed) && (
+          <div className="rl-set-card">
+            <WatchAllow watching={watching} onChange={onWatch} />
+          </div>
+        )}
         {((callSeats.length > 0 && onCallFriend !== undefined) ||
           onRematchTogether !== undefined) && (
           <Section title={t('ui.call.button')}>

@@ -17,7 +17,9 @@ import type { SeatPresence } from './presence.ts';
 
 export type SeatNamer = (seat: number) => string;
 
-type Players = Extract<ServerMessage, { type: 'players' }>['seats'];
+type Named = Extract<ServerMessage, { type: 'players' }>['seats'][number];
+/** The names alone matter here: a friend who watches is told no user ids (`watchSeats`, З930). */
+type Players = readonly (Pick<Named, 'seat' | 'nick'> & Partial<Named>)[];
 type SeatSlots = Extract<ServerMessage, { type: 'seatSlots' }>['seats'];
 
 /** The seat number alone: the fallback before a match screen provides names (and in unit tests). */
