@@ -3137,7 +3137,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.wake = null;
         this.notifyAll({ kind: 'storagePause' });
         // No deadline runs while the match stands: clients stop their countdowns.
-        for (const c of this.clients) this.sendTimers(c);
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
       },
       onResume: () => {
         const match = this.match;
@@ -3152,7 +3152,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.notifyAll({ kind: 'resumed' });
         // #68: a solo pause that began or holds during the outage still stands.
         if (this.pause?.paused === true) this.notifyAll({ kind: 'soloPause' });
-        for (const c of this.clients) this.sendTimers(c);
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
       },
     };
   }
