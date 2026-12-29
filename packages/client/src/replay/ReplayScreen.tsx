@@ -356,7 +356,7 @@ function ReplayBoard({ match, replay, onClose }: ReplayScreenProps) {
                   aria-label={t(auto ? 'ui.replay.pause' : 'ui.replay.play')}
                   data-testid="replay-auto"
                 >
-                  <Icon name={auto ? 'pause' : 'play'} size={22} />
+                  <PlayIcon playing={auto} />
                 </Button>
               </div>
             </div>
@@ -411,6 +411,15 @@ function ReplayBoard({ match, replay, onClose }: ReplayScreenProps) {
         </SeatNamesProvider>
       </SkinArtProvider>
     </TranslateProvider>
+  );
+}
+
+/** Play or pause, drawn as the Rollisle set (24 grid, round strokes); only this screen needs them. */
+function PlayIcon({ playing }: { readonly playing: boolean }) {
+  return (
+    <svg className="rl-icon replay-play" viewBox="0 0 24 24" focusable="false" aria-hidden>
+      <path d={playing ? 'M8.5 5.5v13M15.5 5.5v13' : 'M8 5l11 7-11 7z'} />
+    </svg>
   );
 }
 
