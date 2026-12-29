@@ -8,7 +8,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { IconName } from '../ui/index.ts';
 
 /** The hub screens a line can open. */
-export type NewsTarget = 'skins' | 'settings' | 'profile' | 'challenges';
+export type NewsTarget = 'skins' | 'settings' | 'profile' | 'challenges' | 'play';
 
 export interface NewsItem {
   /** Remembered on the device: never reuse or rename one. */
@@ -19,9 +19,9 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: 'offline-2912', text: 'ui.news.offline', icon: 'dice', to: 'play' },
   { id: 'boards-2912', text: 'ui.news.boards', icon: 'palette', to: 'skins' },
   { id: 'challenges-2912', text: 'ui.news.challenges', icon: 'flag', to: 'challenges' },
-  { id: 'theme-2912', text: 'ui.news.theme', icon: 'bulb', to: 'settings' },
 ];
 
 export const NEWS_SEEN_KEY = 'rl.newsSeen';

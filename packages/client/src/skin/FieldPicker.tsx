@@ -23,10 +23,19 @@ const H = 100;
 
 function FieldArt({ skin }: { readonly skin: string }) {
   const src = fieldThumb(skin);
-  return src === null ? (
+  /** З942: the picture that did not come (no network): the plain tile stays instead of a broken image. */
+  const [lost, setLost] = useState<string | null>(null);
+  return src === null || src === lost ? (
     <span className="field-art" aria-hidden="true" />
   ) : (
-    <img className="field-art" src={src} alt="" decoding="async" draggable={false} />
+    <img
+      className="field-art"
+      src={src}
+      alt=""
+      decoding="async"
+      draggable={false}
+      onError={() => setLost(src)}
+    />
   );
 }
 

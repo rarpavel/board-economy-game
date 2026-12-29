@@ -6,8 +6,9 @@
  * has its own build's files by then too.
  */
 import { SHEET } from '../board/pieceArt.ts';
-import { packBase } from '../skin/hubArt.ts';
-import { roomSkinPref } from '../skin/roomSkin.ts';
+import { savedDeviceSkin } from '../device/deviceMatch.ts';
+import { hubArt, packBase } from '../skin/hubArt.ts';
+import { freeFields, roomSkinPref } from '../skin/roomSkin.ts';
 
 export interface WarmHost {
   /** Text of `#warm-files` (scripts/warmFiles.ts), or null: the dev server and tests have none. */
@@ -156,6 +157,7 @@ async function keepOffline(pack: string | null): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   try {
     const { keepCopy } = await import('../offline/keepCopy.ts');
+    const saved = savedDeviceSkin();
     await keepCopy({
       doc: document,
       loaded: () => [
@@ -167,6 +169,8 @@ async function keepOffline(pack: string | null): Promise<void> {
           .map((u) => u.pathname),
       ],
       pack,
+      savedPack: saved === null ? null : packBase(saved),
+      thumbs: freeFields().map((f) => hubArt(f, 'thumb')),
       fetch: (url, init) => fetch(url, { priority: 'low', ...init }),
       caches,
     });

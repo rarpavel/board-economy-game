@@ -283,7 +283,7 @@ export function MatchMenu({
               </>
             )
           ) : (
-            t(surrenderInfoKey(round))
+            t(device ? 'ui.device.surrenderInfo' : surrenderInfoKey(round))
           )
         }
         confirmLabel={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
