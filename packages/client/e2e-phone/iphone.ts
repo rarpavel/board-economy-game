@@ -99,7 +99,7 @@ const button = (name: string): string =>
 
 /**
  * Presses what the script finds and waits for `then`. The click is made in the page: the touches of Safari's driver do
- * not reach a page in the simulator (tried 29.12). So Safari sees no tap here, and gives no screen lock (З501).
+ * not reach a page in the simulator (tried 29.12.2026). So Safari sees no tap here, and gives no screen lock (З501).
  */
 async function touch(script: string, then: string, what: string): Promise<void> {
   await until(`const el = ${script}; if (!el) return false; el.click(); return true`, what);

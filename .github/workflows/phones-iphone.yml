@@ -1,10 +1,11 @@
 name: Virtual iPhone
 # The browser game in Safari of the iPhone simulator (packages/client/e2e-phone/iphone.ts), against a server on the same
-# Mac, never the live one. Apart from «Virtual phones»: GitHub may give no Mac for hours.
+# Mac, never the live one. About 30 minutes, so weekly and on demand, never on a pull request. Apart from «Virtual
+# phones»: GitHub may give no Mac for hours.
 on:
-  push:
-    branches: [claude/virtual-iphone-179858096727706]
-    paths: ['packages/client/e2e-phone/iphone.ts', 'packages/client/e2e-phone/stand.ts', '.github/workflows/phones-iphone.yml']
+  schedule:
+    - cron: '20 11 * * 2'
+  workflow_dispatch:
 concurrency:
   group: phones-iphone-${{ github.ref }}
   cancel-in-progress: true
@@ -12,6 +13,8 @@ permissions:
   contents: read
 jobs:
   safari:
+    # A Mac is free only for a public repository.
+    if: ${{ !github.event.repository.private }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -59,7 +62,7 @@ jobs:
           path: packages/client/test-results/iphone/
   shots:
     needs: safari
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.safari.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
