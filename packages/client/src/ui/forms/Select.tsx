@@ -67,6 +67,8 @@ export function Select<T extends string>({
   const root = useRef<HTMLDivElement>(null);
   const combo = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: '', at: 0 });
+  /** A press on the list: WebKit on iPhone takes the focus off the combobox before the option hears the click. */
+  const pressed = useRef(false);
 
   const show = (at: number): void => {
     if (options.length === 0) return;
@@ -75,6 +77,7 @@ export function Select<T extends string>({
       box !== undefined && window.innerHeight - box.bottom < LIST_ROOM_PX && box.top > LIST_ROOM_PX,
     );
     setActive(Math.min(options.length - 1, Math.max(0, at)));
+    pressed.current = false;
     setOpen(true);
   };
   const choose = (at: number): void => {
@@ -190,6 +193,7 @@ export function Select<T extends string>({
         }}
         onKeyDown={onKeyDown}
         onBlur={(e) => {
+          if (pressed.current) return;
           if (!(e.relatedTarget instanceof Node) || !root.current?.contains(e.relatedTarget)) {
             setOpen(false);
           }
@@ -205,7 +209,11 @@ export function Select<T extends string>({
         role="listbox"
         aria-labelledby={labelId}
         hidden={!open}
-        onPointerDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          pressed.current = true;
+          e.preventDefault();
+        }}
+        onMouseDown={(e) => e.preventDefault()}
         className={up ? 'rl-select-list rl-select-list--up' : 'rl-select-list'}
       >
         {options.map((o, i) => (
