@@ -920,6 +920,8 @@
   }
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
     margin-right: var(--control);
+    /* The open tab's lip and «Будувати» under it stood edge to edge (spec §25 З637). */
+    margin-bottom: var(--space-2);
   }
   /* UI re-audit r7 H1: own debt steps aside for a trade. The sheet keeps one row, what is short and the timer, with
      «До боргу» beside them. It stands in the panel's flow, first (over the card slot), so the draft or the offer
@@ -1135,6 +1137,32 @@
       100dvh - var(--rl-toast-top, 0px) - var(--rl-sheet-bottom, 0px) - var(--space-2)
     );
     overflow: hidden;
+  }
+  /* Spec §25 З637: an open sheet, trade draft or menu starts where the toasts do, so they lay over its tabs, title and
+     «×». While one is open on a phone held upright, the newest toast alone stands at the screen's top, over the HUD. */
+  body:has(
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+        :is(
+          .match-sheet.framed:not([hidden], [data-debt-aside]),
+          .card-slot .trade-draft:not([data-queued])
+        )
+    )
+    .rl-toasts,
+  body:has(.screen.match.frame:not(.phoneLandscape, .tablet)):has(.rl-sheetov) .rl-toasts {
+    --rl-toast-top: max(var(--space-2), env(safe-area-inset-top));
+    --rl-zoom-col: calc(-1 * var(--space-2));
+  }
+  body:has(
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+        :is(
+          .match-sheet.framed:not([hidden], [data-debt-aside]),
+          .card-slot .trade-draft:not([data-queued])
+        )
+    )
+    .rl-toastx:nth-child(n + 2),
+  body:has(.screen.match.frame:not(.phoneLandscape, .tablet)):has(.rl-sheetov)
+    .rl-toastx:nth-child(n + 2) {
+    display: none;
   }
   /* A tablet held upright has room for the stack in the middle, clear of the buttons at its right edge. */
   body:has(.screen.match.frame.tablet:not(.phoneLandscape)) .rl-toasts,
