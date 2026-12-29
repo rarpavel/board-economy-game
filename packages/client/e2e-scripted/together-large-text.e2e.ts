@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-/** Spec §25 З1002: five people round one 360×640 phone at 200 % text. No server: the match runs on the page. */
+/** Spec §25 З1002–З1003: five people round one 360×640 phone at 200 % text. No server: the match runs on the page. */
 const PEOPLE = 5;
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -52,6 +52,18 @@ test('five people on one 360×640 phone at 200 %: the form, «Передай т�
   await page.getByTestId('together-start').click();
   await toFirstTurn(page);
 
+  // З1003: five chips in one row lay over «☰» at the usual text size too, all match long.
+  const menu = page.locator('.match-menu-open');
+  for (const scale of [100, 120, 200]) {
+    await page.evaluate((s) => {
+      const root = document.documentElement;
+      root.style.setProperty('--text-scale', String(s / 100));
+      root.toggleAttribute('data-text-grown', s >= 120);
+      root.toggleAttribute('data-text-large', s >= 150);
+    }, scale);
+    await expect.poll(() => takesTap(menu), { message: `«☰» at ${scale} %` }).toBe(true);
+  }
+
   await page
     .getByTestId('dock-slots')
     .getByRole('button', { name: /^Обмін/ })
@@ -59,6 +71,6 @@ test('five people on one 360×640 phone at 200 %: the form, «Передай т�
   const draft = page.getByTestId('trade-draft');
   await expect(draft).toBeVisible();
   expect(await slidesSideways(page.locator('.card-slot'))).toBe(false);
-  expect(await takesTap(page.locator('.match-menu-open')), 'the chips leave «☰» free').toBe(true);
+  expect(await takesTap(menu), 'the chips leave «☰» free').toBe(true);
   expect(await takesTap(draft.locator('.rib .close'))).toBe(true);
 });
