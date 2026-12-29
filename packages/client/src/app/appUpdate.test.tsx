@@ -57,6 +57,25 @@ describe('newerAppPage', () => {
   });
 });
 
+describe('the iPhone app (ADR 0011), which the App Store updates', () => {
+  const config = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, '../../../../apps/ios/capacitor.config.json'),
+      'utf8',
+    ),
+  ) as { appendUserAgent: string };
+  const webkit = 'AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+  it.each([
+    `Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) ${webkit} Mobile/15E148`,
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${webkit}`, // iPad
+  ])('hears of no file and is not called old: %s', (ua) => {
+    const app = `${ua} ${config.appendUserAgent}`;
+    expect(newerAppPage(app, FILES)).toBeNull();
+    expect(isAppTooOld(app)).toBe(false);
+  });
+});
+
 describe('isAppTooOld', () => {
   it('goes by the engine of the app, below the floor of the build', () => {
     expect(isAppTooOld(mac('0.2.0', 110))).toBe(true);
