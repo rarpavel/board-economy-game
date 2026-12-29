@@ -1,4 +1,4 @@
-## Компанією за одним пристроєм (§4.470–§4.471)
+## Компанією за одним пристроєм (§4.470–§4.472)
 
 Партія на 2–5 людей, які передають один телефон (spec §25 З1000), 29.12.
 
@@ -29,3 +29,19 @@
 | `ui.tableAuction.bots`         | Далі торгуються лише боти            | Only the bots bid on              |
 | `ui.tableAuction.passed`       | Хто спасував? Дивиться лише {name}        | Who passed? For {name} only       |
 | `ui.tableAuction.nobodyPassed` | Пасів ще немає                       | No passes yet                     |
+
+### §4.472 Зібрати гравців і продовжити
+
+`{n}`: номер гравця. `{names}`: імена через кому. `{round}`: номер раунду.
+
+| Ключ                    | UK                                                             | EN                                                        |
+| ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| `ui.together.title`     | За одним пристроєм                                             | On one device                                             |
+| `ui.together.desc`      | 2–5 людей передають телефон по черзі. Без інтернету й акаунтів | 2–5 people pass the phone round. No internet, no accounts |
+| `ui.together.open`      | Зібрати гравців                                                | Gather players                                            |
+| `ui.together.people`    | Людей за пристроєм                                             | People at the device                                      |
+| `ui.together.name`      | Гравець {n}                                                    | Player {n}                                                |
+| `ui.together.sameName`  | Імена мають бути різні                                         | The names must differ                                     |
+| `ui.together.namesNote` | Імена лишаються на цьому пристрої.                             | The names stay on this device.                            |
+| `ui.together.start`     | Почати партію                                                  | Start the match                                           |
+| `ui.together.saved`     | Незакінчена партія: {names}. Раунд {round}                     | Unfinished match: {names}. Round {round}                  |
