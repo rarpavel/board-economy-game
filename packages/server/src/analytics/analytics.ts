@@ -55,17 +55,36 @@ export async function deleteEventsOf(
     .where(invitedBy(pids));
 }
 
-/** D766: a guest's events follow the guest into the account, so they also go when that account is deleted. */
+/**
+ * З823, З824: erases this player's own events and nothing else, unlike the deletion above. Without the key there is
+ * nothing to find them by.
+ */
+export async function eraseOwnEvents(
+  tx: Tx,
+  userId: string,
+  key: string | null = pidKeyFromEnv(),
+): Promise<void> {
+  if (key === null) return;
+  await tx.delete(analyticsEvents).where(eq(analyticsEvents.userPid, userPid(userId, key)));
+}
+
+/**
+ * D766: a guest's events follow the guest into the account, so they also go when that account is deleted. An account
+ * with statistics off (or of 13–17) takes none: the guest's events are erased (З824).
+ */
 export async function moveEvents(
   tx: Tx,
   fromId: string,
   toId: string,
   key: string | null = pidKeyFromEnv(),
+  now: Date = new Date(),
 ): Promise<void> {
   if (key === null) return;
   const from = userPid(fromId, key);
   const to = userPid(toId, key);
-  await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
+  if (await consentOf(tx, toId, now))
+    await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
+  else await eraseOwnEvents(tx, fromId, key);
   // The invitees per host metric joins on it (metrics.ts).
   await tx
     .update(analyticsEvents)
@@ -198,7 +217,7 @@ export class PgAnalytics implements Analytics {
   async withdraw(userId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.update(users).set({ analyticsConsentAt: null }).where(eq(users.id, userId));
-      await tx.delete(analyticsEvents).where(eq(analyticsEvents.userPid, this.pid(userId)));
+      await eraseOwnEvents(tx, userId, this.key);
     });
   }
 }
@@ -227,7 +246,7 @@ export async function setConsent(db: Db, userId: string, consent: boolean, now: 
     .where(eq(users.id, userId));
 }
 
-export async function consentOf(db: Db, userId: string, now: Date): Promise<boolean> {
+export async function consentOf(db: Db | Tx, userId: string, now: Date): Promise<boolean> {
   const [u] = await db
     .select({ consent: users.analyticsConsentAt, minorUntil: users.minorUntil })
     .from(users)

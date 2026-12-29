@@ -164,7 +164,11 @@ export const EVENT_PROPS = {
   }),
   invite_first_roll: z.strictObject({
     invite_id: InviteId,
-    inviter_pid: z.string().regex(/^[0-9a-f]{64}$/),
+    // Only when the inviter agreed to statistics too (З824).
+    inviter_pid: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
   }),
   friend_request: z.strictObject({ source: z.enum(['after_game', 'code', 'link']) }),
   friend_added: z.strictObject({ source: z.enum(['after_game', 'code', 'link']) }),

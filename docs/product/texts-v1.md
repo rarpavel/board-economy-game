@@ -3138,7 +3138,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 | `rematch` | Лічильник реваншу закрито | `match_id`, `ready`, `of`, `started` | Реванш після партії з людьми ≥35% |
 | `invite_created` | Посилання, код кімнати, «Покликати друга» | `kind` (link, code, call_friend), `invite_id` | Воронка запрошення (D186) |
 | `invite_opened` | Відкрито посилання | `invite_id`, `in_app_browser`, `new_user` | Воронка запрошення |
-| `invite_first_roll` | Перший кидок запрошеного | `invite_id`, `inviter_pid` | ≥1,5 запрошених з першим кидком на хоста |
+| `invite_first_roll` | Перший кидок запрошеного | `invite_id`, `inviter_pid` (лише якщо запрошувач погодився на статистику, З824) | ≥1,5 запрошених з першим кидком на хоста |
 | `friend_request` / `friend_added` | Запит / взаємне підтвердження (D183) | `source` (after_game, code, link) | Соціальність |
 | `block` / `report` | Блокування / скарга (D183) | `target` (nick, request, invite) | Безпека 13+ |
 | `account_linked` | Прив'язка входу | `method` (google, apple, email, discord), `merged_guest` | Конверсія гостя |

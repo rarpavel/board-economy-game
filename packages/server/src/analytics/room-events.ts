@@ -6,11 +6,11 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { invites } from '../db/schema.ts';
-import type { Analytics } from './analytics.ts';
+import { consentOf, type Analytics } from './analytics.ts';
 
 export interface RoomAnalytics {
   readonly track: Analytics['track'];
-  /** `invite_first_roll` for `userId`, with the pid of whoever created `inviteId`. */
+  /** `invite_first_roll` for `userId`, with the pid of whoever created `inviteId` if they agreed too (З824). */
   inviteFirstRoll(userId: string, inviteId: string): void;
 }
 
@@ -26,10 +26,15 @@ export function roomAnalytics(db: Db, analytics: Analytics): RoomAnalytics {
             .from(invites)
             .where(eq(invites.id, inviteId));
           if (row?.createdBy == null) return;
+          // З824: nothing about an inviter who did not agree to statistics or is 13–17, not even the pid.
+          const agreed = await consentOf(db, row.createdBy, at);
           await analytics.track(
             userId,
             'invite_first_roll',
-            { invite_id: inviteId, inviter_pid: analytics.pid(row.createdBy) },
+            {
+              invite_id: inviteId,
+              ...(agreed ? { inviter_pid: analytics.pid(row.createdBy) } : {}),
+            },
             at,
           );
         } catch (e) {

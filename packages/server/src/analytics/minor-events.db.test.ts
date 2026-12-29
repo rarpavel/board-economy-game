@@ -113,7 +113,8 @@ describe('events and their player (D766)', () => {
 
   it('follow a guest into the account and are in the copy of the data', async () => {
     const guest = await user({ isAnonymous: true, analyticsConsentAt: NOW });
-    const account = await user({ isAnonymous: false });
+    // З824: only an account with statistics on takes them.
+    const account = await user({ isAnonymous: false, analyticsConsentAt: NOW });
     await analytics.track(guest, 'level_up', { level: 2 });
     expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
     expect(await eventsOf(guest)).toEqual([]);
