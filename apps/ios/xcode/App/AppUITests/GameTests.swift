@@ -10,7 +10,6 @@ final class GameTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(uk)"]
-        phone(dark: false)
     }
 
     /// The first steps and the first match with bots, then the same player after the app was closed.
@@ -73,6 +72,7 @@ final class GameTests: XCTestCase {
         app.launch()
         openSettings()
         expect(dark: true, "still dark after a restart")
+        phone(dark: false)
     }
 
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
@@ -122,14 +122,14 @@ final class GameTests: XCTestCase {
         see(text("Вібрація"))
     }
 
-    /// `XCUIDevice.appearance` alone left the simulator light, so the Mac sets it too: apps-ios.yml watches this file.
+    /// The Mac switches the phone's theme: apps-ios.yml watches this file. `XCUIDevice.appearance` is ignored on the
+    /// simulator's first boot, and once asked it keeps `simctl` from switching too.
     private func phone(dark: Bool) {
-        XCUIDevice.shared.appearance = dark ? .dark : .light
         do {
             try (dark ? "dark" : "light")
                 .write(toFile: "/tmp/rollisle-appearance", atomically: true, encoding: .utf8)
         } catch { XCTFail("the Mac does not hear: \(error)") }
-        sleep(3)
+        sleep(10)
     }
 
     private func expect(dark: Bool, _ what: String) {

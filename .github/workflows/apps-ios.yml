@@ -62,6 +62,7 @@ jobs:
             console.log(phones[0].udid);')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device"
           xcodebuild build-for-testing -project apps/ios/xcode/App/App.xcodeproj -scheme App \
             -destination "id=$device" -derivedDataPath build 2>&1 | tee shots/build.log | tail -60 ||
             { echo "::error::$(grep -E 'error:' shots/build.log | sort -u | head -c 3000 | tr '\n' ' ')"; exit 1; }
@@ -77,6 +78,8 @@ jobs:
                 last=$want
                 echo "$(date +%T) was $(xcrun simctl ui "$DEVICE" appearance), asked for $want"
                 xcrun simctl ui "$DEVICE" appearance "$want"
+                sleep 5
+                xcrun simctl io "$DEVICE" screenshot "shots/phone-$(date +%H%M%S)-$want.png"
               fi
             done
           ) > shots/appearance.log 2>&1 &
