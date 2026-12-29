@@ -36,10 +36,11 @@ const NATURE_RATE = 16_000;
 /** The wind has nothing above 2 kHz: a third of the samples to make on a weak phone. */
 const BED_RATE = 8_000;
 /**
- * What was rendered once for a score (and the room, per sample rate) is kept for the page: a player who comes back to
- * the tab in the middle of a match must not wait for it again.
+ * What was rendered once for a score (and the room, per sample rate) is kept: a player who comes back to the tab in the
+ * middle of a match must not wait for it again. Only the last score's: 4–6 MB each, and five fields tried in one
+ * evening held them all (З710).
  */
-const rendered = new WeakMap<Score, Map<string, AudioBuffer>>();
+let rendered: { readonly score: Score; readonly buffers: Map<string, AudioBuffer> } | null = null;
 const rooms = new Map<number, AudioBuffer>();
 /** How much goes to the room: wet level of the reverb. */
 const ROOM = 0.32;
@@ -256,8 +257,8 @@ export class Soundtrack {
   constructor(ctx: BaseAudioContext, out: AudioNode, score: Score, from: Cursor = START) {
     this.ctx = ctx;
     this.score = score;
-    this.buffers = rendered.get(score) ?? new Map<string, AudioBuffer>();
-    rendered.set(score, this.buffers);
+    if (rendered?.score !== score) rendered = { score, buffers: new Map<string, AudioBuffer>() };
+    this.buffers = rendered.buffers;
     this.at = from;
     this.from = from;
     this.rnd = noise(0x1507 + from.piece * 97 + from.bar);

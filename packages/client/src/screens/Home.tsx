@@ -60,6 +60,7 @@ import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { NewsCard } from '../news/NewsCard.tsx';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
@@ -831,6 +832,12 @@ export function Home({
             {hubPlay}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
+            {/* З720: last on the page, so «Грати» stays where it was. */}
+            <NewsCard
+              newcomer={newcomer}
+              hidden={(fork && onFirstGame !== undefined) || notice !== null || returnShown}
+              onOpen={(to) => (to === 'settings' ? setSettings(true) : select(to))}
+            />
           </main>
         )}
         {!rail && !(page && settings) && (

@@ -1407,6 +1407,11 @@ export const uk = {
   'ui.story.got': 'Найбільша рента для тебе: {cell}, {amount}. Платить {nick}',
   'ui.story.bankrupt': 'Твоє банкрутство',
   'ui.story.surrender': 'Ти здаєшся',
+  'ui.news.title': 'Що нового',
+  'ui.news.ok': 'Зрозуміло',
+  'ui.news.fields': 'Нові поля: чарівний острів, космос і парове місто',
+  'ui.news.music': 'У грі є музика, своя для кожного поля',
+  'ui.news.story': 'Твоя статистика в Профілі, історія партії на підсумках',
 } as const;
 
 export type MessageKey = keyof typeof uk;

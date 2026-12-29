@@ -538,10 +538,10 @@ export class LifeClock {
   /** When the last animation frame came (0 = none since the start). */
   private prev = 0;
   private readonly tick: (dt: number) => void;
-  private readonly onFrame: ((gap: number) => void) | undefined;
+  private readonly onFrame: ((gap: number, now: number) => void) | undefined;
 
   /** `onFrame` gets the gap since the previous animation frame on each one, never across a pause (auto power). */
-  constructor(tick: (dt: number) => void, onFrame?: (gap: number) => void) {
+  constructor(tick: (dt: number) => void, onFrame?: (gap: number, now: number) => void) {
     this.tick = tick;
     this.onFrame = onFrame;
   }
@@ -580,7 +580,7 @@ export class LifeClock {
 
   private readonly loop = (now: number): void => {
     this.frame = requestAnimationFrame(this.loop);
-    if (this.prev !== 0) this.onFrame?.(now - this.prev);
+    if (this.prev !== 0) this.onFrame?.(now - this.prev, now);
     this.prev = now;
     // The frame's report may have switched life off (auto power): the layer has rested, nothing more steps it.
     if (this.frame === null) return;

@@ -1396,4 +1396,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.story.got': 'Your biggest rent received: {cell}, {amount}. Paid by {nick}',
   'ui.story.bankrupt': 'You go bankrupt',
   'ui.story.surrender': 'You surrender',
+  'ui.news.title': "What's new",
+  'ui.news.ok': 'Got it',
+  'ui.news.fields': 'New fields: a magic isle, space and a steam town',
+  'ui.news.music': 'The game has music now, its own for each field',
+  'ui.news.story': 'Your stats in Profile, the story of a match on its results',
 };

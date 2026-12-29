@@ -426,8 +426,8 @@ export class BoardView {
     (dt) => this.lifeFrame(dt),
     // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
     // Re-audit r5 i4 L4: and once the match plays, not while the role cards are dealt over the board.
-    (gap) => {
-      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap);
+    (gap, now) => {
+      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap, now);
     },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
@@ -686,6 +686,8 @@ export class BoardView {
     this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
+    this.dice.release();
+    this.badge.release();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
@@ -829,7 +831,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
+      this.watch = new FrameWatch({ capAware: true, again: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;
