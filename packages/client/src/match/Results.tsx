@@ -255,8 +255,8 @@ export function Results({
   story,
   left,
 }: ResultsProps) {
-  // The top of `.results` (results.css).
-  usePageEdge('color-mix(in srgb, var(--espresso) 94%, var(--island-water))', 'layer');
+  // The top of `.results` (results.css), nearly opaque.
+  usePageEdge('var(--espresso)', 'layer');
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
   const rows = resultRows(state, config, left);

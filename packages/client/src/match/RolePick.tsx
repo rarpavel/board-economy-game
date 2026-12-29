@@ -65,11 +65,8 @@ export function RolePick({
   order = null,
   onPick,
 }: RolePickProps) {
-  // The top of `.role-pick` (role-pick.css): the honey glow on espresso, over the island's water.
-  usePageEdge(
-    'color-mix(in srgb, var(--honey) 18%, color-mix(in srgb, var(--espresso) 82%, var(--island-water)))',
-    'layer',
-  );
+  // The top of `.role-pick` (role-pick.css) over the match's shaded top, between the honey glow's middle and its edges.
+  usePageEdge('color-mix(in srgb, var(--honey) 13%, var(--espresso))', 'layer');
   const { t, locale } = useI18n();
   /** The card just tapped, shown as chosen (the other dims) while the pick is on its way (redesign G3). */
   const [picked, setPicked] = useState<RoleId | null>(null);
