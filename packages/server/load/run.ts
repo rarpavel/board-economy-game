@@ -15,11 +15,13 @@ import { newHttpStats, visitHub } from './hub.ts';
 import { drained, type RunningMatch, type Scenario, scrape, sleep, startMatch } from './match.ts';
 import { newStats } from './player.ts';
 import { release } from './release.ts';
+import { missingTimes, serverTimes } from './server-times.ts';
 import {
   judgeHttp,
   judgeStep,
   markdownReport,
   NON_GAME_REJECTS,
+  percentile,
   type Scrape,
   type StepResult,
 } from './report.ts';
@@ -130,9 +132,25 @@ export async function runStep(
       `http: ${http.httpMs.length} calls, p95 ${httpP95Ms?.toFixed(0) ?? '-'} ms, errors`,
       JSON.stringify(Object.fromEntries(http.httpErrors)),
     );
-  // Spec #127 decision 4: in the release scenario the HTTP calls are part of the step's verdict.
-  const judged = http === null ? result : judgeHttp(result, httpP95Ms, httpErrors);
-  return { ...judged, policyErrors: stats.policyErrors, httpErrors, httpP95Ms };
+  if (http === null) return { ...result, policyErrors: stats.policyErrors, httpErrors, httpP95Ms };
+  // Spec #127 decision 4: in the release scenario the HTTP calls are part of the step's verdict. The limit reads the
+  // time on the server; without an access log (local runs) the generator's.
+  const times = await serverTimes();
+  const calls = http.calls.map((c) => ({ ...c, serverMs: times?.get(c.id) ?? null }));
+  const own = calls.flatMap((c) => (c.serverMs === null ? [] : [c.serverMs]));
+  const missing = times === undefined ? null : missingTimes(calls);
+  const httpServerP95Ms = times === undefined ? null : percentile(own, 95);
+  const judged = judgeHttp(result, times === undefined ? httpP95Ms : httpServerP95Ms, httpErrors);
+  const failures = missing === null ? judged.failures : [...judged.failures, missing];
+  return {
+    ...judged,
+    failures,
+    pass: failures.length === 0,
+    http: { serverP95Ms: httpServerP95Ms, withNetworkP95Ms: httpP95Ms },
+    policyErrors: stats.policyErrors,
+    httpErrors,
+    httpP95Ms,
+  };
 }
 
 function writeReport(dir: string, title: string, steps: readonly StepResult[]): void {

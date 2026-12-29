@@ -62,6 +62,11 @@ if [ "$vps" = --down ]; then
 fi
 [[ "$vps" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'bad VPS address' >&2; exit 2; }
 # The load client's commands for the deploy and the restart in the middle of the release run (below).
+# The access log so far, for the server's own time of each HTTP call (packages/server/load/server-times.ts).
+if [ "${1:-}" = _remote ] && [ "${2:-}" = access-log ]; then
+  remote collect | tar -xzOf - ./web-access.log
+  exit
+fi
 if [ "${1:-}" = _remote ] && { [ "${2:-}" = roll ] || [ "${2:-}" = restart ]; }; then
   code=0
   remote "$2" || code=$?
@@ -148,12 +153,14 @@ up() {
   serving=1
 }
 
+access_log_cmd="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote access-log"
 steps() {
   local name=$1
   shift
   echo "== steps ($name)"
   rm -f "$repo"/packages/server/load/out/steps/report.* # an interrupted run must not hand over an older report
   (cd "$repo" && LOAD_TARGET=$target LOAD_ORIGIN=http://$vps:$port LOAD_METRICS=$target/metrics/server-a \
+    LOAD_ACCESS_LOG_CMD="$access_log_cmd" \
     pnpm --filter @rollisle/server load:steps --scenario release --vm-mb 1024 "$@") || failed=1
   cp "$repo"/packages/server/load/out/steps/report.* "$out/$name/" 2> /dev/null || echo "no report of the steps ($name)" >&2
 }
@@ -180,6 +187,7 @@ rm -rf "$repo/packages/server/load/out/release"
 code=$failed
 (cd "$repo" && LOAD_TARGET=$target LOAD_ORIGIN=http://$vps:$port \
   LOAD_METRICS=$target/metrics/server-a,$target/metrics/server-b \
+  LOAD_ACCESS_LOG_CMD="$access_log_cmd" \
   LOAD_DEPLOY_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote roll" \
   LOAD_RESTART_CMD="$(printf '%q ' "$here/run.sh" "$ssh_host" "$vps") _remote restart" \
   pnpm --filter @rollisle/server load:release --vm-mb 1024 --matches "${LOAD_MATCHES:-100}" \

@@ -104,6 +104,8 @@ export interface StepResult {
   readonly nonGameRejects: number;
   readonly droppedSockets: number;
   readonly startFailures: number;
+  /** HTTP calls of the `release` scenario; `serverP95Ms` null = no access log, the time with the network is judged. */
+  readonly http?: { readonly serverP95Ms: number | null; readonly withNetworkP95Ms: number | null };
   readonly failures: readonly string[];
   readonly pass: boolean;
 }
@@ -208,6 +210,22 @@ export function capacity(steps: readonly StepResult[]): number | null {
 
 const f = (v: number | null, digits = 0): string => (v === null ? '–' : v.toFixed(digits));
 
+/** The two HTTP times next to each other; the limit reads the server's when there is one. */
+function httpTable(steps: readonly StepResult[]): string[] {
+  const rows = steps.flatMap((s) =>
+    s.http === undefined
+      ? []
+      : [`| ${s.matches} | ${f(s.http.serverP95Ms)} | ${f(s.http.withNetworkP95Ms)} |`],
+  );
+  if (rows.length === 0) return [];
+  return [
+    '| Matches | HTTP p95 on the server, ms (limit 300) | HTTP p95 with the network, ms |',
+    '| --- | --- | --- |',
+    ...rows,
+    '',
+  ];
+}
+
 export function markdownReport(title: string, steps: readonly StepResult[]): string {
   const rows = steps.map(
     (s) =>
@@ -229,5 +247,6 @@ export function markdownReport(title: string, steps: readonly StepResult[]): str
     '',
     'CPU % is process CPU time per wall-clock second (100 = one full core); the 75% rule reads it against one core.',
     '',
+    ...httpTable(steps),
   ].join('\n');
 }
