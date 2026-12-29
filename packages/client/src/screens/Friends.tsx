@@ -28,6 +28,7 @@ import { Select } from '../ui/forms/index.ts';
 import { ReportReasons } from '../match/ReportReasons.tsx';
 import { initialsOf, League } from './League.tsx';
 import { INBOX_POLL_MS } from './InboxBanner.tsx';
+import { useWatchFriend } from '../watch/useWatchFriend.tsx';
 import './friends.css';
 
 export interface FriendsProps {
@@ -99,12 +100,14 @@ export function Friends({
   /** D314: the person whose report reasons are open. */
   const [reasons, setReasons] = useState<string | null>(null);
   const [note, setNote] = useState<MessageKey | null>(null);
+  const watch = useWatchFriend(() => setNote('ui.watch.failed'));
   /** D310: «Змінити код» asks first. */
   const [codeConfirm, setCodeConfirm] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onBack();
+      // A layer over this screen (З930) took its own Escape.
+      if (e.key === 'Escape' && !e.defaultPrevented) onBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -621,6 +624,18 @@ export function Friends({
                           </span>
                         )}
                       </span>
+                      {f.watch !== undefined && (
+                        <Button
+                          className="fr-btn teal"
+                          aria-haspopup="dialog"
+                          aria-label={t('ui.watch.openA11y', { nick: f.nick })}
+                          aria-busy={watch.busy || undefined}
+                          data-testid="watch-friend"
+                          onClick={() => f.watch !== undefined && watch.open(f.watch)}
+                        >
+                          {t('ui.watch.open')}
+                        </Button>
+                      )}
                       {onInvite !== undefined && f.status.kind !== 'inMatch' && (
                         <button
                           type="button"
@@ -813,6 +828,7 @@ export function Friends({
           </>
         )}
       </div>
+      {watch.screen}
     </main>
   );
 }

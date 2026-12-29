@@ -146,6 +146,12 @@ export const HostCommand = z.discriminatedUnion('type', [
     skin: RoomSkinId,
     trial: SkinTrialToken.optional(),
   }),
+  /**
+   * Spec §25 З930: whether friends of the players may watch this match live. Off until the host turns it on, before
+   * the start or during the match. Additive: the room answers with `watching`, and only a room that sent `watching`
+   * takes it.
+   */
+  z.strictObject({ type: z.literal('watch'), allowed: z.boolean() }),
 ]);
 export type HostCommand = z.infer<typeof HostCommand>;
 
@@ -173,3 +179,8 @@ export const MOVED_CLOSE_CODE = 4105;
  * after 2 minutes; the slot was released like leaving before the start.
  */
 export const PAYING_RELEASED_CLOSE_CODE = 4106;
+/**
+ * Spec §25 З930: close code of a friend who was watching: the host turned watching off, the match ended, or they may
+ * not watch this table any more. The reason is never told apart.
+ */
+export const WATCH_ENDED_CLOSE_CODE = 4107;

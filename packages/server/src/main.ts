@@ -16,6 +16,7 @@ import { APP_ORIGIN, createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { loginEmailFromEnv } from './auth/login-email.ts';
 import { authSecretsFromEnv } from './auth/secrets.ts';
 import { capacityFromEnv } from './capacity.ts';
+import { watchGateFromEnv } from './watch.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
@@ -187,6 +188,8 @@ const auth = createAuth({
   },
 });
 MatchRoom.auth = auth;
+// З930: friends may watch a match only where the server says so.
+MatchRoom.watch = watchGateFromEnv(process.env, db?.db ?? null);
 // #100: product analytics need the database and the pid key (a secret); without either nothing is collected.
 const pidKey = pidKeyFromEnv();
 const analytics = db !== null && pidKey !== null ? new PgAnalytics(db.db, pidKey) : null;
