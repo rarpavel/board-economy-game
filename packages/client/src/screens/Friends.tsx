@@ -672,7 +672,7 @@ export function Friends({
                     maxLength={8}
                     autoCapitalize="characters"
                     autoComplete="off"
-                    aria-describedby="friend-line"
+                    aria-describedby="friend-line friend-room-code"
                     onChange={(e) => {
                       setCode(e.currentTarget.value);
                       setLine(null);
@@ -686,6 +686,12 @@ export function Friends({
               <p id="friend-line" role="status" className="meta" data-testid="friend-line">
                 {line === null ? '' : t(line, { email: OPERATOR_EMAIL })}
               </p>
+              {/* З1041: a room code looks the same; nobody but the player knows which one this is. */}
+              {line === 'ui.friends.err.notFound' && (
+                <p id="friend-room-code" className="meta" data-testid="friend-room-code">
+                  {t('ui.friends.err.maybeRoomCode')}
+                </p>
+              )}
               <div className="fr-code">
                 <span className="fr-code-label">{t('ui.friends.myCode')}</span>
                 <strong className="fr-code-value num" data-testid="my-code">
