@@ -7,7 +7,8 @@ import { Gate } from './app/Gate.tsx';
 import { OldBrowserBanner } from './app/OldBrowserBanner.tsx';
 import { startClientSentry } from './app/sentry.ts';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
-import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
+import { loadLocale, useShownLocale } from './i18n/loadLocale.ts';
+import { localeStore, resolveLocale } from './i18n/localeSettings.ts';
 import { listenInstall } from './push/install.ts';
 import { PushWorker } from './push/PushWorker.tsx';
 import { ENDPOINT, TOKENS } from './app/endpoint.ts';
@@ -24,12 +25,12 @@ import './app/app.css';
 
 /** #93: the language follows Settings (or the system) and switches the whole app at once. */
 function Root() {
-  const choice = useLocaleChoice();
+  const locale = useShownLocale();
   // Issue 107: «Розмір тексту» scales the root font size (all UI type is in rem), on every screen incl. onboarding.
   const scale = useTextScale();
   useLayoutEffect(() => applyTextScale(scale, document.documentElement), [scale]);
   return (
-    <I18nProvider locale={resolveLocale(choice, navigator.languages)}>
+    <I18nProvider locale={locale}>
       <OldBrowserBanner />
       <PushWorker />
       <CrashBoundary>
@@ -64,15 +65,21 @@ if (hasAppSignIn(navigator.userAgent)) {
 }
 // Issue 109: a provider flow that ran in this window (its popup was blocked) left its result; claim it before the app
 // reads the token. A sign-in reaches an account, so onboarding is over on this device.
-void resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS), tabStorage())
+const socialReturn = resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS), tabStorage())
   .then((r) => {
     if (r === 'signedIn') markOnboarded(deviceStorage());
   })
-  .catch(() => undefined)
-  .finally(() => {
+  .catch(() => undefined);
+// З781: an English player's texts are a file of their own, and the first screen waits for it.
+const texts = loadLocale(resolveLocale(localeStore().get(), navigator.languages));
+Promise.all([texts, socialReturn]).then(
+  () => {
     createRoot(root).render(
       <StrictMode>
         <Root />
       </StrictMode>,
     );
-  });
+  },
+  // index.html's splash says so in the player's language, with a reload button.
+  () => window.dispatchEvent(new Event('rl-boot-fail')),
+);
