@@ -2,7 +2,12 @@
 <resources>
     <!-- packages/client/index.html (page background) and public/icon.svg. -->
     <color name="page">#FBF6EE</color>
+    <!-- surface-0 of the dark theme (packages/client/src/design/tokens.json). -->
+    <color name="page_dark">#1F1915</color>
+    <!-- By the phone's own theme; values-night has the dark one. -->
+    <color name="page_system">@color/page</color>
     <color name="brand">#A84A22</color>
     <color name="icon_top">#2F8A8C</color>
     <color name="icon_bottom">#165355</color>
+    <bool name="system_is_light">true</bool>
 </resources>

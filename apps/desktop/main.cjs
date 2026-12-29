@@ -3,7 +3,8 @@
  * Node or Electron: no preload, context isolation and the sandbox on. Anything that is not the game opens in the
  * player's browser.
  */
-const { app, BrowserWindow, Menu, Notification, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, nativeTheme, session, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const SITE = 'https://play.rollisle.com';
@@ -32,6 +33,38 @@ const isSite = (url) => {
     return false;
   }
 };
+
+/**
+ * «Тема» of the game (packages/client/src/settings/theme.ts). The page keeps the choice; a copy lies here, so that the
+ * window has the right colour before the page has drawn. The game sets its `theme-color` with the theme.
+ */
+const themeFile = () => path.join(app.getPath('userData'), 'rollisle-theme');
+
+function themeIsDark() {
+  let choice = 'light';
+  try {
+    choice = fs.readFileSync(themeFile(), 'utf8');
+  } catch {
+    // The first start: light, as the game.
+  }
+  return choice === 'dark' || (choice === 'system' && nativeTheme.shouldUseDarkColors);
+}
+
+/** The page's background in both themes (packages/client/index.html). */
+const pageColor = () => (themeIsDark() ? '#1f1915' : '#fbf6ee');
+
+/** @param {Electron.BrowserWindow} win */
+async function keepTheme(win) {
+  if (win.isDestroyed() || !isSite(win.webContents.getURL())) return;
+  try {
+    /** @type {unknown} */
+    const choice = await win.webContents.executeJavaScript("localStorage.getItem('rl.theme')");
+    fs.writeFileSync(themeFile(), choice === 'dark' || choice === 'system' ? choice : 'light');
+    if (!win.isDestroyed()) win.setBackgroundColor(pageColor());
+  } catch {
+    // The page went away meanwhile, or the disk is full: the last colour stays.
+  }
+}
 
 /** @param {Electron.BrowserWindow} win */
 function toFront(win) {
@@ -101,7 +134,7 @@ function createWindow(url = SITE) {
     height: 832,
     minWidth: 380,
     minHeight: 600,
-    backgroundColor: '#fbf6ee',
+    backgroundColor: pageColor(),
     // Windows: the menu shows on Alt, its shortcuts always work.
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
@@ -122,8 +155,15 @@ function createWindow(url = SITE) {
   page.on('will-redirect', guard);
   page.on('did-fail-load', (_e, code, _text, _url, isMainFrame) => {
     // -3: the load was replaced by another one, not a failure.
-    if (isMainFrame && code !== -3) void win.loadFile(OFFLINE);
+    if (isMainFrame && code !== -3)
+      void win.loadFile(OFFLINE, themeIsDark() ? { hash: 'dark' } : {});
   });
+  page.on('did-change-theme-color', () => void keepTheme(win));
+  // From «dark» to «as in the system» on a dark computer no colour changes, so the choice is read here too.
+  win.on('blur', () => void keepTheme(win));
+  const repaint = () => win.setBackgroundColor(pageColor());
+  nativeTheme.on('updated', repaint);
+  win.on('closed', () => nativeTheme.off('updated', repaint));
   page.on('render-process-gone', (_e, details) => {
     if (details.reason !== 'clean-exit') void win.loadURL(SITE).catch(() => undefined);
   });

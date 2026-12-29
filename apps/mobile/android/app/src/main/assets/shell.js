@@ -1,4 +1,5 @@
-// Runs in the page before the game (ShellPlugin.java): navigator.share, canShare and wakeLock, which WebView lacks.
+// Runs in the page before the game (ShellPlugin.java): navigator.share, canShare, wakeLock and the phone's theme, which
+// WebView lacks.
 (function () {
   if (window !== window.top) return;
   function call(method, args) {
@@ -38,6 +39,31 @@
         })
         .then(function () {});
     });
+  }
+  // «Тема» (packages/client/src/settings/theme.ts, ShellTheme.java). WebView answers prefers-color-scheme by the app's
+  // own theme, so this one question goes to the phone.
+  var system = window.RollisleSystem;
+  if (system) {
+    var DARK = '(prefers-color-scheme: dark)';
+    var ask = window.matchMedia;
+    var answer = new EventTarget();
+    Object.defineProperties(answer, {
+      media: { value: DARK },
+      matches: {
+        get: function () {
+          return system.dark();
+        },
+      },
+    });
+    window.matchMedia = function (query) {
+      return query === DARK ? answer : ask.call(window, query);
+    };
+    window.rollisleSystemTheme = function () {
+      answer.dispatchEvent(new Event('change'));
+    };
+    window.rollisleTheme = function (choice) {
+      call('theme', { choice: choice }).catch(function () {});
+    };
   }
   // Android keeps the flag while the app is in front, so one lock lasts until release() (match/useWakeLock.ts).
   var held = 0;

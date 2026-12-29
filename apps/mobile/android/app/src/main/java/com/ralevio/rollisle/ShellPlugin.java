@@ -2,6 +2,7 @@ package com.ralevio.rollisle;
 
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -24,7 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 /**
- * Two browser features that Android's WebView lacks and the game uses: the share sheet and the screen wake lock.
+ * What Android's WebView lacks and the game uses: the share sheet, the screen wake lock and the phone's own theme.
  * assets/shell.js gives them to the page under their standard names, so the game needs no code for the app.
  */
 @CapacitorPlugin(name = "RollisleShell")
@@ -32,8 +33,13 @@ public class ShellPlugin extends Plugin {
 
     private static final long DAY_MS = 24 * 60 * 60 * 1000L;
 
+    private ShellTheme theme;
+
     @Override
     public void load() {
+        theme = new ShellTheme(getActivity());
+        bridge.getWebView().addJavascriptInterface(theme, ShellTheme.JS_NAME);
+        theme.paint(bridge.getWebView());
         // Runs before the first page load (Bridge registers plugins first).
         // The game tells the player about a newer file by this version (packages/client/src/app/appUpdate.ts), and
         // shows nothing for sale in a store build (nativeApp.ts, isStoreApp).
@@ -101,6 +107,26 @@ public class ShellPlugin extends Plugin {
             out.write(png);
         }
         return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".shared", file);
+    }
+
+    /** The player's choice in Settings, also at every start of the page. */
+    @PluginMethod
+    public void theme(PluginCall call) {
+        String choice = call.getString("choice", "light");
+        getActivity()
+            .runOnUiThread(() -> {
+                theme.keep(choice, bridge.getWebView());
+                call.resolve();
+            });
+    }
+
+    /** The phone went dark or light while the game is open; Android does not start the activity again (uiMode). */
+    @Override
+    protected void handleOnConfigurationChanged(Configuration newConfig) {
+        theme.paint(bridge.getWebView());
+        bridge
+            .getWebView()
+            .evaluateJavascript("typeof rollisleSystemTheme === 'function' && rollisleSystemTheme()", null);
     }
 
     @PluginMethod

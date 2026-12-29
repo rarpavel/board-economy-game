@@ -43,6 +43,36 @@ final class GameTests: XCTestCase {
         shot("5-settings")
     }
 
+    /// «Тема»: light at first also on a dark phone; «as in the system» follows the phone while the game is open, and holds
+    /// after a restart.
+    func test2ThemeOfTheSystem() {
+        XCUIDevice.shared.appearance = .dark
+        app.launch()
+        openSettings()
+        XCTAssertFalse(isDark(), "light until the player chooses")
+        let theme = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Тема", "Світла")).firstMatch
+        for _ in 0..<8 where !(theme.exists && theme.isHittable) { app.swipeUp(velocity: .slow) }
+        see(theme)
+        theme.tap()
+        let system = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Як у системі"))
+        see(system.firstMatch)
+        // «Анімації» above shows the same words: the list of the theme is the lowest.
+        system.allElementsBoundByIndex.filter(\.isHittable).max { $0.frame.minY < $1.frame.minY }?.tap()
+        expect(dark: true, "dark with the phone")
+        shot("8-theme-dark")
+        XCUIDevice.shared.appearance = .light
+        expect(dark: false, "light again with the phone")
+        shot("8-theme-light")
+        XCUIDevice.shared.appearance = .dark
+        app.terminate()
+        app.launch()
+        openSettings()
+        expect(dark: true, "still dark after a restart")
+        XCUIDevice.shared.appearance = .light
+    }
+
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
     /// That server keeps nothing of the first one, so the player starts over, still in the app's own client.
     func test3OldAppNewServer() {
@@ -83,6 +113,29 @@ final class GameTests: XCTestCase {
             if button("Почати з ботами").waitForExistence(timeout: 5) { break }
         }
         press("Почати з ботами")
+    }
+
+    private func openSettings() {
+        press("Налаштування", within: slow)
+        see(text("Вібрація"))
+    }
+
+    private func expect(dark: Bool, _ what: String) {
+        for _ in 0..<10 where isDark() != dark { sleep(1) }
+        if isDark() != dark { fail(what) }
+    }
+
+    /// The page beside the cards: its left edge, half way down.
+    private func isDark() -> Bool {
+        guard let screen = XCUIScreen.main.screenshot().image.cgImage,
+            let point = screen.cropping(to: CGRect(x: 6, y: screen.height / 2, width: 1, height: 1)),
+            let context = CGContext(
+                data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.draw(point, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let pixel = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        return Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2]) < 3 * 100
     }
 
     /// WebKit gives a pressed or unpressed button (`aria-pressed`) as a switch.

@@ -40,7 +40,20 @@
         font: inherit;
         font-weight: 600;
       }
+      /* The dark theme (packages/client/src/design/tokens.json). */
+      html[data-theme='dark'] body {
+        background: #1f1915;
+        color: #f5ecdf;
+      }
+      html[data-theme='dark'] h1 {
+        color: #e08a60;
+      }
     </style>
+    <script>
+      // ShellTheme.java
+      if (window.RollisleSystem && window.RollisleSystem.pageIsDark())
+        document.documentElement.setAttribute('data-theme', 'dark');
+    </script>
   </head>
   <body>
     <h1>Rollisle</h1>

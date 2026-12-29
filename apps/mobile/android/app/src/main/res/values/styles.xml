@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The game has one light look, so the bars behind it do not follow the phone's dark theme. -->
+    <!-- Light until the player chooses the dark theme in the game; then ShellTheme.java repaints the window. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorAccent">@color/brand</item>
@@ -18,5 +18,16 @@
         <!-- Dark clock and icons over the cream page from the first frame, not only once the game has loaded. -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+
+    <!-- The launch screen of a player who chose another theme (ShellTheme.java, Android 12 and newer). -->
+    <style name="AppTheme.NoActionBarLaunch.Dark">
+        <item name="windowSplashScreenBackground">@color/page_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch.System">
+        <item name="windowSplashScreenBackground">@color/page_system</item>
+        <item name="android:windowLightStatusBar">@bool/system_is_light</item>
     </style>
 </resources>

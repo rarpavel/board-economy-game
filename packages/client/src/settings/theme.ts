@@ -34,9 +34,23 @@ interface PhoneShell {
 const phoneShell = (): PhoneShell | undefined =>
   (globalThis as { Capacitor?: PhoneShell }).Capacitor;
 
-/** The phone shells are built with a light look, so inside them the system always answers «light»: not offered. */
+/**
+ * A phone shell that follows the theme defines this (shell.js of apps/mobile and apps/ios): it keeps the choice for its
+ * next start, so the launch and the empty window have the right colour, and gives the page the system's own theme.
+ */
+const shellTheme = (): ((choice: ThemeChoice) => void) | undefined =>
+  (globalThis as { rollisleTheme?: (choice: ThemeChoice) => void }).rollisleTheme;
+
+/** In an older phone shell, built light, the system always answers «light»: not offered there. */
 export function themeChoicesHere(): readonly ThemeChoice[] {
-  return phoneShell() === undefined ? THEME_CHOICES : ['light', 'dark'];
+  return phoneShell() === undefined || shellTheme() !== undefined
+    ? THEME_CHOICES
+    : ['light', 'dark'];
+}
+
+/** For a shell installed over an older one: it learns the choice made before it could keep one. */
+export function tellShell(): void {
+  shellTheme()?.(themeChoice());
 }
 
 /** Puts the theme on `<html>` and the browser's own bar: clay in the light theme, espresso in the dark one. */
@@ -55,6 +69,7 @@ export function applyTheme(dark: boolean, doc: Document = document): void {
 export function setTheme(choice: ThemeChoice): void {
   deviceStorage().setItem(THEME_KEY, choice);
   for (const l of listeners) l();
+  tellShell();
 }
 
 /** Called on a change in this tab, in another one (`storage`) and of the system's own theme. */
