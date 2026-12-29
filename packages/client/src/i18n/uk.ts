@@ -580,6 +580,8 @@ export const uk = {
   'ui.friends.sent': 'Запит надіслано',
   'ui.friends.added': 'Тепер ви друзі',
   'ui.friends.err.notFound': 'Такого коду немає',
+  'ui.friends.err.maybeRoomCode':
+    'Якщо це код кімнати, введи його у вкладці «Грати», кнопка «Ввести код»',
   'ui.friends.err.ownCode': 'Це твій код',
   'ui.friends.linkFrom': '{nick} кличе тебе в друзі',
   'ui.friends.linkFromNoNick': 'Тебе кличуть у друзі за кодом {code}',
@@ -649,6 +651,8 @@ export const uk = {
   'meta.goal.W13': 'Зіграй «Реванш»',
   'meta.goal.W14': 'Друг зайшов за твоїм кодом або посиланням',
   'ui.ach.title': 'Досягнення',
+  'ui.ach.new': 'Нове',
+  'ui.ach.newCount': 'Нові досягнення: {n}',
   'ui.ach.count': '{n} з {total}',
   'ui.ach.unlocked': 'Відкрито {date}',
   'ui.ach.locked': 'Ще закрито · {count} / {target}',
@@ -762,6 +766,7 @@ export const uk = {
   'ui.room.tooManyGuests':
     'Забагато нових гравців з цієї мережі. Спробуй пізніше або увійди в акаунт',
   'ui.room.noSuchCode': 'Кімнати з таким кодом немає. Перевір літери або попроси новий',
+  'ui.room.maybeFriendCode': 'Якщо це код друга, введи його в «Друзях»',
   'ui.room.gone': 'Цієї кімнати вже немає. Попроси в друга новий код',
 
   // texts-v1 §4.10 Ролі: опис (числа з ядра, texts-v1 §6.1)

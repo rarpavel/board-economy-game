@@ -5,7 +5,7 @@
  * UI redesign S9 (mockup «Профіль»): the order is now an espresso hero with the worn look, then goals and achievements
  * as panels, then «Вигляд» with the wardrobe as tiles; a tile's preview falls back to the base look for an unknown token.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -22,6 +22,7 @@ import { Avatar, Banner, Icon, Tabs, TopBar, tabId } from '../ui/index.ts';
 import { diceLook, pawnToken } from '../board/looks.ts';
 import { loadAchievements, type AchievementView } from '../net/achievements.ts';
 import { Achievements } from '../profile/Achievements.tsx';
+import { achievementsSeen, newAchievements } from '../profile/achievementNews.ts';
 import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
 import { loadHistory, type HistoryEntry } from '../net/history.ts';
@@ -41,15 +42,26 @@ export interface ProfileProps {
   readonly fetchFn?: typeof fetch;
   /** Opened from the hub banner «Прив'язати вхід» (scenario audit g6 F1-H1): «Акаунт» comes into view. */
   readonly focusAccount?: boolean;
+  /** З1042: the new achievements are on screen, so the badge on «Профіль» goes. */
+  readonly onAchievementsSeen?: () => void;
 }
 
-export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: ProfileProps) {
+export function Profile({
+  onBack,
+  fetchFn = fetch,
+  focusAccount = false,
+  onAchievementsSeen,
+}: ProfileProps) {
   const { t, locale } = useI18n();
   const [wardrobe, setWardrobe] = useState<Wardrobe | null | 'loading'>('loading');
   const [tab, setTab] = useState<AppearanceTab>('frame');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
+  /** З1042: opened since the last visit; stays marked until this screen closes. */
+  const [fresh, setFresh] = useState<readonly string[]>([]);
+  const seenTo = useRef(onAchievementsSeen);
+  seenTo.current = onAchievementsSeen;
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
@@ -87,6 +99,11 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
       if (w !== null) forgetUnowned(w.owned);
       setWardrobe(w);
       setAchievements(a);
+      if (a !== null) {
+        setFresh(newAchievements(a));
+        achievementsSeen(a);
+        seenTo.current?.();
+      }
       setGoals(g);
       setProgress(p);
       setHistory(hist);
@@ -136,6 +153,9 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
 
   const worn = wardrobe === null || wardrobe === 'loading' ? {} : wardrobe.appearance;
   const title = wornName(worn.title, locale);
+  const achievementsPanel = achievements !== null && (
+    <Achievements list={achievements} fresh={fresh} />
+  );
   const panelId = 'appearance-panel';
   const tabPrefix = 'appearance';
   return (
@@ -170,12 +190,14 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
           </span>
         </div>
       </div>
+      {/* New ones come first, so whoever follows the badge sees them without a scroll. */}
+      {fresh.length > 0 && achievementsPanel}
       {goals !== null && (
         <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
       )}
       {stats !== null && <Stats stats={stats} />}
       {history !== null && <History list={history} />}
-      {achievements !== null && <Achievements list={achievements} />}
+      {fresh.length === 0 && achievementsPanel}
       <section aria-labelledby="appearance-h" className="appearance profile-panel">
         <h2 id="appearance-h" className="profile-sec">
           {t('ui.appearance.title')}

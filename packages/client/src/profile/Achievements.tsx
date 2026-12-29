@@ -9,7 +9,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { AchievementView } from '../net/achievements.ts';
 import { skinName } from '../og/og.ts';
-import { Icon } from '../ui/index.ts';
+import { Badge, Icon } from '../ui/index.ts';
 
 const GROUPS = [
   ['G', 'game'],
@@ -18,7 +18,14 @@ const GROUPS = [
   ['F', 'field'],
 ] as const;
 
-export function Achievements({ list }: { readonly list: readonly AchievementView[] }) {
+export function Achievements({
+  list,
+  fresh = [],
+}: {
+  readonly list: readonly AchievementView[];
+  /** З1042: ids opened since the last visit; their group starts open and they say «Нове». */
+  readonly fresh?: readonly string[];
+}) {
   const { t, locale } = useI18n();
   const open = list.filter((a) => a.unlockedAt !== null).length;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
@@ -42,7 +49,12 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
         // Round 2 (u1 M3, u2 L10): 30 achievements made the profile six screens long; each group folds to its name and
         // count, and a tap opens it.
         return (
-          <details key={group} className="ach-group" data-testid="ach-group">
+          <details
+            key={group}
+            className="ach-group"
+            data-testid="ach-group"
+            open={items.some((a) => fresh.includes(a.id))}
+          >
             <summary className="ach-group-sum">
               <span className="profile-sub">{t(`ui.ach.group.${group}`)}</span>
               <span className="profile-count">
@@ -60,6 +72,12 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
                     </span>
                     <span className="grow">
                       <strong>{t(`meta.ach.${a.id}.name` as MessageKey)}</strong>
+                      {fresh.includes(a.id) && (
+                        <>
+                          {' '}
+                          <Badge>{t('ui.ach.new')}</Badge>
+                        </>
+                      )}
                       <span className="meta">{t(`meta.ach.${a.id}.desc` as MessageKey)}</span>
                       {reward !== null && (
                         <span className="meta">{t('ui.ach.reward', { name: reward })}</span>
