@@ -212,7 +212,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.8 «Що нового» (D67)
 
-Картка в хабі після зміни правил з останнього входу: заголовок «Що нового» / "What's new", до 3 пунктів по одному реченню, кнопка «Зрозуміло» / "Got it". Приклад формату: «Ярмарок: знижка тепер діє на 1 рівень.» Тексти пишемо до кожного релізу; у MVP картка порожня і не показується.
+Картка в хабі після зміни правил з останнього входу: заголовок «Що нового» / "What's new", до 3 пунктів по одному реченню, кнопка «Зрозуміло» / "Got it". Приклад формату: «Ярмарок: знижка тепер діє на 1 рівень.» Тексти пишемо до кожного релізу. ✎ v1.12: крім змін правил, картка каже й про нове в грі, рядки в §4.320 (З720).
 
 ### 4.9 Банери і плашки (≤40 символів)
 
@@ -1330,9 +1330,24 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.push.ask.done` | Сповіщення увімкнено. Змінити можна в Налаштуваннях | Notifications are on. You can change them in Settings |
 | `ui.push.ask.install` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран | To get notifications on iPhone, add Rollisle to your Home Screen |
 | `ui.push.ask.installGuest` | Щоб сповіщення приходили на iPhone, додай Rollisle на початковий екран. Але спершу прив'яжи вхід у Профілі: застосунок з початкового екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | To get notifications on iPhone, add Rollisle to your Home Screen. But first link a sign-in in Profile: the Home Screen app may start as a new player, and signing in brings back your level and friends |
-| `ui.push.ask.step1` | 1. Натисни «Поширити» внизу екрана | 1. Tap Share at the bottom of the screen |
+| `ui.push.ask.step1` | 1. Натисни «Поширити» в Safari. Якщо кнопки не видно, спершу натисни «•••» біля адреси | 1. Tap Share in Safari. If you can’t see it, first tap ••• next to the address |
 | `ui.push.ask.step2` | 2. Обери «На початковий екран» | 2. Choose Add to Home Screen |
 | `ui.push.ask.ok` | Зрозуміло | Got it |
+
+### 4.350 Гра на екрані телефона чи комп'ютера ✎ v1.12
+
+Картка на хабі після першої дограної партії й рядок у Налаштуваннях (spec §25 З800, D1040, 28.12). `text` і `add` там, де браузер сам уміє встановлювати (Android, комп'ютер); `textSteps`, `how`, `stepsTitle` і `guest` у Safari на iPhone та iPad, самі кроки спільні з §4.56 (`ui.push.ask.step1`, `step2`). `guest` бачить лише гість. «Не зараз» і «Зрозуміло» ті самі, що в картці сповіщень. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.install.title` | Додати Rollisle на екран? | Add Rollisle to your screen? |
+| `ui.install.text` | Гра відкриватиметься з іконки, як застосунок. Магазин не потрібен | The game will open from its icon, like an app. No app store needed |
+| `ui.install.textSteps` | Відкривай гру з іконки, як застосунок, і отримуй сповіщення | Open the game from its icon, like an app, and get notifications |
+| `ui.install.add` | Додати | Add |
+| `ui.install.how` | Як додати | See how |
+| `ui.install.stepsTitle` | Як додати гру на екран | How to add the game to your screen |
+| `ui.install.guest` | Спершу прив'яжи вхід у Профілі: гра з екрана може почати з нового гравця, а вхід поверне твій рівень і друзів | Link a sign-in in Profile first: the game on your screen may start as a new player, and the sign-in brings back your level and friends |
+| `ui.install.settings` | Додати Rollisle на екран | Add Rollisle to your screen |
 
 ### 4.57 Кімната очікування: «в оплаті» ✎ v1.4
 
@@ -2521,6 +2536,46 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
 
+### 4.280 Поле «Мідна гавань» ✎ v1.12
+
+Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З620, D880, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [steam-skin.md](steam-skin.md).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `invite.og.skin.steam` | Мідна гавань | Copper Haven |
+
+### 4.290 Як складалася партія ✎ v1.12
+
+Картка на підсумках (spec §25 З640, D900, 28.12): капітал кожного по раундах і до трьох моментів, що пояснюють результат. Перед моментом стоїть `ui.plan.round`. `{group}` і `{cell}` = назви з поля, `{when}` = `ui.plan.round` або `ui.story.start`. Дієслова в теперішньому часі, щоб не вгадувати рід гравця. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.story.title` | Як складалася партія | How the match went |
+| `ui.story.start` | Початок партії | Start of the match |
+| `ui.story.capitalAt` | Капітал: {when} | Net worth: {when} |
+| `ui.story.slider` | Раунд на графіку | Round on the chart |
+| `ui.story.lead.you` | Ти попереду, і вже до кінця | You take the lead and keep it to the end |
+| `ui.story.lead.other` | Попереду {nick}, і вже до кінця | {nick} takes the lead and keeps it to the end |
+| `ui.story.group.you` | Уся група «{group}» твоя: {amount} ренти за партію | You own all of {group}: {amount} in rent over the match |
+| `ui.story.group.other` | {nick} має всю групу «{group}»: {amount} ренти за партію | {nick} owns all of {group}: {amount} in rent over the match |
+| `ui.story.paid` | Твоя найдорожча рента: {cell}, {amount}. Отримує {nick} | Your most expensive rent: {cell}, {amount}. Paid to {nick} |
+| `ui.story.got` | Найбільша рента для тебе: {cell}, {amount}. Платить {nick} | Your biggest rent received: {cell}, {amount}. Paid by {nick} |
+| `ui.story.bankrupt` | Твоє банкрутство | You go bankrupt |
+| `ui.story.surrender` | Ти здаєшся | You surrender |
+
+### 4.295 Твоя статистика в профілі ✎ v1.12
+
+Блок у «Профілі» над «Останніми партіями» (spec §25 З650, D910, 28.12). Числа бачить лише сам гравець. Назва ролі = `role.*.name`. `ui.profile.stats.empty` стоїть замість чисел, доки немає жодної дограної партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.stats.title` | Твоя статистика | Your stats |
+| `ui.profile.stats.empty` | Дограй першу партію, і тут з’являться твої перемоги, улюблена роль і рента | Finish your first match to see your wins, favourite role and rent here |
+| `ui.profile.stats.matches` | Дограні партії | Matches finished |
+| `ui.profile.stats.wins` | Перемоги | Wins |
+| `ui.profile.stats.role` | Улюблена роль | Favourite role |
+| `ui.profile.stats.rents` | Скільки разів тобі платили ренту | Times you were paid rent |
+
 ### 4.300 QR-код кімнати ✎ v1.12
 
 Кнопка в кімнаті очікування поруч із «Поділитися» і вікно з кодом для друзів, що сидять поруч (spec §25 З660, D920, 28.12). Під кодом стоїть `ui.room.peopleCount`. Рекомендоване, прийнято за дорученням Pasha.
@@ -2555,6 +2610,28 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.problem.copyText` | Скопіювати текст | Copy the text |
 | `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
 
+### 4.315 Чужий хід у бічній панелі ✎ v1.12
+
+Вкладка «Хід» на комп'ютері й планшеті боком, коли ходить хтось інший (spec §25 З702, D962, 28.12). `{names}` = імена через кому за порядком ходу; того, хто ходить зараз, називає `ui.turn.other`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.panel.next` | Далі: {names} | Next: {names} |
+| `ui.panel.nextThenYou` | Далі: {names}, потім ти | Next: {names}, then you |
+| `ui.panel.nextIsYou` | Далі твій хід | You are next |
+
+### 4.320 Картка «Що нового» ✎ v1.12
+
+Картка на хабі під «Грати» (D67, §4.8, spec §25 З720, D980, 28.12): до трьох рядків про те, що вже є в грі, кожен одним дотиком відкриває свій екран (`fields` «Скіни», `music` Налаштування, `story` Профіль). Нова новина дістає свій рядок тут; рядок, що вже не новина, прибираємо. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.news.title` | Що нового | What's new |
+| `ui.news.ok` | Зрозуміло | Got it |
+| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New fields: a magic isle, space and a steam town |
+| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each field |
+| `ui.news.story` | Твоя статистика в Профілі, історія партії на підсумках | Your stats in Profile, the story of a match on its results |
+
 ### 4.325 «Зіграти ще раз разом» ✎ v1.12
 
 Плитка на хабі, що одним дотиком відкриває кімнату й кличе друзів з останньої спільної партії (spec §25 З730, D990, 28.12). `{nicks}` = ніки друзів через кому, лише тих, кого зараз можна запросити. У кімнаті далі каже `ui.friends.invitedTo` з усіма, кому запрошення пішло. Рекомендоване, прийнято за дорученням Pasha.
@@ -2563,6 +2640,15 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.hub.company` | Зіграти ще раз разом | Play together again |
 | `ui.hub.companyWho` | Покликати: {nicks} | Invite: {nicks} |
+
+### 4.335 Минула партія в профілі ✎ v1.12
+
+Аркуш, що відкривається з рядка «Останніх партій» (spec §25 З750, D1010, 28.12). Заголовок, XP, дата й компанія ті самі, що в рядку; місце = `ui.results.leader`, графік і моменти = §4.290. Бот = `ui.player.bot`; хто видалив акаунт або з ким є блокування = `ui.react.player`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.match.seats` | Місця | Standings |
+| `ui.profile.match.failed` | Партія не відкрилася. Перевір зв'язок і спробуй ще раз | The match did not open. Check your connection and try again |
 
 ## 5. Дані укр-скіна «Україна»
 
@@ -3022,7 +3108,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 
 - Остаточні назви 18 компаній після перевірки в УКРНОІВІ і ЄДР (D95): переклади EN і короткі назви з розділу 5.2 треба буде оновити разом з ними.
 - «Залізницю» і «Енергомережу» укр-скіна перейменовано на «Трамвайне депо» і «Лінія передач» (Pasha, 27.12, §4.200, З502). ✎ IP-юристу показати нові назви разом зі списком (крок 8).
-- Тексти «Що нового» пишуться до кожного релізу; у MVP картка не показується.
+- Тексти «Що нового» пишуться до кожного релізу (§4.320).
 - Знеособлені агрегати аналітики без згоди і дефолт «увімкнено» для 18+: питання юристу (крок 8); тексти екрана згоди пише юрист.
 - Назви з алкоголем у грі 13+ (Винарня «Лиман», Медоварня «Бортник» / Meadery; нейтральна Сидроварня): у список юристу й анкети сторів (R8-4 L7). Перейменування не робимо до висновку.
 - Поле `trade.maxHoldingsPerSide` і рядки `role.traveler.desc`/`hint` у маніфесті — пропозиція для engine-draft і схеми маніфесту на кроці 4.

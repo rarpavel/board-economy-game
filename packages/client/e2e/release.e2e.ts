@@ -69,8 +69,23 @@ test('@release new device: onboarding, a turn against bots, then a room by code 
     await friend.getByRole('button', { name: 'Зайти' }).click();
     await expect(friend.getByTestId('room-code')).toHaveText(code);
     await page.getByRole('button', { name: 'Старт' }).click();
+    // Both pick before the slow board checks: the room deals the roles itself 20 s after the start, and on a busy
+    // runner that took the friend's cards mid-click. A pick lost to that timer is fine, the match below is what counts.
+    await Promise.all(
+      [page, friend].map((p) =>
+        expect(p.locator('.role-card').first()).toBeVisible({ timeout: 20_000 }),
+      ),
+    );
     for (const p of [page, friend]) {
-      await p.locator('.role-card').first().click({ timeout: 20_000 });
+      await p
+        .locator('.role-card')
+        .first()
+        .click({ timeout: 20_000 })
+        .catch(async (e: unknown) => {
+          if ((await p.locator('.role-card').count()) > 0) throw e;
+        });
+    }
+    for (const p of [page, friend]) {
       await expect(p.getByTestId('board-slot').locator('canvas')).toHaveCount(1);
       await expect(p.getByTestId('player')).toHaveCount(4);
     }

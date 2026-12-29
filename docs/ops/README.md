@@ -40,10 +40,10 @@ labelled `ops:alert` stay as a log only.
 | Server down, certificate expiring | Sentry uptime monitor on `https://play.rollisle.com/game/healthz` | 2 failures in a row |
 | Match lost, storage pause, journal conflict, retention failed or blocked | server `reportOps`: `match.abandoned`, `storage.paused`, `journal.conflict`, `retention.failed`, `retention.blocked` | tag `ops` |
 | Player reports waiting (daily while any is open; count and oldest age in the log and `/metrics`, never a nick or id, D311) | server `reportOps`: `reports.open` | tag `ops`; act per «Скарги» below |
-| Disk ≥ 85 %, memory < 10 %, OOM kill, a container down, local dump > 26 h, update waiting > 7 h | VPS `rollisle-hostcheck` every 5 min: `ops.disk`, `ops.memory`, `ops.oom`, `ops.container`, `ops.backup`, `ops.deploy` | tag `ops` |
+| Disk ≥ 85 %, memory < 10 %, OOM kill, a container down, local dump > 26 h, list of deleted players not copied, update waiting > 7 h | VPS `rollisle-hostcheck` every 5 min: `ops.disk`, `ops.memory`, `ops.oom`, `ops.container`, `ops.backup`, `ops.deploy` | tag `ops` |
 | An update failed on the VPS (also one that waited and ran later) | `rollisle-deploy`: `ops.deploy` | tag `ops` |
 | A deploy workflow failed | `deploy-playtest.yml` job `alert`: `ops.deploy` | tag `ops` |
-| Off-site backup stale, too small or without its secrets copy | `backup.yml` daily: `ops.backup` | tag `ops` |
+| Off-site backup stale, too small or without its secrets copy or list of deleted players | `backup.yml` daily: `ops.backup` | tag `ops` |
 | Weekly restore test failed | `restore-test.yml`: `ops.restore-test` | tag `ops` |
 | Nightly CI red on main | `ci.yml` job `nightly-report`: `ops.nightly` (and a comment on the `ci-nightly` issue) | tag `ops` |
 | Sign-in mail not sent (provider down, over its limit, key refused) | server `reportOps`: `email.failed` | tag `ops` |

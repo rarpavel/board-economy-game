@@ -313,15 +313,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a third per shard,
+    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a fifth per shard,
     # plus the bench on shard 1. On 22.12 one runner was cancelled at 15 min on test 155 (issue 341).
     # Tech-lead audit r1: by 23.12 one runner took 32 of these 35 minutes for 221 tests, and timing tests failed under
-    # the load of two workers, four servers and the browsers. Three shards take about a third each; on a public
-    # repository standard runners cost no minutes.
+    # the load of two workers, four servers and the browsers. Shards split the suite evenly by count; on a public
+    # repository standard runners cost no minutes. By 28.12 it was 440 tests and the second of three shards, with most
+    # of the 2–4 min @matrix sizes, was cancelled at 35 min on test 127 of 146: five shards now.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
@@ -336,7 +337,7 @@ jobs:
         timeout-minutes: 18
         env:
           PW_INSTALL_SEC: 240
-      - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/3
+      - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/5
         env:
           CI: 'true'
       # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
@@ -439,6 +440,7 @@ jobs:
           grep -q "'8080:80'" "$APP_DIR/compose.yml"
           printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\nINTERNAL_TOKEN=ci-drain-token\nANALYTICS_SECRET=ci-only-analytics-0123456789abcdef\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
+          node deploy/playtest/deletions-smoke.ts
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state

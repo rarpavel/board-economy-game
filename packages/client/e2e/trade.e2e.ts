@@ -53,13 +53,12 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
       await tap(turnButton.first());
     }
     await page.waitForTimeout(250);
-    // UI redesign M4c: on desktop «Обмін» is a tab of the side panel, with the «Обмін» button inside.
+    // Spec §25 З701: on desktop «Обмін» is a tab of the side panel, and showing it opens the draft.
     await page
       .getByRole('tab', { name: 'Обмін' })
       .click({ timeout: 1000 })
       .catch(() => undefined);
-    if (await page.getByRole('button', { name: 'Обмін', exact: true }).isVisible()) {
-      await page.getByRole('button', { name: 'Обмін', exact: true }).click();
+    if (await draft.isVisible()) {
       owns = (await giveSide.locator('[data-cell]').count()) > 0;
       if (!owns) await draft.getByRole('button', { name: 'Скасувати' }).click();
     }
@@ -101,7 +100,9 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
     page
       .getByTestId('trade-outgoing')
       .or(page.getByTestId('toast').getByText(/^(Відхилено|Пропозиція сплила): /))
-      .or(page.getByRole('button', { name: 'Обмін', exact: true })),
+      // The answered offer is gone, so the panel is back on the turn.
+      .or(page.getByRole('tab', { name: 'Хід', selected: true }))
+      .first(),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });

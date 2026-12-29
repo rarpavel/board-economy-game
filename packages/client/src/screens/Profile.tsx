@@ -26,6 +26,8 @@ import { loadGoals, replaceGoal, type GoalsView } from '../net/goals.ts';
 import { Goals } from '../profile/Goals.tsx';
 import { loadHistory, type HistoryEntry } from '../net/history.ts';
 import { History } from '../profile/History.tsx';
+import { loadStats, type ProfileStats } from '../net/stats.ts';
+import { Stats } from '../profile/Stats.tsx';
 import { loadProgress, type ProgressView } from '../net/progress.ts';
 import { AccountSection } from '../account/AccountSection.tsx';
 import { AccountApi } from '../net/account.ts';
@@ -49,6 +51,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
   const [failed, setFailed] = useState(false);
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [stats, setStats] = useState<ProfileStats | null>(null);
   const [goals, setGoals] = useState<GoalsView | null>(null);
   const [progress, setProgress] = useState<ProgressView | null>(null);
   /** The player's nick in the hero (round 2, u1 M3): from the session, null until it answers. */
@@ -56,7 +59,8 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onBack();
+      // Taken already: Esc closed a sheet over this screen (З750).
+      if (e.key === 'Escape' && !e.defaultPrevented) onBack();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -69,13 +73,14 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
         if (live) setWardrobe(null);
         return;
       }
-      const [w, a, g, p, me, hist] = await Promise.all([
+      const [w, a, g, p, me, hist, st] = await Promise.all([
         loadWardrobe(ENDPOINT, token, fetchFn),
         loadAchievements(ENDPOINT, token, fetchFn),
         loadGoals(ENDPOINT, token, fetchFn),
         loadProgress(ENDPOINT, token, fetchFn),
         new AccountApi(ENDPOINT, TOKENS, fetchFn).session(),
         loadHistory(ENDPOINT, token, fetchFn),
+        loadStats(ENDPOINT, token, fetchFn),
       ]);
       if (!live) return;
       // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
@@ -85,6 +90,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
       setGoals(g);
       setProgress(p);
       setHistory(hist);
+      setStats(st);
       setNick(me?.nick ?? null);
     });
     return () => {
@@ -167,6 +173,7 @@ export function Profile({ onBack, fetchFn = fetch, focusAccount = false }: Profi
       {goals !== null && (
         <Goals view={goals} busy={busy} onReplace={(slot) => void replace(slot)} />
       )}
+      {stats !== null && <Stats stats={stats} />}
       {history !== null && <History list={history} />}
       {achievements !== null && <Achievements list={achievements} />}
       <section aria-labelledby="appearance-h" className="appearance profile-panel">
