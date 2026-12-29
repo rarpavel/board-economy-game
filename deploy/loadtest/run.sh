@@ -14,8 +14,8 @@
 # CLOUDALERT_UNIT, LOAD_PORT, LOAD_MAX_SEC: see rollisle-loadtest (admin SSH only; the installed one keeps its own).
 # The release run (LOAD_* in seconds from the soak's start): LOAD_MATCHES 100, LOAD_RAMP_SEC 1200 (the first matches
 # arrive evenly over one 20-minute time limit, so that their ends stay spread), LOAD_SOAK_SEC 7200, LOAD_SPIKE 50,
-# LOAD_SPIKE_AT 1500, LOAD_DEPLOY_AT 2400, LOAD_RESTART_AT 6300, LOAD_STEP_SEC 420, LOAD_STEP_MAX 100, and
-# LOAD_SOAK_CPUS 2: the CPU quota of a server slot in the second half (the first half measures the live quota, 1).
+# LOAD_SPIKE_AT 1500, LOAD_DEPLOY_AT 2400, LOAD_RESTART_AT 6300, LOAD_STEP_SEC 420, LOAD_STEP_MAX 200, and
+# LOAD_SLOT_CPUS 2: the CPU quota of a server slot, by default the live one.
 set -euo pipefail
 ssh_host=$1 vps=$2
 shift 2
@@ -165,23 +165,21 @@ steps() {
   cp "$repo"/packages/server/load/out/steps/report.* "$out/$name/" 2> /dev/null || echo "no report of the steps ($name)" >&2
 }
 
+slot_cpus=${LOAD_SLOT_CPUS:-2} # as in the live stack
 failed=0 # a load client that broke: the run goes on to its end and to the removal, then exits 1
 if [ "$plan" = steps ]; then
-  up steps 1
+  up steps "$slot_cpus"
   steps steps "$@"
   down steps
   exit "$failed"
 fi
 
-step_opts=(--max "${LOAD_STEP_MAX:-100}" --seconds "${LOAD_STEP_SEC:-420}" --keep-going)
-soak_cpus=${LOAD_SOAK_CPUS:-2}
-# 1. The live quota: one core per slot. Its throttling counters are in quota-1/monitor.tsv.
-up quota-1 1
-steps quota-1 "${step_opts[@]}"
-down quota-1
-# 2. The wider quota: the same steps, then the soak with the spike, the deploy and the restart on the same stack.
-up "quota-$soak_cpus" "$soak_cpus"
-steps "quota-$soak_cpus" "${step_opts[@]}"
+# 1. Steps on a stack of their own: the last one is over what the server is meant to hold and may leave it in a bad state.
+up steps "$slot_cpus"
+steps steps --max "${LOAD_STEP_MAX:-200}" --seconds "${LOAD_STEP_SEC:-420}" --keep-going
+down steps
+# 2. The soak with the spike, the deploy and the restart.
+up soak "$slot_cpus"
 echo '== release run: soak, spike, deploy, restart'
 rm -rf "$repo/packages/server/load/out/release"
 code=$failed
@@ -195,5 +193,5 @@ code=$failed
   --spike-at "${LOAD_SPIKE_AT:-1500}" --deploy-at "${LOAD_DEPLOY_AT:-2400}" --restart-at "${LOAD_RESTART_AT:-6300}") || code=$?
 mkdir -p "$out/release"
 cp "$repo"/packages/server/load/out/release/* "$out/release/" 2> /dev/null || echo 'no report of the release run' >&2
-down "quota-$soak_cpus" || code=1
+down soak || code=1
 exit "$code"

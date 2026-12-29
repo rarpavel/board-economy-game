@@ -42,6 +42,24 @@ Server = duration in the load stack's Caddy log; generator = the report, network
 2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, with #1024 and #1031 together, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
 3. The generator lets the last matches end on their own time (#1036).
 4. The HTTP limit reads the time on the server: every call carries an id, and its duration comes from the load stack's Caddy access log. A run whose log misses more than 1% of the calls fails as not measured.
+5. More room for the database and for a slot, and a cheaper move write (З882, below).
+
+## Database limit and move write, 29.12.2026 (З882): measured locally, not on the VPS yet
+
+Local Docker, 100 accelerated matches (`ROOM_TIME_SCALE=0.2`, `--think 400-1600`, about 135 moves written a second), 170 s with everyone playing and match ends in it. This machine's cores are faster than the VPS's, so Postgres got a smaller limit: 0.17 of a core stands for the live 0.5 and 0.34 for 1.
+
+| Postgres limit | Move write | Postgres CPU, % of one core | Postgres throttled in 170 s | HTTP p95 / worst ms |
+| --- | --- | --- | --- | --- |
+| 0.17 | as before | 12 | 31.6 s | 897 / 1853 |
+| 0.17 | named statement | 9 | 13.6 s | 160 / 768 |
+| 0.34 | named statement | 9 | 1.9 s | 48 / 186 |
+
+- One run each. Postgres was at about 70% of its limit on average and still throttled a fifth of the time: several connections work at once and spend a period's quota early, then everything waits. This fits the hub's 500–900 ms on the VPS on 29.12; the next run there shows whether it was all of it.
+- Nearly all of its work is the write after each move. Parsing and planning that statement anew each time was 27% of its cost: 1.05 → 0.77 ms of Postgres CPU per write (5000 writes, four rounds). It now runs under a name, planned once per connection. What is written, and when it counts as saved, did not change.
+- The game server measured every state message as JSON only to log one that is too large: 4.8% of its CPU. Every 17th is measured now: 1.0%.
+- Looked at and left alone: `StorageHealth.refresh` and `holdings()` do not show up in the profile at 100 matches. Writing the match's config once instead of in every snapshot would save up to about a quarter of a write more, but it changes what a recovery reads.
+
+**Limits now:** Postgres 1 core instead of 0.5, a server slot 2 instead of 1, the same in the load stack. A slot at 2 is what quota-2 of the two VPS runs measured: in the steps, loop lag at 100 matches was 51.5 and 65.9 ms at 1 and within the rule at 2; on 27.12 the slot was throttled 15.5 s in 25 min at 1 and never at 2. It is no cure for the long pauses of the soak, which were the same on both. **cloudalert:** the limits are ceilings, and `cpu_shares`, which decide who gets the processor when it is short, stay as they were, half of any other service. The old ceilings already added up to the whole machine, so its guaranteed part does not shrink. It used about 7 s of CPU per run on 22.12.
 
 ## Release run, 27.12.2026: red, and why
 
@@ -137,7 +155,7 @@ The target of #127 is 100 concurrent matches, which is the expected peak of 25 m
 
 ### What would raise it
 1. Find and remove the event-loop stalls. Until then the strict capacity stays 25. What is known (22.12, local Docker on a faster CPU): with the same limits 25 and 50 matches show no stalls (loop lag 13–14 ms, which is the monitor's own 10 ms tick). With the server's quota cut to 0.3 CPU, so that it sits at about 20% of its quota like on the VPS, the same picture appears: action latency unchanged (p95 5 ms), average CPU low, and separate 5-second windows with a loop lag of 90–100 ms, the length of one quota period; the container's counters showed 356 throttled periods, 29 s in total, over that run. So the leading cause is the container's CPU quota pausing the process when its threads (main, GC, I/O pool) spend a period's quota at once. `monitor.tsv` now records the throttling counters of each container; the next run on the VPS confirms or rejects this there. If confirmed, the fix is a wider quota for the server (2 CPUs with the same low `cpu_shares`, so cloudalert keeps priority), not code.
-2. Give Postgres more than half a core. On this 2-vCPU machine that takes CPU from cloudalert, so it goes with a bigger plan: 4 vCPU, Postgres limit 1.5, server limit stays 1 (one Node process uses one core).
+2. Give Postgres more than half a core. (Written on 22.12: only with a bigger plan, 4 vCPU. Since 29.12 it has one core on this machine: З882 above.)
 3. More than one core for the game means several game processes, which is the D189 work (lease, routing, shared presence). Not needed below roughly 300 matches.
 
 A bigger plan alone does not fix item 1 and is not needed for the expected peak.

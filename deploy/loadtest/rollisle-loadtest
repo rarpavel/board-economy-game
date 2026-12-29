@@ -87,7 +87,7 @@ check() {
 }
 
 up() {
-  local cpus=${1:-1} token
+  local cpus=${1:-2} token
   [[ "$cpus" =~ ^[1-9](\.[0-9])?$ ]] || refuse 'server cpus: a number like 1 or 1.5'
   check
   token=$(openssl rand -hex 16)
