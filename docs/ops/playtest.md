@@ -44,6 +44,7 @@ Migrations only go forward and run while the previous release still serves its m
 | Analytics pseudonym key (#100, never change it) | `ANALYTICS_SECRET` in `/opt/rollisle/env` |
 | Retry timer | `rollisle-deploy.timer` |
 | Host check every 5 min (disk, memory, OOM, containers, dump age) | `rollisle-hostcheck.timer` → `/usr/local/sbin/rollisle-hostcheck` |
+| Sample for the error budget every minute (site answers, slot counters) | `rollisle-slo.timer` → `/usr/local/sbin/rollisle-slo`, samples in `/var/lib/rollisle/slo/` |
 | Alerts (Sentry event, tag `ops`; DSN from `server.env`) | `/usr/local/sbin/rollisle-alert` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |

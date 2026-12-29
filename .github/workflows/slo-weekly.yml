@@ -1,7 +1,9 @@
 name: Error budget
 # Weekly error-budget report (#128 decisions 1–2, D212 «auto»): every Monday it judges the last two full weeks
-# (Europe/Kyiv) from Fly's Prometheus and Sentry, read-only, and writes the result into the issue
-# «Error budget: week of YYYY-MM-DD» (label ops:report). Until the production secrets exist (#71) it only notes that.
+# (Europe/Kyiv) from the minute samples of the VPS (rollisle-slo, read with the deploy key) and Sentry, read-only, and
+# writes the result into the issue «Error budget: week of YYYY-MM-DD» (label ops:report). There is no silent skip:
+# what is not measured yet is a row «no data» with the reason under the table, and such a week does not pass. Red only
+# when a source that is set up cannot be read.
 on:
   schedule:
     - cron: '0 7 * * 1'
@@ -13,6 +15,8 @@ permissions:
   contents: read
 jobs:
   report:
+    # The deploy key is used from main only.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -26,12 +30,35 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Report
-        id: report
+      - name: Samples of the server
         env:
-          FLY_ORG: ${{ vars.FLY_ORG }}
-          FLY_APP: ${{ vars.FLY_APP }}
-          FLY_METRICS_TOKEN: ${{ secrets.FLY_METRICS_TOKEN }}
+          SSH_KEY: ${{ secrets.PLAYTEST_DEPLOY_KEY }}
+          HOST: ${{ vars.PLAYTEST_HOST }}
+          PORT: ${{ vars.PLAYTEST_SSH_PORT }}
+          KNOWN_HOSTS: ${{ vars.PLAYTEST_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          read_samples() {
+            ssh -C -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              "rollisle-deploy@$HOST" slo > "$RUNNER_TEMP/samples.tsv" 2> "$RUNNER_TEMP/ssh.log"
+          }
+          for try in 1 2 3; do
+            if read_samples; then break; fi
+            # The server's scripts are older than rollisle-slo: the report says so instead of failing.
+            if grep -q 'are allowed$' "$RUNNER_TEMP/ssh.log"; then
+              echo "::warning::the server does not collect samples yet: run deploy/playtest/install.sh"
+              : > "$RUNNER_TEMP/samples.tsv"
+              break
+            fi
+            [ "$try" -lt 3 ] || { cat "$RUNNER_TEMP/ssh.log" >&2; exit 1; }
+            sleep 20
+          done
+          rm -f ~/.ssh/deploy
+          echo "$(wc -l < "$RUNNER_TEMP/samples.tsv") lines of samples"
+      - name: Report
+        env:
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
           SENTRY_UPTIME_MONITOR_ID: ${{ vars.SENTRY_UPTIME_MONITOR_ID }}
@@ -39,15 +66,9 @@ jobs:
           SLO_PLANNED_WINDOWS: ${{ vars.SLO_PLANNED_WINDOWS }}
         run: |
           set -euo pipefail
-          if [ -z "$FLY_METRICS_TOKEN" ] || [ -z "$SENTRY_READ_TOKEN" ]; then
-            echo "::notice::FLY_METRICS_TOKEN / SENTRY_READ_TOKEN are not set yet (#71, docs/ops/README.md): no report"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          pnpm --filter @rollisle/server slo-report --weeks 2 --out "$RUNNER_TEMP/slo.md"
-          echo "skip=false" >> "$GITHUB_OUTPUT"
+          pnpm --filter @rollisle/server slo-report --samples "$RUNNER_TEMP/samples.tsv" --weeks 2 --out "$RUNNER_TEMP/slo.md"
+          cat "$RUNNER_TEMP/slo.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Weekly issue
-        if: steps.report.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

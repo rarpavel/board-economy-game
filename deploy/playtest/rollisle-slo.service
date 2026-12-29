@@ -1,0 +1,8 @@
+[Unit]
+Description=One sample for the weekly error budget: the site answers, the game's counters
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rollisle-slo sample
+Nice=10
