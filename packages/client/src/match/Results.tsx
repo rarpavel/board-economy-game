@@ -5,6 +5,7 @@
  * UI redesign S6 (plan C6, texts-v1 §4.72): the moment of the win over the dimmed scene: the place large, the podium of
  * the first three, the viewer's capital in tiles, then the details table and the actions; the place has no gender.
  */
+import { usePageEdge } from '../app/pageEdge.ts';
 import { CardSeen } from '../analytics/CardSeen.tsx';
 import type { Config, State } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -254,6 +255,8 @@ export function Results({
   story,
   left,
 }: ResultsProps) {
+  // The top of `.results` (results.css), nearly opaque.
+  usePageEdge('var(--espresso)', 'layer');
   const { t, locale } = useI18n();
   const amount = (n: number): string => formatAmount(locale, n);
   const rows = resultRows(state, config, left);
