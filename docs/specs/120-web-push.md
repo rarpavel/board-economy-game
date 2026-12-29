@@ -57,4 +57,6 @@ pnpm --filter @rollisle/client test && pnpm --filter @rollisle/client e2e
 
 > 28.12.2026 (spec §25 З560–З562): «at most 1 push a day across kinds» (Goal, decision 5, acceptance) now holds for the weekly summary only; friend invites and rematches go up to 5 a local day. Starting over on a device (sign-out, deletion, moving the game) drops the browser's subscription. Settings (decision 8) shows the install steps on iPhone outside the installed app, and a line in the app shells, which have no push (Android needs a Firebase project, ADR 0010).
 
+> 28.12.2026 (spec §25 З680): «Твій хід» (decision 6) also shows in the desktop shell from 0.3.0, as a plain `Notification` of the page (`push/appNotice.ts`): Electron does not show a service worker's.
+
 > 22.12.2026: on the VPS (ADR 0009) the VAPID pair is derived from `BETTER_AUTH_SECRET` with `WEB_ORIGIN` as subject when no `VAPID_*` is set (`packages/server/src/derived-keys.ts`); explicit values still win. Rotating the auth secret changes the pair, and existing subscriptions stop working (it also signs every player out).

@@ -132,7 +132,8 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [skinsDev(), serviceWorker(), thirdPartyNotices(), warmFilesList()],
   // Replaced by skinsDev() on the dev server; null elsewhere: a build loads published packs from VITE_SKINS_URL.
-  define: { __SKIN_DEV_KEY__: 'null' },
+  // The build for the iPhone app has its packs beside it and their key here (scripts/app-bundle.ts).
+  define: { __SKIN_DEV_KEY__: JSON.stringify(process.env['SKIN_BUNDLE_KEY'] ?? null) },
   // #74: the deploy builds hidden source maps (no sourceMappingURL) only to upload them to Sentry; it deletes them
   // before publishing, so the site never serves them.
   build: {

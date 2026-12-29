@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -130,6 +131,8 @@ export interface ResultsProps {
   readonly newcomerRoom?: boolean;
   /** Scenario audit r2 G6-M1: the weekly goals read while the match ran, to find the goal it moved. */
   readonly goalsBefore?: GoalsView | null;
+  /** З640: «Як складалася партія», under the viewer's capital. */
+  readonly story?: ReactNode;
   /** З590: «Поділитися» with a picture of the player's own result; without it (tests) there is no button. */
   readonly share?: Pick<ShareResultProps, 'skin' | 'look' | 'say'>;
 }
@@ -243,6 +246,7 @@ export function Results({
   xpCut,
   goalsBefore = null,
   share,
+  story,
   left,
 }: ResultsProps) {
   const { t, locale } = useI18n();
@@ -255,7 +259,7 @@ export function Results({
   const place = rows.find((r) => r.seat === you)?.place ?? null;
   const bankrupt = state.seats.some((s) => s.seat === you && s.status === 'bankrupt');
   const moving = mode === 'normal' || mode === 'fast';
-  // G5: a tap or a key ends the sequence at once, the count-up included (the buttons work from the first frame anyway).
+  // G5: a tap outside a button or a key ends the sequence at once, the count-up included (buttons work once seen, З712).
   const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     // Once per results screen: first place wins, any other place loses; spectators hear nothing.
@@ -322,6 +326,10 @@ export function Results({
   const layer = useRef<HTMLElement | null>(null);
   const { economy } = useMotionSettings();
   const skip = (): void => setSkipped(true);
+  // З712: a press on a button must not skip: the page would move under the finger and the tap would miss the button.
+  const skipOnPress = (e: PointerEvent<HTMLElement>): void => {
+    if ((e.target as Element).closest('button, a, input, select, summary') === null) skip();
+  };
   const winScene =
     scene ?? (place === 1 && moving && !economy && !skipped ? <WinScene /> : undefined);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -366,7 +374,7 @@ export function Results({
       aria-labelledby="results-title"
       data-sequence={moving && !skipped ? 'on' : undefined}
       style={{ '--seq-k': SEQUENCE_K[mode] } as CSSProperties}
-      onPointerDown={skip}
+      onPointerDown={skipOnPress}
       onKeyDown={skip}
     >
       <div className="results-stage" data-testid="results-stage">
@@ -633,6 +641,7 @@ export function Results({
             </dl>
           </section>
         )}
+        {story}
         <div className="results-chips">
           {roleGain !== null && (
             <p role="status" className="results-chip honey" data-testid="results-role">

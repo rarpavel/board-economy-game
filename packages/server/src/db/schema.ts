@@ -104,7 +104,13 @@ export const matchSeats = pgTable(
      */
     deviceHash: text('device_hash'),
   },
-  (t) => [primaryKey({ columns: [t.matchId, t.seat] })],
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.seat] }),
+    // З870: a player's matches (friends' status, «Недавні», the way back into a match) without reading every seat.
+    index('match_seats_user')
+      .on(t.userId)
+      .where(sql`${t.userId} is not null`),
+  ],
 );
 
 export const journal = pgTable(
@@ -129,7 +135,7 @@ export const snapshots = pgTable('snapshots', {
     .primaryKey()
     .references(() => matches.id, { onDelete: 'cascade' }),
   seq: integer('seq').notNull(),
-  /** Full server-side MatchState (deck order included): never leaves the server, never logged. */
+  /** Full server-side MatchState (deck order included): never leaves the server, never logged. lz4: migration 0040. */
   state: jsonb('state').notNull(),
   /** RoomSnapshot (#63): room-side state the engine does not hold. */
   room: jsonb('room').notNull(),
@@ -446,6 +452,8 @@ export const entitlements = pgTable(
     uniqueIndex('entitlements_transaction')
       .on(t.platform, t.transactionId)
       .where(sql`${t.transactionId} is not null`),
+    // З870: every item row of a player, revoked ones too (`entitlements_active` holds only the active).
+    index('entitlements_user').on(t.userId),
   ],
 );
 
@@ -494,6 +502,22 @@ export const skinTrialTokens = pgTable(
     usedAt: at('used_at'),
   },
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
+);
+
+/**
+ * З830: who was deleted, so that a restored backup does not bring them back. Only the id (nobody's any more, so no
+ * key to `users`) and the time; the VPS keeps the list outside the database (view `deletion_list`, migration 0039;
+ * deploy/playtest/rollisle-backup). The nightly dump leaves these rows out. Rows go after DELETED_USER_KEEP_MS.
+ */
+export const deletedUsers = pgTable(
+  'deleted_users',
+  {
+    id: text('id').primaryKey(),
+    at: at('at').notNull(),
+    /** A guest that went into an account (#109): it joins the list only once that account is deleted too. */
+    mergedInto: text('merged_into'),
+  },
+  (t) => [index('deleted_users_at').on(t.at)],
 );
 
 export const INVITE_KINDS = ['link', 'code', 'call_friend', 'rematch', 'friend'] as const;
@@ -664,6 +688,7 @@ export const pushSubscriptions = pgTable(
     endpoint: text('endpoint').notNull(),
     p256dh: text('p256dh').notNull(),
     auth: text('auth').notNull(),
+    /** No longer written (З821); retention `pushUserAgents` empties old values. */
     userAgent: text('user_agent'),
     createdAt: at('created_at').notNull().defaultNow(),
     lastOkAt: at('last_ok_at'),

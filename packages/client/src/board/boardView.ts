@@ -102,6 +102,8 @@ import {
   type PowerStep,
 } from './autoPower.ts';
 import { LifeClock, LifeLayer } from './life.ts';
+import { hasSkinLife, loadSkinLife } from './skinLife/index.ts';
+import { Rare, type SkinLife, type SkinLifeFactory } from './skinLife/kit.ts';
 import { cellAt, islandGeometry, TILE_LIFT, tileCoreAt, type IslandGeometry } from './island.ts';
 import { DEFAULT_GESTURES } from './gestures.ts';
 import { forwardPath, type Point } from './path.ts';
@@ -130,7 +132,7 @@ import {
 } from './pieceArt.ts';
 import { drawPawnPiece, type Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
-import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
+import { DIE_PX, MAX_DIE_CSS_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
@@ -185,6 +187,9 @@ const NAMES_FROM_STEP = 40;
  * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
  */
 const DICE_PER_STEP = 1.6;
+/** The finale's rings: radius in world px, and the radius on the page (CSS px) from which one of them is left out. */
+const FINALE_RING_R = 14;
+const FINALE_RING_MAX_CSS = 68;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -355,8 +360,6 @@ export class BoardView {
   private focusWait: number | null = null;
   /** The look the camera left for the picked cell, which a double tap right after the pick goes back to. */
   private focusFrom: { x: number; y: number; zoom: number } | null = null;
-  /** Ms left of the double-tap window after the camera left `focusFrom`; past it a double tap is a double tap. */
-  private focusAfter = 0;
   private readonly tokens = new Map<number, Graphics>();
   /** Page controls over the board, in canvas px (`setLabelBlockers`). */
   private labelBlockers: readonly Placed[] = [];
@@ -423,13 +426,21 @@ export class BoardView {
     (dt) => this.lifeFrame(dt),
     // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
     // Re-audit r5 i4 L4: and once the match plays, not while the role cards are dealt over the board.
-    (gap) => {
-      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap);
+    (gap, now) => {
+      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap, now);
     },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
   private lifeWanted = false;
   private lifeOn = false;
+  /** Spec §25 З610: the skin's own life (skinLife/): its things, its loaded module and whether it runs now. */
+  private readonly skinLifeLayer = new Container();
+  private skinLife: SkinLife | null = null;
+  private skinLifeModule: { readonly id: string; readonly create: SkinLifeFactory | null } | null =
+    null;
+  private skinLifeOn = false;
+  /** The rare scenes of that module, kept when its things are built again. */
+  private readonly skinRares = new Map<string, Rare>();
   /** Economy as the player's settings ask (D32). */
   private economy = false;
   /** #79 decision 3 / re-audit r2 H19: the board's own step down on a slow device (`setAutoPower`), 0 when off. */
@@ -480,6 +491,8 @@ export class BoardView {
     this.world.addChild(
       this.ground,
       this.env,
+      // Over the ground and the centre piece, under everything a player reads.
+      this.skinLifeLayer,
       this.marks,
       // Over the owner marks: the dimmed tiles keep their owners readable through the veil.
       this.highlightLayer,
@@ -503,6 +516,7 @@ export class BoardView {
     this.world.addChildAt(this.life.water, this.world.getChildIndex(this.ground) + 1);
     this.life.water.visible = false;
     this.life.sky.visible = false;
+    this.skinLifeLayer.label = 'skin-life';
     this.flagLayer.label = 'flags';
     this.flagLayer.addChild(this.flags);
     this.life.setRoofs(() => this.diorama?.roofs() ?? []);
@@ -672,6 +686,8 @@ export class BoardView {
     this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
+    this.dice.release();
+    this.badge.release();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
@@ -681,6 +697,7 @@ export class BoardView {
     this.paysThisFrame = 0;
     this.diorama?.step(dtMs);
     if (this.lifeOn) this.life.step(dtMs, false);
+    if (this.skinLifeOn) this.skinLife?.step(dtMs, false);
     const bouncing = this.stepBounce(dtMs);
     const raising = this.stepFlags(dtMs);
     const lowering = this.stepLowering(dtMs);
@@ -814,7 +831,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
+      this.watch = new FrameWatch({ capAware: true, again: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;
@@ -824,9 +841,13 @@ export class BoardView {
     this.applyEconomy();
   }
 
-  /** What the board does now (dev server e2e and the bench read it): the auto step and whether the island lives. */
-  get powerState(): { readonly step: PowerStep; readonly life: boolean } {
-    return { step: this.power, life: this.lifeOn };
+  /** What the board does now (dev server e2e and the bench read it): the auto step, whether the island and its skin live. */
+  get powerState(): {
+    readonly step: PowerStep;
+    readonly life: boolean;
+    readonly skinLife: boolean;
+  } {
+    return { step: this.power, life: this.lifeOn, skinLife: this.skinLifeOn };
   }
 
   /** Re-audit r2 H19: something lies over the board (`by`: a modal or the results, or the match sheet); life rests. */
@@ -926,8 +947,10 @@ export class BoardView {
       this.power < 2 &&
       (this.mode === 'normal' || this.mode === 'fast');
     this.lifeClock.set(on, this.economy || this.power >= 1);
-    if (on === this.lifeOn) return;
+    const was = this.lifeOn;
     this.lifeOn = on;
+    this.updateSkinLife();
+    if (on === was) return;
     // Without life the moving ripples and the sky leave the scene: the cached island has its own still ripples.
     this.life.water.visible = on;
     this.life.sky.visible = on;
@@ -937,6 +960,63 @@ export class BoardView {
     }
   }
 
+  /**
+   * Spec §25 З610: the skin's own life runs with the island's, but not in «Економія» or on a device that stepped down.
+   * Its module is asked for the first time it may run, so other skins and still boards never load it.
+   */
+  private updateSkinLife(): void {
+    const id = this.skin?.id;
+    const on =
+      this.lifeOn && !this.economy && this.power === 0 && id !== undefined && hasSkinLife(id);
+    if (on && this.skinLifeModule?.id !== id) {
+      this.skinLifeModule = { id, create: null };
+      this.skinRares.clear();
+      void loadSkinLife(id).then((create) => {
+        if (this.gone || create === null || this.skinLifeModule?.id !== id) return;
+        this.skinLifeModule = { id, create };
+        this.updateSkinLife();
+      });
+    }
+    if (on && this.skinLife === null && this.skinLifeModule?.create != null) {
+      const env = (label: string): Sprite[] =>
+        this.env.children.filter((c): c is Sprite => c instanceof Sprite && c.label === label);
+      this.skinLife = this.skinLifeModule.create({
+        layer: this.skinLifeLayer,
+        geo: this.geo,
+        width: this.app.screen.width,
+        height: this.app.screen.height,
+        centre: env('env-centre')[0] ?? null,
+        ornaments: env('env-ornament'),
+        cssPerPx: () => this.cssPerWorldAtOverview(),
+        rare: (name, gaps, lengthMs) => {
+          const r = this.skinRares.get(name) ?? new Rare(gaps, lengthMs);
+          this.skinRares.set(name, r);
+          return r;
+        },
+      });
+      // Everything in its place before the first frame that shows it.
+      this.skinLife.step(0, false);
+    }
+    const runs = on && this.skinLife !== null;
+    if (runs === this.skinLifeOn) return;
+    this.skinLifeOn = runs;
+    this.skinLifeLayer.visible = runs;
+    this.life.setGull(!runs);
+    if (!runs) {
+      this.skinLife?.rest();
+      this.redraw();
+    }
+  }
+
+  /** The skin's life stands on the centre piece and the ornaments: it goes with them (a new size, a new pack). */
+  private dropSkinLife(): void {
+    this.skinLife?.rest();
+    this.skinLife = null;
+    this.skinLifeOn = false;
+    this.life.setGull(true);
+    for (const c of this.skinLifeLayer.removeChildren()) c.destroy({ children: true });
+  }
+
   /** A frame of the slow life clock; the board's own ticker steps the layer itself while it runs. */
   private lifeFrame(dtMs: number): void {
     // The app may already be gone: BoardCanvas destroys it before the view (destroy() stops this clock).
@@ -944,6 +1024,7 @@ export class BoardView {
     // The camera's fit settles with the safe area: life sizes follow it while the board is still.
     this.life.setScreen(this.cssPerWorldAtOverview());
     this.life.step(dtMs, true);
+    if (this.skinLifeOn) this.skinLife?.step(dtMs, true);
     this.app.render();
   }
 
@@ -1026,6 +1107,11 @@ export class BoardView {
     if (p === undefined || p === null) return null;
     const k = this.world.scale.x;
     return { x: p.x * k + this.world.x, y: p.y * k + this.world.y };
+  }
+
+  /** CSS px per canvas px (the page scales the canvas to its slot). */
+  get cssPerCanvasPx(): number {
+    return this.display;
   }
 
   /** A cell step on the page now, in CSS px (the camera and the canvas's scale both count). */
@@ -1111,14 +1197,18 @@ export class BoardView {
     this.redraw();
   }
 
-  /** Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. */
-  doubleTapAt(x: number, y: number): void {
+  /**
+   * Island plan I-G1: a double tap zooms in on its point, or back to the whole board when already zoomed in. `picked`:
+   * its first tap picked a cell. The fingers' own times decide that it is a double tap, not how many frames went by
+   * since: on a busy phone the camera was already at the cell, and the double tap took the board back instead.
+   */
+  doubleTapAt(x: number, y: number, picked: boolean): void {
     // Island plan I-G3: the first tap of the two picked the cell and sent the camera to it (or is about to). That move
     // gives way: the double tap zooms in about its own point from where the board is shown now.
-    const fromPick = this.aimsAtFocus() && (this.focusWait !== null || this.focusFrom !== null);
+    const fromPick = picked && this.aimsAtFocus();
     const from = this.focusFrom;
     this.dropFocus();
-    // Back at once to what the fingers saw (the move has only begun), so the double tap's point stays under them.
+    // Back at once to what the fingers saw, so the double tap's point stays under them.
     if (fromPick && from !== null) {
       this.camera.lookAt(from.x, from.y, from.zoom);
       this.camera.snap();
@@ -1127,6 +1217,11 @@ export class BoardView {
     const { zoom } = this.camera.aim;
     if (zoom > 1.01 && !fromPick) this.overview();
     else this.zoomAt(Math.max(1, ZOOM / zoom), x, y, false);
+  }
+
+  /** Whether the camera has left for the picked cell: under a finger the board is no longer what it tapped. */
+  get leftForPick(): boolean {
+    return this.focusFrom !== null;
   }
 
   /** The zoom the camera is at or heading to (1 = the whole board). */
@@ -1465,24 +1560,17 @@ export class BoardView {
     this.focusLook = null;
     this.focusWait = null;
     this.focusFrom = null;
-    this.focusAfter = 0;
   }
 
   /** Counts down a finger's pick (`focusCell`) and sends the camera once the double-tap window is over. */
   private stepFocus(dtMs: number): boolean {
-    if (this.focusFrom !== null) {
-      // The window in which a second tap still makes the pick's tap a double tap.
-      this.focusAfter -= dtMs;
-      if (this.focusAfter <= 0) this.focusFrom = null;
-    }
-    if (this.focusWait === null) return this.focusFrom !== null;
+    if (this.focusWait === null) return false;
     this.focusWait -= dtMs;
     const f = this.focusLook;
     if (this.focusWait > 0 && f !== null) return true;
     this.focusWait = null;
     if (f === null) return false;
     this.focusFrom = this.camera.look;
-    this.focusAfter = DEFAULT_GESTURES.doubleTapMs;
     this.camera.lookAt(f.x, f.y, f.zoom);
     return true;
   }
@@ -1494,6 +1582,7 @@ export class BoardView {
   releaseFocus(): boolean {
     const f = this.focusLook;
     this.focusLook = null;
+    this.focusFrom = null;
     if (f === null) return false;
     if (this.focusWait !== null) {
       // The camera has not gone yet.
@@ -1750,6 +1839,18 @@ export class BoardView {
     this.redraw();
   }
 
+  /**
+   * Spec §25 З630: the colours of a pack whose pictures still load, so a room's own field does not start as the default
+   * one. A pack without its own board keeps the default colours, and an attached pack has its own already.
+   */
+  showColours(skin: SkinManifest): void {
+    if (this.skinTexture !== null || skin.environment === undefined) return;
+    this.skin = skin;
+    this.drawGroundArt();
+    if (this.cellNames.length > 0) this.setNames(this.cellNames);
+    this.redraw();
+  }
+
   /** Shows the buildings of a verified skin pack (#79) in the world layer, over the same board model. */
   attachSkin(skin: SkinManifest, texture: (id: string) => Texture | undefined): void {
     // Textures belong to the loaded pack, not to the layer: destroy the sprites only.
@@ -1766,6 +1867,7 @@ export class BoardView {
     this.select(this.selected);
     this.drawGroundArt();
     this.drawEnvironment(skin.environment, texture);
+    this.updateSkinLife();
     // The pack's group colours go into the names' dots too.
     if (this.cellNames.length > 0) this.setNames(this.cellNames);
     this.redraw();
@@ -2075,8 +2177,11 @@ export class BoardView {
     const grow = this.mode !== 'reduced';
     const at = { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
     const color = colorNumber(`player-${this.colourOf(player)}`);
-    for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
-      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
+    // Spec §25 З771, WCAG 2.3.1: three rings this large, one after another, flash over the limit; two do not.
+    const large = FINALE_RING_R * this.cssPerWorldAtOverview() * ZOOM > FINALE_RING_MAX_CSS;
+    const rings = grow ? FINALE_RINGS - (large ? 1 : 0) : 1;
+    for (let k = 0; k < rings; k++)
+      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, FINALE_RING_R);
     this.wakeFrame();
   }
 
@@ -2198,7 +2303,11 @@ export class BoardView {
   placeTokens(positions: ReadonlyMap<number, number>): void {
     if (positions !== this.cellOf) {
       this.cellOf.clear();
-      for (const [player, cell] of positions) this.cellOf.set(player, cell);
+      for (const [player, cell] of positions) {
+        this.cellOf.set(player, cell);
+        // Back on the board after their leaving had played (a replay going back, З790).
+        this.left.delete(player);
+      }
     }
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
@@ -2339,7 +2448,11 @@ export class BoardView {
     const stepCss = this.geo.cellLength * this.cssPerWorldAtOverview();
     if (!(stepCss > 0)) return 1;
     const floor = Math.max(MIN_DIE_CSS_PX / dieCss, MIN_SUM_CSS_PX / (SUM_FONT_PX * this.display));
-    return Math.min(1, Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss));
+    return Math.min(
+      1,
+      MAX_DIE_CSS_PX / dieCss,
+      Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss),
+    );
   }
 
   /** A die's size on the page, in CSS px (dev hook for e2e). */
@@ -2484,6 +2597,7 @@ export class BoardView {
     env: SkinManifest['environment'],
     texture: (id: string) => Texture | undefined,
   ): void {
+    this.dropSkinLife();
     for (const c of this.env.removeChildren()) c.destroy();
     if (env === undefined) return;
     const { width, height } = this.app.screen;

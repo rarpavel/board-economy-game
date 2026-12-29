@@ -1,0 +1,9 @@
+# Written by `cap sync` and Xcode.
+xcode/App/App/public/
+xcode/App/App/config.xml
+xcode/App/App/capacitor.config.json
+xcode/App/CapApp-SPM/symlinks/
+xcode/capacitor-cordova-ios-plugins/
+xcuserdata/
+*.xcuserstate
+build/

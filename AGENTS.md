@@ -8,6 +8,7 @@ Node 22 (.nvmrc), pnpm 10 (packageManager; `corepack enable`).
 - `pnpm lint` – ESLint (import direction between packages, engine purity, no Math.random)
 - `pnpm typecheck` – tsc per package (strict, noUncheckedIndexedAccess)
 - `pnpm test` – Vitest in every package (`pnpm --filter @rollisle/engine test` for one) + lint-rule fixtures in test/lint
+- `pnpm --filter @rollisle/engine conformance:full` – engine against the golden replays in `golden/`; `GOLDEN_DIR=DIR` runs a full corpus (how to make one: tools/README.md)
 - `pnpm format` / `pnpm format:check` – Prettier
 CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every PR that changes code, plus the DB/kill -9, golden and playtest-image jobs when their files change. Five critical browser scenarios and the two-tab restart (.github/workflows/critical.yml) run on every PR that touches the client or the server, and on main before each deploy (a red main is not deployed). The full Playwright e2e runs nightly on main: for client or room changes run `pnpm --filter @rollisle/client e2e` locally, or the full CI on the branch (`gh api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=<branch>`).
 
@@ -55,6 +56,6 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - Never: commit secrets or read .env files; force push; edit applied migrations, committed tests or golden replays; disable or skip tests; use Math.random; write to the Neon DB through MCP (it is read-only by design).
 
 ## Docs
-Product spec: docs/product/spec.md (v9) · Rules companions: docs/product/edge-cases.md, event-deck.md, engine-draft.md · Content: docs/product/meta-game.md, neutral-skin.md, space-skin.md, ux-spec-v2.md, texts-v1.md · Architecture: docs/architecture.md · Feature specs: docs/specs/ · Review rules: REVIEW.md
+Product spec: docs/product/spec.md (v9) · Rules companions: docs/product/edge-cases.md, event-deck.md, engine-draft.md · Content: docs/product/meta-game.md, neutral-skin.md, space-skin.md, steam-skin.md, ux-spec-v2.md, texts-v1.md · Architecture: docs/architecture.md · Feature specs: docs/specs/ · Review rules: REVIEW.md
 
 <!-- project-init -->

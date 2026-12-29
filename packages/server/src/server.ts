@@ -6,7 +6,7 @@ import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { MAX_FRAME_BYTES } from '@rollisle/protocol';
 import { toNodeHandler } from 'better-auth/node';
-import { AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
+import { APP_ORIGIN, AUTH_BASE_PATH, type GameAuth } from './auth/auth.ts';
 import { guardHttpServer, guardMatchmaking } from './http-guard.ts';
 import { MatchRoom, roomCodes } from './match-room.ts';
 import type { IpPolicy, RateLimitStore } from './rate-limit.ts';
@@ -51,6 +51,8 @@ import {
   PROGRESS_PATH,
   LAST_RESULT_PATH,
   HISTORY_PATH,
+  STORY_PATH,
+  PAST_MATCH_PATH,
   STATS_PATH,
   GOALS_PATH,
   GOALS_REPLACE_PATH,
@@ -72,6 +74,7 @@ import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
 import { roomSkins } from './shop/room-skins.ts';
 import { peopleOf } from './room-people.ts';
+import { handleMatchReplay, MATCH_REPLAY_PATH } from './meta/match-replay.ts';
 import { appearanceOf } from './shop/appearance.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
@@ -139,7 +142,7 @@ const FAKE_SHOP_CATALOGUE = catalogueOf([...SHOP_ITEMS, FAKE_TEST_ITEM]);
 export interface GameServerOptions {
   /** Better Auth (#69): its routes are served under /api/auth on the same port; null = no auth routes. */
   readonly auth?: GameAuth | null;
-  /** WEB_ORIGIN: when set, browsers may call the HTTP API from this origin only (CORS); null = any origin. */
+  /** WEB_ORIGIN: when set, browsers may call the HTTP API from this origin and the app's (APP_ORIGIN) only (CORS); null = any origin. */
   readonly webOrigin?: string | null;
   /** #70: where the client IP comes from (default: the socket address). */
   readonly ipPolicy?: IpPolicy;
@@ -208,8 +211,9 @@ export function createGameServer(options: GameServerOptions = {}): Server {
   const webOrigin = options.webOrigin ?? null;
   if (webOrigin !== null) {
     // Colyseus answers CORS for every HTTP route (preflights included) and echoes any origin by default.
-    matchMaker.controller.getCorsHeaders = () => ({
-      'Access-Control-Allow-Origin': webOrigin,
+    // The iPhone app's page is not on the site (ADR 0011), so it is the one other origin.
+    matchMaker.controller.getCorsHeaders = (headers) => ({
+      'Access-Control-Allow-Origin': headers.get('origin') === APP_ORIGIN ? APP_ORIGIN : webOrigin,
       Vary: 'Origin',
     });
   }
@@ -389,6 +393,10 @@ function mountAuth(
       app.all(new RegExp(`^${ACCOUNT_EXPORT_PATH}$`), (req, res) => {
         void handleAccountExport(auth, db, limits, req, res);
       });
+      // З790: a past match by turns, for those who sat in it.
+      app.all(MATCH_REPLAY_PATH, (req, res) => {
+        void handleMatchReplay(auth, db, limits, req, res);
+      });
       // #120: a push goes in the background; the policy may drop it, a failure is only logged.
       const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
@@ -471,6 +479,8 @@ function mountAuth(
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    app.all(STORY_PATH, shop);
+    app.all(PAST_MATCH_PATH, shop);
     // e2e (#237): the last email code of an address, so a test signs in with an account. Twice guarded: the store
     // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
     app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {

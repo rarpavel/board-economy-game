@@ -77,22 +77,19 @@ export function ToastStack({ toasts, onDismiss, label, testId, newestTestId }: T
   }, []);
   if (container === null) return null;
   return createPortal(
-    <ol
-      className="rl-toasts"
-      role="status"
-      aria-live="polite"
-      aria-label={label}
-      data-testid={testId}
-    >
-      {toasts.map((t, i) => (
-        <ToastView
-          key={t.id}
-          item={t}
-          onDismiss={onDismiss}
-          testId={i === 0 ? newestTestId : undefined}
-        />
-      ))}
-    </ol>,
+    // З770, WCAG 1.3.1: the live region is around the list, not on it: a role on `ol` left its items without a list.
+    <div role="status" aria-live="polite" aria-label={label} data-testid={testId}>
+      <ol className="rl-toasts">
+        {toasts.map((t, i) => (
+          <ToastView
+            key={t.id}
+            item={t}
+            onDismiss={onDismiss}
+            testId={i === 0 ? newestTestId : undefined}
+          />
+        ))}
+      </ol>
+    </div>,
     container,
   );
 }

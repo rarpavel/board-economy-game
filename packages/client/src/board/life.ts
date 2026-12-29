@@ -147,7 +147,7 @@ export function gullGap(k: number): number {
 }
 
 /** Point-in-polygon (even-odd). */
-function inside(poly: readonly Point[], p: Point): boolean {
+export function inside(poly: readonly Point[], p: Point): boolean {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i] as Point;
@@ -233,6 +233,7 @@ export class LifeLayer {
   private gulls = 0;
   private gullAt = 0;
   private gullFlight = -1;
+  private gullOn = true;
   private smokeCap = SMOKE_CAP;
   private breathing = false;
   /** Time into the current breath: it starts from rest each time the board settles (no pop to mid-breath). */
@@ -370,6 +371,14 @@ export class LifeLayer {
     this.foam.stroke({ width, color: colors.foam ?? colors.ripple, cap: 'round', join: 'round' });
   }
 
+  /** Spec §25 З610: whether the gull comes; a skin's own life sends its own flyer instead. */
+  setGull(on: boolean): void {
+    this.gullOn = on;
+    if (on) return;
+    this.gull.visible = false;
+    this.gullFlight = -1;
+  }
+
   /** Owners' flag cloths, each pivoting on its pole top. */
   setFlags(flags: ReadonlyMap<number, Container>): void {
     this.flags = flags;
@@ -482,7 +491,7 @@ export class LifeLayer {
   }
 
   private stepGull(dt: number): void {
-    if (this.width === 0) return;
+    if (this.width === 0 || !this.gullOn) return;
     if (this.gullFlight < 0) {
       this.gullAt += dt;
       if (this.gullAt < gullGap(this.gulls)) return;
@@ -529,10 +538,10 @@ export class LifeClock {
   /** When the last animation frame came (0 = none since the start). */
   private prev = 0;
   private readonly tick: (dt: number) => void;
-  private readonly onFrame: ((gap: number) => void) | undefined;
+  private readonly onFrame: ((gap: number, now: number) => void) | undefined;
 
   /** `onFrame` gets the gap since the previous animation frame on each one, never across a pause (auto power). */
-  constructor(tick: (dt: number) => void, onFrame?: (gap: number) => void) {
+  constructor(tick: (dt: number) => void, onFrame?: (gap: number, now: number) => void) {
     this.tick = tick;
     this.onFrame = onFrame;
   }
@@ -571,7 +580,7 @@ export class LifeClock {
 
   private readonly loop = (now: number): void => {
     this.frame = requestAnimationFrame(this.loop);
-    if (this.prev !== 0) this.onFrame?.(now - this.prev);
+    if (this.prev !== 0) this.onFrame?.(now - this.prev, now);
     this.prev = now;
     // The frame's report may have switched life off (auto power): the layer has rested, nothing more steps it.
     if (this.frame === null) return;

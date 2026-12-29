@@ -1,0 +1,224 @@
+/* A past match by turns (spec §25 З790): the board with the players over it, the turn's lines and the controls under it;
+   on a wide or a sideways screen the board on the left and the rest beside it. */
+@layer features {
+  .rl-ov.replay {
+    grid-template: auto auto minmax(12rem, 1fr) auto auto auto / minmax(0, 1fr);
+    grid-template-areas: 'head' 'players' 'board' 'log' 'controls' 'steps';
+    gap: var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface-0);
+    color: var(--ink);
+    outline: none;
+  }
+  /* Upright its parts are rows of the screen, around the board. */
+  .replay-side {
+    display: contents;
+  }
+  .replay-head {
+    grid-area: head;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .replay-head .rl-ov-close {
+    margin: 0;
+  }
+  .replay-where > * {
+    margin: 0;
+  }
+  .replay-where h2 {
+    font: var(--text-title);
+    font-variant-numeric: tabular-nums;
+  }
+  .replay-players {
+    grid-area: players;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .replay-players li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--r-sm);
+    background: var(--card);
+  }
+  .replay-players li[aria-current] {
+    background: var(--honey-soft);
+    box-shadow: 0 0 0 2px var(--honey);
+  }
+  .replay-players .rl2-portrait {
+    grid-row: span 2;
+  }
+  .replay-players .nick {
+    overflow: hidden;
+    font: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .replay-players li[data-out] > :not(.meta) {
+    opacity: 0.55;
+  }
+  .replay-players li[data-out] .meta {
+    overflow: hidden;
+    font: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .replay-players .cash-wrap {
+    justify-self: start;
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .replay-board {
+    grid-area: board;
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--r-md);
+    background: var(--board-water, var(--island-water));
+    touch-action: pan-x pan-y;
+  }
+  .replay-board > .board-wrap,
+  .replay-board .board-slot,
+  .replay-board > .loading-board {
+    position: absolute;
+    inset: 0;
+    aspect-ratio: auto;
+  }
+  .replay-board .board-slot canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+  }
+
+  /* Fixed height: a turn with more to say does not resize the board. */
+  .replay-log {
+    grid-area: log;
+    height: 6.5rem;
+    overflow-y: auto;
+    border-radius: var(--r-sm);
+    background: var(--card);
+  }
+  .replay-log .match-journal {
+    max-height: none;
+    overflow: visible;
+  }
+  .replay-moment {
+    margin: 0;
+    padding: var(--space-2) var(--space-3) 0;
+    font: var(--text-label);
+  }
+
+  .replay-controls {
+    grid-area: controls;
+    display: grid;
+    gap: var(--space-1);
+  }
+  .replay-moments,
+  .replay-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .replay-steps {
+    grid-area: steps;
+  }
+  .replay-to {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-sm);
+  }
+  .replay-to[aria-pressed='true'] {
+    border-color: var(--honey);
+    background: var(--honey-soft);
+  }
+  .replay-steps > :nth-child(2) {
+    flex: 1 1 0;
+    min-width: min-content;
+    padding-inline: var(--space-2);
+  }
+  /* Large text: the three stay in one row while the words fit. */
+  html[data-text-large] .replay-steps > :nth-child(2) {
+    font: var(--text-label);
+  }
+  .replay-steps > :not(:nth-child(2)) {
+    min-width: var(--control-md);
+    padding-inline: var(--space-2);
+  }
+  .replay-play {
+    width: 1.375rem;
+    height: 1.375rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .replay-steps [aria-disabled] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  @media (orientation: landscape) {
+    .rl-ov.replay {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr) min(50vw, clamp(17rem, 34vw, 24rem));
+      grid-template-areas: 'board side';
+      column-gap: var(--space-3);
+    }
+    /* A low screen or large text: this column scrolls, the board and the steps stay. */
+    .replay-side {
+      grid-area: side;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      min-height: 0;
+      padding-inline: var(--space-1);
+      overflow-y: auto;
+    }
+    .replay-side > * {
+      flex-shrink: 0;
+    }
+    .replay-side > .replay-log {
+      flex: 1 1 0;
+      min-height: 4rem;
+      height: auto;
+    }
+    .replay-steps {
+      position: sticky;
+      bottom: 0;
+      z-index: var(--z-raise);
+      padding-bottom: var(--space-1);
+      background: var(--surface-0);
+    }
+  }
+  /* A phone sideways: the players take less, their colours are on the board. */
+  @media (orientation: landscape) and (max-height: 430px) {
+    .rl-ov.replay {
+      padding-block: var(--space-2);
+    }
+    .replay-players {
+      grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
+    }
+    .replay-players li {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: 0;
+    }
+    .replay-players .rl2-portrait {
+      display: none;
+    }
+    .replay-side > .replay-log {
+      min-height: 3rem;
+    }
+  }
+}

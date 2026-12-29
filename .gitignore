@@ -40,6 +40,9 @@ CLAUDE.local.md
 # Python
 __pycache__/
 
+# The client inside the iPhone app (apps/ios)
+packages/client/dist-app/
+
 # Packaged desktop app (apps/desktop)
 apps/desktop/out/
 apps/shots/

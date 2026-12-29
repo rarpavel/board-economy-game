@@ -3,9 +3,10 @@
  * picture of the player's own result and a link to the game; where there is no such menu the picture is downloaded, and
  * where a download is dropped too it opens on the screen with the link beside it. Nothing goes to the server.
  */
+import { copyText } from '../app/copyText.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { siteOrigin } from '../app/siteOrigin.ts';
 import type { BoardLook } from '../board/looks.ts';
-import { playerOfSeat } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { skinName } from '../og/og.ts';
@@ -14,6 +15,7 @@ import { Icon } from '../ui/icon/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
 import { resultPicture as drawDefault, type PictureFacts } from './resultPicture.ts';
 import { clockText } from './results.ts';
+import { useSeatColour } from './seatColours.ts';
 import { shareResult } from './shareResult.ts';
 
 /** The picture is drawn once the win sequence (≤ 3.5 s) is over, so the menu opens within the tap that asked for it. */
@@ -45,11 +47,13 @@ export function ShareResult({
   draw = drawDefault,
 }: ShareResultProps) {
   const { t, locale } = useI18n();
+  /** The pawn on the picture has the colour the player had on the board (З570), not the colour of the turn order. */
+  const colour = useSeatColour()(seat);
   const won = place === 1;
   const heading = won ? t('ui.results.won') : t('ui.results.placeTitle', { place });
   const facts: PictureFacts = {
     skin,
-    player: playerOfSeat(seat),
+    player: colour,
     look,
     won,
     heading,
@@ -61,9 +65,9 @@ export function ShareResult({
         ? []
         : [{ label: t('ui.results.shareClock'), value: clockText(clockMs) }]),
     ],
-    address: location.host,
+    address: new URL(siteOrigin()).host,
   };
-  const text = t('ui.results.shareText', { result: heading, link: location.origin });
+  const text = t('ui.results.shareText', { result: heading, link: siteOrigin() });
   // The facts as text: the picture is drawn again only when something on it changed (the language, a late clock).
   const key = JSON.stringify(facts);
   const drawn = useRef<{ readonly key: string; readonly picture: Promise<Blob> } | null>(null);
@@ -115,11 +119,8 @@ export function ShareResult({
       await navigator.share({ text }).catch(() => undefined);
       return;
     }
-    const copied = await navigator.clipboard?.writeText(location.origin).then(
-      () => true,
-      () => false,
-    );
-    say(copied === true ? t('ui.friends.copied') : location.origin);
+    const copied = await copyText(siteOrigin());
+    say(copied ? t('ui.friends.copied') : siteOrigin());
   };
 
   return (
