@@ -3,6 +3,7 @@
  * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
  * it is and `owner_machine` must still be this machine.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
@@ -260,6 +261,44 @@ export async function appendActions(
       set seq = excluded.seq, state = excluded.state, room = excluded.room, written_at = now()
     returning match_id`);
   return r.rows.length === 1 ? { ok: true } : { ok: false, reason: 'conflict' };
+}
+
+/**
+ * After a write whose answer was lost (a client-side timeout, a dropped connection) the statement may still have
+ * landed. Returns the last seq of `entries` that is stored, `expectedSeq` when none is, or null when the match moved
+ * some other way: another owner, not live, or a stored row that is not ours.
+ */
+export async function writtenUpTo(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  expectedSeq: number,
+  entries: readonly JournalEntry[],
+): Promise<number | null> {
+  const [m] = await db
+    .select({ lastSeq: matches.lastSeq })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.id, matchId),
+        eq(matches.ownerMachine, machineId),
+        inArray(matches.status, LIVE),
+      ),
+    );
+  if (m === undefined || m.lastSeq < expectedSeq || m.lastSeq > expectedSeq + entries.length)
+    return null;
+  const rows = await db
+    .select({
+      seq: journal.seq,
+      actor: journal.actor,
+      clientActionId: journal.clientActionId,
+      action: journal.action,
+    })
+    .from(journal)
+    .where(and(eq(journal.matchId, matchId), gt(journal.seq, expectedSeq)))
+    .orderBy(asc(journal.seq));
+  const ours: unknown = JSON.parse(JSON.stringify(entries.slice(0, m.lastSeq - expectedSeq)));
+  return isDeepStrictEqual(rows.map(toJournalEntry), ours) ? m.lastSeq : null;
 }
 
 /** Everything #64 needs to rebuild a match: its row, seats, the whole journal in seq order and the snapshot. */
