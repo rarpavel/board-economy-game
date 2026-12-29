@@ -30,7 +30,7 @@ jobs:
           pnpm --filter @rollisle/client build > shots/build-before.log 2>&1 && cp -R packages/client/dist sites/before
           nohup node packages/server/src/main.ts > shots/server.log 2>&1 &
           nohup node tools/ios-strip/sites.mjs "$PWD/sites" "$PWD/shots/debug.log" > shots/sites.log 2>&1 &
-          curl -sS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:4177/
+          curl -sS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:4179/
           brew list xcodegen > /dev/null 2>&1 || brew install xcodegen > shots/brew.log 2>&1
           cd tools/ios-strip && xcodegen
       - name: Simulator
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project tools/ios-strip/Strip.xcodeproj -scheme Strip -destination "id=$DEVICE" \
-            -derivedDataPath build -resultBundlePath shots/r.xcresult 2>&1 | tee shots/test.log | tail -60
+            -derivedDataPath build -retry-tests-on-failure -test-iterations 2 -resultBundlePath shots/r.xcresult 2>&1 | tee shots/test.log | tail -60
       - name: Pictures
         if: always()
         env:

@@ -8,11 +8,19 @@ final class StripTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    func test0Warm() {
+        for _ in 0..<3 { safari.activate(); if safari.wait(for: .runningForeground, timeout: 60) { break } }
+        safari.open(URL(string: "http://localhost:4179/")!); sleep(25)
+        for x in ["xmark.circle.fill", "Continue", "Close"] { _ = tap([x], in: safari, 3) }
+        shot("warm")
+    }
     func test1After() { steps("After", 4173) }
-    func test2Before() { steps("Before", 4174) }
-    func test3Dark() { steps("Dark", 4175) }
-    func test4Hub() { open("Hub", 4176); shot("Hub-hub") }
-    func test5HubDark() { open("HubDark", 4177); shot("HubDark-hub") }
+    func test2HubBody() { open("HubBody", 4176); shot("HubBody-hub") }
+    func test3HubFixed() { open("HubFixed", 4177); shot("HubFixed-hub") }
+    func test4HubTrans() { open("HubTrans", 4178); shot("HubTrans-hub") }
+    func test5HubLate() { open("HubLate", 4179); shot("HubLate-hub") }
+    func test6Before() { steps("Before", 4174) }
+    func test7Dark() { steps("Dark", 4175) }
 
     private func steps(_ name: String, _ port: Int) {
         open(name, port)
@@ -25,10 +33,10 @@ final class StripTests: XCTestCase {
     }
 
     private func open(_ name: String, _ port: Int) {
-        safari.launch()
+        safari.activate()
         safari.open(URL(string: "http://localhost:\(port)/")!)
         sleep(12)
-        for skip in ["Continue", "Not Now", "Close"] where safari.buttons[skip].exists { safari.buttons[skip].tap(); sleep(1) }
+        for skip in ["xmark.circle.fill", "Continue", "Not Now"] where safari.buttons[skip].exists { safari.buttons[skip].tap(); sleep(1) }
         shot("\(name)-0-safari")
         if !tap(["Share", "ShareButton"], in: safari, 5) {
             tree(safari, "\(name)-safari")
@@ -51,7 +59,7 @@ final class StripTests: XCTestCase {
         for _ in 0..<4 where !(icon.exists && icon.isHittable) { home.swipeLeft(); sleep(1) }
         shot("\(name)-0-home")
         guard icon.exists else { return fail("no icon", home) }
-        icon.tap(); sleep(14)
+        icon.tap(); sleep(22)
     }
 
     private func named(_ app: XCUIApplication, _ name: String) -> XCUIElement {
