@@ -5,7 +5,7 @@ import { AUTH_BASE_PATH, createAuth, type GameAuth } from './auth/auth.ts';
 import { botLevelAnswer, PROFILE_BOT_LEVEL_PATH } from './profile.ts';
 import { createGameServer } from './server.ts';
 
-const PORT = 34_000 + (process.pid % 1000);
+const PORT = 14_000 + (process.pid % 1000);
 const HOST = `http://127.0.0.1:${PORT}`;
 const URL_ = `${HOST}${PROFILE_BOT_LEVEL_PATH}`;
 

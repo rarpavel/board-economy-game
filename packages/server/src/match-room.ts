@@ -4425,7 +4425,6 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (presence !== null) send(client, presence);
     const slow = this.slowMessage();
     if (slow.type === 'slow' && slow.seats.length > 0) send(client, slow);
-    if (this.botStyles.size > 0) send(client, this.botStylesMessage());
     send(client, this.appearanceMessage());
     if (viewer.kind === 'seat') {
       send(client, this.playersMessage(seatUserOf(client)?.userId ?? null));
@@ -4487,6 +4486,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, { type: 'build', serverBuild: MatchRoom.serverBuild });
     // #117, #119: the board the match is dealt on (spectators too).
     send(client, { type: 'roomSkin', skin: this.skin });
+    if (this.botStyles.size > 0) send(client, this.botStylesMessage());
   }
 
   private broadcastLobby(): void {

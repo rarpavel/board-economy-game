@@ -472,7 +472,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('lobbyBotExpert') }),
   /**
-   * Spec §25 З901 (D1161): the character of each expert bot, for its player card. Sent on join, only when the match
+   * Spec §25 З901 (D1161): the character of each expert bot, for its player card. Sent after `welcome`, only when the match
    * has expert bots. A seat a friend took over stays listed; the client shows it for bots only. Additive message
    * (protocol 8): older clients ignore it.
    */
