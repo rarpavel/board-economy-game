@@ -14,13 +14,18 @@ final class StripTests: XCTestCase {
         for x in ["xmark.circle.fill", "Continue", "Close"] { _ = tap([x], in: safari, 3) }
         shot("warm")
     }
-    func test1After() { steps("After", 4173) }
-    func test2HubBody() { open("HubBody", 4176); shot("HubBody-hub") }
-    func test3HubFixed() { open("HubFixed", 4177); shot("HubFixed-hub") }
-    func test4HubTrans() { open("HubTrans", 4178); shot("HubTrans-hub") }
-    func test5HubLate() { open("HubLate", 4179); shot("HubLate-hub") }
-    func test6Before() { steps("Before", 4174) }
-    func test7Dark() { steps("Dark", 4175) }
+    func test1Hub() { open("Hub", 4179); shot("Hub-hub"); walk("Hub", "Play", "Profile", "Start with bots") }
+    func test2Light() { steps("Light", 4173); press("Далі"); sleep(8); shot("Light-4-hub"); walk("Light", "Грати", "Профіль", "Почати з ботами") }
+    func test3Dark() { steps("Dark", 4175); press("Далі"); sleep(8); shot("Dark-4-hub"); walk("Dark", "Грати", "Профіль", "Почати з ботами") }
+
+    private func walk(_ name: String, _ play: String, _ profile: String, _ start: String) {
+        if tap([profile], in: web, 5) { sleep(4); shot("\(name)-5-profile"); _ = tap([play], in: web, 5); sleep(3); shot("\(name)-6-back") }
+        tree(web, "\(name)-hub")
+        let all = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", play)).allElementsBoundByIndex
+        if let big = all.max(by: { $0.frame.width < $1.frame.width }) { big.tap() }
+        sleep(3); shot("\(name)-7-sheet"); tree(web, "\(name)-sheet")
+        press(start); sleep(20); shot("\(name)-8-match"); sleep(15); shot("\(name)-9-match")
+    }
 
     private func steps(_ name: String, _ port: Int) {
         open(name, port)

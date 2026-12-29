@@ -7,13 +7,9 @@ const [root, log] = process.argv.slice(2);
 const HUB = { 'rl.onboarded': '1' };
 const WATER = 'html,body{background:#4c9a9f!important}';
 const SITES = [
-  ['Before', 4174, 'before', {}],
-  ['After', 4173, 'after', {}],
+  ['Light', 4173, 'after', {}],
   ['Dark', 4175, 'after', { 'rl.theme': 'dark' }],
-  ['HubBody', 4176, 'after', HUB, `<style>${WATER}</style>`],
-  ['HubFixed', 4177, 'after', HUB, `<style>body::before{content:'';position:fixed;inset:0 0 auto;height:8px;background-color:#4c9a9f}</style>`],
-  ['HubTrans', 4178, 'after', HUB, `<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`],
-  ['HubLate', 4179, 'after', HUB, `<script>addEventListener('load',()=>setTimeout(()=>{const e=document.createElement('style');e.textContent='${WATER}';document.head.append(e)},6000))</script>`],
+  ['Hub', 4179, 'after', HUB],
 ];
 for (const [name, port, from, keys, extra = ''] of SITES) {
   const dir = join(root, `site-${name}`);

@@ -26,8 +26,6 @@ jobs:
         run: |
           mkdir -p shots sites
           pnpm --filter @rollisle/client build > shots/build-after.log 2>&1 && cp -R packages/client/dist sites/after
-          git checkout -q f8482632d5495c6b1d488ce5b8f39ba49523be59~1 -- packages/client/src packages/client/index.html
-          pnpm --filter @rollisle/client build > shots/build-before.log 2>&1 && cp -R packages/client/dist sites/before
           nohup node packages/server/src/main.ts > shots/server.log 2>&1 &
           nohup node tools/ios-strip/sites.mjs "$PWD/sites" "$PWD/shots/debug.log" > shots/sites.log 2>&1 &
           curl -sS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:4179/
