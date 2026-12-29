@@ -22,6 +22,7 @@
 | callback | `GET /api/auth/callback/google?state=app-…` (та сама адреса, що вже записана в Google) | 303 на `{origin}/app-return.html#code=<32>` або `#error=cancelled` / `#error=failed`; невідомий або вжитий state: 404. Cookie не ставить |
 | claim | `POST /api/account/social/app/claim` bearer, `{ code }` | 200 `{ result }`, для `signedIn` ще `token`; 400; 401; 404 код невідомий, вжитий, прострочений або від іншої сесії |
 
+- Без сесії (новий пристрій, З1030) можна лише `signIn`: `start` дає ще й `key`, а `claim` без bearer вимагає `{ code, key }`. Не більше 30 таких стартів за 10 хв з адреси, далі 429.
 - `state` (10 хв) і код повернення (2 хв) одноразові; PKCE і обмін коду Google лишаються на сервері.
 - `result` той самий, що в браузері: `linked`, `signedIn`, `exists`, `otherAccount`, `noAccount`, `inMatch`, `failed`.
 - Прив'язку і вхід робить Better Auth (id token у `link-social` і `sign-in/social`), злиття гостя те саме, що в `done`.

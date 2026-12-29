@@ -2,8 +2,9 @@
  * First launch (#94, UX v2 §6.1, mockups M14, M14b): an in-app browser hint (D131), language, month and year of birth,
  * then the nick. Nothing reaches the server before the age step passes (decision 1): the guest sign-in of #69 is the
  * first request. The one exception is a session moved from another browser (decision 6): its code, sent instead of
- * the age answer, is the first request, and only the code is sent. A player with an account signs in from the nick
- * step (issue 109): the age step has run by then, so the account inherits nothing it should not. Under 13 the player sees a neutral «not for you» screen (D320) and the device keeps only a «retry after» mark.
+ * the age answer, is the first request, and only the code is sent. The other is a player with an account (З1030): they
+ * sign in from any step without an age answer. The server creates nobody on a sign-in (sign-up is off), an account
+ * exists only past an age step, and its own 13–17 record holds here. Under 13 the player sees a neutral «not for you» screen (D320) and the device keeps only a «retry after» mark.
  */
 import { callFromLocation, inviteFromUrl, reportBlocked } from '../net/invite.ts';
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -24,7 +25,7 @@ import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { AcceptTerms } from '../legal/AcceptTerms.tsx';
 import { AccountApi } from '../net/account.ts';
-import { rememberAge } from '../push/ask.ts';
+import { forgetAge, rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
 import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
 import './onboarding.css';
@@ -36,8 +37,11 @@ type Step =
   | { readonly kind: 'age' }
   | { readonly kind: 'blocked'; readonly until: number }
   | { readonly kind: 'nick'; readonly nick: string | null }
-  /** issue 109, D165: «Вже маєш акаунт? Увійти» after the age step; the guest it made goes into the account. */
-  | { readonly kind: 'signIn'; readonly nick: string | null };
+  /**
+   * issue 109, З1030: «Вже маєш акаунт? Увійти»; `back` is the step it was tapped on. From the nick step there is a guest
+   * already, and it goes into the account (D165).
+   */
+  | { readonly kind: 'signIn'; readonly back: Step };
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const BRAND = 'Rollisle';
@@ -90,6 +94,7 @@ export function AgeBlocked() {
   useEffect(() => heading.current?.focus(), []);
   return (
     <main className="screen rl-onb" data-testid="age-blocked">
+      <div className="rl-onb-bar" aria-hidden="true" />
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
@@ -172,11 +177,6 @@ export function Onboarding({
   useEffect(() => {
     if (signedOut) takeSignedOut(tabStorage());
   }, [signedOut]);
-  /**
-   * g6 F5-H2: «Вже маєш акаунт? Увійти» from the first step. The age step still comes first (D165: it makes the guest
-   * the sign-in takes in), then the sign-in instead of the nick.
-   */
-  const [toSignIn, setToSignIn] = useState(false);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
@@ -261,7 +261,7 @@ export function Onboarding({
       // D765: 13–17 are not asked about statistics; what the first steps kept goes now.
       if (age !== null) analytics().minor();
       analytics().track('onboarding_step', { step: 'age', action: 'done' });
-      setStep(toSignIn ? { kind: 'signIn', nick } : { kind: 'nick', nick });
+      setStep({ kind: 'nick', nick });
     } catch (e) {
       // Only a refusal of the server is an AuthError; anything else means the server was not reached.
       setFailed(
@@ -344,6 +344,7 @@ export function Onboarding({
 
   return (
     <main className="screen rl-onb" data-testid="onboarding">
+      <div className="rl-onb-bar" aria-hidden="true" />
       <p className="rl-onb-brand" aria-hidden="true">
         {BRAND}
       </p>
@@ -419,11 +420,10 @@ export function Onboarding({
             variant="text"
             data-testid="onb-sign-in-first"
             onClick={() => {
-              setToSignIn(true);
               // The language on screen is the one chosen.
               localeStore().set(locale);
               analytics().track('onboarding_step', { step: 'lang', action: 'done' });
-              setStep({ kind: 'age' });
+              setStep({ kind: 'signIn', back: step });
             }}
           >
             {t('onb.nick.login')}
@@ -487,14 +487,8 @@ export function Onboarding({
           <h1 id="onb-age" className="rl-onb-title" tabIndex={-1} ref={focusHeading}>
             {t('onb.age.title')}
           </h1>
-          {/* Menus clarity audit r1 M8: why the game asks (three readers were wary); on the way to sign in, that line instead. */}
-          {toSignIn ? (
-            <p className="meta" data-testid="onb-sign-in-age">
-              {t('onb.signIn.ageFirst')}
-            </p>
-          ) : (
-            <p className="meta">{t('onb.age.why')}</p>
-          )}
+          {/* Menus clarity audit r1 M8: why the game asks (three readers were wary). */}
+          <p className="meta">{t('onb.age.why')}</p>
           {/* UX v2 §6.1: two lists, not a wheel, so the keyboard and screen readers work as the platform does. They stay the
               platform's own lists (its picker on a phone) in a field drawn like the kit's Select (round 2, u1 M1). */}
           <div className="rl-onb-pair">
@@ -569,17 +563,14 @@ export function Onboarding({
             <Button variant="text" onClick={() => setStep({ kind: 'claim' })}>
               {t('onb.claim.open')}
             </Button>
-            {/* Scenario audit r3 g6 L-1: the signed-out banner says «Увійди знову»; the age step had no way to. Age first
-              (legal gate), then the sign-in, as from the language step. */}
-            {!toSignIn && (
-              <Button
-                variant="text"
-                data-testid="onb-sign-in-age-step"
-                onClick={() => setToSignIn(true)}
-              >
-                {t('onb.nick.login')}
-              </Button>
-            )}
+            {/* Scenario audit r3 g6 L-1: the signed-out banner says «Увійди знову»; the age step had no way to. */}
+            <Button
+              variant="text"
+              data-testid="onb-sign-in-age-step"
+              onClick={() => setStep({ kind: 'signIn', back: step })}
+            >
+              {t('onb.nick.login')}
+            </Button>
           </div>
         </form>
       )}
@@ -632,7 +623,7 @@ export function Onboarding({
           <Button
             variant="text"
             data-testid="onb-sign-in"
-            onClick={() => setStep({ kind: 'signIn', nick: step.nick })}
+            onClick={() => setStep({ kind: 'signIn', back: step })}
           >
             {t('onb.nick.login')}
           </Button>
@@ -647,12 +638,31 @@ export function Onboarding({
           <LinkEmail
             api={new AccountApi(ENDPOINT, TOKENS)}
             mode="signIn"
+            noGuest={step.back.kind !== 'nick'}
             onLinked={() => {
+              if (step.back.kind !== 'nick') {
+                // No age step ran here: the account's own record on the server decides (З1030).
+                forgetAge(deviceStorage());
+                forgetLeft(deviceStorage());
+              }
               analytics().track('onboarding_step', { step: 'nick', action: 'skip' });
               onDone(true);
             }}
-            onCancel={() => setStep({ kind: 'nick', nick: step.nick })}
+            onCancel={() => setStep(step.back)}
           />
+          {step.back.kind !== 'nick' && (
+            <>
+              <Button
+                variant="text"
+                data-testid="onb-sign-in-start"
+                onClick={() => setStep({ kind: 'age' })}
+              >
+                {t('onb.signIn.start')}
+              </Button>
+              {/* The email or the provider's sign-in is this device's first request on this path. */}
+              <AcceptTerms />
+            </>
+          )}
         </section>
       )}
     </main>

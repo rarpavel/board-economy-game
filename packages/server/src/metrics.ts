@@ -115,6 +115,7 @@ export type RateLimitedWhat =
   | 'signup'
   | 'nick'
   | 'sessionClaim'
+  | 'socialStart'
   | 'otp'
   | 'friendCode'
   | 'invite'

@@ -21,6 +21,15 @@ export function rememberAge(storage: Storage, minorUntil: string | null): void {
   }
 }
 
+/** An account signed in here without an age step (З1030): this device's older answer was not about that player. */
+export function forgetAge(storage: Pick<globalThis.Storage, 'removeItem'>): void {
+  try {
+    storage.removeItem(AGE_KEY);
+  } catch {
+    // Nothing kept.
+  }
+}
+
 /** True / false from this device's age step; null when unknown. */
 export function localMinor(storage: Storage, now: Date): boolean | null {
   const v = storage.getItem(AGE_KEY);

@@ -19,6 +19,37 @@
       ),
       linear-gradient(var(--island-water), var(--island-water-deep));
   }
+  /* З1031: the game opened from an iPhone's home screen. iOS 27 paints the clock's strip with the colour of a fixed
+     element at the very top, or else blurs the page's cream over the water. The strip takes the water's own light
+     colour, and the water starts from it, so no edge shows. Browsers and the app shells keep their look. */
+  .rl-onb-bar {
+    display: none;
+  }
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) {
+      .screen.rl-onb {
+        --onb-top: color-mix(in srgb, var(--cream-hi) 40%, var(--island-water));
+        background:
+          linear-gradient(
+            var(--onb-top) env(safe-area-inset-top),
+            transparent calc(env(safe-area-inset-top) + 140px)
+          ),
+          radial-gradient(
+            120% 60% at 50% 0%,
+            color-mix(in srgb, var(--cream-hi) 55%, transparent),
+            transparent 70%
+          ),
+          linear-gradient(var(--island-water), var(--island-water-deep));
+      }
+      .rl-onb-bar {
+        display: block;
+        position: fixed;
+        inset: 0 0 auto;
+        height: max(6px, env(safe-area-inset-top));
+        background-color: var(--onb-top);
+      }
+    }
+  }
   .rl-onb-brand {
     flex: 1;
     display: grid;
@@ -59,8 +90,12 @@
     font: 800 1.5rem/1.2 var(--font-display);
     color: var(--ink);
   }
-  .rl-onb-title:focus {
+  /* Focus lands here for the screen reader only: neither the ring nor its inner band (on an iPhone it drew a pale
+     box around the title). */
+  .rl-onb-title:focus,
+  .rl-onb-blocked:focus {
     outline: none;
+    box-shadow: none;
   }
   /* Legal audit 22.12: the terms and the policy under «Далі» of the age step (links: .rl-legal-link in hub.css). */
   .rl-legal-accept {

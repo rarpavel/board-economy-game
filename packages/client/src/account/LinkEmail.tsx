@@ -28,6 +28,8 @@ export interface LinkEmailProps {
   readonly onCancel: () => void;
   /** `signIn`: a fresh device signs in to an existing account (the code goes straight to the sign-in). */
   readonly mode?: 'link' | 'signIn';
+  /** `signIn` with no guest on this device yet (З1030): what to do without an account is to start playing. */
+  readonly noGuest?: boolean;
   /** Google, Apple, Discord on offer; default: what the server lists (`/api/config`). */
   readonly providers?: readonly SocialProvider[];
   /** Injected in tests: runs one provider flow. */
@@ -41,6 +43,7 @@ export function LinkEmail({
   onLinked,
   onCancel,
   mode = 'link',
+  noGuest = false,
   providers: given,
   runSocial,
 }: LinkEmailProps) {
@@ -72,7 +75,7 @@ export function LinkEmail({
       setStep('exists');
       return;
     }
-    setLine(socialLine(r));
+    setLine(noGuest && r === 'noAccount' ? 'onb.signIn.noAccount' : socialLine(r));
   };
 
   /** `again`: «Надіслати ще раз» on the code step (g6 F1-M1) keeps the step and says the code went. */
@@ -183,6 +186,12 @@ export function LinkEmail({
         data-testid="link-code-step"
       >
         <p className="meta">{t('ui.account.codeSent', { email })}</p>
+        {/* The server never says whether an address has an account, so this line always shows. */}
+        {noGuest && (
+          <p className="meta" data-testid="link-no-mail">
+            {t('onb.signIn.noMail')}
+          </p>
+        )}
         <label className="rl-link-field">
           {t('ui.account.code')}{' '}
           <input

@@ -6,6 +6,8 @@
  *   2 minutes. `link` adds the provider to the signed-in player (a guest becomes the account, same id); `signIn`
  *   reaches the provider's existing account and, from a guest, merges the guest into it (D165). 401 no session, 403
  *   `deleting`, 404 provider not offered, 409 `inMatch` (a guest in a room is not merged, the same rule as email).
+ *   `signIn` also starts with no session at all (З1030: a fresh device, before the age step makes its guest): it can
+ *   only reach an account that exists, since sign-up is off, so nobody gets in or is created without an age answer.
  * - `POST /api/account/social/go` (a form the client submits as a top-level navigation, `ticket=`): only from a
  *   trusted origin (the browser sets `Origin`; another site cannot start a flow in the player's browser, so a login
  *   is never linked to somebody else's guest). Starts Better Auth's flow and sends the browser to the provider with
@@ -27,7 +29,8 @@ import type { LoginProvider } from '../auth/logins.ts';
 import { keepSessionCookie } from '../auth/session-cookie.ts';
 import type { Db } from '../db/client.ts';
 import { readBody, send } from '../profile.ts';
-import { CLIENT_IP_HEADER } from '../rate-limit.ts';
+import { metrics } from '../metrics.ts';
+import { CLIENT_IP_HEADER, isLoopback, type RateLimitStore } from '../rate-limit.ts';
 import { isDeleting } from './deleting.ts';
 import type { OnLinked } from './linked.ts';
 import { mergeGuestInto } from './merge.ts';
@@ -42,6 +45,8 @@ export const AUTH_RETURN_PAGE = '/auth-return.html';
 /** Ticket, hand-off and claim code all live this long (the provider's own pages included). */
 export const SOCIAL_TTL_MS = 10 * 60_000;
 const TICKET_TTL_MS = 2 * 60_000;
+/** З1030: provider sign-ins started without a session, per IP (a shared Wi‑Fi fits; each one is a row in the store). */
+export const SESSIONLESS_START_LIMIT = { windowMs: 10 * 60_000, max: 30 } as const;
 
 export type SocialResult =
   | 'linked'
@@ -67,6 +72,8 @@ export interface SocialDeps {
   /** Network audit r7 M2 (spec §25 З393): the same on the other slot during a rollout. */
   readonly seatElsewhere?: ((authorization: string) => Promise<boolean>) | null;
   readonly now?: () => number;
+  /** #70: shared counters for the starts without a session; null = no limit (unit tests). */
+  readonly limits?: RateLimitStore | null;
   /** #109 decision 8: `account_linked` for a guest merged here (a new link is reported by auth.ts). */
   readonly onLinked?: OnLinked;
 }
@@ -92,15 +99,16 @@ const StartBody = z.strictObject({
   popup: z.boolean(),
 });
 const Ticket = z.object({
-  userId: z.string(),
-  token: z.string(),
+  /** Both null for a sign-in started without a session (З1030). */
+  userId: z.string().nullable(),
+  token: z.string().nullable(),
   guest: z.boolean(),
   provider: Provider,
   intent: z.enum(['link', 'signIn']),
   popup: z.boolean(),
 });
 const Handoff = z.object({
-  userId: z.string(),
+  userId: z.string().nullable(),
   guest: z.boolean(),
   intent: z.enum(['link', 'signIn']),
   popup: z.boolean(),
@@ -115,6 +123,32 @@ export function bearer(req: IncomingMessage): Headers {
   if (req.headers.authorization !== undefined)
     headers.set('authorization', req.headers.authorization);
   return headers;
+}
+
+/**
+ * З1030: a request with no `Authorization` at all, from a device that has no session yet. A token the server does not
+ * know is not one: that stays 401.
+ */
+export function sessionless(req: IncomingMessage): boolean {
+  return req.headers.authorization === undefined;
+}
+
+/** Counts a start without a session; false = too many from this address. A store that fails lets it through. */
+export async function sessionlessStartAllowed(
+  deps: SocialDeps,
+  req: IncomingMessage,
+): Promise<boolean> {
+  const ip = (req.headers[CLIENT_IP_HEADER] as string | undefined) ?? 'unknown';
+  if (deps.limits == null || isLoopback(ip)) return true;
+  try {
+    const { windowMs, max } = SESSIONLESS_START_LIMIT;
+    const r = await deps.limits.hit(`social-start:${ip}`, windowMs, max, (deps.now ?? Date.now)());
+    if (!r.allowed) metrics.rateLimited.inc('socialStart');
+    return r.allowed;
+  } catch (e) {
+    console.error('rate limit store failed', (e as Error).message);
+    return true;
+  }
 }
 
 /** The trusted browser origin of the request (`Origin`), or null. `*` in a pattern stands for a port. */
@@ -224,9 +258,10 @@ export async function handleSocialStart(
 ): Promise<void> {
   try {
     if (req.method !== 'POST') return send(res, 405);
-    const session = await deps.auth.api.getSession({ headers: bearer(req) });
-    if (session === null) return send(res, 401);
-    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    const fresh = sessionless(req);
+    const session = fresh ? null : await deps.auth.api.getSession({ headers: bearer(req) });
+    if (session === null && !fresh) return send(res, 401);
+    if (session !== null && isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     const raw = await readBody(req, 256);
     let body: z.infer<typeof StartBody> | null = null;
     try {
@@ -236,8 +271,11 @@ export async function handleSocialStart(
       body = null;
     }
     if (body === null) return send(res, 400, { error: 'invalid' });
+    // Linking needs the player the login is linked to.
+    if (session === null && body.intent !== 'signIn') return send(res, 401);
     if (!deps.providers.includes(body.provider)) return send(res, 404);
-    const guest = session.user.isAnonymous === true;
+    if (session === null && !(await sessionlessStartAllowed(deps, req))) return send(res, 429);
+    const guest = session?.user.isAnonymous === true;
     if (body.intent === 'signIn' && guest && deps.holdsSeat(session.user.id)) {
       return send(res, 409, { error: 'inMatch' });
     }
@@ -256,8 +294,8 @@ export async function handleSocialStart(
       deps.auth,
       TICKET(ticket),
       {
-        userId: session.user.id,
-        token: session.session.token,
+        userId: session?.user.id ?? null,
+        token: session?.session.token ?? null,
         guest,
         provider: body.provider,
         intent: body.intent,
@@ -290,13 +328,17 @@ export async function handleSocialGo(
     const t = id.success ? await take(deps.auth, TICKET(id.data), Ticket, now) : null;
     if (t === null) return redirect(res, returnURL(origin, 'failed', false));
     const ctx = await deps.auth.$context;
-    const live = await ctx.internalAdapter.findSession(t.token);
-    if (
-      live === null ||
-      live.session.userId !== t.userId ||
-      live.session.expiresAt.getTime() <= now
-    ) {
-      return redirect(res, returnURL(origin, 'failed', t.popup));
+    if (t.token === null) {
+      if (t.intent !== 'signIn') return redirect(res, returnURL(origin, 'failed', t.popup));
+    } else {
+      const live = await ctx.internalAdapter.findSession(t.token);
+      if (
+        live === null ||
+        live.session.userId !== t.userId ||
+        live.session.expiresAt.getTime() <= now
+      ) {
+        return redirect(res, returnURL(origin, 'failed', t.popup));
+      }
     }
     const base = baseOf(req, deps.baseURL);
     const handoff = socialSecret();
@@ -366,12 +408,13 @@ async function forgetCookie(auth: GameAuth): Promise<string> {
 
 /**
  * Who may keep the new session `signedIn` of a provider's sign-in, started by `starter`: an account only itself; a
- * guest is merged into the account first (D165). A refusal ends the new session.
+ * guest is merged into the account first (D165). A refusal ends the new session. No starter (`userId` null, З1030): the
+ * device had no session, so there is nobody to merge or to mix up.
  */
 export async function settleSignIn(
   deps: SocialDeps,
   starter: {
-    readonly userId: string;
+    readonly userId: string | null;
     readonly guest: boolean;
     readonly provider?: LoginProvider | undefined;
   },
@@ -380,7 +423,7 @@ export async function settleSignIn(
     readonly session: { readonly token: string };
   },
 ): Promise<'signedIn' | 'otherAccount' | 'inMatch'> {
-  if (signedIn.user.id === starter.userId) return 'signedIn';
+  if (starter.userId === null || signedIn.user.id === starter.userId) return 'signedIn';
   const ctx = await deps.auth.$context;
   if (!starter.guest) {
     // An account signs in only as itself (a fresh session for «Видалити акаунт»): another account's login would

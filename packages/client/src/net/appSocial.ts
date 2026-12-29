@@ -4,8 +4,10 @@
  * hands the one-use code to `window.rollisleSignInReturn` as `app=<code>` or `app-error=<cancelled|failed>`. When
  * the page is not there (Android closed the app meanwhile) the shell opens `/auth-return.html#app=<code>` instead and
  * `resumeSocialReturn` (net/social.ts) claims it at the start. The code is worth something only with this device's
- * session, so a planted one does nothing.
+ * session, so a planted one does nothing. A device without a session (З1030) proves itself with the key its start got,
+ * kept on the device until the claim: the app may be closed while the player is at Google.
  */
+import { deviceStorage } from '../app/storage.ts';
 import type { AccountApi, SocialIntent, SocialProvider, SocialResult } from './account.ts';
 
 declare global {
@@ -17,6 +19,18 @@ declare global {
 
 /** The server keeps a flow this long (accounts/social.ts `SOCIAL_TTL_MS`). */
 const FLOW_MS = 10 * 60_000;
+
+const KEY = 'rl.appSignInKey';
+
+/** Keeps the key of the newest flow; null (a flow on a session) forgets the older one. */
+function keepKey(key: string | null): void {
+  try {
+    if (key === null) deviceStorage().removeItem(KEY);
+    else deviceStorage().setItem(KEY, key);
+  } catch {
+    // Nothing kept: the claim is refused and the player taps again.
+  }
+}
 
 /** The return the screen waits for, if any. */
 let waiting: ((back: AppReturn) => void) | null = null;
@@ -32,7 +46,9 @@ export function parseAppReturn(fragment: string): AppReturn | null {
 }
 
 export function settleAppReturn(api: AccountApi, back: AppReturn): Promise<SocialResult> {
-  return 'code' in back ? api.claimAppSocial(back.code) : Promise.resolve(back.error);
+  const key = deviceStorage().getItem(KEY);
+  keepKey(null);
+  return 'code' in back ? api.claimAppSocial(back.code, key) : Promise.resolve(back.error);
 }
 
 /** One flow; a new tap replaces the one still waiting (`cancelled`), as in the browser. */
@@ -46,6 +62,7 @@ export async function runAppSocial(
   const started = await api.startAppSocial(provider, intent);
   if ('refused' in started) return started.refused;
   waiting?.({ error: 'cancelled' });
+  keepKey(started.key);
   return new Promise<SocialResult>((resolve) => {
     const finish = (back: AppReturn): void => {
       if (waiting === finish) waiting = null;

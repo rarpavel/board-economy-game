@@ -51,8 +51,6 @@ afterEach(() => {
 });
 
 const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid=${id}]`);
-const button = (name: string) =>
-  [...host.querySelectorAll('button')].find((b) => b.textContent === name);
 const flush = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 function setValue(el: HTMLInputElement | HTMLSelectElement, value: string, event: string): void {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
@@ -113,14 +111,11 @@ describe('«Акаунт» (g6)', () => {
 });
 
 describe('«Увійти» from the first step (g6 F5-H2)', () => {
-  it('language → age with the note → sign-in, not the nick step', async () => {
+  it('language → sign-in, no age step (З1030) and not the nick step', async () => {
     render(<Onboarding onDone={() => undefined} />);
     expect(q('onb-sign-in-first')?.textContent).toBe('Вже маєш акаунт? Увійти');
     act(() => q('onb-sign-in-first')?.click());
-    expect(q('onb-sign-in-age')).not.toBeNull();
-    act(() => setValue(q('birth-month') as HTMLSelectElement, '3', 'change'));
-    act(() => setValue(q('birth-year') as HTMLSelectElement, '2000', 'change'));
-    await act(async () => button('Далі')?.click());
+    expect(q('birth-year')).toBeNull();
     expect(host.textContent).toContain('Вхід в акаунт');
     expect(q('nick')).toBeNull();
   });
