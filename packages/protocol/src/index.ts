@@ -49,6 +49,7 @@ export {
   ReactionId,
 } from './reactions.ts';
 export {
+  ChallengeId,
   CreateMatchOptions,
   HOST_MESSAGE,
   HostCommand,

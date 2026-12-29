@@ -102,6 +102,10 @@ export interface MatchSetup {
   readonly decisionScale?: Readonly<Partial<Record<TimedKind, number>>>;
   /** Animation table for the clock, seconds; default D236 (`ANIM`). Calibration compares other tables (D4-M6). */
   readonly anim?: AnimTable;
+  /** A prepared table (spec §25 З950): applied once, after the role pick, before the first move. */
+  readonly lay?: (state: MatchState) => MatchState;
+  /** Stops the run early (a challenge is decided); the state is returned as it stands. */
+  readonly stop?: (state: MatchState) => boolean;
 }
 
 export interface AnimTable {
@@ -410,7 +414,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   for (let step = 0; ; step++) {
     if (step >= maxSteps) throw new Error(`match did not finish in ${maxSteps} steps`);
     const s = state as MatchState;
-    if (s.status === 'finished') break;
+    if (s.status === 'finished' || setup.stop?.(s) === true) break;
     if (s.status === 'rolePick') {
       const pending = pendingDecisions(s);
       const p = pending[0];
@@ -419,6 +423,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
         continue;
       }
       sys({ type: 'SYS_ROLE_RESOLVE', randomPicks: {}, freeOrder: shuffle(rng, ROLE_IDS) });
+      if (setup.lay !== undefined) state = setup.lay(state as MatchState);
       continue;
     }
     if (s.roundStart) {

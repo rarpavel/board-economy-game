@@ -18,6 +18,7 @@ import {
 } from '@colyseus/core';
 import type { DomainEvent, MatchState, SeatId, Viewer } from '@rollisle/engine';
 import {
+  MAX_LIMIT_MIN,
   ACTION_MESSAGE,
   ActionEnvelope,
   ClientActionId,
@@ -125,6 +126,7 @@ import { roleGainSteps } from './role-gains.ts';
 import { runInSlices } from './slices.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
+import { challengeById, layChallenge, type Challenge } from '@rollisle/protocol/challenges';
 import { reportError } from './observability/sentry.ts';
 import type { RoomAnalytics } from './analytics/room-events.ts';
 import { ROOM_SKIN } from './invites/invites.ts';
@@ -603,6 +605,8 @@ const TURN_ANSWERS: ReadonlySet<string> = new Set([
 /** #95 decision 1: «Перша гра» = 4 seats (the person and 3 easy bots), 20 min; human timers off is set on the model. */
 const FIRST_GAME = { seats: 4, limitMin: 20 } as const;
 const FIRST_GAME_PACE = { noTimers: true, learningPace: true } as const;
+/** Spec §25 З950: a challenge counts rounds, so the match clock is as long as it goes and nobody is hurried. */
+const CHALLENGE_ROOM = { limitMin: MAX_LIMIT_MIN, noTimers: true } as const;
 
 /** JSON size of a decoded message; anything JSON cannot hold (BigInt from msgpack int64) counts as too large. */
 function jsonBytes(raw: unknown): number {
@@ -1223,7 +1227,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   canCallFriend(seat: number): boolean {
     const match = this.match;
     const table = this.lobby?.startedTable ?? null;
-    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    if (match === null || table === null || this.fixedRoom || this.shuttingDown) return false;
     const st = match.state;
     if (st.status !== 'playing' && st.status !== 'rolePick') return false;
     if (!this.callFriendWindow()) return false;
@@ -1268,7 +1272,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   canInviteToRematch(): boolean {
     const match = this.match;
     const table = this.lobby?.startedTable ?? null;
-    if (match === null || table === null || this.preset || this.shuttingDown) return false;
+    if (match === null || table === null || this.fixedRoom || this.shuttingDown) return false;
     const st = match.state;
     if (st.status === 'finished') {
       if (this.rematch === null || this.rematch.done) return false;
@@ -1499,6 +1503,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly droppedAtTurns = new Map<SeatId, number>();
   /** #95 «Перша гра»: 4 seats with 3 easy bots, 20 min, no human timers, the Builder given, starts on join. */
   private preset = false;
+  /**
+   * Spec §25 З950: a challenge. Its match lives in this process only: no journal, statistics, awards, league, ledger or
+   * product events, no rematch; it closes when its person leaves.
+   */
+  private challenge: Challenge | null = null;
+  /** The server fixed this solo room and started it on join: no code, no guests, no settings, nobody watches. */
+  private get fixedRoom(): boolean {
+    return this.preset || this.challenge !== null;
+  }
   /** Spec §25 З5: a newcomer's solo match without the preset; its easy bots play as in «Перша гра». */
   private newcomerBots = false;
   /** #96: ledger hints of the match, the state they last saw, the people's «Підказки» by lobby slot. */
@@ -1578,6 +1591,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const parsed = CreateMatchOptions.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'invalid create options');
     if (parsed.data.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
+    if (parsed.data.preset !== undefined && parsed.data.challenge !== undefined)
+      throw new ServerError(400, 'invalid create options');
     const persistence = MatchRoom.persistence;
     // D91, D123: while saving lags or the storage is down, running matches go on but new ones don't start.
     if (persistence !== null && !persistence.health.canStartMatches(MatchRoom.now())) {
@@ -1587,15 +1602,22 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.roomId = randomUUID();
     // #95 decision 1: the preset fixes the room; the client's seats and timing do not count.
     this.preset = parsed.data.preset === 'firstGame';
-    const room = this.preset ? FIRST_GAME : parsed.data;
+    this.challenge =
+      parsed.data.challenge === undefined ? null : challengeById(parsed.data.challenge);
+    const room = this.preset
+      ? FIRST_GAME
+      : this.challenge !== null
+        ? { seats: 1 + this.challenge.rivals.length, ...CHALLENGE_ROOM }
+        : parsed.data;
     this.maxClients = roomPlaces(room.seats);
     this.lobby = new Lobby(room.seats);
     this.settings = new RoomSettingsModel(room.seats, room);
     // Fixed whatever the person's history: «Без таймерів» and the learning values (D143).
     if (this.preset) this.settings.apply({ noTimers: true, learningPace: true }, 1);
+    if (this.challenge !== null) this.settings.apply({ ...CHALLENGE_ROOM, learningPace: false }, 1);
     this.setup = matchSetup(room.seats, this.preset ? { ...room, ...FIRST_GAME_PACE } : room);
-    // A first game is solo: nobody joins it by code.
-    this.code = this.preset ? null : roomCodes.claim();
+    // A first game or a challenge is solo: nobody joins it by code.
+    this.code = this.fixedRoom ? null : roomCodes.claim();
     if (persistence !== null) {
       try {
         await persistence.store.createWaiting({
@@ -1613,7 +1635,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     }
     void this.setMetadata({ code: this.code });
     MatchRoom.live.add(this);
-    if (!this.preset)
+    if (!this.fixedRoom)
       this.payingOff = MatchRoom.checkouts.subscribe((userId) => {
         if (!this.lobby.started && this.lobby.slotOfUser(userId) !== null) this.payingChanged();
       });
@@ -1758,7 +1780,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** З930: the message goes only where the server has watching on; «Перша гра» has nobody to show it to. */
   private get watchRules(): WatchRules | null {
-    return typeof MatchRoom.watch === 'string' || this.preset ? null : MatchRoom.watch;
+    return typeof MatchRoom.watch === 'string' || this.fixedRoom ? null : MatchRoom.watch;
   }
 
   /** З930: the match is on, its host allows it and the server has the strength for it. */
@@ -2041,7 +2063,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // #237: the others learn that a newcomer is in a checkout.
     this.payingChanged();
     // #95: «Перша гра» in one tap: the match starts as soon as its only person is in (guarded like the host start).
-    if (this.preset && req.kind === 'create') {
+    if (this.fixedRoom && req.kind === 'create') {
       try {
         this.start(client, seat.slot);
       } catch (e) {
@@ -2274,6 +2296,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       }
       void this.recheckWatchers();
     }
+    // З950: a challenge its person left is over; it frees its place on the server at once.
+    if (code === CloseCode.CONSENTED && seat !== null && this.challenge !== null) {
+      MatchRoom.noteEnded(this.roomId);
+      void this.disconnect();
+      return;
+    }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
     // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
@@ -2328,11 +2356,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (writer.pending) MatchRoom.keepWriting(this.roomId, writer);
       else writer.stop();
     } else if (
-      this.match === null &&
+      (this.match === null || this.challenge !== null) &&
       MatchRoom.persistence !== null &&
       STORED_ID.test(this.roomId)
     ) {
-      // A waiting room that never started: its routing row ends (and frees its code in the DB). A room refused in
+      // A waiting room that never started, or a challenge (З950: never written as a match): its routing row ends (and frees its code in the DB). A room refused in
       // onCreate (drain) kept Colyseus's short id and has no row (network audit r1 L5: a log line per refusal).
       await MatchRoom.persistence.store
         .abandon(this.roomId, new Date(MatchRoom.now()))
@@ -2381,7 +2409,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (parsed.data.type === 'seats') {
       // Scenario audit r2 group 1 M-4 (З111): a fifth friend fits without a new room. «Перша гра» keeps its 4.
       const seats = parsed.data.seats;
-      const refusal = this.preset ? 'WRONG_PHASE' : this.lobby.resize(slot, seats);
+      const refusal = this.fixedRoom ? 'WRONG_PHASE' : this.lobby.resize(slot, seats);
       if (refusal !== null) {
         send(client, { type: 'rejected', clientActionId: null, code: refusal });
         return;
@@ -2453,7 +2481,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (this.lobby.started) return reject('WRONG_PHASE');
       if (slot !== this.lobby.host) return reject('NOT_HOST');
       // «Перша гра» keeps its fixed room; a trial is for a solo room only.
-      if (this.preset || (trial !== undefined && this.lobby.list().length !== 1))
+      if (this.fixedRoom || (trial !== undefined && this.lobby.list().length !== 1))
         return reject('INVALID_MESSAGE');
       if (this.skinChecking) return reject('RATE_LIMITED');
       const userId = this.lobby.member(slot)?.userId ?? null;
@@ -3080,7 +3108,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.tradeResults?.noteHints(hinted.sends);
     // #64: a finished match no longer needs to outlive its sockets; the room goes once the last player leaves
     // (onDispose flushes the writer first).
-    if (match.state.status === 'finished') {
+    if (match.state.status === 'finished' && this.challenge !== null) {
+      // З950: the client shows how the challenge ended; nothing is voted or rewarded here.
+      this.autoDispose = true;
+      if (this.clients.length === 0) void this.disconnect();
+    } else if (match.state.status === 'finished') {
       // Network audit r6 M2 (spec §25 З349): the results room stays for its vote even with nobody on the line (a
       // voter away, the others gone home); rematchStep closes it at the end, or once decided with nobody left.
       this.autoDispose = false;
@@ -3485,7 +3517,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (this.heldStart && by === this.lobby.host) return;
     const now = MatchRoom.now();
     if (
-      !this.preset &&
+      !this.fixedRoom &&
       by === this.lobby.host &&
       !this.lobby.started &&
       this.payingHolders(now).length > 0
@@ -3496,7 +3528,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.resolveHeldStart();
       return;
     }
-    const table = this.lobby.start(by, MatchRoom.rng);
+    // З950: the prepared table has the person first.
+    const table = this.lobby.start(by, MatchRoom.rng, null, this.challenge !== null);
     if (typeof table === 'string') {
       send(client, { type: 'rejected', clientActionId: null, code: table });
       return;
@@ -3598,7 +3631,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** The `paying` message as it stands now; null outside the waiting room. */
   private payingMessage(): { type: 'paying'; slots: number[]; startInMs: number | null } | null {
-    if (this.lobby.started || this.preset) return null;
+    if (this.lobby.started || this.fixedRoom) return null;
     const now = MatchRoom.now();
     const slots = this.lobby
       .list()
@@ -3655,13 +3688,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const builderFor = this.preset ? (humans[0] ?? null) : null;
     // Р6-К7: a person on a first match gets a simple role among its two. A rematch follows a finished match, so
     // its players are not new (their stored count is from before it); an invited friend is not looked at.
-    const newcomers = this.isRematch
-      ? []
-      : humans.filter((seat) => {
-          const p = table.participants[seat];
-          const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
-          return member !== undefined && isNewcomer(member);
-        });
+    const newcomers =
+      this.isRematch || this.challenge !== null
+        ? []
+        : humans.filter((seat) => {
+            const p = table.participants[seat];
+            const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
+            return member !== undefined && isNewcomer(member);
+          });
     this.match = Match.start(
       dealStart(this.setup, table.seatOrder, MatchRoom.rng),
       MatchRoom.rng,
@@ -3677,6 +3711,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         reportError('first game builder', new Error(r.code));
       }
     }
+    const challenge = this.challenge;
+    if (challenge !== null) this.match.prepare((state) => layChallenge(state, challenge));
     this.startedAtMs = MatchRoom.now();
     this.timers = new RoomTimers(this.setup.settings, MatchRoom.now(), this.setup.timing);
     this.tradeGate = new TradeGate(this.setup.settings.tradeCooldownSec * 1000, this.match.state);
@@ -3685,11 +3721,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // always plays the easy bots (D133).
     const level: BotLevel = this.preset
       ? 'easy'
-      : roomBotLevel(
+      : (challenge?.bots ??
+        roomBotLevel(
           table.participants.flatMap((p) =>
             p.kind === 'human' ? [this.lobby.member(p.slot)?.botLevel ?? null] : [],
           ),
-        );
+        ));
     // Spec §25 З5: a newcomer alone with bots gets the first game's bots whichever button started the match, so its
     // first finished match shows building. Matches with other people and every later match are untouched.
     this.newcomerBots = !this.preset && humans.length === 1 && newcomers.length === 1;
@@ -3723,7 +3760,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.watchHost = hostSlot;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
     const persistence = MatchRoom.persistence;
-    if (persistence !== null) {
+    if (persistence !== null && challenge === null) {
       this.writer = new MatchWriter(
         persistence.store,
         this.roomId,
@@ -3898,7 +3935,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.hints = new RoomHints(seats, {
       // #95 decision 8: mandatory in «Перша гра».
       mandatory: this.preset,
-      store: MatchRoom.ledger,
+      // З950: a prepared table says nothing about what the person has learnt in real matches.
+      store: this.challenge === null ? MatchRoom.ledger : null,
       tradeCooldownMs: this.setup.settings.tradeCooldownSec * 1000,
       onError: (e) => {
         console.error('ledger', (e as Error).message);
@@ -4040,7 +4078,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     host: HostSettings,
   ): void {
     const analytics = MatchRoom.analytics;
-    if (analytics === null) return;
+    if (analytics === null || this.challenge !== null) return;
     const people = humans.flatMap((seat) => {
       const p = table.participants[seat];
       const member = p?.kind === 'human' ? this.lobby.member(p.slot) : undefined;
@@ -4095,7 +4133,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Issue 100 `trade_result`: to the sender of each closed offer, if a person. */
   private reportTrades(results: readonly TradeResult[]): void {
     const analytics = MatchRoom.analytics;
-    if (analytics === null || results.length === 0) return;
+    if (analytics === null || this.challenge !== null || results.length === 0) return;
     const participants = this.lobby.startedTable?.participants ?? [];
     for (const r of results) {
       const p = participants[r.seat];
@@ -4902,6 +4940,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** #97 decision 5: the level `start` will give the bots, as the members stand now. */
   private lobbyBotLevel(): BotLevel {
+    if (this.challenge !== null) return this.challenge.bots;
     return this.preset ? 'easy' : roomBotLevel(this.lobby.list().map((m) => m.botLevel ?? null));
   }
 }

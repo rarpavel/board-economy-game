@@ -42,6 +42,10 @@ export function learningLimitMin(seats: number): number {
   return seats === 5 ? 25 : 20;
 }
 
+/** «Випробування» (spec §25 З950); what each one is: `challenges.ts`. */
+export const ChallengeId = z.enum(['group', 'build', 'debt', 'behind', 'duel', 'underdog']);
+export type ChallengeId = z.infer<typeof ChallengeId>;
+
 export const CreateMatchOptions = z.strictObject({
   protocolVersion: z.int().min(1),
   /** Seats at the table, humans and bots together. */
@@ -61,6 +65,11 @@ export const CreateMatchOptions = z.strictObject({
    * the field, so clients send it only once the server is deployed.
    */
   preset: z.literal('firstGame').optional(),
+  /**
+   * Spec §25 З950: a challenge. The server fixes the room, the table and the bots, starts it on join, keeps it in
+   * memory only and ignores the other settings. Additive, as `preset`.
+   */
+  challenge: ChallengeId.optional(),
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
 
