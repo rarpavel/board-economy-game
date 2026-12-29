@@ -137,7 +137,9 @@ describe('applyDeletions', () => {
     }
   });
 
-  const DAYS = (n: number): Date => new Date(Math.floor(Date.now() / 1000) * 1000 + n * DAY);
+  // One reading of the clock: DAYS(5) as the input and DAYS(5) as the expected value must be the same date.
+  const NOW = Math.floor(Date.now() / 1000) * 1000;
+  const DAYS = (n: number): Date => new Date(NOW + n * DAY);
 
   it('deletes an account whose undo window ended between the list and the restore', async () => {
     const id = await user();
