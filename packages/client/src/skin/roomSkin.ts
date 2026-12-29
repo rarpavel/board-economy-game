@@ -21,13 +21,14 @@ const PACKS: Readonly<Record<string, string>> = {
   'skin.fantasy': '/skins/fantasy/1.0.0/',
   'skin.space': '/skins/space/1.0.0/',
   'skin.steam': '/skins/steam/1.0.0/',
+  'skin.reef': '/skins/reef/1.0.0/',
 };
 
-/** Fields that hang in a starry sky (`environment.surround` in their pack), known before the pack has loaded. */
-const IN_SKY: ReadonlySet<string> = new Set(['skin.space']);
+/** Fields in a starry sky or on the sea bed (`environment.surround` in their pack), known before the pack has loaded. */
+const NO_WAVES: ReadonlySet<string> = new Set(['skin.space', 'skin.reef']);
 
 /** Whether the sea is heard under a match on this field (З551). */
-export const hasSea = (skin: string): boolean => !IN_SKY.has(skin);
+export const hasSea = (skin: string): boolean => !NO_WAVES.has(skin);
 
 const KEY = 'rl.roomSkin';
 /** «Випадкове» (spec §25 З740): '1' while the field in `KEY` was drawn, not picked, and the next match draws again. */

@@ -28,7 +28,7 @@ describe('field achievements (З910)', () => {
     expect(FIELD_ACHIEVEMENTS.map((f) => f.skin)).toEqual(boards);
     const ids = [...FIELD_ACHIEVEMENTS.map((f) => f.id), ALL_FIELDS_PLAYED, ALL_FIELDS_WON];
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(['F01', 'F02', 'F03', 'F04', 'F05', 'F91', 'F92']);
+    expect(ids).toEqual(['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F91', 'F92']);
   });
 
   it('D1170: every achievement has the title or frame of the document, and the catalogue holds it', () => {

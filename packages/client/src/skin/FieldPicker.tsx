@@ -9,6 +9,7 @@ import { skinName } from '../og/og.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import fantasy from '../screens/hub/thumb-fantasy.webp';
 import island from '../screens/hub/thumb-island.webp';
+import reef from '../screens/hub/thumb-reef.webp';
 import space from '../screens/hub/thumb-space.webp';
 import steam from '../screens/hub/thumb-steam.webp';
 import ua from '../screens/hub/thumb-ua.webp';
@@ -24,6 +25,7 @@ const THUMBS: Readonly<Record<string, string>> = {
   'skin.fantasy': fantasy,
   'skin.space': space,
   'skin.steam': steam,
+  'skin.reef': reef,
 };
 
 /** The small picture of a field; null for one without its own (a field from the shop, a newer server's). */

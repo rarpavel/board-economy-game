@@ -16,6 +16,8 @@
 | `meta.ach.F04.desc` | Заверши партію на полі «Далека колонія» | Finish a game on the Far Colony board |
 | `meta.ach.F05.name` | Повний хід | Full Steam |
 | `meta.ach.F05.desc` | Заверши партію на полі «Мідна гавань» | Finish a game on the Copper Haven board |
+| `meta.ach.F06.name` | Глибоке занурення | Deep Dive |
+| `meta.ach.F06.desc` | Заверши партію на полі «Ліхтарний риф» | Finish a game on the Lamplight Reef board |
 | `meta.ach.F91.name` | Усі поля | Every Board |
 | `meta.ach.F91.desc` | Заверши партію на кожному полі (за весь час) | Finish a game on every board (all time) |
 | `meta.ach.F92.name` | Скрізь удома | At Home Everywhere |
@@ -30,5 +32,6 @@
 | F03 Світло в тумані | титул | Чарівний ліхтар | Magic Lantern |
 | F04 Далекий політ | титул | Хвіст комети | Comet Tail |
 | F05 Повний хід | титул | Мідний свисток | Copper Whistle |
+| F06 Глибоке занурення | титул | Перлинне сяйво | Pearl Glow |
 | F91 Усі поля | рамка | Вітрила | Sails |
 | F92 Скрізь удома | рамка | Роза вітрів | Wind Rose |

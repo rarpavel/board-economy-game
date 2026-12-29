@@ -105,6 +105,33 @@ export function shootingStar(rate: number): Samples {
   return chirps(rate, [[0, 2.2, 4600, 2300, 0.8, 0.3, 9]], 0.02);
 }
 
+/** Bubbles on their way up: a run of tiny quick blips, each sliding upward, far over the cues. */
+export function bubbles(rate: number): Samples {
+  const rnd = noise(0xb0bb);
+  const notes: Chirp[] = [];
+  let at = 0;
+  for (let i = 0; i < 14; i++) {
+    const from = 2300 + 500 * (1 + rnd());
+    const loud = Math.sin((Math.PI * (i + 1)) / 15);
+    notes.push([at, 0.045 + 0.015 * (1 + rnd()), from, from * 1.5, 0.3 + 0.6 * loud]);
+    at += 0.07 + 0.06 * (1 + rnd());
+  }
+  return chirps(rate, notes, 0);
+}
+
+/** A whale far out in the deep: three long low calls that slide, all under the cues. */
+export function whale(rate: number): Samples {
+  return chirps(
+    rate,
+    [
+      [0, 2.4, 150, 290, 0.8, 0.25, 4],
+      [2.7, 1.7, 310, 210, 0.7, 0.3, 5],
+      [4.8, 2.6, 230, 140, 0.6, 0.2, 3.5],
+    ],
+    0.2,
+  );
+}
+
 /** A gull over the water: long nasal calls that break upward and fall, then shorter ones. */
 export function gull(rate: number): Samples {
   const calls: readonly (readonly [number, number, number])[] = [
