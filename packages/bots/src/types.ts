@@ -38,6 +38,11 @@ export interface Table {
 export interface Rng {
   /** Uniform integer in [0, n), n ≥ 1. */
   int(n: number): number;
+  /**
+   * Only the fixed dice of a daily challenge have it (spec §25 З1020): the next draws belong to this moment of the
+   * match, whatever was drawn before. A live source has none, so nothing changes for it.
+   */
+  readonly at?: (moment: string) => void;
 }
 
 export interface BotInput {

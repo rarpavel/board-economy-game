@@ -11,6 +11,7 @@
  */
 import {
   BOT_LEVELS,
+  botMoment,
   createBot,
   createSubstituteBot,
   isLegal,
@@ -211,6 +212,7 @@ export class RoomBots {
   next(state: MatchState, now: number, rng: Rng): RoomBotMove | null {
     const ready = this.waiting(state).filter((w) => (this.readyAt.get(w.key) ?? now + 1) <= now);
     while (ready.length > 0) {
+      rng.at?.(`ready:${state.seq}`);
       const i = ready.length === 1 ? 0 : rng.int(ready.length);
       const w = ready[i];
       if (w === undefined) return null;
@@ -289,6 +291,7 @@ export class RoomBots {
     this.repeats.set(w.seat, { key: w.key, count });
     let intent: ClientIntent;
     try {
+      rng.at?.(botMoment(state, w.seat));
       intent = bot.decide(this.input(state, w, legal, rng));
     } catch (e) {
       console.error(`bot of seat ${w.seat} failed`, e);

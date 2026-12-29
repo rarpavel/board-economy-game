@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./challenges": "./src/challenges.ts"
+    "./challenges": "./src/challenges.ts",
+    "./daily": "./src/daily.ts",
+    "./day": "./src/day.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

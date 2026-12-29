@@ -13,6 +13,7 @@
     "simulate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/cli.ts",
     "calibrate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/calibrate.ts",
     "challenges": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/challenges.ts",
+    "daily": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/daily.ts",
     "advice": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/advice.ts"
   },
   "dependencies": {

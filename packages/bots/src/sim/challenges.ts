@@ -16,13 +16,14 @@ import {
   CHALLENGES,
   layChallenge,
   type Challenge,
+  type ChallengeTable,
 } from '@rollisle/protocol/challenges';
 import { bpCeil, cash, GROUP_IDS, groupCells, groupOf, nominal, owned, ownerOf } from '../board.ts';
 import { BOTS_CONFIG } from '../config.ts';
 import { createBot } from '../create.ts';
-import { createMediumLikeBot, MEDIUM_DEFAULTS } from '../medium.ts';
+import { createMediumLikeBot, MEDIUM_DEFAULTS, type MediumParams } from '../medium.ts';
 import { option } from '../tactics.ts';
-import type { Bot, BotInput, ClientIntent } from '../types.ts';
+import type { Bot, BotInput, ClientIntent, Rng } from '../types.ts';
 import { runMatch } from './match.ts';
 import { createNewbieBot } from './newbie.ts';
 import { seededRng } from './rng.ts';
@@ -109,14 +110,20 @@ function createTraderBot(): Bot {
   };
 }
 
-function person(kind: Person, c: Challenge): Bot {
+/** `habits` replaces what the player for the goal keeps in hand; the debtor and the trader have ways of their own. */
+export function person(kind: Person, c: ChallengeTable, habits: Partial<MediumParams> = {}): Bot {
   if (kind === 'lucky') return createLuckyBot();
   if (kind === 'newbie') return createNewbieBot();
   if (c.goal.kind === 'group') return createTraderBot();
   if (c.goal.kind === 'debtFree') return createDebtorBot();
   if (c.goal.kind === 'levels')
-    return createMediumLikeBot('medium', { ...MEDIUM_DEFAULTS, buildReserve: 60, buyReserve: 400 });
-  return createMediumLikeBot('medium', MEDIUM_DEFAULTS);
+    return createMediumLikeBot('medium', {
+      ...MEDIUM_DEFAULTS,
+      buildReserve: 60,
+      buyReserve: 400,
+      ...habits,
+    });
+  return createMediumLikeBot('medium', { ...MEDIUM_DEFAULTS, ...habits });
 }
 
 export interface ChallengeRate {
@@ -134,18 +141,30 @@ export function playChallenge(
   matches: number,
   seed = 1,
 ): ChallengeRate {
+  return playTable(c, matches, (i) => ({
+    you: person(kind, c),
+    rng: seededRng(seed * 1_000_003 + i),
+  }));
+}
+
+/** Plays the table `matches` times; `run` gives the person and the randomness of each. */
+export function playTable(
+  c: ChallengeTable,
+  matches: number,
+  run: (i: number) => { readonly you: Bot; readonly rng: Rng },
+): ChallengeRate {
   let won = 0;
   let rounds = 0;
   let sec = 0;
   for (let i = 0; i < matches; i++) {
-    const rng = seededRng(seed * 1_000_003 + i);
+    const { you, rng } = run(i);
     const status = (s: MatchState) =>
       challengeStatus(c, s, s.config.board, (seat: SeatId) => capitalOf(s, seat));
-    const run = runMatch(
+    const played = runMatch(
       {
         players: 1 + c.rivals.length,
         limitMin: 90,
-        bots: [person(kind, c), ...c.rivals.map(() => createBot(c.bots))],
+        bots: [you, ...c.rivals.map(() => createBot(c.bots))],
         roles: [c.you.role, ...c.rivals.map((r) => r.role)],
         table: { humans: [CHALLENGE_YOU], newcomers: [] },
         tempo: 'noTimers',
@@ -155,12 +174,12 @@ export function playChallenge(
       },
       rng,
     );
-    if (run.rejections.length > 0) throw new Error(run.rejections[0]);
-    if (status(run.state) === 'won') {
+    if (played.rejections.length > 0) throw new Error(played.rejections[0]);
+    if (status(played.state) === 'won') {
       won += 1;
-      rounds += run.state.round;
+      rounds += played.state.round;
     }
-    sec += run.realSec;
+    sec += played.realSec;
   }
   return {
     won,

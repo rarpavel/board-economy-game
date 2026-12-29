@@ -35,15 +35,19 @@ export type ChallengeGoal =
   /** Every rival is out of the match. */
   | { readonly kind: 'lastStanding' };
 
-export interface Challenge {
-  readonly id: ChallengeId;
-  readonly difficulty: 'easy' | 'medium' | 'hard';
+/** A prepared table with its goal: one of the six below, or the one of a day (`daily.ts`). */
+export interface ChallengeTable {
   readonly bots: 'easy' | 'intermediate' | 'medium';
   readonly goal: ChallengeGoal;
   /** The goal must be reached by the end of this round. */
   readonly rounds: number;
   readonly you: ChallengeSeat;
   readonly rivals: readonly ChallengeSeat[];
+}
+
+export interface Challenge extends ChallengeTable {
+  readonly id: ChallengeId;
+  readonly difficulty: 'easy' | 'medium' | 'hard';
 }
 
 const h = (cell: CellIndex, level?: 1 | 2 | 3): ChallengeCell =>
@@ -158,10 +162,10 @@ export const CHALLENGE_YOU = 0 as SeatId;
  * The table of the challenge laid over a match whose roles are picked (nobody has moved yet). Everything it does not
  * name (deck, settings, config) stays as dealt.
  */
-export function layChallenge(state: MatchState, c: Challenge): MatchState {
+export function layChallenge(state: MatchState, c: ChallengeTable): MatchState {
   const seats = [c.you, ...c.rivals];
   if (state.status !== 'playing' || state.globalTurn !== 1 || state.seats.length !== seats.length)
-    throw new Error(`challenge ${c.id}: the match is not at its first turn`);
+    throw new Error(`challenge ${c.goal.kind}: the match is not at its first turn`);
   const held = new Map(seats.flatMap((s, seat) => s.holdings.map((x) => [x.cell, { seat, x }])));
   return {
     ...state,
@@ -228,7 +232,7 @@ export function mortgagedOf(s: Pick<Seen, 'cells'>, you: SeatId = CHALLENGE_YOU)
  * cash that is already owed never wins. `capitalOf`: the capital the match's own results use.
  */
 export function challengeStatus(
-  c: Challenge,
+  c: ChallengeTable,
   s: Seen,
   board: MatchState['config']['board'],
   capitalOf: (seat: SeatId) => number,

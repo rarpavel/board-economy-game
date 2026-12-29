@@ -28,6 +28,7 @@ import type {
 import { groupCells, GROUP_IDS } from '../board.ts';
 import { isLegal, legalOptions, pendingDecisions, toAction, type Pending } from '../legal.ts';
 import type { Bot, BotInput, ClientIntent, Rng, Table } from '../types.ts';
+import { botMoment, globalMoment, rollMoment } from '../moment.ts';
 import { drawChance } from './chance.ts';
 import { shuffle } from './rng.ts';
 
@@ -258,6 +259,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   };
 
   // ---- start (SYS_START, SYS_ROLE_OFFERS) ----
+  rng.at?.('start');
   let startObjects: Partial<Record<SeatId, CellIndex>> | undefined;
   if (n === 5) {
     // К4, D53: one property per seat from 5 different groups.
@@ -292,8 +294,14 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   }
   sys({ type: 'SYS_ROLE_OFFERS', offers });
 
+  const chance = (): ReturnType<typeof drawChance> => {
+    rng.at?.(rollMoment(state as MatchState));
+    return drawChance(rng, config);
+  };
+
   const ask = (p: Pending): ClientIntent => {
     const s = state as MatchState;
+    rng.at?.(botMoment(s, p.seat));
     const forced = setup.roles?.[p.seat] ?? null;
     if (p.decision.kind === 'rolePick' && forced !== null)
       return { type: 'PICK_ROLE', role: forced };
@@ -394,7 +402,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
   /** Room default for a decision the seat did not take in time (SYS_TIMEOUT, D113, D219, D249). */
   const timeout = (s: MatchState, p: Pending): void => {
     const t = s.turn as NonNullable<MatchState['turn']>;
-    const c = drawChance(rng, config);
+    const c = chance();
     if (p.decision.kind === 'cardChoice') {
       sys({ type: 'SYS_TIMEOUT', scope: 'cardChoice', turnId: t.turnId });
     } else if (p.decision.kind === 'turn' && p.decision.phase === 'awaitBuy') {
@@ -419,7 +427,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       const pending = pendingDecisions(s);
       const p = pending[0];
       if (p !== undefined) {
-        apply(toAction(ask(p), p.seat, s.seq + 1, drawChance(rng, config)));
+        apply(toAction(ask(p), p.seat, s.seq + 1, chance()));
         continue;
       }
       sys({ type: 'SYS_ROLE_RESOLVE', randomPicks: {}, freeOrder: shuffle(rng, ROLE_IDS) });
@@ -427,6 +435,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
       continue;
     }
     if (s.roundStart) {
+      rng.at?.(globalMoment(s));
       sys({ type: 'SYS_GLOBAL_DRAW', order: shuffle(rng, GLOBALS) });
       clock += anim.card;
       real += anim.card;
@@ -500,7 +509,7 @@ export function runMatch(setup: MatchSetup, rng: Rng): MatchRun {
 
     const intent = ask(p);
     const before = s;
-    const ok = apply(toAction(intent, p.seat, s.seq + 1, drawChance(rng, config)));
+    const ok = apply(toAction(intent, p.seat, s.seq + 1, chance()));
     if (!ok) continue;
     if (p.decision.kind === 'auction') {
       if (auctionCost === 0) auctionCost = 6;
