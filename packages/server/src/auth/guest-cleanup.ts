@@ -34,6 +34,7 @@ export async function deleteStaleGuests(db: Db, now: Date): Promise<number> {
     return deleteUsersIn(
       tx,
       stale.map((u) => u.id),
+      'expired',
     );
   });
 }

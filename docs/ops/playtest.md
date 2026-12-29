@@ -95,7 +95,7 @@ sudo docker exec -it rollisle-db-1 psql -U rollisle rollisle # SQL console
 **Restore a dump** (ends the open matches): one command, no other step before or after it.
 
 ```bash
-sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump
+sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump   # players deleted since are deleted again (З830)
 ```
 
 It holds the deploy lock (the timer and a deploy wait), stops both slots, restores into a new database with

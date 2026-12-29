@@ -160,7 +160,12 @@ for (const size of SIZES) {
               // runner that line can come and go between two reads (CI, PRs 894, 898–902, 959), so the page watches for it from
               // before the buy. A later buy in the walk gives another chance, and the walk's end asks that it was met once.
               const checkEnd = p === host && !seen.end;
-              if (checkEnd) await eventLine(host, true);
+              if (checkEnd) {
+                await eventLine(host, true);
+                // The room ends the turn 2 s after the buy, and the line shows once the board has played it. With the full
+                // animation a slow runner (host at 10× CPU throttle) was still playing by then, and the line never showed.
+                await host.emulateMedia({ reducedMotion: 'reduce' });
+              }
               const line = checkEnd
                 ? blockedWhileShown(host, '[data-testid=auto-end]', SETTLED)
                 : null;
@@ -179,6 +184,7 @@ for (const size of SIZES) {
                     .catch(() => null),
                 ]);
                 await eventLine(host, false);
+                await host.emulateMedia({ reducedMotion: null });
                 endChecks.push(
                   met === null ? 'nothing' : met === 'button' ? 'button' : `line ${met.length}`,
                 );
