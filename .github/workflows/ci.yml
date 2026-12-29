@@ -348,6 +348,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The flash checks alone take up to 45 min on the slowest runners.
+        part: [flash, rest]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -359,7 +364,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
         timeout-minutes: 12
-      - run: pnpm --filter @rollisle/client bench
+      - run: pnpm --filter @rollisle/client bench ${{ matrix.part == 'flash' && '--grep' || '--grep-invert' }} 'flashes stay under the limit'
         env:
           CI: 'true'
       - if: failure()
