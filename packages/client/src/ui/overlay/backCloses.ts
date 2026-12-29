@@ -1,6 +1,6 @@
 /**
- * The system «back» (browser button, phone gesture) for a full-screen layer over a hub screen: it closes the layer and
- * leaves the screen under it open. The hub (Home.tsx) owns the page's `popstate` and asks here first: two listeners
+ * The system «back» (browser button, phone gesture) for a layer over a hub screen: it closes the top layer and leaves the
+ * screen under it open. The hub (Home.tsx) owns the page's `popstate` and asks here first: two listeners
  * on `window` run in the order they were added, so the layer cannot take the event from the hub by itself.
  */
 import { useEffect, useRef } from 'react';
@@ -14,19 +14,21 @@ export function closeOnBack(): boolean {
   return top !== undefined;
 }
 
-/** `rlHubScreen`: under the layer or after it, the entry counts as the hub screen's own too. */
-const ENTRY = { rlHubScreen: true, rlLayer: true };
+/** How many layers the current history entry stands for; `rlHubScreen`: it counts as the hub screen's own too. */
+const entryFor = (depth: number) => ({ rlHubScreen: true, rlLayer: depth });
+const entryDepth = (): number => (history.state as { rlLayer?: number } | null)?.rlLayer ?? 0;
 
-export function useBackCloses(onClose: () => void): void {
+/** One history entry per open layer: a layer over another layer needs its own, so «back» goes through both. */
+export function useBackCloses(onClose: () => void, open = true): void {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    // An entry left by a layer closed on screen serves the next one.
-    if ((history.state as { rlLayer?: boolean } | null)?.rlLayer !== true)
-      history.pushState(ENTRY, '');
+    if (!open) return;
     layers.push(close);
+    // An entry left by a layer closed on screen serves the next one.
+    if (entryDepth() < layers.length) history.pushState(entryFor(layers.length), '');
     return () => {
       layers.splice(layers.indexOf(close), 1);
     };
-  }, []);
+  }, [open]);
 }
