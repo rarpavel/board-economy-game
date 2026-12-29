@@ -38,12 +38,25 @@ export function toJournalEntry(row: unknown): JournalEntry {
 }
 
 /** D1: game JSON holds integers only. Throws on a float, NaN or Infinity anywhere in `value`. */
-export function assertIntegerJson(value: unknown, path = '$'): void {
-  if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value)) throw new Error(`non-integer number at ${path}`);
-  } else if (Array.isArray(value)) {
-    value.forEach((v, i) => assertIntegerJson(v, `${path}[${i}]`));
-  } else if (value !== null && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) assertIntegerJson(v, `${path}.${k}`);
+export function assertIntegerJson(value: unknown): void {
+  // Runs on the whole state at every write: the path is worked out only for the error.
+  const path = nonIntegerPath(value);
+  if (path !== null) throw new Error(`non-integer number at $${path}`);
+}
+
+function nonIntegerPath(value: unknown): string | null {
+  if (typeof value === 'number') return Number.isSafeInteger(value) ? null : '';
+  if (value === null || typeof value !== 'object') return null;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      const p = nonIntegerPath(value[i]);
+      if (p !== null) return `[${i}]${p}`;
+    }
+    return null;
   }
+  for (const [k, v] of Object.entries(value)) {
+    const p = nonIntegerPath(v);
+    if (p !== null) return `.${k}${p}`;
+  }
+  return null;
 }

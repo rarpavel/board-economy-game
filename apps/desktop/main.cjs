@@ -3,13 +3,26 @@
  * Node or Electron: no preload, context isolation and the sandbox on. Anything that is not the game opens in the
  * player's browser.
  */
-const { app, BrowserWindow, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, session, shell } = require('electron');
 const path = require('node:path');
 
 const SITE = 'https://play.rollisle.com';
 const OFFLINE = path.join(__dirname, 'offline.html');
-/** What the game asks a browser for: copying an invite link and keeping the screen on during a match. */
-const GRANTED = new Set(['clipboard-sanitized-write', 'screen-wake-lock', 'fullscreen']);
+/**
+ * What the game asks a browser for: copying an invite link, keeping the screen on during a match, «Твій хід» while the
+ * window is minimized. The game takes the notifications for a sign that the shell knows `FRONT` too.
+ */
+const GRANTED = new Set([
+  'clipboard-sanitized-write',
+  'screen-wake-lock',
+  'fullscreen',
+  'notifications',
+]);
+/**
+ * The window name the game opens on a tap on its notification (packages/client/src/push/appNotice.ts): a page cannot
+ * restore its own minimized window.
+ */
+const FRONT = 'rollisle-front';
 
 /** @param {string | undefined} url */
 const isSite = (url) => {
@@ -19,6 +32,13 @@ const isSite = (url) => {
     return false;
   }
 };
+
+/** @param {Electron.BrowserWindow} win */
+function toFront(win) {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  app.focus({ steal: true });
+}
 
 /** @param {string} url */
 function openOutside(url) {
@@ -62,9 +82,7 @@ async function signInReturn(url) {
   await app.whenReady();
   const open = BrowserWindow.getAllWindows()[0];
   if (open === undefined) return createWindow(startWith(fragment));
-  if (open.isMinimized()) open.restore();
-  open.show();
-  app.focus({ steal: true });
+  toFront(open);
   const taken =
     isSite(open.webContents.getURL()) &&
     (await open.webContents
@@ -89,8 +107,9 @@ function createWindow(url = SITE) {
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const page = win.webContents;
-  page.setWindowOpenHandler(({ url }) => {
-    openOutside(url);
+  page.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === FRONT && isSite(url)) toFront(win);
+    else openOutside(url);
     return { action: 'deny' };
   });
   /** @param {{ url: string, isMainFrame: boolean, preventDefault: () => void }} e */
@@ -156,6 +175,9 @@ if (!app.requestSingleInstanceLock()) {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+  // macOS asks the player to allow notifications at their first use: here, when they first leave the app, and not at
+  // the first turn they would then miss.
+  app.once('did-resign-active', () => Notification.isSupported());
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
