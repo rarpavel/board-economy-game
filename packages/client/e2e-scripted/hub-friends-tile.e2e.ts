@@ -16,7 +16,7 @@ for (const size of [
     try {
       const page = await context.newPage();
       await page.goto('/');
-      await page.getByRole('button', { name: 'З друзями', exact: true }).click();
+      await page.getByRole('button', { name: 'З друзями Створити кімнату', exact: true }).click();
       const sheet = page.getByTestId('play-sheet');
       await expect(sheet).toBeVisible();
       const friends = sheet.getByTestId('play-friends');
