@@ -301,8 +301,12 @@ export function dearestRent(input: BotInput): Money {
   return top;
 }
 
-/** A spare cell to mortgage: never of a full group of ours, cheapest rent first, pieces of pairs last. */
-function spareMortgage(input: BotInput, keep: GroupId | null): ClientIntent | null {
+/**
+ * A spare cell to mortgage towards `lacking`, or null when all of them together would not cover it: a pledge that pays
+ * for nothing only costs the redeem fee. Never of a full group of ours; single pieces first, then pairs, then
+ * infrastructure.
+ */
+function spareMortgage(input: BotInput, keep: GroupId | null, lacking: Money): ClientIntent | null {
   const { view, config, seat } = input;
   const spare = owned(view, config, seat)
     .filter((c) => view.cells[c]?.mortgage === null)
@@ -313,11 +317,11 @@ function spareMortgage(input: BotInput, keep: GroupId | null): ClientIntent | nu
     })
     .filter((x) => x.g === null || (x.g !== keep && !fullGroup(view, config, x.g, seat)))
     .sort((a, b) => a.rank - b.rank || nominal(config, b.c) - nominal(config, a.c) || a.c - b.c);
-  for (const x of spare) {
-    const m: ClientIntent = { type: 'MORTGAGE', cell: x.c };
-    if (input.isLegal(m)) return m;
-  }
-  return null;
+  const pledges = spare
+    .map((x) => ({ type: 'MORTGAGE', cell: x.c }) as const)
+    .filter((m) => input.isLegal(m));
+  const sum = pledges.reduce((v, m) => v + mortgageValue(view, config, seat, m.cell), 0);
+  return sum >= lacking ? (pledges[0] ?? null) : null;
 }
 
 /** The level that earns most per unit of cost; a mortgaged group is redeemed first; spare cells pay for it. */
@@ -359,7 +363,7 @@ function build(input: BotInput, p: ExpertParams, mem: Memory): ClientIntent | nu
     return input.isLegal(b) ? b : null;
   }
   if (!p.leverage) return null;
-  const m = spareMortgage(input, null);
+  const m = spareMortgage(input, null, best.cost + reserve - cash);
   if (m !== null) mem.fundedRound = view.round;
   return m;
 }
@@ -394,6 +398,8 @@ function offerTrade(input: BotInput, p: ExpertParams, mem: Memory): ClientIntent
   const paused = (q: SeatId): boolean =>
     input.table.humans.includes(q) &&
     view.round < (mem.askedPerson.get(q) ?? -99) + p.personPauseRounds;
+  const askedLately = (key: string): boolean =>
+    view.round < (mem.asked.get(key) ?? -99) + ASK_AGAIN_ROUNDS;
   let want: { g: GroupId; ask: Money } | null = null;
   const consider = (
     q: SeatId,
@@ -403,7 +409,7 @@ function offerTrade(input: BotInput, p: ExpertParams, mem: Memory): ClientIntent
     sure: boolean,
   ): void => {
     const key = `${miss}:${give ?? '-'}`;
-    if (view.round < (mem.asked.get(key) ?? -99) + ASK_AGAIN_ROUNDS) return;
+    if (askedLately(key)) return;
     // A negative sum = the other side adds the cash.
     const g = { cash: Math.max(0, pay), cells: give === null ? [] : [give], jailPass: 0 as const };
     const t = { ...none, cash: Math.max(0, -pay), cells: [miss] };
@@ -432,7 +438,14 @@ function offerTrade(input: BotInput, p: ExpertParams, mem: Memory): ClientIntent
       const value = cellValue(view, config, miss);
       if (last) {
         const ask = bpCeil(value, p.piecePriceBp);
-        if (cash - ask < p.tradeReserve && (want === null || ask > want.ask)) want = { g, ask };
+        // Worth a pledge only if the offer would go out: not asked lately, and a gain at this price.
+        if (
+          cash - ask < p.tradeReserve &&
+          (want === null || ask > want.ask) &&
+          !askedLately(`${miss}:-`) &&
+          tradeNet(input, q, { ...none, cash: ask }, { ...none, cells: [miss] }, p) >= p.tradeMargin
+        )
+          want = { g, ask };
         consider(q, miss, null, ask, true);
       } else if (p.secondPieceBp > 0 && countInGroup(view, config, g, q) === 1)
         consider(q, miss, null, bpCeil(value, p.secondPieceBp), false);
@@ -454,21 +467,10 @@ function offerTrade(input: BotInput, p: ExpertParams, mem: Memory): ClientIntent
   }
   // Short of cash for the last piece of a group: a spare cell pays for it.
   if (p.leverage && want !== null) {
-    const lacking = want.ask + p.tradeReserve - cash;
-    const pledge = owned(view, config, seat).filter((c) => {
-      const cg = groupOf(config, c);
-      return (
-        view.cells[c]?.mortgage === null &&
-        (cg === null || countInGroup(view, config, cg, seat) < 2)
-      );
-    });
-    const sum = pledge.reduce((v, c) => v + mortgageValue(view, config, seat, c), 0);
-    if (sum >= lacking) {
-      const m = spareMortgage(input, want.g);
-      if (m !== null) {
-        mem.fundedRound = view.round;
-        return m;
-      }
+    const m = spareMortgage(input, want.g, want.ask + p.tradeReserve - cash);
+    if (m !== null) {
+      mem.fundedRound = view.round;
+      return m;
     }
   }
   return null;
@@ -487,7 +489,7 @@ function buy(input: BotInput, p: ExpertParams): ClientIntent {
     );
   if (yes !== null && (needed || cash - price >= p.buyReserve)) return yes;
   if (yes === null && needed && p.leverage) {
-    const m = spareMortgage(input, groupOf(input.config, c));
+    const m = spareMortgage(input, groupOf(input.config, c), price - cash);
     if (m !== null) return m;
   }
   return option(input, 'DECLINE_BUY') ?? fallback(input);

@@ -7,6 +7,7 @@ import type { SeatId } from '@rollisle/engine';
 import { BOT_STYLES } from './config.ts';
 import type { BotStyle } from './types.ts';
 
+/** `bots`: the seats that started as bots, also those a friend has taken since, or the rest would change places. */
 export function dealStyles(
   matchId: string,
   bots: readonly SeatId[],

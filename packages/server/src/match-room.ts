@@ -3492,7 +3492,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers, totals) : null;
     this.lonePause = humans.length >= 2 ? new SoloPause(false, totals) : null;
     this.timers.setPeople(humans);
-    if (level === 'expert') this.botStyles = dealStyles(this.roomId, botSeatList);
+    // Dealt over the seats that started as bots (`bot-N` in the journal), so one a friend took since shifts nobody.
+    if (level === 'expert')
+      this.botStyles = dealStyles(
+        this.roomId,
+        first.seatOrder.flatMap((id, i) => (id.startsWith('bot-') ? [i as SeatId] : [])),
+      );
     this.bots = new RoomBots(
       new Map(botSeatList.map((x) => [x, createBot(level, this.botStyles.get(x))])),
       humans,
