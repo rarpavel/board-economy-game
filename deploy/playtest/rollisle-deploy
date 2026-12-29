@@ -8,7 +8,10 @@
 #                                         drained; their matches are saved and resume on the new version
 #   rollisle-deploy apply                 roll out a pulled version, look after the slots (timer, every 2 min)
 #   rollisle-deploy env                   replace the game server's settings (server.env) with the lines on stdin
-#   rollisle-deploy restore <dump file>   put a pg_dump (custom format) in place of the database, checked (admin only)
+#   rollisle-deploy restore <dump file> [<list of deletions>]
+#                                         put a pg_dump (custom format) in place of the database, checked, with the
+#                                         players deleted after it deleted again (admin only). The list is that of
+#                                         this machine; on a new one pass the newest from R2
 #
 # An update without a break (ADR 0009): the game server has two slots, server-a and server-b. The new version starts
 # in the free slot; once it is healthy, the client files switch to the new release, Caddy sends new players there,
@@ -445,7 +448,8 @@ psql_admin() { # psql_admin <db container> <database> [psql args]: as the owner 
 # good one takes the place of `rollisle`, and the previous database stays as `rollisle_before_restore` until the next
 # restore. A failure at any step leaves the database as it was and starts the game again.
 restore() {
-  local file=$1 db tag slot keyfile check kept
+  local file=$1 given=${2:-} db tag slot keyfile check kept deletions part
+  [ -z "$given" ] || [ -s "$given" ] || { echo "no readable list of deletions at $given" >&2; exit 2; }
   [ -f "$file" ] && [ -r "$file" ] || { echo "no readable dump at $file" >&2; exit 2; }
   db=$(container db running)
   [ -n "$db" ] || { echo 'the database is not running: compose up -d db first (docs/ops/disaster-recovery.md)' >&2; exit 1; }
@@ -482,6 +486,35 @@ restore() {
   rm -f "$keyfile"
   if [ "$check" -ne 0 ]; then
     echo 'the restored database failed the check: nothing was changed' >&2
+    back
+    exit 1
+  fi
+
+  # З830: the dump does not know who was deleted after it. The list comes from the database being replaced, now that
+  # the game has stopped; if that one cannot be read, it is the file of the last 5 minutes (rollisle-hostcheck).
+  if [ -x "$BACKUP" ]; then
+    BACKUP_DIR=$BACKUP_DIR "$BACKUP" deletions --local ||
+      echo 'the running database gave no list of deletions; using the last one on this machine' >&2
+  fi
+  deletions=$(mktemp)
+  for part in "$BACKUP_DIR/deletions.list" "$given"; do
+    if [ -s "$part" ]; then cat "$part" >> "$deletions"; fi
+  done
+  # A machine that never sent a list to R2 is a new one: it knows nothing of the deletions on the lost one.
+  if [ -z "$given" ] && [ ! -f "$BACKUP_DIR/.deletions.sent" ]; then
+    echo 'WARNING: this machine has never copied a list of deletions to R2. On a new machine pass the newest one from R2, or players deleted after the dump are back (docs/ops/disaster-recovery.md)' >&2
+  fi
+  if [ -s "$deletions" ]; then
+    # The analytics key finds the events of a deleted player.
+    keyfile=$(mktemp)
+    printf 'DATABASE_URL=postgres://rollisle:%s@db:5432/rollisle_restore\nANALYTICS_PID_KEY=%s\n' \
+      "$(sed -n 's/^DB_PASSWORD=//p' "$APP_DIR/env")" "$(sed -n 's/^ANALYTICS_SECRET=//p' "$APP_DIR/env")" > "$keyfile"
+    docker run --rm -i --network rollisle_db --env-file "$keyfile" --entrypoint node "$SERVER_IMAGE:$tag" \
+      packages/server/scripts/restore-deletions.ts < "$deletions" || check=$?
+  fi
+  rm -f "$keyfile" "$deletions"
+  if [ "$check" -ne 0 ]; then
+    echo 'the deletions could not be repeated on the restored database (the running version must have restore-deletions.ts): nothing was changed' >&2
     back
     exit 1
   fi
@@ -557,8 +590,8 @@ case "${1:-}" in
   apply) apply ;;
   env) set_env ;;
   restore)
-    [ -n "${2:-}" ] || { echo 'usage: restore <dump file>' >&2; exit 2; }
-    restore "$2"
+    [ -n "${2:-}" ] || { echo 'usage: restore <dump file> [<list of deletions>]' >&2; exit 2; }
+    restore "$2" "${3:-}"
     ;;
-  *) echo 'usage: rollisle-deploy deploy <commit sha> [--now] | apply | env | restore <dump file>' >&2; exit 2 ;;
+  *) echo 'usage: rollisle-deploy deploy <commit sha> [--now] | apply | env | restore <dump file> [<list of deletions>]' >&2; exit 2 ;;
 esac
