@@ -67,17 +67,20 @@ function useStory(matchId: string, load: (matchId: string) => Promise<Story | nu
 }
 
 export function MatchStory({ load = loadStoryDefault, ...props }: MatchStoryProps) {
-  const story = useStory(props.matchId, load);
-  const rounds = (story?.seats[0]?.capital.length ?? 0) - 1;
-  return story === null || rounds < MIN_ROUNDS ? null : <StoryCard {...props} story={story} />;
+  const { matchId, ...labels } = props;
+  const story = useStory(matchId, load);
+  return story === null ? null : <StoryView {...labels} story={story} />;
 }
 
-function StoryCard({
-  story,
-  you,
-  cellLabel,
-  groupLabel,
-}: Omit<MatchStoryProps, 'load' | 'matchId'> & { readonly story: Story }) {
+type StoryViewProps = Omit<MatchStoryProps, 'load' | 'matchId'> & { readonly story: Story };
+
+/** The card of a story that is already here (З750: a past match in «Профіль»); nothing for a short match. */
+export function StoryView(props: StoryViewProps) {
+  const rounds = (props.story.seats[0]?.capital.length ?? 0) - 1;
+  return rounds < MIN_ROUNDS ? null : <StoryCard {...props} />;
+}
+
+function StoryCard({ story, you, cellLabel, groupLabel }: StoryViewProps) {
   const { t, locale } = useI18n();
   const nick = useSeatName();
   const colourOf = useSeatColour();
