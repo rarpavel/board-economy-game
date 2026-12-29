@@ -1,5 +1,45 @@
 # Capacity of the VPS (#127)
 
+## Release run, 28–29.12.2026: red in two places
+
+Run [52408383714](https://github.com/rarpavel/board-economy-game/actions/runs/52408383714) (23:27–02:22 UTC), plan `release` with the fixes listed under 27.12 below. Generator: a GitHub runner, 99 ms to the VPS on a warm connection. Full report: comment on #127. No limit was changed.
+
+| Part | Result | What it is |
+| --- | --- | --- |
+| Steps, 25 and 50 matches | pass on both quotas | |
+| Steps, 100 matches | quota-1: loop lag 65.9 ms, HTTP p95 431 ms; quota-2: loop lag 36 ms, HTTP p95 766 ms | match ends and hub queries (below) |
+| Soak, HTTP p95 8361 ms | the last second of the run | the generator: it left all 100 matches at 7200 s and 183 clients opened the hub at once, about 740 calls in a second. Without that second p95 is 710 ms, still over 300 |
+| Soak, loop lag p99 131 ms | at 2758 s, the old slot with 120–150 matches | match ends (below); at most 91 ms on the new slot with 100 |
+| Soak, memory | pass: +0.7% | |
+| Spike +50 | pass | |
+| Deploy | fail only on HTTP p95: 1066 ms; 0 dropped sockets | hub queries |
+| Restart (kill -9) | pass: 210 of 210 clients back, p95 17.6 s | |
+
+0 matches lost, 0 HTTP errors. Strict capacity by the steps: 35 matches per process (50 × 0.7).
+
+### HTTP: the server's time next to the generator's
+Server = duration in the load stack's Caddy log; generator = the report, network and connection set-up included, with the burst of the last second.
+
+| Calls | Server p50 / p95 ms | Generator p50 / p95 ms |
+| --- | --- | --- |
+| `/api/friends` | about 120 / 500–900 | 374 / 13 807 |
+| `/api/items` | about 120 / 500–900 | 370 / 11 682 |
+| `/api/inbox` | about 120 / 500–900 | 392 / 9700 |
+| `/api/config` | 7 / 49 | 113 / 399 |
+
+- The server's numbers for the three hub calls are given for them together. Whether they include the last second was not noted.
+- So the network alone takes a call that costs the server nothing (`/api/config`) over the 300 ms at p95, and the hub calls are over it on the server too: each made 6–8 queries one after another, with Postgres at its half core (throttled 197 s over the run).
+- Which of the two times the 300 ms limit should read is an open decision. The verdict still uses the generator's.
+
+### Loop lag: the end of a match
+- The 160 five-second samples over 40 ms (of 1350) hold 1.26 match ends each, against 0.39 on average.
+- At the end of a match the whole journal was replayed twice in one go, for the profile and for the results' role line, and every other match of the process waited.
+
+### Changed after this run, not measured on the VPS yet
+1. One statement per journal write instead of five round trips (#1024); hub indexes and fewer queries (#1023).
+2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
+3. The generator lets the last matches end on their own time.
+
 ## Release run, 27.12.2026: red, and why
 
 Run [52177803219](https://github.com/rarpavel/board-economy-game/actions/runs/52177803219) (22:00–00:55 UTC), plan `release`, server build `658964bc`, the same VPS and limits as below except the server slot: quota-1 = 1 CPU per slot, quota-2 and the release run = 2 CPUs per slot. Generator: a GitHub runner in the US, 160 ms to the VPS on a warm connection (`networkMs`). Report and files: comment on #127 and the run's artifact (`release/timeline.tsv`, `quota-2/monitor.tsv` and `containers.log` hold the release run too, it ran on the quota-2 stack).

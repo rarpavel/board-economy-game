@@ -1,7 +1,8 @@
 /**
  * Release run (spec #127 decision 3): one long soak at the release target with a spike, a deploy and a restart of the
  * game server under it. The pool keeps `matches` matches running: a finished match is followed by the hub calls and
- * a new match, like players who stay for another game. The deploy and the restart are commands of the operator's
+ * a new match, like players who stay for another game. After the soak nothing new starts and the matches in play end
+ * on their own time (the wind-down). The deploy and the restart are commands of the operator's
  * side (LOAD_DEPLOY_CMD, LOAD_RESTART_CMD: deploy/loadtest); this client only sees what players would see.
  *
  * Every SAMPLE_MS one row of the timeline is kept (client counters and each server slot's gauges); the verdict of
@@ -40,6 +41,12 @@ export interface ReleaseArgs {
    * same minute every time limit (27.12 run: the loop-lag peaks, docs/ops/release-capacity.md).
    */
   readonly rampS?: number;
+  /**
+   * How long after `seconds` the matches in play may take to end by themselves; default: a whole generation. Left all
+   * at once instead, their players open the hub in the same second (29.12 run: HTTP p95 8.4 s that no server made).
+   * The limits are judged on `seconds`; drops, rejections, stalls and errors count to the last match.
+   */
+  readonly windDownS?: number;
   readonly thinkMs: readonly [number, number];
   /** Time limit of every match, minutes: the short mode, so that seats cycle and a drained slot empties (#127). */
   readonly limitMin: number;
@@ -127,6 +134,10 @@ export interface PhaseResult {
 const QUIET_AFTER_EVENT_S = 180;
 /** After a match's time limit the round in play is finished (the spike's end uses the same 2 min). */
 const LAST_ROUND_S = 120;
+/** One generation of matches: the time limit and the last round after it. */
+const generationOf = (limitMin: number): number => limitMin * 60 + LAST_ROUND_S;
+/** Matches still in play after the wind-down are left evenly over this long, like the capacity steps' (run.ts). */
+const LEAVE_S = 60;
 
 /** Decision 3 of #127, as far as a client and the server's gauges can see it. */
 export function judgeRelease(d: ReleaseData): PhaseResult[] {
@@ -139,7 +150,10 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
   const lat = (from: number, to: number): number | null =>
     percentile(d.latencyMs.slice(at(from).latency, at(to).latency), 95);
   const events = [d.deploy?.at, d.restart?.at].filter((x): x is number => x !== undefined);
-  const quiet = (t: number): boolean => events.every((e) => t < e || t > e + QUIET_AFTER_EVENT_S);
+  // The wind-down is not under the target load: its times would only flatter the soak's.
+  const soakEnd = d.args.seconds;
+  const quiet = (t: number): boolean =>
+    t <= soakEnd && events.every((e) => t < e || t > e + QUIET_AFTER_EVENT_S);
   const out: PhaseResult[] = [];
   const phase = (
     name: PhaseResult['name'],
@@ -187,8 +201,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       )?.t ?? null
     );
   };
-  /** One generation of matches: the time limit and the last round after it. */
-  const generationS = d.args.limitMin * 60 + LAST_ROUND_S;
+  const generationS = generationOf(d.args.limitMin);
 
   {
     const f: string[] = [];
@@ -200,7 +213,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       ...rows.filter((r) => quiet(r.t)).flatMap((r) => r.slots.map((s) => s.lagMs ?? 0)),
     );
     const rss = Math.max(0, ...rows.flatMap((r) => r.slots.map((s) => s.rssBytes ?? 0)));
-    const p95 = percentile(d.latencyMs, 95);
+    const p95 = percentile(d.latencyMs.slice(0, at(soakEnd).latency), 95);
     const http = httpP95(quiet);
     const startFailures = last.startFailures - inEvents('startFailures');
     const httpErrors = last.httpErrors - inEvents('httpErrors');
@@ -218,7 +231,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
           ? d.deploy.at + 1800
           : gone + generationS;
     const from = Math.max(1800, warm);
-    const to = Math.min(end, d.restart === null ? end : d.restart.at - SAMPLE_MS / 1000);
+    const to = Math.min(end, soakEnd, d.restart === null ? end : d.restart.at - SAMPLE_MS / 1000);
     let growth: number | null = null;
     if (to - from >= 600) {
       const a = at(from).slots;
@@ -249,7 +262,8 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     if (rss > d.args.vmMemoryBytes * 0.75)
       f.push(`server memory ${(rss / 2 ** 20).toFixed(0)} MB > 75%`);
     phase('soak', f, {
-      seconds: end,
+      seconds: Math.min(end, soakEnd),
+      windDownS: Math.max(0, end - soakEnd),
       matchesStarted: last.started,
       matchesFinished: last.finished,
       actions: last.latency,
@@ -449,7 +463,8 @@ export function httpLines(d: ReleaseData): string[] {
     const ms = cs.map((c) => c.ms);
     return `| ${name} | ${cs.length} | ${n(percentile(ms, 50))} | ${n(percentile(ms, 95))} | ${n(ms.length === 0 ? null : Math.max(...ms))} | ${cs.filter(failedCall).length} |`;
   };
-  const quiet = calls.filter((c) => eventOf(c.t) === null);
+  const quiet = calls.filter((c) => eventOf(c.t) === null && c.t <= d.args.seconds);
+  const windDown = calls.filter((c) => eventOf(c.t) === null && c.t > d.args.seconds);
   const paths = [...new Set(quiet.map((c) => `${c.method} ${c.path}`))].sort();
   const slowest = [...calls].sort((x, y) => y.ms - x.ms).slice(0, 10);
   return [
@@ -466,6 +481,7 @@ export function httpLines(d: ReleaseData): string[] {
         calls.filter((c) => eventOf(c.t) === name),
       ),
     ),
+    ...(windDown.length === 0 ? [] : [row('wind-down, after the soak', windDown)]),
     ...paths.map((p) =>
       row(
         `${p}, outside the events`,
@@ -678,7 +694,9 @@ export async function release(a: ReleaseArgs): Promise<number> {
   let silent = 0;
   let stackGone = false;
 
-  while (now() < a.seconds && !stackGone) {
+  const windDownS = a.windDownS ?? generationOf(a.limitMin) + LAST_ROUND_S;
+  const inPlay = (): boolean => live.size > 0 || pending.size > 0;
+  while ((now() < a.seconds || (inPlay() && now() < a.seconds + windDownS)) && !stackGone) {
     const t = now();
     // Matches that ended make room for the next ones; the spike's matches are not replaced.
     for (const m of [...live]) {
@@ -691,8 +709,8 @@ export async function release(a: ReleaseArgs): Promise<number> {
         console.error(`a match stalled at ${t.toFixed(0)} s (no state for ${STALL_MS / 1000} s)`);
       }
       close(m);
-      // No new match in the last minutes: it would only be cut off.
-      if (!m.spike && t < a.seconds - 120) open(false);
+      // After the soak nothing new starts: the matches in play end one by one.
+      if (!m.spike && t < a.seconds) open(false);
     }
     if (a.spike !== null && !spiked && t >= a.spike.at) {
       spiked = true;
@@ -803,7 +821,12 @@ export async function release(a: ReleaseArgs): Promise<number> {
     }
     await sleep(1000);
   }
-  for (const m of [...live]) close(m);
+  const rest = [...live];
+  if (rest.length > 0 && !stackGone)
+    console.log(`${rest.length} matches left in play after the wind-down`);
+  const leaveS = stackGone ? 0 : LEAVE_S;
+  rest.forEach((m, i) => track(sleep(((leaveS * i) / rest.length) * 1000).then(() => close(m))));
+  await sleep(leaveS * 1000 * (rest.length > 0 ? 1 : 0));
   await Promise.race([Promise.all([...pending]), sleep(60_000)]);
 
   const data: ReleaseData = {
@@ -813,6 +836,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
       thinkMs: a.thinkMs,
       limitMin: a.limitMin,
       rampS,
+      windDownS,
       spike: a.spike,
       deploy: a.deploy,
       restart: a.restart,
