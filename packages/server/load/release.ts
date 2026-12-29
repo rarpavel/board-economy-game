@@ -649,10 +649,12 @@ export async function release(a: ReleaseArgs): Promise<number> {
       ),
     );
   };
-  const close = (m: Live): void => {
+  /** `hub`: the players go on to the hub, as after a real match; the run's own teardown does not. */
+  const close = (m: Live, hub = true): void => {
     live.delete(m);
     track(
       Promise.all(m.players.map((p) => p.leave())).then(async () => {
+        if (!hub) return;
         await Promise.all(
           m.tokens.filter((t) => t !== null).map((t) => visitHub(http, a.target, t)),
         );
@@ -803,7 +805,9 @@ export async function release(a: ReleaseArgs): Promise<number> {
     }
     await sleep(1000);
   }
-  for (const m of [...live]) close(m);
+  // Every match still running is cut off here at once: its players opening the hub in the same second would be the
+  // generator's burst, not players' (29.12: 740 calls at 7200 s, up to 14.7 s, made the soak's HTTP p95 8.4 s).
+  for (const m of [...live]) close(m, false);
   await Promise.race([Promise.all([...pending]), sleep(60_000)]);
 
   const data: ReleaseData = {

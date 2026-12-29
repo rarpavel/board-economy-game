@@ -1,5 +1,51 @@
 # Capacity of the VPS (#127)
 
+## Release run, 28–29.12.2026: red, and why
+
+Run [52408383714](https://github.com/rarpavel/board-economy-game/actions/runs/52408383714) (23:27–02:22 UTC), plan `release`, server build `4a736ab3`, the load generator of #962 (match starts spread over 20 min, spike at 1500 s, deploy at 2400 s, restart at 6300 s, a time and path per HTTP call, Caddy's access log). Generator: a GitHub runner, 99 ms to the VPS on a warm connection (`networkMs`). Files: the run's artifact (`release/http.tsv`, `release/drops.tsv`, `release/timeline.tsv`; `quota-2/web-access.log` and `monitor.tsv` hold the release run too).
+
+| Part | Result | What it is |
+| --- | --- | --- |
+| Steps, quota-1 and quota-2 | pass at 25 and 50 matches; at 100 HTTP p95 431 / 766 ms, loop lag 65.9 ms on quota-1; capacity 35 matches | as on 22.12 and 27.12 |
+| Soak, HTTP p95 8361 ms | 740 calls at 7200 s, up to 14.7 s | the generator's own teardown (below); without it 710 ms |
+| Soak, loop lag p99 131 ms | on the old slot while it held 120–150 matches (spike and drain after the deploy); 91 ms at most on the new slot with 100 | over the measured capacity of one process |
+| Soak, memory | +0.7% (4989–6296 s) | pass |
+| Soak, matches and errors | 615 started, 0 not started, 0 HTTP errors | pass |
+| Spike +50 | pass | |
+| Deploy under load | HTTP p95 1066 ms; 0 dropped sockets, old slot empty after 1268 s | HTTP as in the soak (below) |
+| Restart (kill -9) | pass: 210 of 210 clients back, p95 17.6 s, max 17.8 s; 0 lobby drops | |
+
+No limit was changed.
+
+### HTTP p95 8.4 s: the end of the run
+- At 7200 s the run closes the 100 matches still running in the same second, and before this fix each of their 183 players opened the hub: 740 calls (`/api/friends`, `/api/items`, `/api/inbox`, then `/api/events`) within about 3 s, up to 14.7 s each. Players do not leave all at once, so this is the generator's burst, not a load to size for. The run's teardown now leaves the hub out (#127 follow-up PR).
+- Without these calls the soak's HTTP p95 is 710 ms, still over 300 ms.
+
+### HTTP: server's time and the generator's time
+Soak outside the deploy and restart windows and the teardown; calls · p50 / p95 ms. «Server» is Caddy's duration per request in the load stack (from the request to its last byte, upstream included), «generator» is the call as the load client times it.
+
+| Path | Server | Generator |
+| --- | --- | --- |
+| all | 7878 · 44 / 355 | 7889 · 183 / 710 |
+| GET /api/config | 1231 · 7 / 59 | 1235 · 113 / 399 |
+| GET /api/me | 1231 · 30 / 178 | 1235 · 131 / 487 |
+| PUT /api/profile/analytics-consent | 1232 · 26 / 147 | 1235 · 121 / 252 |
+| GET /api/friends | 1046 · 119 / 658 | 1046 · 327 / 953 |
+| GET /api/items | 1046 · 100 / 526 | 1046 · 332 / 874 |
+| GET /api/inbox | 1046 · 92 / 480 | 1046 · 355 / 864 |
+| POST /api/events | 1046 · 33 / 153 | 1046 · 128 / 259 |
+
+- Two parts. The network and connection set-up add 100–350 ms to every call (`/api/config`: 7 ms on the server, 113 ms in the generator at p50). And the three hub calls are slow on the server itself: p95 480–658 ms, against 59 ms for `/api/config`. Each of them makes several sequential queries, and Postgres (0.5 CPU, as live) was throttled 197 s over the run.
+- Even on the server's side, the soak's p95 (355 ms) is over 300 ms because of the hub. The limit stays at 300 ms; which number it is judged on (server or generator) is open, the table above is for that decision.
+- The hub queries are worked on in the thread «Speed up lobby on the server», the capacity of one process in «Fit more matches on one server».
+
+### Loop lag
+- 160 of 1350 samples (5 s) are over 40 ms. They hold 1.26 match ends per sample against 0.39 over the run, and 0.91 starts against 0.46: the peaks come with match end and start (and the hub calls that follow an end, which the data cannot separate from it).
+- The peaks of 98–131 ms are on the old slot while it held 120–150 matches. The steps measure 35 matches per process at 0.7 of the largest passing step; the release run's 100 per process is about three times that.
+
+### The 3 clients of 27.12
+- This run had 0 lobby drops and 210 of 210 clients back: it gives no new case. The 27.12 reading (lobby sockets of matches being created at the kill) stays the likely one; `drops.tsv` will name such clients if it happens again.
+
 ## Release run, 27.12.2026: red, and why
 
 Run [52177803219](https://github.com/rarpavel/board-economy-game/actions/runs/52177803219) (22:00–00:55 UTC), plan `release`, server build `658964bc`, the same VPS and limits as below except the server slot: quota-1 = 1 CPU per slot, quota-2 and the release run = 2 CPUs per slot. Generator: a GitHub runner in the US, 160 ms to the VPS on a warm connection (`networkMs`). Report and files: comment on #127 and the run's artifact (`release/timeline.tsv`, `quota-2/monitor.tsv` and `containers.log` hold the release run too, it ran on the quota-2 stack).
