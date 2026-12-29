@@ -78,6 +78,7 @@ import { useOnline } from '../net/online.ts';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
+import { usePageEdge } from '../app/pageEdge.ts';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -385,6 +386,8 @@ export function Home({
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // A phone's destinations lie on the page's own background; the hub, also under a panel, shows its water.
+  usePageEdge(checkout === null && (wide || (tab === 'play' && !settings)) ? still.water : null);
   if (checkout !== null) {
     // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
     const leave = (next: HubTab): void => {
