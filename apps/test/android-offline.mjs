@@ -12,6 +12,7 @@ const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024
 const sh = (cmd) => adb('shell', cmd).toString();
 const shot = (n) => writeFileSync(join(shots, n), adb('exec-out', 'screencap', '-p'));
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+console.log(`permission: ${process.env.PERM}`);
 const [device] = await _android.devices();
 device.setDefaultTimeout(60_000);
 const start = async () => {
@@ -73,7 +74,20 @@ try {
   check(!(await page.locator('#again').isVisible()), 'no «No connection» page without a network');
   await openPlay(page);
   shot('off-1-hub.png');
-  await page.getByTestId('device-start').click();
+  const own = page.getByTestId('device-start');
+  await settle(5000);
+  if (await own.isVisible()) console.log('ok: BOTS: offered at once');
+  else {
+    console.log('note: BOTS: not offered, only the ordinary button');
+    const t1 = Date.now();
+    await page.getByTestId('play-bots').getByRole('button', { name: /^(Почати з ботами)$/ }).click();
+    await until(async () => (await own.isVisible()) || (await page.getByTestId('hub-play').isVisible()), 'BOTS: the ordinary button gave up', 90_000);
+    console.log(`   after ${Math.round((Date.now() - t1) / 1000)} s; offered: ${await own.isVisible()}`);
+    shot('off-1b-after-try.png');
+    await settle(2000);
+    await openPlay(page);
+  }
+  await own.click();
   await page.locator('.screen.match').waitFor();
   await until(() => saved(page), 'BOTS: a match with bots runs without a network');
   await page.getByTestId('role-pick').getByRole('button').first().click();

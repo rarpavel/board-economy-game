@@ -24,8 +24,13 @@ jobs:
     if: (inputs.attempt || '1') == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        perm: ['off', 'on']
     env:
       API: '36'
+      PERM: ${{ matrix.perm }}
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -42,6 +47,10 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: pnpm --dir apps/mobile sync
+      - if: matrix.perm == 'on'
+        run: |
+          sed -i '/permission.INTERNET/a <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' apps/mobile/android/app/src/main/AndroidManifest.xml
+          grep -n uses-permission apps/mobile/android/app/src/main/AndroidManifest.xml
       - run: ./gradlew --no-daemon bundleStore packageStoreUniversalApk
         working-directory: apps/mobile/android
       - name: Start an emulator
@@ -85,5 +94,5 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-shots
+          name: android-shots-${{ matrix.perm }}
           path: apps/shots/
