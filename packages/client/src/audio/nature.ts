@@ -89,6 +89,22 @@ export function peep(rate: number): Samples {
   ]);
 }
 
+/** A small robot of the colony talking to itself: a few quick curious beeps, high above the cues. */
+export function robot(rate: number): Samples {
+  return chirps(rate, [
+    [0, 0.09, 2700, 3300, 0.6],
+    [0.13, 0.07, 3400, 3000, 0.7],
+    [0.24, 0.16, 2600, 3900, 0.8, 0.6, 22],
+    [0.62, 0.08, 3200, 3200, 0.45],
+    [0.74, 0.12, 3600, 2800, 0.5],
+  ]);
+}
+
+/** A shooting star: one thin whistle that falls for two seconds and is gone. */
+export function shootingStar(rate: number): Samples {
+  return chirps(rate, [[0, 2.2, 4600, 2300, 0.8, 0.3, 9]], 0.02);
+}
+
 /** A gull over the water: long nasal calls that break upward and fall, then shorter ones. */
 export function gull(rate: number): Samples {
   const calls: readonly (readonly [number, number, number])[] = [

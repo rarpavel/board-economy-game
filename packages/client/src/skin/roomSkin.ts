@@ -23,6 +23,12 @@ const PACKS: Readonly<Record<string, string>> = {
   'skin.steam': '/skins/steam/1.0.0/',
 };
 
+/** Fields that hang in a starry sky (`environment.surround` in their pack), known before the pack has loaded. */
+const IN_SKY: ReadonlySet<string> = new Set(['skin.space']);
+
+/** Whether the sea is heard under a match on this field (З551). */
+export const hasSea = (skin: string): boolean => !IN_SKY.has(skin);
+
 const KEY = 'rl.roomSkin';
 /** «Випадкове» (spec §25 З740): '1' while the field in `KEY` was drawn, not picked, and the next match draws again. */
 const RANDOM_KEY = 'rl.roomSkinRandom';

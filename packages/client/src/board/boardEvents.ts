@@ -22,7 +22,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { BoardView } from './boardView.ts';
 import { loadPieces } from './pieces.ts';
 import { cellNumbers } from './chips.ts';
-import { GestureTracker, type GestureIntent } from './gestures.ts';
+import { GestureTracker, isSlowDoubleTap, type GestureIntent, type PickTap } from './gestures.ts';
 import type { Highlights } from './highlights.ts';
 import { labelMode, onLabelMode } from './labelMode.ts';
 import { nameFontsInstalled } from './labels.ts';
@@ -78,6 +78,8 @@ export interface BoardEventsOptions {
   readonly welcome: unknown;
   readonly layout: LayoutClass;
   readonly motion: MotionSettings;
+  /** The board lies in the sea, which is heard under the match; false for a skin in the sky (З551). */
+  readonly sea?: boolean;
   /** The viewer's seat (null for a spectator), read when an event plays. */
   readonly seatRef: RefObject<number | null>;
   /** Latest server state, read by queue callbacks. */
@@ -184,9 +186,6 @@ function showFinale(view: BoardView, s: State, shown: { current: boolean }): boo
   return true;
 }
 
-/** A second tap on the cell a tap has just picked, this soon, is a slow double tap, not a close (re-audit r6 i2 L3). */
-const SLOW_DOUBLE_TAP_MS = 600;
-
 /** Page controls that stand over the board's names (re-audit r2 i2 L6). */
 const LABEL_BLOCKER_SELECTOR = '[data-testid=zoom-buttons], [data-testid=zoom-controls]';
 
@@ -197,6 +196,7 @@ export function useBoardEvents({
   welcome,
   layout,
   motion,
+  sea = true,
   seatRef,
   latest,
   onEvent,
@@ -375,7 +375,7 @@ export function useBoardEvents({
   /** Tap feedback on a newly picked cell; set below, once the camera's own frames exist. */
   const tapFeedbackRef = useRef<((cell: number) => void) | null>(null);
   /** The cell the last tap picked and when, for a slow double tap (re-audit r6 i2 L3). */
-  const tapPicked = useRef<{ readonly cell: number; readonly at: number } | null>(null);
+  const tapPicked = useRef<PickTap | null>(null);
   /** The kind of the last press on the board: a mouse's two clicks stay pick and close. */
   const lastPointer = useRef('mouse');
   const onBoardTap = useCallback(
@@ -383,16 +383,18 @@ export function useBoardEvents({
       if (view === null) return;
       const cell = x < 0 ? null : view.pick(x, y);
       // Re-audit r6 i2 L3: a double tap slower than the gesture's 300 ms came as two taps, and the second closed the
-      // card the first had opened. A second tap of a finger on the cell just picked keeps it.
+      // card the first had opened. A second tap of a finger on the cell just picked, or on the same spot of a board
+      // that has begun to move to it, keeps it.
       const now = performance.now();
+      const css = view.cssPerCanvasPx;
+      const at = { x: x * css, y: y * css };
       const picked = tapPicked.current;
       if (
         lastPointer.current === 'touch' &&
-        cell !== null &&
-        cell === view.selectedCell &&
+        x >= 0 &&
         picked !== null &&
-        picked.cell === cell &&
-        now - picked.at < SLOW_DOUBLE_TAP_MS
+        picked.cell === view.selectedCell &&
+        isSlowDoubleTap(picked, { cell, t: now, at }, view.leftForPick)
       ) {
         tapPicked.current = null;
         return;
@@ -400,12 +402,13 @@ export function useBoardEvents({
       // Island plan I-G4 (audit H6): a tap on a cell always picks it, also while the board plays (others' turns are
       // when players look around); a tap on water or the plaza fast-forwards what plays (issue 88 decision 5).
       if (cell === null && debug.current?.getAttribute('data-motion') === 'busy') {
+        tapPicked.current = null;
         skipRef.current?.();
         return;
       }
       setHoverTip(null);
       const next = cell === view.selectedCell ? null : cell;
-      tapPicked.current = next === null ? null : { cell: next, at: now };
+      tapPicked.current = next === null ? null : { cell: next, t: now, at };
       pickCell(next);
       if (next !== null) tapFeedbackRef.current?.(next);
     },
@@ -953,7 +956,7 @@ export function useBoardEvents({
 
   // Island plan I-M8: the sea under a match, quiet on the music bus; silent while the tab is hidden.
   useEffect(() => {
-    if (board === null) return;
+    if (board === null || !sea) return;
     const follow = (): void => audio().setSea(document.visibilityState === 'visible');
     follow();
     document.addEventListener('visibilitychange', follow);
@@ -961,7 +964,7 @@ export function useBoardEvents({
       document.removeEventListener('visibilitychange', follow);
       audio().setSea(false);
     };
-  }, [board]);
+  }, [board, sea]);
 
   // #89: a new mode applies from the next event; the camera and the frame cap follow at once.
   useEffect(() => {
@@ -1172,7 +1175,7 @@ export function useBoardEvents({
         else if (i.kind === 'zoom') {
           v.zoomAt(i.factor, (i.x - box.left) * k, (i.y - box.top) * k, true);
         } else if (i.kind === 'doubleTap') {
-          v.doubleTapAt((i.x - box.left) * k, (i.y - box.top) * k);
+          v.doubleTapAt((i.x - box.left) * k, (i.y - box.top) * k, tapPicked.current !== null);
           easeCamera();
         }
       }

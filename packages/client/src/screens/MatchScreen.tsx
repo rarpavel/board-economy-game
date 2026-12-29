@@ -12,9 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
-import { loadSkin } from '../skin/loadSkin.ts';
+import { loadManifest, loadSkin } from '../skin/loadSkin.ts';
 import { skinGroupVars } from '../skin/palette.ts';
-import { packUrl } from '../skin/roomSkin.ts';
+import { hasSea, packUrl } from '../skin/roomSkin.ts';
 import { retrySkinLoad } from '../skin/retryLoad.ts';
 import { skinSource } from '../skin/source.ts';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
@@ -39,6 +39,7 @@ import { historyJournal, olderBatches } from '../match/historyJournal.ts';
 import { rematchVoters } from '../match/rematchVoters.ts';
 import { journalLine, journalSeat, tradeGot } from '../match/journal.ts';
 import { JournalList } from '../match/JournalList.tsx';
+import { MatchStory } from '../match/MatchStory.tsx';
 import { Results } from '../match/Results.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
 import { ToastStack, useToastQueue } from '../ui/overlay/index.ts';
@@ -131,6 +132,7 @@ import { useYourTurnNotice } from '../push/useYourTurnNotice.ts';
 import { PersonActions, personName } from '../match/PersonActions.tsx';
 import { skinCellName, skinCellShortName, skinGroupName } from '../match/buyCard.ts';
 import { CellCard } from '../match/CellCard.tsx';
+import { TurnWait } from '../match/TurnWait.tsx';
 import { cellName, drawnCardText } from '../match/CardPanel.tsx';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
@@ -188,13 +190,11 @@ export function MatchScreen({
   const [skin, setSkin] = useState<SkinManifest | null>(null);
   const layout = useLayoutClass();
   const landscape = useLandscape();
-  /** Card art and portraits of the loaded pack for the DOM panels (#79 decision 1). */
+  /**
+   * Card art and portraits of the pack for the DOM panels (#79 decision 1). Set with `skin` as soon as the manifest
+   * verifies (C19, spec §25 З482, З630): the pictures of the board may still be loading.
+   */
   const [skinImage, setSkinImage] = useState<SkinImageUrl | null>(null);
-  // Postponed Low C19 (spec §25 З482): the pack's manifest and art before the board's first frame, for the role pick.
-  const [earlySkin, setEarlySkin] = useState<{
-    readonly manifest: SkinManifest;
-    readonly imageUrl: SkinImageUrl;
-  } | null>(null);
   // texts-v1 §9.1: `term.*` and `card.*` come from the room's pack (Штиль, Записки, «Улов дня»…) once it is loaded.
   const t = useMemo(
     () => withSkinTerms(catalogueT, skinTerms(skin, locale)),
@@ -809,6 +809,7 @@ export function MatchScreen({
     welcome: session.welcome,
     layout,
     motion,
+    sea: hasSea(session.roomSkin),
     seatRef,
     latest,
     onEvent,
@@ -877,6 +878,28 @@ export function MatchScreen({
   const [skinAttempt, setSkinAttempt] = useState(0);
   // A new pack (or a new board) has its own retries.
   useEffect(() => setSkinAttempt(0), [view, skinUrl]);
+  // Only another field takes the names away: a pack asked for again after a failed picture keeps them.
+  useEffect(() => () => setSkin(null), [skinUrl]);
+  // З630: the board takes a second to start on a weak phone; the cards beside it speak the room's field meanwhile.
+  useEffect(() => {
+    const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
+    if (view !== null || source === null) return;
+    let cancelled = false;
+    void loadManifest({ ...source, allowDraft: import.meta.env.DEV }).then(
+      (manifest) => {
+        if (!cancelled && manifest !== null) setSkin(manifest);
+      },
+      // `loadSkin` below asks again and reports.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [view, skinUrl]);
+  // Before the effect that attaches the pack: on a board with its pictures this does nothing.
+  useEffect(() => {
+    if (view !== null && skin !== null) view.showColours(skin);
+  }, [view, skin]);
   // #79: the diorama layer from a verified skin pack (skin/source.ts: the dev server's own, or a published one).
   useEffect(() => {
     const source = skinSource(skinUrl, __SKIN_DEV_KEY__, import.meta.env.VITE_SKINS_URL);
@@ -892,7 +915,10 @@ export function MatchScreen({
         if (cancelled) return;
         // The portraits start loading now, beside the board's atlases.
         for (const role of Object.values(early.manifest.roles)) void early.imageUrl(role.portrait);
-        setEarlySkin({ manifest: early.manifest, imageUrl: early.imageUrl });
+        // З630: the names, texts and colours of the room's own field at once, not the default field's until the
+        // pictures come. They stay if the pictures never do.
+        setSkin(early.manifest);
+        setSkinImage(() => early.imageUrl);
       },
     })
       .then(async (skin) => {
@@ -904,14 +930,12 @@ export function MatchScreen({
         }
         view.attachSkin(skin.manifest, skin.texture);
         attached = true;
-        setSkin(skin.manifest);
-        setSkinImage(() => skin.imageUrl);
         await skin.rest;
         if (!cancelled) view.refreshSkinTextures();
       })
       .catch((e: unknown) => {
         console.error('skin failed to load', e);
-        // Only a pack that never reached the board: one already on it (names, prices) stays as it is.
+        // Only a pack that never reached the board: one already on it stays as it is.
         if (!cancelled && !attached)
           stopRetry = retrySkinLoad(skinAttempt, () => setSkinAttempt((n) => n + 1));
       });
@@ -919,9 +943,7 @@ export function MatchScreen({
       cancelled = true;
       stopRetry?.();
       unload?.();
-      setSkin(null);
       setSkinImage(null);
-      setEarlySkin(null);
     };
   }, [view, skinUrl, skinAttempt]);
 
@@ -1350,6 +1372,18 @@ export function MatchScreen({
     if (!sideGrid) return;
     return onHintAction((a) => setPanelTab(a.kind === 'trade' ? 'trade' : 'property'));
   }, [sideGrid]);
+  /** Spec §25 З701: an answered or closed trade leaves an empty tab; the panel goes back to the turn (or the own debt). */
+  const leaveTradeTab = (byPlayer: boolean): void => {
+    const to: PanelTab = ownDebt ? 'property' : 'turn';
+    setPanelTab(to);
+    // Closed by the other side or its time, it takes no focus: Enter still presses the turn's main button.
+    if (!byPlayer) return;
+    // The pressed button went with the card: the keyboard goes on from the tab now open, not from the page's top.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      document.getElementById(tabId(PANEL_ID, to))?.focus({ preventScroll: true });
+    });
+  };
   const sheetControl = frame
     ? {
         open: sheetTab !== null,
@@ -1375,7 +1409,6 @@ export function MatchScreen({
   // The sheet's summary row gives way to the dock in the frame: the place by capital (D5) shows in the HUD band.
   // Scenario audit r2 group 2 L-7: a seat out of the game has no place among the active ones («Місце 4 з 3»).
   const at =
-    frame &&
     shownState !== null &&
     config !== null &&
     me !== null &&
@@ -1468,7 +1501,7 @@ export function MatchScreen({
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
       send={sendFromBar}
-      skin={skin ?? (state?.status === 'rolePick' ? (earlySkin?.manifest ?? null) : null)}
+      skin={skin}
       firstGame={firstGame}
       goalSeen={<CardSeen card="goal" />}
       tradeDraft={tradeDraft}
@@ -1508,6 +1541,7 @@ export function MatchScreen({
         else maxedOffer.current.delete(to);
       }}
       onDraft={setTradeDraft}
+      {...(sideGrid ? { tab: { shown: panelTab === 'trade', onRest: leaveTradeTab } } : {})}
     />
   );
   const hintCard = (
@@ -1535,6 +1569,23 @@ export function MatchScreen({
       skin={skin}
       you={me}
       atTop={false}
+    />
+  );
+  /** Spec §25 З702: in others' turn the tab says who moves next and shows the cell of the one who moves now. */
+  const turnWait = turnOffer?.kind === 'otherTurn' && shownState !== null && config !== null && (
+    <TurnWait
+      state={shownState}
+      config={config}
+      me={me}
+      skin={skin}
+      place={
+        placeLine === null ? null : (
+          <p className="rl-chip" data-testid="turn-place">
+            <span aria-hidden="true">{placeLine}</span>
+            <span className="visually-hidden">{placeSaid}</span>
+          </p>
+        )
+      }
     />
   );
   const situation = session.calledIn &&
@@ -1575,6 +1626,7 @@ export function MatchScreen({
       onBuild={closeAfterBuild}
       closeBasketAfterBuild={frame}
       onBasket={setBasketOpen}
+      whoseList={sideGrid}
     />
   );
   // M2: the settings, «Як грати», «Здатися» and «Вийти» live in «☰»; M4b: on desktop and a sideways tablet too.
@@ -1810,6 +1862,18 @@ export function MatchScreen({
             xpZero={session.xpZero}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
+            {...(matchId !== '' && session.welcome?.seat != null
+              ? {
+                  story: (
+                    <MatchStory
+                      matchId={matchId}
+                      you={session.welcome.seat}
+                      cellLabel={(cell) => skinCellName(skin, cell, locale) ?? cellName(t, cell)}
+                      groupLabel={(g) => skinGroupName(skin, g, locale) ?? g}
+                    />
+                  ),
+                }
+              : {})}
             share={{
               skin: session.roomSkin,
               look: looks.get(playerOfSeat(session.welcome?.seat ?? 0)),
@@ -2048,6 +2112,7 @@ export function MatchScreen({
                 {hintCard}
                 {situation}
                 {turnCell}
+                {turnWait}
               </div>
               <div
                 role="tabpanel"
@@ -2111,7 +2176,7 @@ export function MatchScreen({
   );
   return (
     <TranslateProvider t={t}>
-      <SkinArtProvider imageUrl={skinImage ?? earlySkin?.imageUrl ?? null}>
+      <SkinArtProvider imageUrl={skinImage}>
         <SeatNamesProvider value={name}>
           <SeatColoursProvider value={colourOf}>
             <SeatPortraitsProvider value={portraitId}>{screen}</SeatPortraitsProvider>

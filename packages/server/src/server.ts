@@ -51,6 +51,9 @@ import {
   PROGRESS_PATH,
   LAST_RESULT_PATH,
   HISTORY_PATH,
+  STORY_PATH,
+  PAST_MATCH_PATH,
+  STATS_PATH,
   GOALS_PATH,
   GOALS_REPLACE_PATH,
   LEAGUE_PATH,
@@ -465,11 +468,13 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${HISTORY_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${HISTORY_PATH}|${STATS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
       ),
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    app.all(STORY_PATH, shop);
+    app.all(PAST_MATCH_PATH, shop);
     // e2e (#237): the last email code of an address, so a test signs in with an account. Twice guarded: the store
     // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
     app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {
