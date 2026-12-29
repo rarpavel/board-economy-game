@@ -22,8 +22,8 @@ describe('«Вигляд» rows (issue 116 decision 4, UX v2 §4.2)', () => {
       state: { kind: 'level', level: 12 },
     });
     expect(rows.at(-1)?.state).toEqual({ kind: 'achievement' });
-    // 5 level frames + 7 achievement frames + the standard row.
-    expect(rows).toHaveLength(13);
+    // 5 level frames + 7 achievement frames + 2 for the fields (З910) + the standard row.
+    expect(rows).toHaveLength(15);
   });
 
   it('nothing worn: the standard row is chosen; dice skip the nameless base item', () => {

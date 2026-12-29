@@ -243,6 +243,8 @@ export async function leaguePointsOfMatch(
       points: number | null;
       skip?: LeagueSkip | null;
       rewards?: MatchRewards;
+      /** З910: the field achievements this match unlocked. */
+      fields?: readonly string[];
       /** Retention audit r3 M1 (З269): no XP because a bot played over half of this seat's turns. */
       byBot?: true;
     }[]
@@ -257,6 +259,7 @@ export async function leaguePointsOfMatch(
       gained: sql<unknown>`${matchResults.xpBreakdown} -> 'gained'`,
       levelTo: sql<unknown>`${matchResults.xpBreakdown} -> 'levelTo'`,
       unlocked: sql<unknown>`${matchResults.xpBreakdown} -> 'unlocked'`,
+      fields: sql<unknown>`${matchResults.xpBreakdown} -> 'fields'`,
       zero: sql<string | null>`${matchResults.xpBreakdown} ->> 'zero'`,
     })
     .from(matchResults)
@@ -266,6 +269,7 @@ export async function leaguePointsOfMatch(
     : rows.map((r) => {
         const skip = asSkip(r.skip);
         const rewards = asRewards(r.gained, r.levelTo, r.unlocked);
+        const fields = idsOf(r.fields);
         const byBot = r.zero === 'substituted' || r.zero === 'ownTurns';
         // Only with a reason or rewards: a seat without them keeps the shape `{ seat, points }`.
         return {
@@ -273,6 +277,7 @@ export async function leaguePointsOfMatch(
           points: r.points,
           ...(skip === null ? {} : { skip }),
           ...(rewards === null ? {} : { rewards }),
+          ...(fields.length === 0 ? {} : { fields }),
           ...(byBot ? { byBot: true as const } : {}),
         };
       });
@@ -292,13 +297,14 @@ export interface MatchRewards {
 
 const ACH_ID = /^[A-Z]\d{2}$/;
 
+const idsOf = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string' && ACH_ID.test(id)) : [];
+
 function asRewards(gained: unknown, levelTo: unknown, unlocked: unknown): MatchRewards | null {
   if (typeof gained !== 'number' || !Number.isSafeInteger(gained) || gained <= 0) return null;
   return {
     xp: gained,
     level: typeof levelTo === 'number' && Number.isSafeInteger(levelTo) ? levelTo : null,
-    unlocked: Array.isArray(unlocked)
-      ? unlocked.filter((id): id is string => typeof id === 'string' && ACH_ID.test(id))
-      : [],
+    unlocked: idsOf(unlocked),
   };
 }
