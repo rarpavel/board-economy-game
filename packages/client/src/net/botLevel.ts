@@ -6,7 +6,7 @@
 import type { TokenStore } from './token-store.ts';
 
 /** The server's levels in ladder order (`@rollisle/bots` BOT_LEVELS; the client does not import bots). */
-export const BOT_LEVELS = ['easy', 'intermediate', 'medium'] as const;
+export const BOT_LEVELS = ['easy', 'intermediate', 'medium', 'expert'] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
 
 export interface BotLevelView {
@@ -19,7 +19,9 @@ export interface BotLevelView {
 const isLevel = (v: unknown): v is BotLevel => BOT_LEVELS.some((l) => l === v);
 
 export function parseBotLevel(body: unknown): BotLevelView | null {
-  const b = (body ?? {}) as Record<string, unknown>;
+  const known = (body ?? {}) as Record<string, unknown>;
+  // Spec §25 З900: with the expert level the server puts the real values in `full`, `medium` in the older fields.
+  const b = (known['full'] ?? known) as Record<string, unknown>;
   const { level, lock, effective } = b;
   if (!isLevel(level) || !isLevel(effective) || !(lock === null || isLevel(lock))) return null;
   return { level, lock, effective };
