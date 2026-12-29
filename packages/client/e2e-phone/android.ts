@@ -48,6 +48,10 @@ import {
 const NOTICE_WAIT_MS = 60_000;
 
 const hubOf = (page: Page) => page.getByTestId('hub-play');
+/** Chrome from its icon, on the page where it was left. */
+const openBrowser = (): void => {
+  sh(`monkey -p ${CHROME} -c android.intent.category.LAUNCHER 1 2>&1`);
+};
 const seatOf = (page: Page): Promise<string | undefined> =>
   page.evaluate(
     () =>
@@ -277,7 +281,7 @@ async function match(friend: Friend): Promise<void> {
   await until(() => !screenOn(), 'on the home screen the phone goes dark by itself', 60_000);
   awake();
   sh('settings put system screen_off_timeout 600000');
-  sh(`monkey -p ${CHROME} -c android.intent.category.LAUNCHER 1`);
+  openBrowser();
   await settle(3_000);
   await withPage((page) => expect(page.getByTestId('room-code')).toHaveText(code));
 
@@ -291,7 +295,7 @@ async function match(friend: Friend): Promise<void> {
   });
   awake();
   sh('settings put system screen_off_timeout 15000');
-  const pid = sh(`pidof ${CHROME}`).trim();
+  let pid = sh(`pidof ${CHROME}`).trim();
   shot('match');
 
   const away = async (ms: number): Promise<void> => {
@@ -299,9 +303,17 @@ async function match(friend: Friend): Promise<void> {
     sh('settings put system screen_off_timeout 600000');
     await home();
     await settle(ms);
-    sh(`monkey -p ${CHROME} -c android.intent.category.LAUNCHER 1`);
+    openBrowser();
     await until(() => /chrome/.test(inFront()), `the browser is back after ${ms / 1000} s`);
     await withPage(async (page) => {
+      const back = page.getByRole('button', { name: 'Повернутися в партію' });
+      await expect(page.getByTestId('match').or(back).first()).toBeAttached({ timeout: 45_000 });
+      if (await back.isVisible()) {
+        const now = sh(`pidof ${CHROME}`).trim();
+        check(now !== pid, 'the hub only when Android had closed the browser meanwhile');
+        pid = now;
+        await back.click();
+      }
       await expect(page.getByTestId('match')).toBeAttached({ timeout: 45_000 });
       await expect(page.getByTestId('board-slot').locator('canvas')).toBeVisible();
       check((await seatOf(page)) === seat, `the same match after ${ms / 1000} s away`);

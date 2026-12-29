@@ -75,6 +75,8 @@ jobs:
             sleep 3
           done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 "$SHOTS/emulator.log"; exit 1; }
+          # The store would update Google's own services in the middle of the test, and that kills the browser.
+          adb shell pm disable-user --user 0 com.android.vending
           for _ in $(seq 20); do adb shell nc -z -w 3 fcm.googleapis.com 443 && break; sleep 3; done
           sleep 20 # the first minute after the boot is the busiest
       - name: ${{ matrix.scenario }}

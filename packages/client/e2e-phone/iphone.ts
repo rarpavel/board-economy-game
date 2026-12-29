@@ -86,10 +86,15 @@ const byId = (id: string): string => `document.querySelector('[data-testid="${id
 const button = (name: string): string =>
   `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${name}' && b.offsetParent)`;
 
-/** A real touch by the driver on what the script finds. */
-async function touch(script: string, what: string): Promise<void> {
-  const el = await until<Record<string, string>>(`return ${script}`, what);
-  await wd('POST', `${session}/element/${el[ELEMENT] ?? ''}/click`, {});
+/** A real touch by the driver on what the script finds, until `then` holds: a tip of Safari can swallow the first. */
+async function touch(script: string, then: string, what: string): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    const el = await until<Record<string, string>>(`return ${script}`, what);
+    await wd('POST', `${session}/element/${el[ELEMENT] ?? ''}/click`, {});
+    if (await until<boolean>(`return !!(${then})`, what, 8_000).catch(() => false)) return;
+    shot('touched-again');
+  }
+  throw new Error(`FAILED: ${what}`);
 }
 
 const choose = (id: string, value: string): Promise<unknown> =>
@@ -142,13 +147,11 @@ try {
   const code = await openRoom(friend.page, 15);
   await startSafari();
   await wd('POST', `${session}/url`, { url: `${SITE}/r/${code}` });
-  await touch(button('Українська'), 'the first screen');
-  await until(`return !!${byId('birth-month')}`, 'the age step');
+  await touch(button('Українська'), byId('birth-month'), 'the age step');
   await choose('birth-month', '3');
   await choose('birth-year', '2000');
-  await touch(button('Далі'), 'the age step goes on');
-  await until(`return !!${byId('nick')}`, 'the name step');
-  await touch(button('Далі'), 'the name step goes on');
+  await touch(button('Далі'), byId('nick'), 'the name step');
+  await touch(button('Далі'), `!${byId('nick')}`, 'the way out of the first steps');
   await until(`return ${byId('room-code')}?.textContent.trim() === '${code}'`, 'the room');
   await expect(membersOf(friend.page)).toHaveCount(2);
   console.log("ok: the friend's link leads a new player into the room");
