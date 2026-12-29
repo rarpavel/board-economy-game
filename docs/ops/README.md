@@ -48,7 +48,8 @@ labelled `ops:alert` stay as a log only.
 | Nightly CI red on main | `ci.yml` job `nightly-report`: `ops.nightly` (and a comment on the `ci-nightly` issue) | tag `ops` |
 | Sign-in mail not sent (provider down, over its limit, key refused) | server `reportOps`: `email.failed` | tag `ops` |
 | Error spike | Sentry issue alert | > 20 events in 5 min, or a new issue |
-| Slow actions | Grafana alert on `histogram_quantile(0.95, sum(rate(action_latency_seconds_bucket[5m])) by (le))` (needs `/metrics` scraped) | > 0.25 s for 10 min |
+| Server filling up: time to think about a bigger one | VPS `rollisle-slo` every minute: `ops.capacity` | matches ≥ 70% of `MATCH_CAPACITY` in 8 of the last 10 minutes; what to do: [capacity.md](capacity.md) |
+| Server no longer keeps up | VPS `rollisle-slo` every minute: `ops.overload` | a new match was refused, or in 8 of the last 10 minutes: event-loop lag p99 > 50 ms, the slot or the database ≥ 85% of its CPU limit, or more than 5% of actions slower than 0.25 s |
 
 ## Скарги (D311)
 

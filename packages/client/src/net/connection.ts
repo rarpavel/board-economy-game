@@ -122,6 +122,8 @@ export type RoomEnd =
    * this server). Only the hub says it; rejoins treat it as `network` and try again.
    */
   | 'serverBusy'
+  /** З880: the server holds as many matches as it can and takes no new one (503 «server full»). */
+  | 'serverFull'
   | 'network';
 
 export function serverEndpoint(env: string | undefined, location: Location): string {
@@ -181,6 +183,7 @@ export function joinFailure(e: unknown): RoomEnd {
 export function hubFailure(e: unknown): RoomEnd {
   const failure = joinFailure(e);
   const err = e as { code?: unknown; message?: unknown } | null;
+  if (err?.code === 503 && err.message === 'server full') return 'serverFull';
   return failure === 'network' && err?.code === 503 && err.message === 'storage unavailable'
     ? 'serverBusy'
     : failure;

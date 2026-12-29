@@ -1,5 +1,7 @@
 # Capacity of the VPS (#127)
 
+What to do when the server fills up, and what a bigger one gives: [capacity.md](capacity.md). After a run that changes the capacity, change `MATCH_CAPACITY` (`packages/server/src/capacity.ts`).
+
 ## Release run, 28–29.12.2026: red in two places
 
 Run [52408383714](https://github.com/rarpavel/board-economy-game/actions/runs/52408383714) (23:27–02:22 UTC), plan `release` with the fixes listed under 27.12 below. Generator: a GitHub runner, 99 ms to the VPS on a warm connection. Full report: comment on #127. No limit was changed.

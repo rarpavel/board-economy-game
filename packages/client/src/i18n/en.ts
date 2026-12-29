@@ -869,6 +869,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.returnWaitingGo': 'Back to the room',
   'ui.hub.updated': 'The game was updated. Reload the page to keep playing',
   'ui.hub.serverBusy': "The server isn't taking new games right now. Try again in a minute",
+  'ui.hub.serverFull':
+    "Lots of people are playing and there's no room right now. Try again in a few minutes",
   'ui.hub.away.title': 'Your match ended while you were away',
   'ui.hub.away.ok': 'Got it',
   'ui.hub.away.cancelled':

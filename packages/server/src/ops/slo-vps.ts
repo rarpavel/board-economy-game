@@ -63,6 +63,35 @@ export function parseSamples(text: string): Samples {
   return { up, slots, misses };
 }
 
+export interface PeakLoad {
+  readonly at: number;
+  readonly matches: number;
+  readonly people: number;
+  /** What one server process holds (packages/server/src/capacity.ts); null = its version did not say. */
+  readonly capacity: number | null;
+}
+
+/** The busiest minute of a week, from the `cap` lines; null without any. */
+export function peakLoad(text: string, week: Week): PeakLoad | null {
+  let peak: PeakLoad | null = null;
+  for (const line of text.split('\n')) {
+    const f = line.split('\t');
+    if (f[0] !== 'cap' || f.length !== 14) continue;
+    const [at, matches, people, capacity] = f.slice(1, 5).map(Number);
+    if (at === undefined || matches === undefined || people === undefined) continue;
+    if ([at, matches, people].some(Number.isNaN)) continue;
+    if (at * 1000 < week.start || at * 1000 >= week.end) continue;
+    if (
+      peak !== null &&
+      (matches < peak.matches || (matches === peak.matches && people <= peak.people))
+    )
+      continue;
+    const known = capacity !== undefined && capacity > 0;
+    peak = { at: at * 1000, matches, people, capacity: known ? capacity : null };
+  }
+  return peak;
+}
+
 /** p95 the way `histogram_quantile` computes it: linear inside the bucket; null without observations. */
 export function p95(buckets: Buckets): number | null {
   const total = buckets[buckets.length - 1]?.[1] ?? 0;

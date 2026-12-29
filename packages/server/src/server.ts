@@ -236,6 +236,7 @@ export function createGameServer(options: GameServerOptions = {}): Server {
       MatchRoom.endedHere(matchId) || ((await options.matchEnded?.(matchId)) ?? false),
     async (matchId) =>
       !MatchRoom.lobbyClosedHere(matchId) && ((await options.lobbyLost?.(matchId)) ?? false),
+    () => MatchRoom.full(),
   );
   MatchRoom.limits = options.limits ?? null;
   // #117, #119: the host's skin is checked against the same catalogue the shop sells from.

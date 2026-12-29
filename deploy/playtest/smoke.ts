@@ -346,11 +346,20 @@ const slo = (verb: string, url = `${BASE}`): string =>
     stdio: ['ignore', 'pipe', 'inherit'],
   });
 slo('sample');
+// CPU is a share of the time between two samples, which are written in whole seconds.
+await new Promise((r) => setTimeout(r, 2000));
 slo('sample', 'http://localhost:1');
 const samples = slo('print');
 assert.match(samples, /^up\t\d+\t1$/m);
 assert.match(samples, /^up\t\d+\t0$/m);
 assert.match(samples, /^srv\t\d+\t[0-9a-f]+\t\d+\t\d+\t\d+\t0\.005=\d+,.*\+Inf=\d+$/m);
+// How full the server is (З881): a running slot, its capacity, and from the second sample on the CPU of the slot and
+// of the database, read from the real cgroup files.
+assert.match(
+  samples,
+  /^cap\t\d+\t0\t\d+\t[1-9]\d*\t\d+\t\d+\t\d+\t[1-9]\d*\t[1-9]\d*\t\d+\t0\t[01]\t0$/m,
+  samples,
+);
 // Inside the Docker networks only.
 assert.equal((await fetch(`${BASE}/game/metrics`)).status, 404);
 

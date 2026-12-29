@@ -5,6 +5,7 @@
  */
 import { createServer, type Server } from 'node:http';
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
+import { MATCH_CAPACITY } from '../capacity.ts';
 import { metrics, type LabeledCounter, type Summary } from '../metrics.ts';
 
 export const METRICS_PATH = '/metrics';
@@ -108,6 +109,12 @@ export function createExporter(rooms: () => Iterable<RoomView>, defaults = true)
     let n = 0;
     for (const r of rooms()) if (r.phase === 'playing') n += 1;
     return n;
+  });
+  gauge(registry, 'matches_capacity', 'Matches one process holds within the limits (#127)', () => {
+    return MATCH_CAPACITY;
+  });
+  plainCounter(registry, 'matches_refused_total', 'New rooms refused at the capacity', () => {
+    return metrics.matchesRefused.value;
   });
   gauge(registry, 'clients_connected', 'Open room sockets (players and spectators)', () => {
     let n = 0;

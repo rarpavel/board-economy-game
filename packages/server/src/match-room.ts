@@ -648,6 +648,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static auth: GameAuth | null = null;
   /** #70: shared counters; the room checks room creation per user (the IP limits run in http-guard). */
   static limits: RateLimitStore | null = null;
+  /** З880: with this many matches in play here a new room is refused (capacity.ts); null = never. */
+  static capacity: number | null = null;
+  /** As many matches in play on this process as it holds. Waiting rooms cost next to nothing and do not count. */
+  static full(): boolean {
+    if (MatchRoom.capacity === null) return false;
+    let playing = 0;
+    for (const r of MatchRoom.live) if (r.phase === 'playing') playing += 1;
+    return playing >= MatchRoom.capacity;
+  }
   /**
    * #110 decision 5: users among `others` with a block with `userId` either way (friends/friends.ts blockedAmong);
    * null = no blocks (tests, no DB).
