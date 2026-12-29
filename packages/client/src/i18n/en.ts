@@ -1470,9 +1470,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.story.surrender': 'You surrender',
   'ui.news.title': "What's new",
   'ui.news.ok': 'Got it',
-  'ui.news.reef': 'New board, Lamplight Reef: a city under the sea',
+  'ui.news.boards': 'Four new boards, from space to a city under the sea',
   'ui.news.theme': 'Dark theme: turn it on in Settings',
-  'ui.news.fields': 'New boards: a magic isle, space and a steam town',
   'ui.news.music': 'The game has music now, its own for each board',
   'ui.news.story': 'Your stats in Profile, the story of a match on its results',
   'ui.watch.allow': 'Friends can watch the game',
@@ -1505,25 +1504,25 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.challenge.again': 'Try again',
   'ui.challenge.group.name': 'The last piece',
   'ui.challenge.group.goal':
-    'You have one property in each of three groups and little cash. Complete a group within 8 rounds: buy or trade',
+    'You have one property in each of three sets and little cash. Complete a set within 8 rounds: buy or trade',
   'ui.challenge.build.name': 'Building season',
   'ui.challenge.build.goal':
-    'A full group is already yours. Have 7 levels across your properties within 8 rounds',
+    'A full set is already yours. Have 7 levels across your properties within 8 rounds',
   'ui.challenge.debt.name': 'Out of mortgage',
   'ui.challenge.debt.goal':
     'Four of your properties are mortgaged and you have 100 in cash. Within 9 rounds, redeem them all and hold at least 200 in cash',
   'ui.challenge.behind.name': 'Catch up with two',
   'ui.challenge.behind.goal':
-    'Your rivals own more. When round 12 ends, your capital must be the largest',
+    'Your rivals own more. When round 12 ends, your net worth must be the highest',
   'ui.challenge.duel.name': 'Duel',
   'ui.challenge.duel.goal':
     'One rival: your buildings against their cash. Bankrupt them within 15 rounds',
   'ui.challenge.underdog.name': 'Against the built city',
   'ui.challenge.underdog.goal':
-    'A rival is already building on a full group. When round 15 ends, your capital must be the largest',
+    'A rival is already building on a full set. When round 15 ends, your net worth must be the highest',
   'ui.challenge.goal': 'Goal',
   'ui.challenge.round': 'Round {n} of {total}',
-  'ui.challenge.at.group': 'Group: {n} of {total}',
+  'ui.challenge.at.group': 'Set: {n} of {total}',
   'ui.challenge.at.levels': 'Levels: {n} of {total}',
   'ui.challenge.at.debtFree': 'Mortgages: {n}, cash: {cash} of {total}',
   'ui.challenge.at.lead': 'Place {n} of {total}',

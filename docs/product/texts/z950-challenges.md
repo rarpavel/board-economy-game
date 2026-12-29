@@ -26,17 +26,17 @@ Spec §25 З950 (D1210–D1215, 29.12).
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `ui.challenge.group.name` | Остання клітинка | The last piece |
-| `ui.challenge.group.goal` | У тебе по одному об'єкту з трьох груп і мало грошей. Збери повну групу за 8 раундів: купуй або міняйся | You have one property in each of three groups and little cash. Complete a group within 8 rounds: buy or trade |
+| `ui.challenge.group.goal` | У тебе по одному об'єкту з трьох груп і мало грошей. Збери повну групу за 8 раундів: купуй або міняйся | You have one property in each of three sets and little cash. Complete a set within 8 rounds: buy or trade |
 | `ui.challenge.build.name` | Будівельний сезон | Building season |
-| `ui.challenge.build.goal` | Повна група вже твоя. Збудуй 7 рівнів разом на всіх об'єктах за 8 раундів | A full group is already yours. Have 7 levels across your properties within 8 rounds |
+| `ui.challenge.build.goal` | Повна група вже твоя. Збудуй 7 рівнів разом на всіх об'єктах за 8 раундів | A full set is already yours. Have 7 levels across your properties within 8 rounds |
 | `ui.challenge.debt.name` | Без застав | Out of mortgage |
 | `ui.challenge.debt.goal` | Чотири об'єкти в заставі, а готівки 100. За 9 раундів викупи всі застави й май щонайменше 200 готівки | Four of your properties are mortgaged and you have 100 in cash. Within 9 rounds, redeem them all and hold at least 200 in cash |
 | `ui.challenge.behind.name` | Наздогнати двох | Catch up with two |
-| `ui.challenge.behind.goal` | Суперники мають більше майна. Коли закінчиться раунд 12, твій капітал має бути найбільшим | Your rivals own more. When round 12 ends, your capital must be the largest |
+| `ui.challenge.behind.goal` | Суперники мають більше майна. Коли закінчиться раунд 12, твій капітал має бути найбільшим | Your rivals own more. When round 12 ends, your net worth must be the highest |
 | `ui.challenge.duel.name` | Дуель | Duel |
 | `ui.challenge.duel.goal` | Один суперник і твоя забудова проти його готівки. Доведи його до банкрутства за 15 раундів | One rival: your buildings against their cash. Bankrupt them within 15 rounds |
 | `ui.challenge.underdog.name` | Проти забудови | Against the built city |
-| `ui.challenge.underdog.goal` | Суперник уже будується на повній групі. Коли закінчиться раунд 15, твій капітал має бути найбільшим | A rival is already building on a full group. When round 15 ends, your capital must be the largest |
+| `ui.challenge.underdog.goal` | Суперник уже будується на повній групі. Коли закінчиться раунд 15, твій капітал має бути найбільшим | A rival is already building on a full set. When round 15 ends, your net worth must be the highest |
 
 ### §4.427 Під час партії й кінець
 
@@ -46,7 +46,7 @@ Spec §25 З950 (D1210–D1215, 29.12).
 | --- | --- | --- |
 | `ui.challenge.goal` | Мета | Goal |
 | `ui.challenge.round` | Раунд {n} з {total} | Round {n} of {total} |
-| `ui.challenge.at.group` | Група: {n} з {total} | Group: {n} of {total} |
+| `ui.challenge.at.group` | Група: {n} з {total} | Set: {n} of {total} |
 | `ui.challenge.at.levels` | Рівні: {n} з {total} | Levels: {n} of {total} |
 | `ui.challenge.at.debtFree` | Застави: {n}, готівка: {cash} з {total} | Mortgages: {n}, cash: {cash} of {total} |
 | `ui.challenge.at.lead` | Місце {n} з {total} | Place {n} of {total} |

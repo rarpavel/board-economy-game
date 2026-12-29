@@ -33,7 +33,8 @@
     order: 2;
     flex-wrap: wrap;
     max-width: 100%;
-    margin: 0;
+    /* Its lower edge stays off the players' flags when the row wraps. */
+    margin: 0 0 var(--space-1);
     column-gap: var(--space-2);
     row-gap: 0;
     text-align: start;

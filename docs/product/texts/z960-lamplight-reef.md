@@ -5,4 +5,3 @@
 | Ключ | UK | EN |
 | --- | --- | --- |
 | `invite.og.skin.reef` | Ліхтарний риф | Lamplight Reef |
-| `ui.news.reef` | Нове поле «Ліхтарний риф»: місто під водою | New board, Lamplight Reef: a city under the sea |

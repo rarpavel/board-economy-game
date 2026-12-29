@@ -340,7 +340,8 @@ export function Home({
   // screen. A screen other than «Грати» adds one history entry (at most one: a screen closed on screen leaves it for
   // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
   // next screen (and StrictMode's double effects).
-  const away = settings || tab !== 'play';
+  // З940: the «Грати» sheet and the challenge list count as such a screen.
+  const away = settings || tab !== 'play' || playSheet || challenges;
   useEffect(() => {
     if (!away) return;
     if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
@@ -351,6 +352,8 @@ export function Home({
       if (closeOnBack()) return;
       setSettings(false);
       setLinked(null);
+      setPlaySheet(false);
+      setChallenges(false);
       setTab('play');
     };
     window.addEventListener('popstate', onPop);
@@ -760,6 +763,8 @@ export function Home({
   );
   const landscape = layout === 'phoneLandscape';
   const quiet = (fork && onFirstGame !== undefined) || sub !== null || notice !== null;
+  /** З940: on a phone it stands after «Грати» and its tiles: at 360 px it pushed them all under the bar. */
+  const consent = <ConsentCard hidden={quiet} />;
   const cards = (
     <>
       <DeletionBanner />
@@ -776,7 +781,7 @@ export function Home({
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <LegalUpdated hidden={quiet} />
-      <ConsentCard hidden={quiet} />
+      {wide && consent}
       {/* З800: from the second match on, and not while a match waits for the player. */}
       <InstallCard hidden={quiet || returnShown || newcomer !== false} />
     </>
@@ -923,6 +928,7 @@ export function Home({
             {hubPlay}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
+            {!wide && consent}
             {/* З720: last on the page, so «Грати» stays where it was. */}
             <NewsCard
               newcomer={newcomer}
