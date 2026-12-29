@@ -5,6 +5,7 @@
  * a copy goes back to `/`, the current client.
  */
 
+import { bundledSite } from '../app/siteOrigin.ts';
 import { saveSeat, type StoredSeat } from './connection.ts';
 
 /** This client's build: the release commit of the deploy (`VITE_RELEASE`, as for Sentry); `dev` locally. */
@@ -99,6 +100,8 @@ export async function followMatchBuild(
   here: Location = location,
   search?: string,
 ): Promise<boolean> {
+  const site = bundledSite();
+  if (site !== null) return openSiteClient(site, here, search ?? here.search);
   const url = matchBundleUrl(buildFromRefusal(e), CLIENT_BUILD, here, search ?? here.search);
   if (url === null) return false;
   try {
@@ -109,6 +112,21 @@ export async function followMatchBuild(
   }
   here.assign(url);
   return true;
+}
+
+/** How long the app waits for the site's page before it says that the game was updated. */
+const SITE_WAIT_MS = 60_000;
+
+/**
+ * ADR 0011: the client inside an app cannot be replaced by a deploy, so once the server speaks another protocol version
+ * the app opens the site's client in the same window; the shell carries both storages over (apps/ios Shell.swift), so
+ * it is the same player and seat. A match on a still older server goes on from there as in a browser. False when the
+ * page is still here after a while: the site did not open.
+ */
+async function openSiteClient(site: string, here: Location, search: string): Promise<boolean> {
+  here.assign(`${site}/${search}`);
+  await new Promise((r) => setTimeout(r, SITE_WAIT_MS));
+  return false;
 }
 
 /** How a room opened from the hub is found again on another build's client copy (network audit r3 H1). */
@@ -140,7 +158,8 @@ export async function followWithResume(
   fetchFn: typeof fetch = fetch,
   here: Location = location,
 ): Promise<boolean> {
-  if (resume?.stay === true) return false;
+  // A client inside an app is too old for any room, not only for this one: it goes to the site's all the same.
+  if (resume?.stay === true && bundledSite() === null) return false;
   if (resume?.seat !== undefined) saveSeat(storage, resume.seat);
   return followMatchBuild(e, fetchFn, here, resumeQuery(resume));
 }

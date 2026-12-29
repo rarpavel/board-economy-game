@@ -17,15 +17,23 @@ export interface ProfileStats {
   readonly role: RoleId | null;
   /** How many times other players paid this player rent. */
   readonly rents: number;
+  /** З651: the largest single rent received; absent when there is none to show. */
+  readonly topRent?: number;
 }
 
 const isCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
 
 export function parseStats(body: unknown): ProfileStats | null {
   if (typeof body !== 'object' || body === null) return null;
-  const { matches, wins, role, rents } = body as Record<string, unknown>;
+  const { matches, wins, role, rents, topRent } = body as Record<string, unknown>;
   if (!isCount(matches) || !isCount(wins) || !isCount(rents)) return null;
-  return { matches, wins, rents, role: ROLES.find((r) => r === role) ?? null };
+  return {
+    matches,
+    wins,
+    rents,
+    role: ROLES.find((r) => r === role) ?? null,
+    ...(isCount(topRent) && topRent > 0 ? { topRent } : {}),
+  };
 }
 
 /** Null when there is no answer (no connection, or no database behind the server). */

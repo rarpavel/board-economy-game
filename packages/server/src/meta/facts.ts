@@ -7,6 +7,7 @@
 import { capitalOf, reduce } from '@rollisle/engine';
 import type { CellIndex, GroupId, MatchState, Money, RoleId, SeatId } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
+import { runAll } from '../slices.ts';
 
 /** How a seat's match ended (D150, D176). */
 export type ExitKind = 'finished' | 'bankrupt' | 'bankruptLeft' | 'surrender' | 'leave';
@@ -203,6 +204,14 @@ function bestGroup(a: Acc): SeatStory['group'] {
 
 /** Throws if the journal does not replay or the match did not finish. */
 export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): MatchFacts {
+  return runAll(factSteps(entries, room));
+}
+
+/** `extractFacts` as steps, one per journal entry, for `runInSlices` (#127). */
+export function* factSteps(
+  entries: Iterable<JournalEntry>,
+  room: RoomEnd,
+): Generator<void, MatchFacts> {
   let state: MatchState | null = null;
   let acc: Acc[] = [];
   /** turnId → seat, and whether the turn already counts as active. */
@@ -313,6 +322,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
         at(acc, j.seat).rentPaid = null;
       }
     state = next;
+    yield;
   }
 
   if (state === null || state.status !== 'finished' || state.result === null) {

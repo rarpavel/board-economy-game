@@ -6,13 +6,18 @@ name: Auto-merge
 # Runs on main (nightly CI, the post-merge skin publish) are not pull requests: ignoring them avoids an empty run each.
 on:
   workflow_run:
-    workflows: ["Code Review", "CI", "Skins publish", "Deploy", "Backup", "Apps", "Apps Windows"]
+    workflows: ["Code Review", "CI", "Skins publish", "Deploy", "Backup", "Apps", "Apps Windows", "Apps iPhone"]
     types: [completed]
     branches-ignore: [main]
   pull_request:
     types: [labeled, unlabeled, ready_for_review]
+# A run that did not succeed skips its job (below) but would still join the PR's group, where a newly queued run cancels
+# the pending one: a late failed run of an older commit could then drop a pending merge. It gets a group of its own.
 concurrency:
-  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_branch }}
+  group: >-
+    ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success')
+    && format('auto-merge-noop-{0}', github.run_id)
+    || format('auto-merge-{0}', github.event.pull_request.number || github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 permissions:
   actions: write # start deploy-playtest.yml, skins-publish.yml and apps.yml after a merge
@@ -22,12 +27,16 @@ permissions:
   checks: read
   statuses: read
 jobs:
+  # 28.12: a run that did not succeed (failed, or cancelled by a newer push) cannot make its PR mergeable, so it does not
+  # take a runner: the condition is read before one is assigned. With about a dozen PRs at once these empty runs queued
+  # in front of the merges.
   merge:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     env:
       GH_TOKEN: ${{ github.token }}
@@ -127,7 +136,7 @@ jobs:
             echo "No skin publish: the PR does not touch skin packs."
           fi
           # Same for the trial apps (ADR 0010): the Mac build runs only on main.
-          if grep -qE '^(apps/|\.github/workflows/apps\.yml$)|^ANY$' "$files"; then
+          if grep -qP '^(apps/(?!ios/)|\.github/workflows/apps\.yml$)|^ANY$' "$files"; then
             gh workflow run apps.yml --repo "$REPO" --ref main \
               || echo "::warning::Could not start the app builds"
           fi

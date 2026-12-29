@@ -51,6 +51,12 @@ else
     exit 1
   fi
   echo "restore test: the secrets copy decrypts"
+  # The newest list of deleted players (З830) must decrypt and be whole. backup.sh checks that there is one.
+  list=$(printf '%s\n' "$raw" | tr '\t' '\n' | { grep '\.deletions\.age$' || true; } | sort | tail -n 1)
+  if [ -n "$list" ]; then
+    aws s3 cp --only-show-errors --endpoint-url "$endpoint" "s3://$R2_BUCKET/$list" "$work/deletions.age"
+    age --decrypt --identity "$AGE_IDENTITY_FILE" "$work/deletions.age" | node packages/server/scripts/restore-deletions.ts --check
+  fi
 fi
 echo "restore test: $key"
 

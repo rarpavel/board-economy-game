@@ -165,20 +165,47 @@ export function wind(rate: number, hz: number): Samples {
   let one = 0;
   let two = 0;
   let deep = 0;
+  let swell = 0;
+  // The swell takes seconds: once a millisecond is enough, and a weak phone does not stop for its sines (З710).
+  const hold = Math.max(1, Math.floor(rate / 1000));
   for (let i = 0; i < raw.length; i++) {
-    const t = i / rate;
     one += a * (rnd() - one);
     two += a * (one - two);
     deep += (a / 4) * (two - deep);
-    const swell =
-      0.3 + 0.45 * Math.sin((Math.PI * t) / 8) ** 2 + 0.25 * Math.sin((3 * Math.PI * t) / 16) ** 2;
+    if (i % hold === 0) {
+      const t = i / rate;
+      swell =
+        0.3 +
+        0.45 * Math.sin((Math.PI * t) / 8) ** 2 +
+        0.25 * Math.sin((3 * Math.PI * t) / 16) ** 2;
+    }
     raw[i] = (two - deep) * 2.4 * swell;
   }
-  const out = new Float32Array(len);
-  for (let i = 0; i < len; i++) {
+  const out = raw.slice(0, len);
+  for (let i = 0; i < fade; i++) {
     // Equal-power crossfade: the two ends are unrelated noise.
-    const k = i < fade ? (Math.PI / 2) * (i / fade) : Math.PI / 2;
-    out[i] = (raw[i] ?? 0) * Math.sin(k) + (i < fade ? (raw[len + i] ?? 0) * Math.cos(k) : 0);
+    const k = (Math.PI / 2) * (i / fade);
+    out[i] = (raw[i] ?? 0) * Math.sin(k) + (raw[len + i] ?? 0) * Math.cos(k);
+  }
+  return out;
+}
+
+/** Steam let off somewhere behind the houses: a soft hiss of three seconds that swells quickly and dies slowly. */
+export function steam(rate: number): Samples {
+  const seconds = 3;
+  const len = Math.ceil(seconds * rate);
+  const out = new Float32Array(len);
+  const rnd = noise(0x57ea);
+  const a = 1 - Math.exp((-2 * Math.PI * 5200) / rate);
+  const b = 1 - Math.exp((-2 * Math.PI * 2400) / rate);
+  let high = 0;
+  let low = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / rate;
+    const env = t < 0.5 ? Math.sin(Math.PI * t) ** 2 : ((seconds - t) / (seconds - 0.5)) ** 2.4;
+    high += a * (rnd() - high);
+    low += b * (high - low);
+    out[i] = (high - low) * env;
   }
   return out;
 }

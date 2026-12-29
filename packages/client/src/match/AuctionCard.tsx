@@ -326,7 +326,10 @@ function AuctionView({
           }
           aria-disabled={busy || !b.enabled}
           aria-label={
-            b.step === null ? undefined : t('ui.auction.stepA11y', { amount: amount(b.amount) })
+            // З770, WCAG 2.5.3: what the button does, then the words on it.
+            b.step === null
+              ? undefined
+              : `${t('ui.auction.stepA11y', { amount: amount(b.amount) })} · ${t('ui.auction.step', { amount: amount(b.step) })} ${t('ui.auction.stepTotal', { amount: amount(b.amount) })}`
           }
           aria-describedby={b.noCash ? 'auction-no-cash' : undefined}
           data-amount={b.amount}
@@ -341,7 +344,7 @@ function AuctionView({
             t('ui.auction.start', { amount: amount(b.amount) })
           ) : (
             <>
-              {t('ui.auction.step', { amount: amount(b.step) })}
+              {t('ui.auction.step', { amount: amount(b.step) })}{' '}
               <small>{t('ui.auction.stepTotal', { amount: amount(b.amount) })}</small>
             </>
           )}

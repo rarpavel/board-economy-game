@@ -99,7 +99,9 @@ import { canReact, reactionText } from '../reactions/reactions.ts';
 import { ReactionPicker } from '../reactions/ReactionPicker.tsx';
 import { useReactions } from '../reactions/useReactions.ts';
 import { isFirstGame } from '../net/connection.ts';
+import { copyText } from '../app/copyText.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
+import { siteOrigin } from '../app/siteOrigin.ts';
 import { tabStorage } from '../app/storage.ts';
 import { createCallLink, createRematchLink } from '../net/invite.ts';
 import { callableSeats, rematchTogetherOpen } from '../match/callFriend.ts';
@@ -1116,7 +1118,7 @@ export function MatchScreen({
         await TOKENS.get(),
         session.matchId,
         seat,
-        location.origin,
+        siteOrigin(),
       );
       const say = text.current.t;
       if ('refused' in result) {
@@ -1129,14 +1131,9 @@ export function MatchScreen({
         await navigator.share({ url: result.link }).catch(() => {});
         return;
       }
-      const copied = await navigator.clipboard?.writeText(result.link).then(
-        () => true,
-        () => false,
-      );
+      const copied = await copyText(result.link);
       // Without a clipboard the link itself is the toast, so it can still be copied by hand.
-      pushToast(
-        copied === true ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link,
-      );
+      pushToast(copied ? say('ui.call.copied', { n: String(playerOfSeat(seat)) }) : result.link);
     },
     [session.matchId, pushToast],
   );
@@ -1146,7 +1143,7 @@ export function MatchScreen({
       ENDPOINT,
       await TOKENS.get(),
       session.matchId,
-      location.origin,
+      siteOrigin(),
     );
     const say = text.current.t;
     if ('refused' in result) {
@@ -1163,11 +1160,8 @@ export function MatchScreen({
       await navigator.share({ url: result.link }).catch(() => {});
       return;
     }
-    const copied = await navigator.clipboard?.writeText(result.link).then(
-      () => true,
-      () => false,
-    );
-    pushToast(copied === true ? say('ui.rematchTogether.copied') : result.link);
+    const copied = await copyText(result.link);
+    pushToast(copied ? say('ui.rematchTogether.copied') : result.link);
   }, [session.matchId, pushToast]);
   const together =
     state !== null &&

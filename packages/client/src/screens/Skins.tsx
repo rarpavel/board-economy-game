@@ -28,7 +28,15 @@ import {
   type ShopOffer,
   type SkinTrial,
 } from '../net/shop.ts';
-import { drawable, forgetUnowned, roomSkinPref, setRoomSkinPref } from '../skin/roomSkin.ts';
+import { RandomFieldArt } from '../skin/FieldPicker.tsx';
+import {
+  drawable,
+  drawRandomField,
+  forgetUnowned,
+  roomSkinPref,
+  setRoomSkinPref,
+  useRandomField,
+} from '../skin/roomSkin.ts';
 import { BuyCard } from '../shop/BuyCard.tsx';
 import { itemName } from '../shop/itemName.ts';
 import { clearPending, pendingCheckout } from '../shop/pendingCheckout.ts';
@@ -114,6 +122,8 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   }, [buying]);
   /** UX v2 §4.2: the field of the player's rooms, sent to every room they host (skin/roomSkin.ts). */
   const [roomSkin, setRoomSkin] = useState(roomSkinPref);
+  /** Spec §25 З740: «Випадкове» is on, so no field of the list is the chosen one. */
+  const randomField = useRandomField();
   /** g6 H2-H1: refunded purchases not yet acknowledged; the item went away because the money went back. */
   const [refunded, setRefunded] = useState<readonly string[]>([]);
   /** g6 H2-M1/M2: a payment left «обробляється» on this device. */
@@ -214,7 +224,8 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
 
   /** The tile's highlight: the worn pawn set or dice, or the field of the player's rooms. */
   const selected = (row: SkinRow): boolean =>
-    row.state.kind === 'chosen' || (row.state.kind === 'unlocked' && row.item.id === roomSkin);
+    row.state.kind === 'chosen' ||
+    (row.state.kind === 'unlocked' && !randomField && row.item.id === roomSkin);
 
   const choose = async (row: SkinRow): Promise<void> => {
     const token = await TOKENS.get();
@@ -288,7 +299,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
           </button>
         );
       case 'unlocked':
-        if (row.item.id === roomSkin)
+        if (!randomField && row.item.id === roomSkin)
           return (
             <button type="button" aria-disabled="true" data-testid="skin-for-rooms">
               {/* The text mark stays: roomSkin.test.tsx reads «✓ Для твоїх кімнат». */}
@@ -495,6 +506,34 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
                   </div>
                 </li>
               ))}
+              {tab === 'skin' && (
+                <li
+                  className="skin-card"
+                  data-testid="skin-random"
+                  data-selected={randomField || undefined}
+                >
+                  <div className="skin-card-art">
+                    <RandomFieldArt />
+                    {randomField && (
+                      <span className="skin-card-mark" aria-hidden="true">
+                        <Icon name="check" size={16} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="skin-card-body">
+                    <b className="skin-card-name">{t('ui.field.random')}</b>
+                    <Button
+                      aria-disabled={randomField}
+                      onClick={() => {
+                        if (!randomField) setRoomSkin(drawRandomField());
+                      }}
+                    >
+                      {randomField && <span aria-hidden="true">✓ </span>}
+                      {t(randomField ? 'ui.skins.forRooms' : 'ui.appearance.choose')}
+                    </Button>
+                  </div>
+                </li>
+              )}
             </ul>
           </div>
         </div>

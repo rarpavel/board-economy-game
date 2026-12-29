@@ -199,7 +199,10 @@ export function PlayerPanel({
                           'role.name': t(`role.${s.role}.name`),
                           amount: formatAmount(locale, s.cash),
                         })
-                    : who
+                    : // З770, WCAG 2.5.3: until a role is picked the avatar shows the seat's number.
+                      s.role === null
+                      ? `${who} · ${playerOfSeat(s.seat)}`
+                      : who
                 }
                 aria-expanded={menu === s.seat}
                 onClick={() => setMenu(menu === s.seat ? null : s.seat)}

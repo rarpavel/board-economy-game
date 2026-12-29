@@ -27,6 +27,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
 import { codeChars, normaliseCode } from '../net/connection.ts';
 import { friendFromUrl, leagueFromUrl } from '../net/invite.ts';
+import type { Company } from '../net/friends.ts';
 import type { SkinTrial } from '../net/shop.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { setScreen } from '../analytics/taps.ts';
@@ -36,6 +37,7 @@ import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
+import { closeOnBack } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -45,6 +47,7 @@ import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
 import { ReturnBanner } from './ReturnBanner.tsx';
 import { InboxBanner } from './InboxBanner.tsx';
+import { CompanyTile } from './CompanyTile.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { AwayResult } from './AwayResult.tsx';
@@ -59,7 +62,10 @@ import { CardSeen } from '../analytics/CardSeen.tsx';
 import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
+import { FieldPicker } from '../skin/FieldPicker.tsx';
+import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { NewsCard } from '../news/NewsCard.tsx';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
@@ -119,6 +125,8 @@ export interface HomeProps {
   readonly onJoin: (code: string) => void;
   /** Issue 110 decision 7: «Запросити» in a friend row; the app opens a waiting room first. */
   readonly onInviteFriend?: (userId: string, nick?: string) => void;
+  /** Spec §25 З730: «Зіграти ще раз разом»: a waiting room of `seats`, then an invite to each of the friends. */
+  readonly onGather?: (seats: number, friends: Company['friends']) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
@@ -140,6 +148,7 @@ export function Home({
   onSolo,
   onFirstGame,
   onInviteFriend,
+  onGather,
   onTrySkin,
   onReturn,
   onReachable,
@@ -187,6 +196,8 @@ export function Home({
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
+  const field = useRoomSkinPref();
+  const randomField = useRandomField();
   const wide = layout === 'desktop' || layout === 'tablet';
   // From 768 px there is no sheet: a rotation or a resize past it must not reopen one later by itself.
   useEffect(() => {
@@ -196,6 +207,8 @@ export function Home({
   const rail = layout === 'desktop';
   /** Friend requests waiting, from the inbox poll and «Друзі» (scenario audit g6 G2-H2). */
   const [requests, setRequests] = useState(0);
+  /** A friend's room invite is on screen: joining it comes before gathering people anew (З730). */
+  const [invited, setInvited] = useState(false);
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
   const [checkout, setCheckout] = useState(() => checkoutFromUrl(location.pathname));
   /** A `/f/{code}` link opens «Друзі» with that code once; the address goes back to `/`. */
@@ -311,6 +324,7 @@ export function Home({
   }, [away]);
   useEffect(() => {
     const onPop = (): void => {
+      if (closeOnBack()) return;
       setSettings(false);
       setLinked(null);
       setTab('play');
@@ -429,6 +443,13 @@ export function Home({
   // A phone opens them in the «Грати» sheet; from 768 px they are the panel on the right of the hub.
   const modes = (
     <>
+      {/* Spec §25 З740: one field for both ways to play, with its picture. */}
+      <FieldPicker
+        testId="hub-field"
+        skin={field}
+        random={randomField}
+        onPick={(choice) => pickField(choice)}
+      />
       {onSolo !== undefined && (
         <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
           <h2 id="bots-h">
@@ -597,6 +618,26 @@ export function Home({
       });
     }
   };
+  /** A room with friends opens from the hub (an invite, the last company): the code field has no part in it. */
+  const leaveForFriends = (): void => {
+    closeFork();
+    choose('friends');
+    setFieldJoin(false);
+  };
+  const company = onGather !== undefined && (
+    <CompanyTile
+      busy={busy}
+      hidden={invited || returnShown}
+      onGather={(seatsThen, friends) => {
+        leaveForFriends();
+        onGather(seatsThen, friends);
+      }}
+      onJoin={(c) => {
+        leaveForFriends();
+        onJoin(c);
+      }}
+    />
+  );
   const toCode = (): void => {
     codeInput.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     codeInput.current?.focus({ preventScroll: true });
@@ -619,6 +660,7 @@ export function Home({
         >
           {t('ui.hub.enterCode')}
         </Button>
+        {company}
         {modes}
       </aside>
     </>
@@ -628,50 +670,34 @@ export function Home({
       <h1 id="hub-how" className="hub-ask">
         {t('ui.hub.howPlay')}
       </h1>
-      {/* Inert under the modal sheet; also hidden from the accessibility tree so only the sheet's «Ввести код» is a
-          button with that name. */}
+      {/* Inert under the modal sheet; also hidden from the accessibility tree so its tiles are not
+          buttons to find while the sheet is open. */}
       <div className="hub-play-actions" {...(playSheet ? { 'aria-hidden': true } : {})}>
+        {/* З770, WCAG 2.5.3: the big line and the small one are the button's name together, so it can be said by voice as
+            it reads. The space keeps the last word of one and the first of the other apart. */}
         <button
           type="button"
           className="rl-cta hub-play-hero"
           data-testid="hub-play"
-          aria-labelledby="hub-play-label"
-          aria-describedby="hub-play-sub"
           onClick={() => openPlay()}
         >
           <Icon name="dice" size={32} />
-          <span id="hub-play-label" className="hub-play-label">
-            {t('ui.hub.play')}
-          </span>
-          <span id="hub-play-sub" className="sub">
-            {summary}
-          </span>
+          <span className="hub-play-label">{t('ui.hub.play')}</span>{' '}
+          <span className="sub">{summary}</span>
         </button>
         <div className="hub-tiles">
-          <button
-            type="button"
-            className="hub-tile"
-            aria-labelledby="hub-tile-friends-t"
-            aria-describedby="hub-tile-friends"
-            onClick={() => openPlay('friends')}
-          >
+          <button type="button" className="hub-tile" onClick={() => openPlay('friends')}>
             <span className="hub-tile-icon teal" aria-hidden="true">
               <Icon name="people" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-friends-t" className="hub-tile-title">
-                {t('ui.hub.withFriends')}
-              </span>
-              <span id="hub-tile-friends" className="hub-tile-desc">
-                {t('ui.hub.createRoom')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.withFriends')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.createRoom')}</span>
             </span>
           </button>
           <button
             type="button"
             className="hub-tile"
-            aria-labelledby="hub-tile-code-t"
-            aria-describedby="hub-tile-code"
             data-testid="hub-code"
             onClick={() => openPlay('code')}
           >
@@ -679,15 +705,12 @@ export function Home({
               <Icon name="key" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-code-t" className="hub-tile-title">
-                {t('ui.hub.enterCode')}
-              </span>
-              <span id="hub-tile-code" className="hub-tile-desc">
-                {t('ui.hub.enterCodeDesc')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.enterCode')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.enterCodeDesc')}</span>
             </span>
           </button>
         </div>
+        {company}
       </div>
       <SheetOverlay
         open={playSheet}
@@ -729,6 +752,7 @@ export function Home({
   const inbox = (
     <InboxBanner
       onRequests={setRequests}
+      onOpen={setInvited}
       onJoin={(c) => {
         if (busy) return;
         if (fork) forkOnJoin.current = true;
@@ -851,6 +875,12 @@ export function Home({
             {hubPlay}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
+            {/* З720: last on the page, so «Грати» stays where it was. */}
+            <NewsCard
+              newcomer={newcomer}
+              hidden={(fork && onFirstGame !== undefined) || notice !== null || returnShown}
+              onOpen={(to) => (to === 'settings' ? setSettings(true) : select(to))}
+            />
           </main>
         )}
         {!rail && !(page && settings) && (

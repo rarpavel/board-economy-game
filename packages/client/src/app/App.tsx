@@ -23,8 +23,9 @@ import {
 } from '../net/connection.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
+import { inviteLineOf, type InvitedFriend, type InviteLine } from './inviteLine.ts';
 import { withGuest } from '../net/guest.ts';
-import { joinedHere, markWaited } from '../net/lastResult.ts';
+import { joinedHere, markNewcomerRoom, markWaited, wasNewcomerRoom } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
 import {
   isRoomMissing,
@@ -42,7 +43,6 @@ import {
   applyMessage,
   rejoinedSession,
   dismissedPlayOn,
-  emptySession,
   phaseOf,
   type RoomSession,
 } from '../net/session.ts';
@@ -59,9 +59,13 @@ import { WaitingRoom } from '../screens/WaitingRoom.tsx';
 import {
   DEFAULT_ROOM_SKIN,
   drawable,
+  drawRandomField,
+  pickField,
+  randomFieldOn,
   roomSkinPref,
   skinAnswered,
   type SkinWait,
+  useRandomField,
   useRoomSkinPref,
 } from '../skin/roomSkin.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -79,6 +83,7 @@ import {
 } from '../net/rematchFind.ts';
 import { importOrReloadOnce, reloadPage } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
+import { siteOrigin } from './siteOrigin.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
 import { matchSoon, warmField } from './warmUp.ts';
 import { resumeAfterReload } from '../net/roomSdk.ts';
@@ -109,7 +114,6 @@ import { RematchHold, RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
-import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner } from '../ui/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
 
@@ -156,6 +160,8 @@ const MatchScreen = lazy(async () => ({
 /** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
 /** How long «Гравець не може приєднатися» stays up. */
 const CANNOT_JOIN_MS = 4000;
+/** A room that starts by itself is given this long before its waiting room shows after all. */
+const SELF_START_MS = 6000;
 
 function clearInviteFromUrl(): void {
   if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
@@ -260,6 +266,16 @@ export function App({
   useEffect(() => {
     soloShape.current = lastSolo;
   }, [lastSolo]);
+  /**
+   * Spec §25 З772: a room that starts by itself shows the board's loading place, not a waiting room for a blink. A start
+   * the server did not take gives the waiting room back after SELF_START_MS.
+   */
+  const [selfStart, setSelfStart] = useState(false);
+  useEffect(() => {
+    if (!selfStart || view.kind !== 'room') return;
+    const id = window.setTimeout(() => setSelfStart(false), SELF_START_MS);
+    return () => window.clearTimeout(id);
+  }, [selfStart, view.kind]);
   /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
   const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
@@ -497,7 +513,12 @@ export function App({
         inRoom.current = true;
         setView((v) => ({
           kind: 'room',
-          session: rejoinedSession(v.kind === 'room' ? v.session : null, c.matchId, messages),
+          session: rejoinedSession(
+            v.kind === 'room' ? v.session : null,
+            c.matchId,
+            messages,
+            wasNewcomerRoom(c.matchId),
+          ),
           dropped: false,
           // Network audit r2 N11: a held match screen is not live until the room's own welcome (and state) came.
           restoring:
@@ -556,13 +577,15 @@ export function App({
       resend.current = null;
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.
       setLastSolo(null);
+      setSelfStart(false);
       early.current = [];
       skinWait.current = null;
       inRoom.current = false;
       try {
         const c = await connect();
         conn.current = c;
-        const session = early.current.reduce(applyMessage, emptySession(c.matchId));
+        // A stored seat after a reload comes this way too (З633).
+        const session = rejoinedSession(null, c.matchId, early.current, wasNewcomerRoom(c.matchId));
         early.current = [];
         inRoom.current = true;
         setView({ kind: 'room', session, dropped: false });
@@ -962,10 +985,19 @@ export function App({
   }, [soundSkin]);
   const rejection = view.kind === 'room' ? view.session.lastRejection : null;
   const skinAsked = useRef<string | null>(null);
+  /** Spec §25 З740: the room this device hosts on its own field; once its match runs, «Випадкове» draws the next one. */
+  const ownFieldRoom = useRef<string | null>(null);
+  /** The own field the room was last seen on: a room that gave it back (another host for a while) is asked once more. */
+  const heldField = useRef<string | null>(null);
+  const randomField = useRandomField();
   // The match a solo start went to: its lobby lives a moment and has nobody to invite (no invite link for it).
   const soloMatch = useRef<string | null>(null);
   useEffect(() => {
-    if (soloLobby === null || soloLobby.host !== soloLobby.you) return;
+    if (soloLobby === null) return;
+    if (soloLobby.host !== soloLobby.you) {
+      ownFieldRoom.current = null;
+      return;
+    }
     const asked = `${soloLobby.code}:${soloLobby.host}`;
     const options = pendingSolo.current;
     if (options !== null) soloMatch.current = lobbyMatch;
@@ -973,6 +1005,12 @@ export function App({
     const skin = trial?.skin ?? roomSkinPref();
     // «Перша гра» starts itself on the default field and refuses another (#95).
     const firstGame = lobbyMatch !== null && isFirstGame(tabStorage(), lobbyMatch);
+    ownFieldRoom.current = trial === undefined && !firstGame ? lobbyMatch : null;
+    if (roomSkinNow === skin) heldField.current = skin;
+    else if (options === null && heldField.current === skin) {
+      heldField.current = null;
+      skinAsked.current = null;
+    }
     if (skinAsked.current !== asked && skin !== DEFAULT_ROOM_SKIN && !firstGame) {
       skinAsked.current = asked;
       conn.current?.sendHost(
@@ -1011,6 +1049,13 @@ export function App({
     }
     conn.current?.sendHost({ type: 'start' });
   }, [soloLobby, lobbyMatch, roomSkinNow, rejection]);
+  const startedMatch =
+    view.kind === 'room' && phaseOf(view.session) === 'match' ? view.session.matchId : null;
+  useEffect(() => {
+    if (startedMatch === null || ownFieldRoom.current !== startedMatch) return;
+    ownFieldRoom.current = null;
+    if (randomFieldOn()) drawRandomField();
+  }, [startedMatch]);
 
   // #99: the waiting room's link comes from the invites API; until it answers (or if it fails) the bare code link.
   const lobbyCode = view.kind === 'room' ? (view.session.lobby?.code ?? null) : null;
@@ -1029,7 +1074,7 @@ export function App({
     if (lobbyCode === null || roomId === null || soloMatch.current === roomId) return;
     let live = true;
     void TOKENS.get()
-      .then((token) => createInviteLink(ENDPOINT, token, roomId, location.origin))
+      .then((token) => createInviteLink(ENDPOINT, token, roomId, siteOrigin()))
       .then((link) => {
         if (live && link !== null) setApiLink({ code: lobbyCode, link });
       });
@@ -1055,54 +1100,48 @@ export function App({
   useEffect(() => {
     if (waitedRoom !== '') markWaited(waitedRoom);
   }, [waitedRoom]);
+  // З633: the match remembers that its waiting room had a newcomer, for a reload of the page.
+  const newcomerMatch =
+    view.kind === 'room' && view.session.newcomerRoom && phaseOf(view.session) === 'match'
+      ? view.session.matchId
+      : '';
+  useEffect(() => {
+    if (newcomerMatch !== '') markNewcomerRoom(newcomerMatch);
+  }, [newcomerMatch]);
 
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
-  const pendingFriend = useRef<{ readonly userId: string; readonly nick: string | null } | null>(
-    null,
-  );
-  const [inviteLine, setInviteLine] = useState<{
-    readonly key: MessageKey;
-    readonly nick?: string;
-  } | null>(null);
+  // З730: or the friends of the last company, all at once.
+  const pendingFriends = useRef<readonly InvitedFriend[]>([]);
+  const [inviteLine, setInviteLine] = useState<InviteLine | null>(null);
   /** Scenario audit r2 group 4 M-1: friends called from this waiting room, so their rows say «Запрошення надіслано». */
   const [invitedHere, setInvitedHere] = useState<{
     readonly roomId: string;
     readonly users: ReadonlySet<string>;
   } | null>(null);
-  const inviteToRoom = useCallback((friend: string, room: string, nick?: string | null): void => {
+  const inviteToRoom = useCallback((friends: readonly InvitedFriend[], room: string): void => {
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
-      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, room);
-      if ('ok' in r)
+      const api = new FriendsApi(ENDPOINT, token);
+      const answers = await Promise.all(
+        friends.map(async (friend) => ({ friend, r: await api.inviteToRoom(friend.userId, room) })),
+      );
+      const sent = answers.flatMap(({ friend, r }) => ('ok' in r ? [friend] : []));
+      if (sent.length > 0)
         setInvitedHere((prev) => ({
           roomId: room,
-          users: new Set([...(prev?.roomId === room ? prev.users : []), friend]),
+          users: new Set([
+            ...(prev?.roomId === room ? prev.users : []),
+            ...sent.map((f) => f.userId),
+          ]),
         }));
-      // Clarity audit r2 menus L7: from the hub the line names the friend invited. Backlog C21 (З469): from the waiting
-      // room the friend's own row says it in the button's place, so no second line far from it.
-      setInviteLine(
-        'ok' in r
-          ? nick === undefined
-            ? null
-            : nick === null
-              ? { key: 'ui.friends.invited' }
-              : { key: 'ui.friends.invitedTo', nick }
-          : {
-              key:
-                r.refused === 'inMatch'
-                  ? 'ui.friends.err.inMatch'
-                  : r.refused === 'notFriends'
-                    ? 'ui.friends.err.notFriends'
-                    : 'ui.hub.noConnection',
-            },
-      );
+      setInviteLine(inviteLineOf(answers.map(({ friend, r }) => ({ nick: friend.nick, r }))));
     });
   }, []);
   useEffect(() => {
-    const friend = pendingFriend.current;
-    if (friend === null || lobbyCode === null || roomId === null) return;
-    pendingFriend.current = null;
-    inviteToRoom(friend.userId, roomId, friend.nick);
+    const friends = pendingFriends.current;
+    if (friends.length === 0 || lobbyCode === null || roomId === null) return;
+    pendingFriends.current = [];
+    inviteToRoom(friends, roomId);
   }, [lobbyCode, roomId, inviteToRoom]);
   // Scenario audit r2 group 4 M-1: the viewer's friends, read per waiting room (not for a solo room).
   const [roomFriends, setRoomFriends] = useState<{
@@ -1129,7 +1168,7 @@ export function App({
   // A room that never opened (refused, offline) must not invite the friend into the next one.
   const idleHome = view.kind === 'home' && !view.busy;
   useEffect(() => {
-    if (idleHome) pendingFriend.current = null;
+    if (idleHome) pendingFriends.current = [];
   }, [idleHome]);
   useEffect(() => {
     if (inviteLine === null) return;
@@ -1137,6 +1176,16 @@ export function App({
     return () => window.clearTimeout(id);
   }, [inviteLine]);
 
+  /** A waiting room of `seats` for these friends; the invites go once it opens. */
+  const openRoomFor = (seats: number, friends: readonly InvitedFriend[]): void => {
+    pendingSolo.current = null;
+    pendingFriends.current = friends;
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.create(ENDPOINT, seats, null, tabStorage(), stable, token),
+      ),
+    );
+  };
   /** «Почати з ботами»: a solo room with these seats and options, remembered for «Нова гра» on its results. */
   const startSolo = (seats: number, options: SoloOptions): void => {
     pendingSolo.current = options;
@@ -1153,6 +1202,7 @@ export function App({
       ),
     );
     setLastSolo({ seats, options });
+    setSelfStart(true);
   };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
@@ -1248,6 +1298,7 @@ export function App({
               RoomConnection.create(ENDPOINT, DEFAULT_BOTS + 1, null, tabStorage(), stable, token),
             ),
           );
+          setSelfStart(true);
         }}
         onFirstGame={() => {
           // #95 decision 4: the room's «Перша гра» preset. An account that already had its first game gets a 400;
@@ -1264,17 +1315,11 @@ export function App({
               }
             }),
           );
+          setSelfStart(true);
         }}
-        onInviteFriend={(userId, nick) => {
-          // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
-          pendingSolo.current = null;
-          pendingFriend.current = { userId, nick: nick ?? null };
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, 4, null, tabStorage(), stable, token),
-            ),
-          );
-        }}
+        // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
+        onInviteFriend={(userId, nick) => openRoomFor(4, [{ userId, nick: nick ?? null }])}
+        onGather={openRoomFor}
         onJoin={(code) => {
           pendingSolo.current = null;
           void enter(
@@ -1384,13 +1429,21 @@ export function App({
               : ''}
         </p>
       )}
-      {phase === 'lobby' && session.lobby !== null && (
+      {phase !== 'match' && selfStart && (
+        <main className="screen match-loading">
+          <LoadingBoard />
+        </main>
+      )}
+      {phase === 'lobby' && !selfStart && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}
           link={
             apiLink?.code === session.lobby.code
               ? apiLink.link
-              : inviteLink(location, session.lobby.code)
+              : inviteLink(
+                  { origin: siteOrigin(), pathname: location.pathname },
+                  session.lobby.code,
+                )
           }
           onStart={() => conn.current?.tapHost({ type: 'start' })}
           offline={dropped || restoring}
@@ -1404,6 +1457,15 @@ export function App({
           ownNick={ownNick}
           botLevel={session.lobbyBotLevel}
           skin={session.roomSkin}
+          field={{
+            random: randomField && session.roomSkin === ownField,
+            onPick: (choice) => {
+              const lobby = session.lobby;
+              // The choice made here is the one this room was asked for: the effect above does not ask again.
+              if (lobby !== null) skinAsked.current = `${lobby.code}:${lobby.host}`;
+              conn.current?.tapHost({ type: 'skin', skin: pickField(choice, session.roomSkin) });
+            },
+          }}
           onLeave={leaveRoom}
           onSafety={async (slot, action) => {
             const token = await TOKENS.get();
@@ -1428,7 +1490,7 @@ export function App({
                   }))
               : []
           }
-          onInviteFriend={(userId) => inviteToRoom(userId, session.matchId)}
+          onInviteFriend={(userId) => inviteToRoom([{ userId }], session.matchId)}
         />
       )}
       {phase === 'match' && (
@@ -1495,6 +1557,7 @@ export function App({
             onNewGame={() => {
               leaveRoom();
               void enter(() => withGuest(ENDPOINT, TOKENS, firstGameShape));
+              setSelfStart(true);
             }}
           />
         </Suspense>

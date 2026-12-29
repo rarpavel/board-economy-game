@@ -80,7 +80,7 @@ test('200 %: the room clock stepper and the friend code stay on the screen', asy
       }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: 'З друзями', exact: true }).click();
+    await page.getByRole('button', { name: 'З друзями Створити кімнату', exact: true }).click();
     const up = page.getByRole('button', { name: 'Годинник партії +' });
     await up.scrollIntoViewIfNeeded();
     await expect(up).toBeInViewport({ ratio: 1 });

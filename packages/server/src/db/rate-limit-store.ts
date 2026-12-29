@@ -1,14 +1,19 @@
 /**
  * Rate-limit counters in Postgres (#70, spec 70 decision 2): one atomic upsert per request, so every server process
- * on the database shares the count. Fixed windows; rows of windows that ended a day ago are pruned.
+ * on the database shares the count. Fixed windows; a row is pruned a day after its window started (З822).
  */
 import { eq, lt, sql } from 'drizzle-orm';
 import { windowResult, type RateLimitResult, type RateLimitStore } from '../rate-limit.ts';
 import type { Db } from './client.ts';
 import { rateLimits } from './schema.ts';
 
-/** Rows older than this are pruned (the longest window is a day). */
-export const RATE_LIMIT_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
+/**
+ * Rows older than this are pruned (З822): the Privacy Policy promises about a day. It must not be shorter than the
+ * longest window (a day: `guestDay`, `CODE_CHANGES`), or that limit would reset early.
+ */
+export const RATE_LIMIT_KEEP_MS = 24 * 60 * 60 * 1000;
+/** How often the server prunes: a row outlives its day by this much at most. */
+export const RATE_LIMIT_PRUNE_EVERY_MS = 10 * 60 * 1000;
 
 export class PgRateLimitStore implements RateLimitStore {
   private readonly db: Db;

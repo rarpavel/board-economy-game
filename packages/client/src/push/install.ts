@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { isNativeApp } from '../app/nativeApp.ts';
 import { deviceStorage } from '../app/storage.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
-import { isStandalone, needsInstall } from './ask.ts';
+import { ASKED_KEY, isStandalone, needsInstall } from './ask.ts';
 
 /** Not in the DOM lib: only Chromium browsers have it. */
 export interface InstallPromptEvent extends Event {
@@ -73,6 +73,15 @@ export function useInstallWay(): InstallWay {
     return () => listeners.delete(fn);
   }, installWay);
 }
+
+/**
+ * The hub card still has something to ask. On iPhone the push card on the results (`PushAsk`) shows the same steps:
+ * once is enough.
+ */
+export const installWaits = (way: InstallWay): boolean =>
+  way !== null &&
+  !installAnswered() &&
+  !(way === 'steps' && deviceStorage().getItem(ASKED_KEY) !== null);
 
 /** The browser's dialog; call only from a tap. An event works once: the browser sends a new one if it will ask again. */
 export async function promptInstall(): Promise<void> {
