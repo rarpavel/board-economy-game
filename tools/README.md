@@ -116,8 +116,9 @@ Building art of the skins in the style «Blender: глина»: `massing.py` (vo
 the docstring of each script.
 
 Size on the board, the same for every pack: a sprite is drawn `BUILDING_WIDTH` = 72 px wide on the 600 px canvas
-(`diorama.ts`), and the plot (`*-tile` art) takes 0.6 of it, 43 px. Cell centres are 23–43 px apart along the road, so
-plots touch or overlap on purpose and the board sorts them by Y. Buildings themselves come to 21–43 px. This replaces
+(`diorama.ts`), and the plot (`*-tile` art) takes 0.6 of it, 43 px. Cell centres are at most 43 px apart along the road
+(23–43 px on canvases 390 px and taller, down to 12 px on the lowest ones, a phone held sideways), so plots touch or
+overlap on purpose and the board sorts them by Y. Buildings themselves are 21–43 px wide. This replaces
 «building ≤70% of the cell» of the first art bible (#78): keep the framing of `render.py`, do not shrink the art.
 
 The rest of the pictures share `clay.py` (materials, light, camera) and `props.py`: `portraits.py` (role characters),

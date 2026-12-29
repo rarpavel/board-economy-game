@@ -27,7 +27,7 @@ type SkinCell = SkinManifest['cells'][string];
 
 /**
  * Width of a building sprite in board px. The plot takes about 0.6 of the sprite, so it comes to 43 px against the
- * 23–43 px between cell centres along the road: plots stand side by side or overlap, sorted by Y (tools/README.md).
+ * at most 43 px between cell centres along the road: plots stand side by side or overlap, Y-sorted (tools/README.md).
  */
 export const BUILDING_WIDTH = 72;
 /** Smallest scale during growth and shrink. */
