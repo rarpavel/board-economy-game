@@ -24,13 +24,8 @@ jobs:
     if: (inputs.attempt || '1') == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        perm: ['off', 'on']
     env:
       API: '36'
-      PERM: ${{ matrix.perm }}
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -47,12 +42,18 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: pnpm --dir apps/mobile sync
-      - if: matrix.perm == 'on'
-        run: |
-          sed -i '/permission.INTERNET/a <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />' apps/mobile/android/app/src/main/AndroidManifest.xml
-          grep -n uses-permission apps/mobile/android/app/src/main/AndroidManifest.xml
-      - run: ./gradlew --no-daemon bundleStore packageStoreUniversalApk
+      - run: ./gradlew --no-daemon assembleRelease assembleDebug bundleStore packageStoreUniversalApk
         working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-store
+          path: apps/mobile/android/app/build/outputs/bundle/store/app-store.aab
+          if-no-files-found: error
       - name: Start an emulator
         run: |
           set -euo pipefail
@@ -80,19 +81,130 @@ jobs:
             sleep 3
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Without a network, the store build
+      - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Share a picture on the emulator
         run: |
-          mkdir -p ~/.android; [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname 'CN=Android Debug'
+          pnpm --dir apps test:android-share 2>&1 | tee apps/shots/share.log || { echo "::error::$(tail -c 900 apps/shots/share.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+      - name: Light and dark theme on the emulator
+        run: |
+          pnpm --dir apps test:android-theme 2>&1 | tee apps/shots/theme.log || { echo "::error::$(tail -c 900 apps/shots/theme.log | tr '\n' ' ')"; exit 1; }
+          adb shell pm clear com.ralevio.rollisle # the next steps start as a new player
+        shell: bash # with pipefail
+      - name: Sign the release build with the runner's own debug key, for the test only
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
+            --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/release.apk \
+            apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          # The APK that bundletool makes of the store file, as Google Play does.
           store=$(find apps/mobile/android/app/build/outputs -name '*store*universal*.apk')
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" sign \
             --ks ~/.android/debug.keystore --ks-pass pass:android --out /tmp/store.apk "$store"
+      - name: Play on the emulator
+        run: |
+          pnpm --dir apps test:android 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+        env:
+          RELEASE_APK: /tmp/release.apk
+      - name: Start the store build
+        run: |
+          adb uninstall com.ralevio.rollisle
           adb install /tmp/store.apk
-          ok=0; node apps/test/android-offline.mjs 2>&1 | tee apps/shots/offline.log || ok=1
-          echo "::notice::$(tail -c 2500 apps/shots/offline.log | sed 's/$/%0A/' | tr -d '\n')"
-          exit $ok
+          pnpm --dir apps test:android-store 2>&1 | tee apps/shots/store.log || { echo "::error::$(tail -c 900 apps/shots/store.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+      # Last: it starts Chrome, whose first run keeps the emulator busy.
+      - name: Back from Google on the emulator
+        run: |
+          adb uninstall com.ralevio.rollisle
+          adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          pnpm --dir apps test:android-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
         shell: bash # with pipefail
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-shots-${{ matrix.perm }}
+          name: android-shots
           path: apps/shots/
+  mac:
+    # After the merge: GitHub is short of free Mac runners, and a job that waited 15 minutes for one was cancelled and
+    # held the pull request.
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm --dir apps install --frozen-lockfile
+      - run: pnpm --dir apps/desktop package:mac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: apps/desktop/out/Rollisle-mac.zip
+          if-no-files-found: error
+      - run: |
+          mkdir -p apps/shots
+          pnpm --dir apps test:mac-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
+          pnpm --dir apps test:desktop-notice 2>&1 | tee apps/shots/notice.log || { echo "::error::$(tail -c 900 apps/shots/notice.log | tr '\n' ' ')"; exit 1; }
+          pnpm --dir apps test:desktop-theme 2>&1 | tee apps/shots/theme.log || { echo "::error::$(tail -c 900 apps/shots/theme.log | tr '\n' ' ')"; exit 1; }
+          pnpm --dir apps test:mac 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-shots
+          path: apps/shots/
+  files:
+    # Runs none of the pull request's code: it only moves the built files.
+    needs: [android, mac]
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the draft release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+      - run: |
+          set -euo pipefail
+          mkdir -p files # none when only the Mac was asked for and none came
+          cd files
+          for d in *-shots; do [ -d "$d" ] && (cd "$d" && zip -qr "../$d.zip" .); done
+          gh release view apps-trial > /dev/null 2>&1 ||
+            gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
+          find . -maxdepth 2 \( -name '*.apk' -o -name '*.aab' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
+            xargs -0 -r gh release upload apps-trial --clobber
+  again:
+    # GitHub drops a job that got no Mac within 15 minutes. Tries for three hours (29.12: no Mac for a whole hour); a
+    # Mac job that ran and failed is not repeated. After `files`: the new run cancels what is left of this one (concurrency).
+    needs: [mac, files]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      needs.mac.result != 'success' && fromJSON(inputs.attempt) < 12
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start this workflow again
+    steps:
+      - run: |
+          set -euo pipefail
+          # Asked here, not in `if`: a dropped job is «cancelled», but its run counts as failed.
+          steps=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "mac") | .steps | length')
+          if [ "$steps" = 0 ]; then
+            gh workflow run apps.yml --ref "$GITHUB_REF_NAME" -f attempt=$((ATTEMPT + 1))
+          else
+            echo "The Mac job ran and failed: see its log."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ATTEMPT: ${{ fromJSON(inputs.attempt) }}
