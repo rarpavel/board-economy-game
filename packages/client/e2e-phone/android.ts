@@ -273,6 +273,8 @@ async function match(friend: Friend): Promise<void> {
   });
   await expect(membersOf(friend.page)).toHaveCount(2);
   console.log("ok: the friend's link leads a new player into the room");
+  // Chrome's own question about its notices, once per phone; it would cover every picture.
+  await touch(/^No thanks$/, 5_000);
   shot('room-by-link');
 
   // First that this phone does go dark by itself, or the check in the match would prove nothing.
@@ -356,6 +358,8 @@ async function match(friend: Friend): Promise<void> {
 
   await withPage(async (page) => {
     await toHub(page);
+    // One question at a time: the hub asks about statistics first.
+    await page.getByRole('button', { name: 'Не зараз' }).click();
     await expect(page.getByTestId('install-card')).toBeVisible({ timeout: 30_000 });
   });
   console.log('ok: after the first match the hub offers to install the game');
