@@ -124,7 +124,7 @@ final class GameTests: XCTestCase {
             let start = starts.element(boundBy: index)
             see(start)
             shot("9-offline-challenges")
-            for _ in 0..<8 where !start.isHittable { app.swipeUp(velocity: .slow) }
+            bring(start)
             start.tap()
             // Only the goal in the match counts the rounds so; it is one element with the goal's words.
             see(
@@ -181,7 +181,14 @@ final class GameTests: XCTestCase {
             if button(name).waitForExistence(timeout: 5) { break }
         }
         see(button(name))
-        for _ in 0..<8 where !button(name).isHittable { app.swipeUp(velocity: .slow) }
+        bring(button(name))
+    }
+
+    /// Scrolled well into view: a button cut by the lower edge counts as hittable, but a press misses it.
+    private func bring(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.isHittable && element.frame.maxY < app.frame.maxY - 60) {
+            app.swipeUp(velocity: .slow)
+        }
     }
 
     private func firstSteps() {

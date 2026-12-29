@@ -99,7 +99,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       # The simulator has the Mac's network, so the Mac goes offline, for one short test at a time: GitHub cancelled the job
-      # after five minutes without it (29.12). A test gets 4 minutes; the network comes back by itself after 5.
+      # after four minutes without it (29.12). A test gets 3 minutes; the network comes back by itself after 4.
       - name: Without a network
         if: ${{ !cancelled() }}
         run: |
@@ -110,7 +110,7 @@ jobs:
           reachable() { curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null; }
           trap 'network on' EXIT
           for part in Bots Challenges Together; do
-            (sleep 300; network on) > /dev/null 2>&1 &
+            (sleep 230; network on) > /dev/null 2>&1 &
             back=$!
             network off
             sleep 5
@@ -118,7 +118,7 @@ jobs:
             xcodebuild test-without-building -project apps/ios/xcode/App/App.xcodeproj -scheme App \
               -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath "shots/offline$part.xcresult" \
               -only-testing:"AppUITests/GameTests/test4Offline$part" \
-              -test-timeouts-enabled YES -default-test-execution-time-allowance 240 > "shots/offline$part.log" 2>&1 || failed=1
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 180 > "shots/offline$part.log" 2>&1 || failed=1
             network on
             kill "$back" || true
             for _ in $(seq 60); do reachable && break; sleep 2; done
