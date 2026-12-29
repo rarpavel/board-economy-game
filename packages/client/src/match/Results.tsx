@@ -49,6 +49,7 @@ import { ShareResult, type ShareResultProps } from './ShareResult.tsx';
 import type { GoalsView } from '../net/goals.ts';
 import { LevelReward, type Wear } from './LevelReward.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
+import { ReportProblem } from '../settings/ReportProblem.tsx';
 import './results.css';
 
 /** «Перша гра» results (#95 decision 7, D67, D68). */
@@ -861,6 +862,10 @@ export function Results({
               })}
             </tbody>
           </table>
+        </div>
+        {/* Spec §25 З990: this layer covers the match menu, so the row is here too, the last thing on the sheet. */}
+        <div className="rl-set-card">
+          <ReportProblem />
         </div>
       </div>
     </section>
