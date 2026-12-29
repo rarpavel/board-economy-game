@@ -10,6 +10,7 @@ const SITES = [
   ['Light', 4173, 'after', {}],
   ['Dark', 4175, 'after', { 'rl.theme': 'dark' }],
   ['Hub', 4179, 'after', HUB],
+  ['Space', 4180, 'after', { ...HUB, 'rl.roomSkin': 'skin.space' }],
 ];
 for (const [name, port, from, keys, extra = ''] of SITES) {
   const dir = join(root, `site-${name}`);

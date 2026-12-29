@@ -15,6 +15,7 @@ final class StripTests: XCTestCase {
         shot("warm")
     }
     func test1Hub() { open("Hub", 4179); shot("Hub-hub"); walk("Hub", "Play", "Profile", "Start with bots") }
+    func test4Space() { open("Space", 4180); shot("Space-hub") }
     func test2Light() { steps("Light", 4173); press("Далі"); sleep(8); shot("Light-4-hub"); walk("Light", "Грати", "Профіль", "Почати з ботами") }
     func test3Dark() { steps("Dark", 4175); press("Далі"); sleep(8); shot("Dark-4-hub"); walk("Dark", "Грати", "Профіль", "Почати з ботами") }
 
