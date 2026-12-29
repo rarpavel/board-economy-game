@@ -24,7 +24,9 @@ final class StripTests: XCTestCase {
         let role = web.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Працює сама")).firstMatch
         if role.waitForExistence(timeout: 3), role.isHittable { role.tap() }
         sleep(12); shot("\(name)-8-match")
-        press("Меню"); sleep(3); shot("\(name)-10-menu"); tree(web, "\(name)-menu")
+        // WebKit gives a button with aria-haspopup as «other», which press() leaves out.
+        guard tap(["Меню"], in: web, 10) else { return fail("no Меню", web) }
+        sleep(3); shot("\(name)-10-menu"); tree(web, "\(name)-menu")
         pressLast("Здатися"); sleep(3); shot("\(name)-11-confirm")
         pressLast("Здатися"); sleep(4); shot("\(name)-12-results-early")
         sleep(14); shot("\(name)-13-results"); tree(web, "\(name)-results")
