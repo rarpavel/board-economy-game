@@ -10,6 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
+  keptLevels,
   markdown,
   meterBody,
   meterMarker,
@@ -80,15 +81,21 @@ async function tell(m: Meter): Promise<void> {
       await github('issues', 'POST', { title, body: meterBody(m), labels: ['ops:alert'] });
     return;
   }
-  const news = levels.filter((l) => !toldLevels(issue.body).includes(l));
-  // Closing the issue silences it until the next level.
-  const state =
-    news.length > 0 ? { state: 'open' } : levels.length === 0 ? { state: 'closed' } : {};
-  await github(`issues/${issue.number}`, 'PATCH', { title, body: meterBody(m), ...state });
+  const told = toldLevels(issue.body);
+  const news = levels.filter((l) => !told.includes(l));
+  // The comment is what sends the mail, so it goes first: a failure after it repeats a level instead of losing it.
   if (news.length > 0)
     await github(`issues/${issue.number}/comments`, 'POST', {
       body: `${news.map((l) => `${l}%`).join(', ')} reached. ${title}.`,
     });
+  // Closing the issue silences it until the next level.
+  const state =
+    news.length > 0
+      ? { state: 'open' }
+      : keptLevels(m, told).length === 0
+        ? { state: 'closed' }
+        : {};
+  await github(`issues/${issue.number}`, 'PATCH', { title, body: meterBody(m, told), ...state });
 }
 
 try {

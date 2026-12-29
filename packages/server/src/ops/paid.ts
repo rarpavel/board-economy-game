@@ -77,29 +77,39 @@ export function paidReport(costs: Costs, backupBytes: number): PaidReport {
   return { meters, missing, total };
 }
 
-export const share = (m: Meter): number => Math.floor((m.used * 100) / m.limit);
+// The rounding takes away the float dust: 8.8 of 11 is 80%, not 79.99….
+export const share = (m: Meter): number => Math.floor(Math.round((m.used * 1e6) / m.limit) / 1e4);
 
 export const reachedLevels = (m: Meter): number[] => LEVELS.filter((l) => share(m) >= l);
 
 /** One issue per meter, found by this marker: the title changes with the level. */
 export const meterMarker = (m: Meter): string => `<!-- meter: ${m.key} -->`;
 
-/** Levels the issue has told about; the prices repeat every month, so a level is news only once until it is left. */
+/** Levels the issue has told about. */
 export function toldLevels(body: string | null): number[] {
   const list = /<!-- told: ([\d,]*) -->/.exec(body ?? '')?.[1] ?? '';
   return list === '' ? [] : list.split(',').map(Number);
 }
 
+/** Points below a level at which it counts as left; a size that swings around a level must not tell it every day. */
+const LEFT_BY = 5;
+
+/** What the issue remembers from now on: the levels reached and the ones told before and not left yet. */
+export const keptLevels = (m: Meter, told: readonly number[]): number[] => {
+  const reached = reachedLevels(m);
+  return LEVELS.filter((l) => reached.includes(l) || (told.includes(l) && share(m) > l - LEFT_BY));
+};
+
 export const meterTitle = (m: Meter): string =>
   `${m.title}: ${share(m)}% of ${m.key === 'total' ? 'the budget' : 'the free space'}`;
 
-export function meterBody(m: Meter): string {
+export function meterBody(m: Meter, told: readonly number[] = []): string {
   return [
     `${m.title}: ${m.used.toFixed(2)} of ${m.limit} ${m.unit} (${share(m)}%). Alerts at ${LEVELS.join(', ')}%.`,
     '',
     'What counts and what to do: docs/ops/costs.md.',
     meterMarker(m),
-    `<!-- told: ${reachedLevels(m).join(',')} -->`,
+    `<!-- told: ${keptLevels(m, told).join(',')} -->`,
   ].join('\n');
 }
 

@@ -1,11 +1,11 @@
 # Hosting costs and budget alerts (#73, D80)
 
 ## What we pay for now (З891)
-The game runs on one VPS ([ADR 0009](../adr/0009-single-vps-hosting.md)), so the Fly parts below are off until the variable `FLY_ORG` exists (the job shows as skipped).
+The game runs on one VPS ([ADR 0009](../adr/0009-single-vps-hosting.md)), so the Fly parts below are off until the variable `FLY_COST_CHECK` is `on` (the job shows as skipped).
 
 `ops/costs.json` lists the paid things and their price per month (VPS, domain), the total monthly budget and the price of the backup storage. `null` means «not set yet»: the daily run says so as a warning and in its summary, and stays green. `.github/workflows/cost-check.yml`, job `paid`, 06:00 UTC:
-- adds the prices and the backup storage in R2 above its free 10 GB (measured; [prices](https://developers.cloudflare.com/r2/pricing/) as of 28.12.2026: 0.0185 USD per GB-month; requests are not counted);
-- compares the total with `monthlyBudget`, and the storage with the free 10 GB, at 50, 80 and 100%. One issue for each (label `ops:alert`), a comment for every new level. The issue closes by itself below 50%; closing it by hand silences it until the next level;
+- adds the prices and the backup storage in R2 above its free 10 GB (measured; [prices](https://developers.cloudflare.com/r2/pricing/) as of 28.12.2026: 0.0185 USD per GB-month; requests and the skin packs in another bucket are not counted, though the free 10 GB are for the whole account);
+- compares the total with `monthlyBudget`, and the storage with the free 10 GB, at 50, 80 and 100%. One issue for each (label `ops:alert`), a comment for every new level. The issue closes by itself at 45%; a level counts as left 5 points below it; closing it by hand silences it until the next level;
 - opens «Cost check broken» when the size cannot be read.
 
 A new paid service is a new line in `ops/costs.json` in the PR that starts to use it. The VPS and the domain have fixed prices; their bills are not read.
@@ -47,7 +47,7 @@ Fly.io has no spend limit, so the repo caps what can run and watches the bill. N
 | `FLY_ORG_TOKEN` (secret) | org token that reads billing and lists, destroys and scales the app's machines: `fly tokens create org -o <org>` | GitHub › Settings › Secrets › Actions; used only by `cost-check.yml` |
 | `FLY_ORG`, `FLY_APP` (variables) | the org slug and `rollisle-server` | same place, Variables (already used by the error budget, #128) |
 
-Until `FLY_ORG` exists the job is skipped. The org token can destroy machines, so it lives only in this workflow, runs only from `main`, and never goes into `fly secrets`.
+Set the variable `FLY_COST_CHECK` to `on` last: until then the job is skipped. The org token can destroy machines, so it lives only in this workflow, runs only from `main`, and never goes into `fly secrets`.
 
 ### One-time setup (Pasha's accounts)
 1. Fly: create `FLY_ORG_TOKEN` (above); put the monthly Fly budget into `ops/budget.json` (`monthly.fly`). Start the workflow once by hand (Actions › Cost check › Run workflow, mode daily) and check the log.

@@ -46,6 +46,11 @@ describe('the monthly total', () => {
     expect(reachedLevels(total(costs({ fixed: [{ name: 'VPS', monthly }] })))).toEqual(levels);
   });
 
+  it('is not a hair under the level it reaches exactly', () => {
+    const fixed = [{ name: 'VPS', monthly: 7.6 }, { name: 'Domain', monthly: 1.2 }]; // prettier-ignore
+    expect(reachedLevels(total(costs({ monthlyBudget: 11, fixed })))).toEqual([50, 80]);
+  });
+
   it('adds the storage above the free allowance, rounded up to whole GB', () => {
     expect(total(costs(), 9.9e9).used).toBe(4);
     expect(total(costs(), 11.2e9).used).toBeCloseTo(4.04);
@@ -71,7 +76,10 @@ describe('the issue of a meter', () => {
     };
     expect(toldLevels(null)).toEqual([]);
     expect(toldLevels(meterBody(storage(8.1e9)))).toEqual([50, 80]);
-    expect(toldLevels(meterBody(storage(1e9)))).toEqual([]);
+    // Just under the level: still told, so the next day at 80% is not news.
+    expect(toldLevels(meterBody(storage(7.9e9), [50, 80]))).toEqual([50, 80]);
+    expect(toldLevels(meterBody(storage(7.5e9), [50, 80]))).toEqual([50]);
+    expect(toldLevels(meterBody(storage(1e9), [50, 80]))).toEqual([]);
     expect(meterTitle(storage(8.1e9))).toBe('Backup storage: 81% of the free space');
   });
 });
