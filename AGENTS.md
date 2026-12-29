@@ -48,7 +48,7 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - A spec §25 entry not yet on main, whatever its number, goes in its own file in docs/product/changes/ (see its README), never appended to spec.md: parallel PRs appending there conflicted and auto-merge skipped them. Open green PRs without a conflict stay as they are.
 - Rules details live in companions, not in spec text: edge-cases.md, event-deck.md, engine-draft.md (✎ v9 marks).
 - Motion timings: prototype v3.1 is the reference; engine-side requirements in docs/product/motion-engine-requirements.md.
-- Copy in UI comes from docs/product/texts-v1.md (UK + EN); do not invent player-facing text.
+- Copy in UI comes from docs/product/texts-v1.md and docs/product/texts/*.md (UK + EN); do not invent player-facing text. New copy goes in its own file in docs/product/texts/ (see its README), never appended to texts-v1.md; a change to a text already in texts-v1.md stays there. Checks read them all through scripts/texts-doc.mjs.
 
 ## Boundaries
 - Always: lint + typecheck before every commit; all tests green before opening a PR (except the red-tests commit in TDD).
