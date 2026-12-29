@@ -1,6 +1,7 @@
 /** «Випробування» among the ways to play on the hub (spec §25 З950): what it is, how many are passed, and the list. */
 import { lazy, Suspense } from 'react';
 import type { ChallengeId } from '@rollisle/protocol';
+import type { DayId } from '@rollisle/protocol/day';
 import { importOrReloadOnce, reloadPage } from '../app/retryImport.ts';
 import { keepInTabOverReload, tabStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -46,6 +47,7 @@ export function ChallengeSheet({
   onDevice,
   onClose,
   onStart,
+  onDaily,
 }: {
   readonly open: boolean;
   readonly busy: boolean;
@@ -54,6 +56,8 @@ export function ChallengeSheet({
   readonly onDevice?: (on: boolean) => void;
   readonly onClose: () => void;
   readonly onStart: (id: ChallengeId) => void;
+  /** З1020: the challenge of the day, always on this device; `'saved'` goes on with it. */
+  readonly onDaily?: ((what: DayId | 'saved') => void) | undefined;
 }) {
   const { t } = useI18n();
   return (
@@ -75,7 +79,12 @@ export function ChallengeSheet({
       )}
       {(device === 'only' || device === true) && <DeviceNote />}
       <Suspense fallback={null}>
-        <ChallengeList passed={passedChallenges()} busy={busy} onStart={onStart} />
+        <ChallengeList
+          passed={passedChallenges()}
+          busy={busy}
+          onStart={onStart}
+          daily={onDaily && { warned: device === 'only' || device === true, onStart: onDaily }}
+        />
       </Suspense>
     </SheetOverlay>
   );

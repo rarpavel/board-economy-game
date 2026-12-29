@@ -7,6 +7,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { screenReaderOn } from '../settings/screenReader.ts';
 import type { ChallengeId, ServerMessage, WireEvent } from '@rollisle/protocol';
+import { isDay } from '@rollisle/protocol/day';
 import {
   RoomConnection,
   inviteLink,
@@ -1585,9 +1586,10 @@ export function App({
                   challenge: {
                     id: challenge,
                     onEnd: endChallenge,
-                    onStart: (id: ChallengeId) => {
+                    onStart: (id) => {
                       leaveRoom();
-                      if (device) startDevice({ kind: 'challenge', id });
+                      if (isDay(id)) startDevice({ kind: 'daily', day: id });
+                      else if (device) startDevice({ kind: 'challenge', id });
                       else startChallenge(id);
                     },
                     onList: () => {

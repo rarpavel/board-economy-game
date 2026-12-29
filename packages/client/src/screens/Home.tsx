@@ -884,6 +884,15 @@ export function Home({
             if (cut && (deviceOnly || challengeHere)) onDevice?.({ kind: 'challenge', id });
             else onChallenge(id);
           }}
+          onDaily={
+            onDevice &&
+            ((what) => {
+              closeFork();
+              setFieldJoin(false);
+              setChallenges(false);
+              onDevice(what === 'saved' ? what : { kind: 'daily', day: what });
+            })
+          }
         />
       )}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
