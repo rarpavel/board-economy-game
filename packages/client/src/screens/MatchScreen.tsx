@@ -1330,15 +1330,10 @@ export function MatchScreen({
     layout === 'phoneLandscape' ||
     // UI redesign M4b: a tablet held upright plays in the phone's frame (mock «Tablet»), not a page that scrolls.
     (layout === 'tablet' && !landscape);
-  // The strip under an iPhone's clock goes on from the screen's top: the results' veil (results.css), or the field's
-  // open water under the HUD's shade (match-frame.css `.match-hud`).
-  const water = hubStill(session.roomSkin).water;
+  // The strip under an iPhone's clock goes on from the frame's top: the field's open water under the HUD's shade
+  // (match-frame.css `.match-hud`).
   usePageEdge(
-    resultsShown && !isChallenge
-      ? `color-mix(in srgb, var(--espresso) 94%, ${water})`
-      : frame
-        ? `color-mix(in srgb, var(--espresso) 55%, ${water})`
-        : null,
+    frame ? `color-mix(in srgb, var(--espresso) 55%, ${hubStill(session.roomSkin).water})` : null,
   );
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
