@@ -3422,11 +3422,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
     const tokens = new Map<number, string>();
     const users = new Map<number, string>();
+    const joined = new Map<number, number>();
     for (const s of rec.seats) {
+      if (s.joinedSeq != null) joined.set(s.seat, s.joinedSeq);
       if (s.tokenHash !== null) tokens.set(s.seat, s.tokenHash);
       if (s.userId !== null) users.set(s.seat, s.userId);
     }
-    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users);
+    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users, joined);
     this.code = null;
     void this.setMetadata({ code: null });
     this.creatorJoined = true;

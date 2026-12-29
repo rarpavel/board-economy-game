@@ -46,6 +46,8 @@ export interface SeatRow {
   readonly botLevel: string | null;
   /** #111 decision 5: the seat's device hash at the start (device.ts); null = unknown or a bot. */
   readonly deviceHash?: string | null;
+  /** #99: when a «Покликати друга» friend took the seat from the bot; read for the restore, unset at the start. */
+  readonly joinedSeq?: number | null;
 }
 
 export interface Snapshot {
@@ -311,6 +313,7 @@ export async function loadForRecovery(db: Db, matchId: string): Promise<Recovery
       userId: matchSeats.userId,
       tokenHash: matchSeats.tokenHash,
       botLevel: matchSeats.botLevel,
+      joinedSeq: matchSeats.joinedSeq,
     })
     .from(matchSeats)
     .where(eq(matchSeats.matchId, matchId))

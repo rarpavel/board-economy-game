@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { SeatId } from '@rollisle/engine';
 import type { BotLevel, Rng } from '@rollisle/bots';
 import { shuffle } from './random.ts';
+import { roomSlots } from './room-slots.ts';
 
 export interface Member {
   readonly slot: number;
@@ -77,13 +78,15 @@ export class Lobby {
 
   /**
    * The table of a started match rebuilt after a restart (#64): `seatOrder` from SYS_START, each human seat's token
-   * hash and user (#69) from `match_seats`. Every member starts disconnected until it rejoins.
+   * hash and user (#69) from `match_seats`. Every member starts disconnected until it rejoins. З752: `joinedSeqBySeat`
+   * orders the friends who took bots' seats as they came, so each keeps the slot, and the colour, it had.
    */
   static restored(
     seats: number,
     seatOrder: readonly string[],
     tokenHashBySeat: ReadonlyMap<number, string>,
     userIdBySeat: ReadonlyMap<number, string> = new Map(),
+    joinedSeqBySeat: ReadonlyMap<number, number> = new Map(),
   ): Lobby {
     const lobby = new Lobby(seats);
     const refs = seatOrder.map((ref) => {
@@ -91,18 +94,20 @@ export class Lobby {
       if (m === null) throw new Error(`unknown player ref ${ref}`);
       return { kind: m[1] as 'human' | 'bot', n: Number(m[2]) };
     });
-    const used = new Set(refs.flatMap((r) => (r.kind === 'human' ? [r.n] : [])));
+    const slots = roomSlots(
+      seatOrder,
+      // #99: a bot seat with a seat token was taken by a «Покликати друга» friend; the journal still says bot-N.
+      refs.flatMap((r, seat) =>
+        r.kind === 'bot' && tokenHashBySeat.has(seat)
+          ? [{ seat: seat as SeatId, seq: joinedSeqBySeat.get(seat) ?? 0 }]
+          : [],
+      ),
+    );
     const participants: Participant[] = refs.map((r, seat) => {
       const tokenHash = tokenHashBySeat.get(seat);
-      // #99: a bot seat with a seat token was taken by a «Покликати друга» friend; the journal still says bot-N.
-      if (r.kind === 'bot' && tokenHash === undefined) return { kind: 'bot', index: r.n };
+      const slot = slots[seat] ?? null;
+      if (slot === null) return { kind: 'bot', index: r.n };
       if (tokenHash === undefined) throw new Error(`no seat token for seat ${seat}`);
-      let slot = r.n;
-      if (r.kind === 'bot') {
-        slot = 0;
-        while (used.has(slot)) slot++;
-        used.add(slot);
-      }
       lobby.members.push({
         slot,
         tokenHash,
