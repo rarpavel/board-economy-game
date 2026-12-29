@@ -977,7 +977,11 @@ export function useBoardEvents({
     queue.current?.reset();
     prevPlayed.current = null;
     playedTurn.current = null;
+    // A full state may bring back a player whose leaving has played (a replay going back, З790).
+    gone.current.clear();
     const s = latest.current;
+    // Back from the end, the winner is still to come; a rejoin on the results does not play them again.
+    if (s !== null && s.status !== 'finished') finaleShown.current = false;
     turnSeat.current = s?.turn?.seat ?? null;
     const v = board?.view;
     if (v !== undefined) {

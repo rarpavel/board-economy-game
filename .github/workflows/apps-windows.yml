@@ -7,6 +7,7 @@ on:
     paths:
       - 'apps/desktop/**'
       - 'apps/test/play.mjs'
+      - 'apps/test/notice.mjs'
       - 'apps/test/windows*.mjs'
       - 'apps/pnpm-lock.yaml'
       - '.github/workflows/apps-windows.yml'
@@ -42,6 +43,9 @@ jobs:
         run: |
           mkdir -p apps/shots
           pnpm --dir apps test:windows-install 2>&1 | tee apps/shots/install.log || { echo "::error::$(tail -c 900 apps/shots/install.log | tr '\n' ' ')"; exit 1; }
+      - name: Notifications
+        run: |
+          pnpm --dir apps test:desktop-notice 2>&1 | tee apps/shots/notice.log || { echo "::error::$(tail -c 900 apps/shots/notice.log | tr '\n' ' ')"; exit 1; }
       - name: Play, start again, uninstall
         run: |
           pnpm --dir apps test:windows 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }

@@ -11,6 +11,9 @@ export function Stats({ stats }: { readonly stats: ProfileStats }) {
     ...(stats.role === null
       ? []
       : [[t('ui.profile.stats.role'), t(`role.${stats.role}.name`)] as const]),
+    ...(stats.topRent === undefined
+      ? []
+      : [[t('ui.profile.stats.topRent'), formatAmount(locale, stats.topRent)] as const]),
     [t('ui.profile.stats.rents'), formatAmount(locale, stats.rents)],
   ];
   return (

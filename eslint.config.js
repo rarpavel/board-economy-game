@@ -53,6 +53,8 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/dist-app/**',
+      'apps/ios/xcode/**',
       '**/coverage/**',
       'tools/**',
       'docs/**',

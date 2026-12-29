@@ -6,7 +6,7 @@
  * and buttons say everything. Two boats and two clouds in the island's clay drift over the water around it (#82);
  * a field in the sky has small ships and rocks instead.
  */
-import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
+import { DEFAULT_ROOM_SKIN, useRoomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
 import cloud from './hub/cloud.webp';
 import fantasyStill from './hub/still-fantasy.webp';
@@ -45,9 +45,9 @@ export function hubStill(skin: string): Still {
   );
 }
 
-/** The still for this device's field choice, read on each render: «Скіни → Поле» changes it while the hub waits. */
+/** The still for this device's field choice, followed: «Скіни → Поле» and the «Грати» sheet change it (З740). */
 export function useHubStill(): Still {
-  return hubStill(roomSkinPref());
+  return hubStill(useRoomSkinPref());
 }
 
 export function HubStage({ still }: { still: Still }) {

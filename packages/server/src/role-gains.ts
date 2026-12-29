@@ -14,6 +14,7 @@
  */
 import { reduce, type MatchState, type SeatId } from '@rollisle/engine';
 import type { JournalEntry } from './match.ts';
+import { runAll } from './slices.ts';
 
 function withoutRole(state: MatchState, seat: SeatId): MatchState {
   return { ...state, seats: state.seats.map((s) => (s.seat === seat ? { ...s, role: null } : s)) };
@@ -24,6 +25,13 @@ const cashOf = (state: MatchState, seat: SeatId): number =>
 
 /** Money the role gave each seat, by seat index; 0 for a seat whose role moved nothing. */
 export function roleGains(journal: readonly JournalEntry[]): readonly number[] {
+  return runAll(roleGainSteps(journal));
+}
+
+/** `roleGains` as steps, one per journal entry, for `runInSlices` (#127). */
+export function* roleGainSteps(
+  journal: readonly JournalEntry[],
+): Generator<void, readonly number[]> {
   let state = null as unknown as MatchState;
   const totals: number[] = [];
   /** The part of a mortgage that only the role gave, by cell: a loan, taken back when that seat redeems. */
@@ -56,6 +64,7 @@ export function roleGains(journal: readonly JournalEntry[]): readonly number[] {
       });
     }
     state = r.state;
+    yield;
   }
   return Array.from({ length: state?.seats.length ?? 0 }, (_, i) => Math.max(0, totals[i] ?? 0));
 }

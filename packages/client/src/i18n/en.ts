@@ -538,6 +538,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.push.failed': "Couldn't turn them on. Try again",
   'ui.settings.push.app':
     'The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there',
+  'ui.settings.push.appTurn':
+    'The app only tells you about your turn while its window is minimized. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn on notifications in Settings there',
   'ui.push.friendInvite': '{nick} invites you to play',
   'ui.push.friendInviteNoNick': 'A friend invites you to play',
   'ui.push.rematch': '{nick} invites you to a rematch',
@@ -1367,6 +1369,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.hub.playSub': 'With bots or with friends',
   'ui.hub.enterCodeDesc': "A friend's room",
   'ui.hub.friendsOnline': 'Friends online',
+  // §4.325: the hub tile that calls the friends of the last match (З730).
+  'ui.hub.company': 'Play together again',
+  'ui.hub.companyWho': 'Invite: {nicks}',
   'ui.common.all': 'All',
   'ui.hub.clock': 'Match clock',
   'ui.hub.notimersDesc': 'No countdown on your decisions',
@@ -1382,6 +1387,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.stats.matches': 'Matches finished',
   'ui.profile.stats.wins': 'Wins',
   'ui.profile.stats.role': 'Favourite role',
+  'ui.profile.stats.topRent': 'Biggest rent at once',
   'ui.profile.stats.rents': 'Times you were paid rent',
   'ui.profile.history.title': 'Recent matches',
   'ui.profile.history.bots': 'with bots',
@@ -1389,9 +1395,31 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.history.xpZeroBot': '+0 XP: a bot played most turns',
   'ui.profile.match.seats': 'Standings',
   'ui.profile.match.failed': 'The match did not open. Check your connection and try again',
+  'ui.replay.open': 'Watch the match',
+  'ui.replay.title': 'Match replay',
+  'ui.replay.turn': 'Turn {n} of {total}',
+  'ui.replay.end': 'End of the match',
+  'ui.replay.next': 'Next turn',
+  'ui.replay.prev': 'Previous turn',
+  'ui.replay.play': 'Play',
+  'ui.replay.pause': 'Pause',
+  'ui.replay.slider': 'Turn of the match',
+  'ui.replay.moments': 'Turning points',
+  'ui.replay.gone':
+    'A match can be watched turn by turn for 30 days. After that only its summary stays',
+  'ui.replay.rules':
+    'The rules of the game have been updated since, so this match can no longer be shown exactly turn by turn',
+  'ui.replay.failed': 'The replay did not open. Check your connection and try again',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',
+  // texts-v1 §4.330 Вибір поля
+  'ui.field.title': 'Choose a board',
+  'ui.field.change': 'Change',
+  'ui.field.changeA11y': 'Change the board',
+  'ui.field.random': 'Random',
+  'ui.field.randomDesc': 'A new one every time',
+  'ui.field.randomOn': 'Picked at random',
   // texts-v1 §4.290 Як складалася партія
   'ui.story.title': 'How the match went',
   'ui.story.start': 'Start of the match',
@@ -1405,4 +1433,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.story.got': 'Your biggest rent received: {cell}, {amount}. Paid by {nick}',
   'ui.story.bankrupt': 'You go bankrupt',
   'ui.story.surrender': 'You surrender',
+  'ui.news.title': "What's new",
+  'ui.news.ok': 'Got it',
+  'ui.news.fields': 'New fields: a magic isle, space and a steam town',
+  'ui.news.music': 'The game has music now, its own for each field',
+  'ui.news.story': 'Your stats in Profile, the story of a match on its results',
 };

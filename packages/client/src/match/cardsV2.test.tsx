@@ -117,7 +117,10 @@ describe('auction card v2', () => {
     const first = raises[0];
     const total = first?.getAttribute('data-amount') ?? '';
     expect(first?.querySelector('small')?.textContent).toBe(`= ${total}`);
-    expect(first?.getAttribute('aria-label')).toBe(`Підняти ставку до ${total}`);
+    expect(first?.textContent).toMatch(/^\+\d+ = \d+$/);
+    expect(first?.getAttribute('aria-label')).toBe(
+      `Підняти ставку до ${total} · ${first?.textContent}`,
+    );
     expect(card?.querySelector('.auction-bids > .rl-cta')?.textContent).toMatch(/^Почати з /);
   });
 

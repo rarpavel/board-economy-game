@@ -8,4 +8,6 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_ENVIRONMENT?: string;
   /** #77 decision 7: directory of the published skin packs (`<skinId>/<version>/`); unset = no pack, the grey board. */
   readonly VITE_SKINS_URL?: string;
+  /** ADR 0011: the site's origin, only in the build that lies inside the iPhone app (app/siteOrigin.ts). */
+  readonly VITE_SITE_ORIGIN?: string;
 }

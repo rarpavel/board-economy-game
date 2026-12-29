@@ -43,6 +43,10 @@ export const RETENTION_RULES = [
   'oldInvites',
   'oldPushLog',
   'oldDeviceHashes',
+  'sessionDevices',
+  'pushUserAgents',
+  'googleTokens',
+  'pastMinorUntil',
   'oldDeletedUsers',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
@@ -213,6 +217,40 @@ const oldDeviceHashes = (now: Date, limit: number | null): SQL =>
   sql`select ms.match_id, ms.seat from match_seats ms join matches m on m.id = ms.match_id
     where ms.device_hash is not null and m.status in ('finished', 'abandoned')
       and m.finished_at < ${before(now, JOURNAL_KEEP_MS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** З821: the IP address and browser of a session serve the first days after a sign-in; the session itself stays. */
+export const SESSION_DEVICE_KEEP_MS = 30 * DAY_MS;
+
+const sessionDevices = (now: Date, limit: number | null): SQL =>
+  sql`select id from sessions
+    where created_at < ${before(now, SESSION_DEVICE_KEEP_MS)}
+      and (ip_address is not null or user_agent is not null)
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** З821: no longer written; empties what an older server version wrote. */
+const pushUserAgents = (limit: number | null): SQL =>
+  sql`select id from push_subscriptions where user_agent is not null
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/** З821: no longer written; empties what an older server version wrote. Nothing reads them. */
+const googleTokens = (limit: number | null): SQL =>
+  sql`select id from accounts where provider_id = 'google'
+      and num_nonnulls(access_token, refresh_token, id_token,
+        access_token_expires_at, refresh_token_expires_at) > 0
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
+/**
+ * З821: once the player is 18 the month has no use, except to void a statistics consent given before 18 (D765): such a
+ * row keeps it until the player answers again.
+ */
+const minorPast = (now: Date): SQL =>
+  sql`minor_until <= ${now.toISOString().slice(0, 10)}::date
+    and (analytics_consent_at is null
+      or analytics_consent_at >= minor_until::timestamp at time zone 'UTC')`;
+
+const pastMinorUntil = (now: Date, limit: number | null): SQL =>
+  sql`select id from users where ${minorPast(now)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
@@ -390,6 +428,48 @@ export const RULES: readonly RetentionRule[] = [
         db,
         sql`update match_seats set device_hash = null
           where (match_id, seat) in (${oldDeviceHashes(now, limit)})`,
+      ),
+  },
+  // Not row deletes either: columns are emptied. `updated_at` stays, since inactive guests are counted by it.
+  {
+    name: 'sessionDevices',
+    count: (db, now) => countOf(db, sessionDevices(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(
+        db,
+        sql`update sessions set ip_address = null, user_agent = null
+          where id in (${sessionDevices(now, limit)})`,
+      ),
+  },
+  {
+    name: 'pushUserAgents',
+    count: (db) => countOf(db, pushUserAgents(null)),
+    deleteBatch: (db, _now, limit) =>
+      deleted(
+        db,
+        sql`update push_subscriptions set user_agent = null where id in (${pushUserAgents(limit)})`,
+      ),
+  },
+  {
+    name: 'googleTokens',
+    count: (db) => countOf(db, googleTokens(null)),
+    deleteBatch: (db, _now, limit) =>
+      deleted(
+        db,
+        sql`update accounts set access_token = null, refresh_token = null, id_token = null,
+            access_token_expires_at = null, refresh_token_expires_at = null
+          where id in (${googleTokens(limit)})`,
+      ),
+  },
+  {
+    name: 'pastMinorUntil',
+    count: (db, now) => countOf(db, pastMinorUntil(now, null)),
+    // The condition again outside: a row whose month another request has just moved ahead is rechecked, and stays.
+    deleteBatch: (db, now, limit) =>
+      deleted(
+        db,
+        sql`update users set minor_until = null
+          where id in (${pastMinorUntil(now, limit)}) and ${minorPast(now)}`,
       ),
   },
   {

@@ -32,4 +32,4 @@ Colyseus in Docker on Fly.io (one machine, EU region), web on Cloudflare Pages, 
 
 ## Decisions (ADR)
 See [docs/adr/](adr/README.md): stack and hosting (0001), Electron for Steam (0002), action protocol and journal (0003), GSAP animation (0004), payments (0005).
-Still open: exact versions of Colyseus/PixiJS/Better Auth (spike, MVP step 1), web merchant of record (Pasha, before the shop), regions and multi-machine switch (after load test).
+Still open: device spikes of MVP step 1 (#8 weak Android, #11 iOS Safari), web merchant of record (Pasha, before the shop), regions and multi-machine switch (after load test).

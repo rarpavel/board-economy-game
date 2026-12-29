@@ -89,7 +89,7 @@ export async function handleLinkEmail(
     const email = body.email.toLowerCase();
     if (limits !== null) {
       const ip = (req.headers[CLIENT_IP_HEADER] as string | undefined) ?? 'unknown';
-      await otpLimit(limits, email, ip);
+      await otpLimit(limits, email, ip, (await auth.$context).secret);
     }
     if (await accountExists(auth, email)) {
       await auth.api.sendVerificationOTP({ body: { email, type: 'sign-in' } });

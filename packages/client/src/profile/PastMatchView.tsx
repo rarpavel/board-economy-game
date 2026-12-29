@@ -3,7 +3,6 @@
  * has it. Loaded when the player opens a match (PastMatchSheet.tsx): the chart is not the profile's to carry.
  */
 import { useEffect, useState } from 'react';
-import { playerOfSeat } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SkinManifest } from '@rollisle/skins';
@@ -11,10 +10,14 @@ import { skinCellName, skinGroupName } from '../match/buyCard.ts';
 import { StoryView } from '../match/MatchStory.tsx';
 import { SeatNamesProvider } from '../match/seatNames.ts';
 import type { PastMatch } from '../net/pastMatch.ts';
+import { pastNick } from './pastNick.ts';
+import { WatchMatch, type LoadReplay } from './WatchMatch.tsx';
 
 export interface PastMatchViewProps {
+  readonly matchId: string;
   readonly match: PastMatch;
   readonly loadPack: (roomSkin: string) => Promise<SkinManifest | null>;
+  readonly loadReplay?: LoadReplay | undefined;
 }
 
 /** The story waits this long for the names of its field, then shows cells by number until they come. */
@@ -42,16 +45,10 @@ function usePack(
   return pack;
 }
 
-export function PastMatchView({ match, loadPack }: PastMatchViewProps) {
+export function PastMatchView({ matchId, match, loadPack, loadReplay }: PastMatchViewProps) {
   const { t, locale } = useI18n();
   const pack = usePack(match.skin, loadPack);
-  const nick = (seat: number): string => {
-    const s = match.seats.find((x) => x.seat === seat);
-    const n = String(playerOfSeat(seat));
-    if (s?.who === 'you') return t('ui.hud.you');
-    if (s?.who === 'bot') return t('ui.player.bot', { n });
-    return s?.nick ?? t('ui.react.player', { nick: n });
-  };
+  const nick = pastNick(match, t);
   const capital = (seat: number): number | undefined =>
     match.story?.seats.find((s) => s.seat === seat)?.capital.at(-1);
   return (
@@ -72,6 +69,7 @@ export function PastMatchView({ match, loadPack }: PastMatchViewProps) {
             );
           })}
         </ul>
+        <WatchMatch matchId={matchId} match={match} load={loadReplay} />
       </section>
       {match.story !== null && pack !== undefined && (
         <StoryView

@@ -8,8 +8,12 @@ const WEB_PORT = 5185;
 
 export default defineConfig({
   testDir: 'e2e-bench',
+  // Its own place: a run empties it first, and in CI the e2e before it leaves its evidence in test-results.
+  outputDir: 'test-results/bench',
   testMatch: '**/*.e2e.ts',
-  timeout: 120_000,
+  timeout: 300_000,
+  // One at a time: a neighbour would take CPU from the frame times.
+  workers: 1,
   reporter: process.env['CI'] ? 'line' : 'list',
   use: { baseURL: `http://127.0.0.1:${WEB_PORT}`, trace: 'off' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
