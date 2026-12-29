@@ -16,8 +16,7 @@ final class GameTests: XCTestCase {
     func test1FirstMatchAndRestart() {
         app.launch()
         firstSteps()
-        press("Так, почати навчальну партію")
-        see(text("Мета"), within: slow)
+        press("Так, почати навчальну партію", until: text("Мета"))
         press("Кинути")
         see(text("Раунд"))
         sleep(6)
@@ -38,8 +37,7 @@ final class GameTests: XCTestCase {
         see(text("Посилання друга"), within: slow)
         shot("5-link")
         // Only a page that can buzz shows this switch, so the shell's script works.
-        press("Налаштування")
-        see(text("Вібрація"))
+        press("Налаштування", until: text("Вібрація"))
         shot("5-settings")
     }
 
@@ -94,14 +92,11 @@ final class GameTests: XCTestCase {
     // MARK: - Steps
 
     private func firstSteps() {
-        press("Українська", within: slow)
-        // A busy Mac draws the button before the page listens to it.
-        for _ in 0..<5 where !text("Місяць").waitForExistence(timeout: 10) { press("Українська") }
+        press("Українська", until: text("Місяць"), within: slow)
         shot("1-age")
         choose("Місяць", "березень")
         choose("Рік", "2000")
-        press("Далі")
-        see(text("Як тебе звати"))
+        press("Далі", until: text("Як тебе звати"))
         shot("2-nick")
         press("Далі")
     }
@@ -120,8 +115,7 @@ final class GameTests: XCTestCase {
     }
 
     private func openSettings() {
-        press("Налаштування", within: slow)
-        see(text("Вібрація"))
+        press("Налаштування", until: text("Вібрація"), within: slow)
     }
 
     /// The Mac switches the phone's theme: apps-ios.yml watches this file. `XCUIDevice.appearance` is ignored on the
@@ -179,6 +173,16 @@ final class GameTests: XCTestCase {
     private func press(_ name: String, within seconds: TimeInterval = 30) {
         see(button(name), within: seconds)
         button(name).tap()
+    }
+
+    /// A press can miss on a busy Mac: the page is drawn before it listens, or moves under the finger.
+    private func press(_ name: String, until next: XCUIElement, within seconds: TimeInterval = 30) {
+        press(name, within: seconds)
+        for _ in 0..<5 {
+            if next.waitForExistence(timeout: 15) { return }
+            if button(name).exists { button(name).tap() }
+        }
+        see(next, within: slow)
     }
 
     private func choose(_ list: String, _ option: String) {
