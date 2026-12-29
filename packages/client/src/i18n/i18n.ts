@@ -8,7 +8,6 @@
 import type { TERM_KEYS } from '@rollisle/skins';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { fill, isSkinKey } from '../skin/terms.ts';
-import { en } from './en.ts';
 import { FALLBACK_SKIN_TERMS } from './skinFallback.ts';
 import { uk, type MessageKey as CatalogueKey } from './uk.ts';
 
@@ -19,7 +18,17 @@ export type SkinKey = (typeof TERM_KEYS)[number] | `card.${string}`;
 export type MessageKey = CatalogueKey | SkinKey;
 export type MessageValues = Readonly<Record<string, string | number>>;
 
-const CATALOGUES: Readonly<Record<Locale, Partial<Record<CatalogueKey, string>>>> = { uk, en };
+type Catalogue = Readonly<Partial<Record<CatalogueKey, string>>>;
+
+/** З781: the English texts are a file of their own (loadLocale.ts); until they come every key answers in Ukrainian. */
+const CATALOGUES: { readonly uk: Catalogue; en: Catalogue | null } = { uk, en: null };
+
+export function addEnglish(en: Catalogue): void {
+  CATALOGUES.en = en;
+}
+
+/** Whether the texts of the locale are on the page. */
+export const localeReady = (locale: Locale): boolean => CATALOGUES[locale] !== null;
 
 /** D129: the system language is chosen first; anything but Ukrainian gets English. */
 export function detectLocale(languages: readonly string[]): Locale {
@@ -59,7 +68,7 @@ function placeholdersOf(key: CatalogueKey): Record<string, string> {
 /** `catalogues` only for tests: a catalogue without a key shows the UK fallback. */
 export function createTranslator(
   locale: Locale,
-  catalogues: Readonly<Record<Locale, Partial<Record<CatalogueKey, string>>>> = CATALOGUES,
+  catalogues: Readonly<Record<Locale, Catalogue | null>> = CATALOGUES,
 ): Translate {
   const cache = new Map<CatalogueKey, IntlMessageFormat>();
   return (anyKey, values = {}) => {
@@ -70,7 +79,7 @@ export function createTranslator(
     const key = anyKey as CatalogueKey;
     let compiled = cache.get(key);
     if (compiled === undefined) {
-      const fromLocale = catalogues[locale][key];
+      const fromLocale = catalogues[locale]?.[key];
       const source = fromLocale ?? uk[key];
       compiled = new IntlMessageFormat(icuSource(source), fromLocale === undefined ? 'uk' : locale);
       cache.set(key, compiled);

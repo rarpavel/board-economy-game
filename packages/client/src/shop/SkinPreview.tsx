@@ -13,7 +13,7 @@ import {
   environment as fantasyEnvironment,
   groups as fantasyGroups,
 } from '@rollisle/skins/packs/fantasy/1.0.0/manifest.json';
-import { environment, groups } from '@rollisle/skins/packs/island/1.2.0/manifest.json';
+import { environment, groups } from '@rollisle/skins/packs/island/1.2.1/manifest.json';
 import {
   environment as spaceEnvironment,
   groups as spaceGroups,
