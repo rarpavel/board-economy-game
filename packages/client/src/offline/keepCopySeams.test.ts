@@ -13,6 +13,7 @@ it.each([
     ['/s/steam/manifest.json', '/s/reef/hub.webp'],
     ['/s/ua/a.webp'],
   ],
+  ['half a pack does not count as kept', ['/s/steam/a.webp'], ['/s/reef/hub.webp', '/s/ua/a.webp']],
 ])('%s', async (_, missing, pictures) => {
   const files = new Map<string, Response>();
   const cache = {
@@ -45,5 +46,6 @@ it.each([
   };
   expect(await keepCopy(host)).toBe(true);
   expect(files.has('/')).toBe(true);
+  expect(files.has('/s/steam/manifest.json')).toBe(pictures.includes('/s/steam/a.webp'));
   expect([...files.keys()].filter((f) => f.endsWith('.webp')).sort()).toEqual(pictures);
 });

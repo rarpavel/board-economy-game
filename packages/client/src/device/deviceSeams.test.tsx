@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Spec §25 З942–З943: a match on the device beside the rest of the game: the hub's cards, the field, its own words. */
-import { act, type ReactNode } from 'react';
+import { act, useEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENGINE_VERSION } from '@rollisle/engine';
@@ -14,6 +14,13 @@ import { FieldPicker } from '../skin/FieldPicker.tsx';
 import { DEVICE_MATCH_KEY } from './deviceMatch.ts';
 
 const fieldOnDevice = vi.hoisted(() => vi.fn<(own: string) => Promise<string>>());
+const matchOn = vi.hoisted(() => ({ value: false }));
+vi.mock('../screens/ReturnBanner.tsx', () => ({
+  ReturnBanner: ({ onShown }: { onShown?: (shown: boolean) => void }) => {
+    useEffect(() => onShown?.(matchOn.value), [onShown]);
+    return null;
+  },
+}));
 vi.mock('../offline/field.ts', () => ({ fieldOnDevice }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,6 +29,7 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   resetStoragesForTest(null, null);
+  matchOn.value = false;
   document.documentElement.dataset['motion'] = 'none';
   vi.stubGlobal('innerWidth', 1366);
   vi.stubGlobal('innerHeight', 768);
@@ -44,8 +52,8 @@ const at = (id: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const show = (node: ReactNode): Promise<void> =>
   act(async () => root.render(<I18nProvider locale="uk">{node}</I18nProvider>));
-const hub = async (notice: 'network' | null = 'network'): Promise<void> => {
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+const hub = async (notice: 'network' | null = 'network', onLine = false): Promise<void> => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(onLine);
   const { Home } = await import('../screens/Home.tsx');
   await show(
     <Home
@@ -56,6 +64,7 @@ const hub = async (notice: 'network' | null = 'network'): Promise<void> => {
       onSolo={() => undefined}
       onChallenge={() => undefined}
       onDevice={() => undefined}
+      onReturn={() => undefined}
     />,
   );
 };
@@ -98,6 +107,22 @@ describe('the hub without a network (З942)', () => {
   it('says nothing about the field when the own one is there', async () => {
     await hub(null);
     expect(at('device-note')?.textContent).not.toContain('партія піде на полі');
+  });
+});
+
+describe('the unfinished match beside one on the server (З942)', () => {
+  it.each([
+    ['after «Грати», so the button stays on a phone', true, true, true],
+    ['first without a network: the other one cannot be reached', true, false, false],
+    ['first when nothing waits on the server', false, true, false],
+  ])('%s', async (_, waits, onLine, after) => {
+    vi.stubGlobal('innerWidth', 360);
+    vi.stubGlobal('innerHeight', 640);
+    matchOn.value = waits;
+    keepMatch();
+    await hub(null, onLine);
+    const place = at('hub-play')?.compareDocumentPosition(at('device-saved') as HTMLElement) ?? 0;
+    expect((place & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(after);
   });
 });
 

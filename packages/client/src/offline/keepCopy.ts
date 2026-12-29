@@ -62,8 +62,14 @@ export async function keepCopy(host: KeepHost): Promise<boolean> {
     return res;
   };
   const addPack = async (pack: string): Promise<void> => {
-    const manifest: unknown = await (await add(`${pack}manifest.json`)).json();
+    const url = `${pack}manifest.json`;
+    const had = await cache.match(url, { ignoreVary: true });
+    const res = had ?? (await host.fetch(url));
+    if (!res.ok) throw new Error(`offline copy: ${url} answered ${res.status}`);
+    const manifest: unknown = await res.clone().json();
     await Promise.all(packFiles(manifest).map((f) => add(`${pack}${f}`)));
+    // Last: a field counts as kept by its manifest (field.ts), so half a pack must not have one.
+    if (had === undefined) await cache.put(url, res);
   };
   // The field first: a player who already has the page may have picked another one since.
   if (host.pack !== null) await addPack(host.pack);

@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useOnline } from '../net/online.ts';
 import { fieldOnDevice } from '../offline/field.ts';
 import { skinName } from '../og/og.ts';
 import { useRoomSkinPref } from '../skin/roomSkin.ts';
@@ -27,7 +28,13 @@ export function DeviceCard({
   const [saved] = useState(() => savedDeviceMatch());
   if (saved === null)
     return offline ? (
-      <Banner tone="hint" role={failed ? 'alert' : 'status'} testId="device-offer">
+      // A new element is read aloud; a changed role on the old one often is not.
+      <Banner
+        key={failed ? 'failed' : 'offer'}
+        tone="hint"
+        role={failed ? 'alert' : 'status'}
+        testId="device-offer"
+      >
         {t('ui.device.offer')}
       </Banner>
     ) : null;
@@ -53,6 +60,7 @@ export function DeviceNote() {
   const [saved] = useState(() => savedDeviceMatch() !== null);
   /** З942: the field this device has in place of the player's own, whose pictures it has not kept yet. */
   const own = useRoomSkinPref();
+  const online = useOnline();
   const [field, setField] = useState(own);
   useEffect(() => {
     let on = true;
@@ -60,7 +68,7 @@ export function DeviceNote() {
     return () => {
       on = false;
     };
-  }, [own]);
+  }, [own, online]);
   return (
     <p className="meta" data-testid="device-note">
       {t('ui.device.before')}

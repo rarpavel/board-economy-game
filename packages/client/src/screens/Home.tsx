@@ -726,7 +726,9 @@ export function Home({
     <>
       <HubStage still={still} />
       <aside className="hub-side" aria-labelledby="hub-how">
-        <h1 id="hub-how">{t('ui.hub.howPlay')}</h1>
+        <h1 id="hub-how" tabIndex={-1}>
+          {t('ui.hub.howPlay')}
+        </h1>
         {/* Scenario audit r3 g1 M-2: on a laptop window (1366×657) the code field is below the panel's edge; this goes
             there, as the phone's «Ввести код» tile does. */}
         <Button
@@ -1000,7 +1002,8 @@ export function Home({
                 if (to === 'settings') setSettings(true);
                 else if (to === 'challenges') setChallenges(true);
                 else if (to !== 'play') select(to);
-                else if (!wide) openPlay();
+                else if (wide) document.getElementById('hub-how')?.focus();
+                else openPlay();
               }}
             />
           </main>
