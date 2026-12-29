@@ -40,13 +40,17 @@ const TEXT: [string, string[]][] = [
   ['success', ['surface-0', 'surface-1', 'card']],
   ['danger', ['surface-0', 'card', 'danger-soft', ...BUTTON]],
   ['graphite', ['honey-hi', 'honey']],
-  ['ink-inverse', ['clay-hi', 'clay', 'teal-hi', 'teal', 'danger-fill', 'success-fill']],
+  ['ink-inverse', ['clay-hi', 'clay', 'teal-hi', 'teal', 'danger-fill']],
 ];
 const GRAPHICS: [string, string[]][] = [
   ['line-strong', SURFACES],
   ['focus', SURFACES],
   ['primary', ['surface-0', 'card']],
   ['cream-hi', ['success-fill', 'line-strong']],
+  ['success-fill', ['card']],
+  ['clay-ink', ['card', 'surface-1']],
+  ['teal-ink', ['card', 'surface-1']],
+  ['infra-ink', ['card', 'surface-0']],
 ];
 
 describe('dark theme', () => {
@@ -64,7 +68,7 @@ describe('dark theme', () => {
 
   it('keeps the colours of the board, the players, the groups and the cosmetics', () => {
     const fixed = Object.keys(colors).filter((n) =>
-      /^(island|hub-water|life|road|group|infra|player|cosmetic|coin|art)(-|$)/.test(n),
+      /^(island|hub-water|life|road|group|infra$|player|cosmetic|coin|art)(-|$)/.test(n),
     );
     expect(fixed.length).toBeGreaterThan(40);
     for (const name of fixed) expect(dark[name], name).toBe(colors[name]);

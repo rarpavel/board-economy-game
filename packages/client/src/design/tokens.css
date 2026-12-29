@@ -86,6 +86,7 @@
   --group-d: #3d6a99;
   --group-e: #1f7a7a;
   --group-f: #6d4a8a;
+  --infra-ink: #4a4f57;
   --infra: #4a4f57;
   --player-1: #3d4de0;
   --player-2: #f2d324;
@@ -216,9 +217,11 @@
   --focus: #f5ecdf;
   --focus-inner: #1f1915;
   --success: #7fd09b;
+  --success-fill: #378a56;
   --danger: #ff9a8f;
   --danger-soft: #55241f;
   --scrim: rgba(8, 6, 4, 0.6);
+  --infra-ink: #9aa1ab;
   --disabled-lip: #15100c;
   --slot-disabled-lip: #15100c;
   --shadow-card: 0 1px 0 rgba(255, 236, 210, 0.05), 0 8px 24px rgba(0, 0, 0, 0.45);

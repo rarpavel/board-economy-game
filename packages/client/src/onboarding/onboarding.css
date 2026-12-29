@@ -148,7 +148,7 @@
   }
   /* Scenario audit r2 group 7 L-2: the field «Далі» found empty. */
   .rl-onb-field select[aria-invalid='true'] {
-    border-color: var(--clay);
+    border-color: var(--clay-ink);
   }
   .rl-onb-select::after {
     content: '';

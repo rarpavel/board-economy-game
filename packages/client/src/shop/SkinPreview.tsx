@@ -235,7 +235,14 @@ function Die({
   const step = size / 4;
   return (
     <g transform={`translate(${x} ${y})`}>
-      <rect width={size} height={size} rx={8} fill="none" stroke="var(--ink)" strokeWidth={2} />
+      <rect
+        width={size}
+        height={size}
+        rx={8}
+        fill="none"
+        stroke="var(--graphite)"
+        strokeWidth={2}
+      />
       <PieceImage name={piece} x={0} y={0} width={size} />
       {(PIPS[n] ?? []).map((p) => (
         <circle

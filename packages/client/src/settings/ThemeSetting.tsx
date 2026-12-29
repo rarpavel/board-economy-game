@@ -2,7 +2,7 @@ import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Select } from '../ui/forms/index.ts';
 import { SettingRow } from './SettingRow.tsx';
-import { setTheme, THEME_CHOICES, useThemeChoice } from './theme.ts';
+import { setTheme, themeChoicesHere, useThemeChoice } from './theme.ts';
 
 /** «Тема» in Settings (spec §25 З920). */
 export function ThemeSetting() {
@@ -15,7 +15,7 @@ export function ThemeSetting() {
         label={label}
         hideLabel
         value={choice}
-        options={THEME_CHOICES.map((c) => ({
+        options={themeChoicesHere().map((c) => ({
           value: c,
           label: t(`ui.settings.theme.${c}` as MessageKey),
         }))}

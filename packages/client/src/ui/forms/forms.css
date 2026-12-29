@@ -158,7 +158,7 @@
   }
   .rl-form-native:checked + .rl-check {
     background: var(--clay);
-    border-color: var(--clay);
+    border-color: var(--clay-ink);
   }
   .rl-form-native:checked + .rl-check::after {
     transform: rotate(45deg) scale(1);
@@ -371,7 +371,7 @@
     box-shadow: 0 0 0 2px var(--focus-inner);
   }
   .rl-select[aria-expanded='true'] {
-    border-color: var(--clay);
+    border-color: var(--clay-ink);
   }
   .rl-select-value {
     min-width: 0;

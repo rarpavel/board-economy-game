@@ -17,7 +17,7 @@ export interface DiceLook {
   readonly pip: string;
 }
 
-export const BASE_DICE: DiceLook = { face: 'card', pip: 'ink' };
+export const BASE_DICE: DiceLook = { face: 'cream-hi', pip: 'graphite' };
 
 /** The face and pip tokens of a dice material item; the base die for none or the base material. */
 export function diceLook(id: string | undefined): DiceLook {

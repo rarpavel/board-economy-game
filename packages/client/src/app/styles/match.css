@@ -488,7 +488,7 @@
     box-shadow: 0 var(--lip-sm) 0 var(--cream-lip);
   }
   button.trade-item[aria-pressed='true'] {
-    border-color: var(--teal);
+    border-color: var(--teal-ink);
     background: color-mix(in srgb, var(--teal) 12%, var(--card));
   }
   button.trade-item[aria-disabled='true'] {

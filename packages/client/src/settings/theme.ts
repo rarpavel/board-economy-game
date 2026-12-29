@@ -27,6 +27,18 @@ export function themeIsDark(): boolean {
   return choice === 'dark' || (choice === 'system' && (systemDark()?.matches ?? false));
 }
 
+/** What the Capacitor shells (apps/mobile, apps/ios) put on the page; nothing in a browser or on the desktop. */
+interface PhoneShell {
+  readonly nativePromise?: (plugin: string, method: string, options: object) => Promise<unknown>;
+}
+const phoneShell = (): PhoneShell | undefined =>
+  (globalThis as { Capacitor?: PhoneShell }).Capacitor;
+
+/** The phone shells are built with a light look, so inside them the system always answers «light»: not offered. */
+export function themeChoicesHere(): readonly ThemeChoice[] {
+  return phoneShell() === undefined ? THEME_CHOICES : ['light', 'dark'];
+}
+
 /** Puts the theme on `<html>` and the browser's own bar: clay in the light theme, espresso in the dark one. */
 export function applyTheme(dark: boolean, doc: Document = document): void {
   if (dark) doc.documentElement.dataset['theme'] = 'dark';
@@ -34,6 +46,10 @@ export function applyTheme(dark: boolean, doc: Document = document): void {
   doc
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', color(dark ? 'espresso' : 'clay'));
+  // The phone's clock and battery are drawn over the page: «DARK» is light icons for a dark page.
+  void phoneShell()
+    ?.nativePromise?.('SystemBars', 'setStyle', { style: dark ? 'DARK' : 'LIGHT' })
+    .catch(() => undefined);
 }
 
 export function setTheme(choice: ThemeChoice): void {

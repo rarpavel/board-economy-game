@@ -9,6 +9,7 @@ import { color } from '../design/tokens.ts';
 import {
   applyTheme,
   setTheme,
+  themeChoicesHere,
   THEME_KEY,
   themeChoice,
   themeIsDark,
@@ -55,6 +56,19 @@ describe('theme', () => {
     expect([root.dataset['theme'], bar()]).toEqual(['dark', color('espresso')]);
     applyTheme(false);
     expect([root.dataset['theme'], bar()]).toEqual([undefined, color('clay')]);
+  });
+
+  it('in a phone shell the status bar follows, and the system is not offered', () => {
+    expect(themeChoicesHere()).toEqual(['light', 'dark', 'system']);
+    const nativePromise = vi.fn(() => Promise.reject(new Error('old shell')));
+    vi.stubGlobal('Capacitor', { nativePromise });
+    applyTheme(true);
+    applyTheme(false);
+    expect(nativePromise.mock.calls).toEqual([
+      ['SystemBars', 'setStyle', { style: 'DARK' }],
+      ['SystemBars', 'setStyle', { style: 'LIGHT' }],
+    ]);
+    expect(themeChoicesHere()).toEqual(['light', 'dark']);
   });
 
   it('follows the choice, the system and another tab while the page is open', () => {
