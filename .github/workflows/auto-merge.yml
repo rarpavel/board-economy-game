@@ -11,8 +11,13 @@ on:
     branches-ignore: [main]
   pull_request:
     types: [labeled, unlabeled, ready_for_review]
+# A run that did not succeed skips its job (below) but would still join the PR's group, where a newly queued run cancels
+# the pending one: a late failed run of an older commit could then drop a pending merge. It gets a group of its own.
 concurrency:
-  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.head_branch }}
+  group: >-
+    ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success')
+    && format('auto-merge-noop-{0}', github.run_id)
+    || format('auto-merge-{0}', github.event.pull_request.number || github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 permissions:
   actions: write # start deploy-playtest.yml, skins-publish.yml and apps.yml after a merge
