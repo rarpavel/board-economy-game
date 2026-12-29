@@ -1550,6 +1550,9 @@ export const en: Partial<Record<MessageKey, string>> = {
     'Your rivals own more. When round {rounds} ends, your net worth must be the highest',
   'ui.daily.goal.lastStanding':
     'One rival: your buildings against their cash. Bankrupt them within {rounds} rounds',
+  'ui.daily.waits': "Today's challenge is waiting for you",
+  'ui.daily.done': "Today's challenge is passed, a new one comes tomorrow",
+  'ui.news.daily': 'Challenge of the day: a new one daily, the same for everyone',
   'ui.daily.tomorrow': 'There will be a new challenge tomorrow',
   'ui.daily.shareText':
     'Rollisle, challenge of the day, {date}: passed, round {n} of {total}. Try it too: {link}',

@@ -1,4 +1,4 @@
-## Випробування дня (§4.490–§4.491)
+## Випробування дня (§4.490–§4.492)
 
 Spec §25 З1020 (D1280–D1285, 29.12).
 
@@ -26,3 +26,13 @@ Spec §25 З1020 (D1280–D1285, 29.12).
 | --- | --- | --- |
 | `ui.daily.tomorrow` | Завтра буде нове випробування | There will be a new challenge tomorrow |
 | `ui.daily.shareText` | Rollisle, випробування дня, {date}: пройдено, раунд {n} з {total}. Спробуй і ти: {link} | Rollisle, challenge of the day, {date}: passed, round {n} of {total}. Try it too: {link} |
+
+### §4.492 Рядок у «Грати» й новина
+
+`waits` або `done` стоїть у картці «Випробування» серед способів грати. Новина заступає рядок про самі випробування: веде туди ж.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.daily.waits` | Випробування дня чекає на тебе | Today's challenge is waiting for you |
+| `ui.daily.done` | Випробування дня пройдено, завтра буде нове | Today's challenge is passed, a new one comes tomorrow |
+| `ui.news.daily` | Випробування дня: щодня нове, однакове для всіх | Challenge of the day: a new one daily, the same for everyone |
