@@ -53,7 +53,7 @@ jobs:
           has() { grep -qE "$1" "$files" && echo true || echo false; }
           shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|tsconfig[^/]*\.json|\.github/workflows/(ci|critical)\.yml)$'
           {
-            echo "all=false"
+            echo "all=true" # TEMPORARY, removed before review: the nightly jobs on this branch (#341)
             echo "code=true"
             echo "server=$(has "^packages/(engine|protocol|bots|skins|server)/|$shared")"
             echo "engine=$(has "^packages/engine/|^tools/|^golden/|$shared")"
