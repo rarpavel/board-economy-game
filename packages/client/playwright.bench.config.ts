@@ -8,6 +8,8 @@ const WEB_PORT = 5185;
 
 export default defineConfig({
   testDir: 'e2e-bench',
+  // Its own place: a run empties it first, and in CI the e2e before it leaves its evidence in test-results.
+  outputDir: 'test-results/bench',
   testMatch: '**/*.e2e.ts',
   timeout: 300_000,
   // One at a time: a neighbour would take CPU from the frame times.

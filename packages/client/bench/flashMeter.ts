@@ -12,8 +12,13 @@ export const CHANGES_LIMIT = 6;
 const WINDOW = { width: Math.round(341 / SPOT), height: 256 / SPOT };
 /** A quarter of the window, in spots. */
 const AREA_LIMIT = (WINDOW.width * WINDOW.height) / 4;
-/** The window is tried at every fourth spot. */
+/** The window is tried at every fourth spot, and at the far edge. */
 const STRIDE = 4;
+const stops = (last: number): number[] => {
+  const all: number[] = [];
+  for (let at = 0; at < last; at += STRIDE) all.push(at);
+  return [...all, last];
+};
 /** Just under a second, so three even flashes, whose seventh change starts the next second, stay three. */
 const SECOND = 999;
 /** Changes this close are one: half of a flash that comes more than three times a second is shorter. */
@@ -108,8 +113,8 @@ class Changes {
     const w = Math.min(WINDOW.width, columns);
     const h = Math.min(WINDOW.height, rows);
     const sum = (x: number, y: number): number => sums[y * wide + x] as number;
-    for (let y = 0; y + h <= rows; y += STRIDE)
-      for (let x = 0; x + w <= columns; x += STRIDE) {
+    for (const y of stops(rows - h))
+      for (const x of stops(columns - w)) {
         const spots = sum(x + w, y + h) - sum(x, y + h) - sum(x + w, y) + sum(x, y);
         this.area = Math.max(this.area, spots / AREA_LIMIT);
         if (spots <= AREA_LIMIT) continue;

@@ -68,7 +68,7 @@ Measured on 29.12 at 60 frames a second, camera still, players with vector, oak,
 | The same on a 4K monitor without scaling | 3096 | 6 |
 | The same with «Менше руху» («Україна», «Далека колонія») | 1560 | 1 |
 
-All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (measured from its branch, before it was merged; its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows of the four skins in main, «Швидкі» on «Україна» only.
+All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (measured from its branch before its merge and before the meter also read the last 12 px at the right and bottom edges, which changed no figure of the other four; its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows of the four skins in main, «Швидкі» on «Україна» only.
 
 Found and fixed (З771, З772):
 

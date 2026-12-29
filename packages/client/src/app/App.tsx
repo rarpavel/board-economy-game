@@ -1516,6 +1516,7 @@ export function App({
             onNewGame={() => {
               leaveRoom();
               void enter(() => withGuest(ENDPOINT, TOKENS, firstGameShape));
+              setSelfStart(true);
             }}
           />
         </Suspense>

@@ -189,7 +189,7 @@ const NAMES_FROM_STEP = 40;
 const DICE_PER_STEP = 1.6;
 /** The finale's rings: radius in world px, and the radius on the page (CSS px) from which one of them is left out. */
 const FINALE_RING_R = 14;
-const FINALE_RING_MAX_CSS = 72;
+const FINALE_RING_MAX_CSS = 68;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.

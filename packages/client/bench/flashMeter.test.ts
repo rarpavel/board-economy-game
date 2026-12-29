@@ -47,6 +47,13 @@ describe('flash meter', () => {
     expect(r.generalArea).toBeGreaterThan(0.6);
   });
 
+  test('a square just over a quarter of the window counts in the far corner too', () => {
+    const r = film((x, y, s) =>
+      x >= COLUMNS - 35 && y >= ROWS - 39 && Math.floor(s * 10 + 1e-6) % 2 === 1 ? WHITE : BLACK,
+    );
+    expect(r.general).toBeGreaterThan(CHANGES_LIMIT);
+  });
+
   test('halves of the picture that flash in turn count as one flashing picture', () => {
     const r = film((x, _y, s) => {
       const half = Math.floor(s * 10 + 1e-6);
