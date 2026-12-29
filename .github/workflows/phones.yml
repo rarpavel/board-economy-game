@@ -1,0 +1,102 @@
+name: Virtual phones
+# The browser game on a virtual Android phone (packages/client/e2e-phone): notices from the server, installing from
+# Chrome, a whole match. Against a server on the same machine, never the live one; the notices go through Google's push
+# service, as for a player. About 30 minutes, so weekly and on demand, and on the pull requests that change it.
+on:
+  push:
+    branches: [claude/project-thread-23mvn8]
+concurrency:
+  group: phones-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [push, install, match]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rollisle_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test
+      # With Google Play: Chrome, the push service and the installing of web apps come with it.
+      IMAGE: system-images;android-36;google_apis_playstore;x86_64
+      SHOTS: packages/client/test-results/phone
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/server db:migrate
+      - name: Start the phone
+        run: |
+          set -euo pipefail
+          mkdir -p "$SHOTS"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" > "$SHOTS/sdk.log"
+          echo no | avdmanager create avd --force -n phone -k "$IMAGE" -d pixel_6
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$SHOTS/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
+      - name: Start the game
+        run: |
+          nohup node packages/client/e2e-phone/stand.ts > "$SHOTS/stand.log" 2>&1 &
+          for _ in $(seq 90); do curl -sf -o /dev/null http://localhost:4173 && exit 0; sleep 2; done
+          tail -30 "$SHOTS/stand.log"; exit 1
+      - name: Wait for the phone
+        run: |
+          for _ in $(seq 120); do
+            [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -5 "$SHOTS/emulator.log"; exit 1; }
+          for _ in $(seq 20); do adb shell nc -z -w 3 fcm.googleapis.com 443 && break; sleep 3; done
+          sleep 20 # the first minute after the boot is the busiest
+      - name: ${{ matrix.scenario }}
+        working-directory: packages/client
+        run: |
+          set -o pipefail
+          node e2e-phone/android.ts ${{ matrix.scenario }} 2>&1 | tee test-results/phone/test.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-${{ matrix.scenario }}
+          path: packages/client/test-results/phone/
+  shots:
+    needs: android
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: phones
+      - run: zip -qr phones.zip phones && gh release upload apps-trial --clobber phones.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
