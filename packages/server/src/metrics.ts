@@ -98,6 +98,8 @@ export const metrics = {
   rateLimited: new LabeledCounter<RateLimitedWhat>(),
   /** Matches that ended (#74): by the rules, by SYS_NO_HUMANS, or abandoned (failed or version-mismatched restore). */
   matchesFinished: new LabeledCounter<'normal' | 'no_humans' | 'abandoned'>(),
+  /** New rooms refused because this process holds as many matches as it can (З880). */
+  matchesRefused: new Counter(),
   /** Rows deleted by the retention runner (#122), by rule. */
   retentionDeleted: new LabeledCounter<RetentionRuleName>(),
 };

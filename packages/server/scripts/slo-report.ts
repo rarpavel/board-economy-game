@@ -23,7 +23,13 @@ import {
   type SentryConfig,
   type SourceConfig,
 } from '../src/ops/slo-sources.ts';
-import { countersCover, coversWeek, parseSamples, weekFromSamples } from '../src/ops/slo-vps.ts';
+import {
+  countersCover,
+  coversWeek,
+  parseSamples,
+  peakLoad,
+  weekFromSamples,
+} from '../src/ops/slo-vps.ts';
 import {
   judgeWeek,
   lastFullWeeks,
@@ -78,7 +84,8 @@ function fromFly(): (week: Week) => Promise<WeekInput> {
 }
 
 function fromVps(file: string): (week: Week) => Promise<WeekInput> {
-  const samples = parseSamples(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  const samples = parseSamples(text);
   const first = samples.up[0];
   if (first === undefined)
     notes.push(
@@ -99,6 +106,13 @@ function fromVps(file: string): (week: Week) => Promise<WeekInput> {
       'Availability is measured on the server itself, through its public address; a failure of the network in front of it is not seen.',
     );
   return async (week) => {
+    const peak = peakLoad(text, week);
+    if (peak !== null)
+      notes.push(
+        `Week of ${week.label}: at the busiest minute ${peak.matches} matches and ${peak.people} people` +
+          (peak.capacity === null ? '' : `, of about ${peak.capacity} matches the server holds`) +
+          ' (docs/ops/capacity.md).',
+      );
     if (first !== undefined && !coversWeek(samples, week))
       notes.push(
         `Week of ${week.label}: not judged, the samples begin on ${new Date(first.at).toISOString()}.`,

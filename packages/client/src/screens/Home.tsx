@@ -112,6 +112,7 @@ export const NOTICE: Record<RoomEnd, MessageKey> = {
   suspended: 'ui.account.suspended',
   // Network audit r2 L4: the server, not the player's network.
   serverBusy: 'ui.hub.serverBusy',
+  serverFull: 'ui.hub.serverFull',
   network: 'ui.hub.noConnection',
 };
 

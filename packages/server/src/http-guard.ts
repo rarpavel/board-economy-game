@@ -130,6 +130,8 @@ export function guardMatchmaking(
   matchEnded: (matchId: string) => Promise<boolean> = () => Promise.resolve(false),
   /** Lobby crash (З512): the waiting room of a rejoin that found no room was lost with a server crash. */
   lobbyLost: (matchId: string) => Promise<boolean> = () => Promise.resolve(false),
+  /** З880: this process holds as many matches as it can. */
+  full: () => boolean = () => false,
 ): () => void {
   // One guard per process: a second server (tests) replaces the first one's.
   uninstall?.();
@@ -179,6 +181,12 @@ export function guardMatchmaking(
     if (!r.allowed) throw tooManyRequests(r.retryAfterMs, what);
   };
   controller.invokeMethod = async (method, roomName, clientOptions = {}, authContext) => {
+    // З880: only a new room, and before anything is used up (the creation limits, the account's «Перша гра»). Joins by
+    // code and seats that come back pass; a rematch is made by the server itself and never comes here.
+    if (method === 'create' && full()) {
+      metrics.matchesRefused.inc();
+      throw new ServerError(503, 'server full');
+    }
     const ip = authContext?.headers.get(CLIENT_IP_HEADER) ?? 'unknown';
     if (store === null || isLoopback(ip)) {
       refuseUnknownShape(method, roomName, clientOptions);

@@ -2,12 +2,17 @@
 # Samples for the weekly error budget (#128, docs/ops/README.md, «Error budget»). Installed root-owned as
 # /usr/local/sbin/rollisle-slo.
 #   rollisle-slo sample   one look (timer rollisle-slo.timer, every minute): does the site's public health address
-#                         answer 200, and the counters of every running game slot
+#                         answer 200, the counters of every running game slot, and how full the server is; it also
+#                         sends the two capacity alerts (docs/ops/capacity.md) through rollisle-alert
 #   rollisle-slo print    the kept samples on stdout; the weekly workflow reads them with the deploy key
 # Lines of $STATE_DIR/slo/<UTC date>.tsv, numbers only (no address, id of a player or match):
 #   up <unix time> <1|0>
 #   srv <unix time> <container> <finished normally> <no humans> <abandoned> <le>=<count>,…   (action latency, cumulative)
 #   miss <unix time>      a running slot (or Docker itself) did not give its counters
+#   cap <unix time> <matches> <people> <capacity> <lag ms> <server CPU %> <db CPU %> <server MB> <db MB> <free MB>
+#       <filling 0|1> <slow 0|1> <refused>
+#                         all slots together, lag and server CPU of the worst one. CPU in % of the container's own
+#                         limit since the sample before; `-` = not known. The last three are what the alerts read.
 # A minute without a line means that this machine or its timer stood still; the report counts it as down.
 set -uo pipefail
 umask 077
@@ -18,24 +23,81 @@ DIR=${STATE_DIR:-/var/lib/rollisle}/slo
 KEEP_DAYS=${KEEP_DAYS:-24} # the report needs the last two full weeks: at most 21 days back
 METRICS_PORT=${METRICS_PORT:-9091} # deploy/playtest/Dockerfile
 
+# Alerts: early at FILLING_PCT of the capacity, late when the game itself slows down. One minute says nothing: an alert
+# needs BAD_OF_10 bad minutes of the last ten, and is over after CALM_MIN good ones in a row.
+FILLING_PCT=${FILLING_PCT:-70}
+LAG_MAX_MS=${LAG_MAX_MS:-50} # the limit of #127
+CPU_MAX_PCT=${CPU_MAX_PCT:-85}
+BAD_OF_10=${BAD_OF_10:-8}
+CALM_MIN=${CALM_MIN:-60}
+CGROUP=${CGROUP:-/sys/fs/cgroup}
+
+# Bounded, the whole sample must fit into the unit's 50 s; one that was not sent is tried again in a minute.
+alert() { ALERT_EVERY_SEC=86400 timeout 10 "${ALERT:-/usr/local/sbin/rollisle-alert}" "$@"; }
+
+# container_use <container id>: its CPU time so far in µs, its CPU limit in 1/1000 of a core, its memory in MB.
+container_use() {
+  local id=$1 full nano dir cpu mem
+  read -r full nano < <(timeout 2 docker inspect -f '{{.Id}} {{.HostConfig.NanoCpus}}' "$id" 2> /dev/null)
+  for dir in "$CGROUP/system.slice/docker-$full.scope" "$CGROUP/docker/$full"; do
+    [ -n "${full:-}" ] && [ -r "$dir/cpu.stat" ] || continue
+    cpu=$(awk '$1 == "usage_usec" { print $2 }' "$dir/cpu.stat")
+    # Without the file cache, which the kernel takes back when it needs memory.
+    mem=$(awk '$1 == "anon" { printf "%d", $2 / 1048576 }' "$dir/memory.stat" 2> /dev/null)
+    echo "${cpu:--} $((${nano:-0} / 1000000)) ${mem:--}"
+    return 0
+  done
+  echo '- 0 -'
+}
+
+# The last <n> `cap` lines, over midnight too.
+last_caps() { find "$DIR" -maxdepth 1 -name '*.tsv' 2> /dev/null | sort | tail -n 2 | xargs -r cat | awk '$1 == "cap"' | tail -n "$1"; }
+
+# bad_minutes <column> <n>: in how many of the last n minutes that column was not 0. A minute without a sample is not bad.
+bad_minutes() { last_caps "$2" | awk -v c="$1" -v from=$(($(date +%s) - $2 * 60 - 30)) '$2 >= from && $c > 0 { n++ } END { print n + 0 }'; }
+
+capacity_alerts() { # capacity_alerts <matches> <people> <capacity> <lag> <server cpu> <db cpu> <refused>
+  local now_text="зараз $1 партій і $2 людей, сервер розрахований приблизно на $3 партій" why=''
+  [ "$1" != - ] || now_text='зараз сервер гри не відповідає навіть на запит про свій стан'
+  # The worse one first: it must go out even when Sentry is slow.
+  if [ "$7" -gt 0 ] || [ "$(bad_minutes 13 10)" -ge "$BAD_OF_10" ]; then
+    [ "$7" -eq 0 ] || why='нові партії вже не починаються; '
+    alert ops.overload "Сервер уже не встигає: ${why}$now_text. Паузи $4 мс (межа $LAG_MAX_MS), процесор гри $5 %, бази $6 %. Що робити: docs/ops/capacity.md. Якщо партій багато, візьми більший сервер."
+  elif [ "$(bad_minutes 13 "$CALM_MIN")" -eq 0 ] && [ "$(bad_minutes 14 "$CALM_MIN")" -eq 0 ]; then
+    alert --ok ops.overload
+  fi
+  if [ "$(bad_minutes 12 10)" -ge "$BAD_OF_10" ]; then
+    alert ops.capacity "Сервер скоро заповниться: $now_text. Гра ще працює нормально. Якщо таке буває щодня, час брати більший сервер (docs/ops/capacity.md)."
+  elif [ "$(bad_minutes 12 "$CALM_MIN")" -eq 0 ]; then
+    alert --ok ops.capacity
+  fi
+}
+
 sample() {
-  local now file site up=0 slots id ip line
+  local now file site up=0 slots id ip line text use db prev fresh numbers free started silent=0 load=''
   now=$(date +%s)
   mkdir -p "$DIR"
   file=$DIR/$(date -u -d "@$now" +%F).tsv
+  prev=$DIR/previous # counters of the sample before: container, time, CPU µs, refused matches, slow actions, actions
+  fresh=''
+  numbers='' # one line per container: what the `cap` line is made of
   site=${SLO_URL:-https://$(sed -n 's/^SITE_ADDRESS=//p' "$APP_DIR/env")}
   # As players reach it: name, certificate, Caddy, the game server and its database (`/healthz` answers 503 without it).
   curl -fsS --max-time 10 -o /dev/null "$site/game/healthz" 2> /dev/null && up=1
   printf 'up\t%s\t%s\n' "$now" "$up" >> "$file"
   # Bounded: a hung Docker must not stop the next samples.
-  if ! slots=$(timeout 10 docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
+  if ! slots=$(timeout 5 docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
     --format '{{.ID}} {{.Label "com.docker.compose.service"}}' 2> /dev/null); then
     printf 'miss\t%s\n' "$now" >> "$file"
     slots=
   fi
   while read -r id; do
-    ip=$(timeout 5 docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id" 2> /dev/null | awk '{ print $1 }')
-    line=$(curl -fsS --max-time 5 "http://${ip:-0.0.0.0}:$METRICS_PORT/metrics" 2> /dev/null | awk -v now="$now" -v id="$id" '
+    [ -n "$id" ] || continue
+    started='' ip=''
+    read -r started ip _ < <(timeout 2 docker inspect -f '{{.State.StartedAt}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id" 2> /dev/null)
+    # Read once: the event-loop numbers are of the time since the last read.
+    text=$(curl -fsS --max-time 5 "http://${ip:-0.0.0.0}:$METRICS_PORT/metrics" 2> /dev/null)
+    line=$(awk -v now="$now" -v id="$id" '
       /^matches_finished_total\{/ {
         if ($1 ~ /how="normal"/) normal = $2
         else if ($1 ~ /how="no_humans"/) alone = $2
@@ -45,12 +107,74 @@ sample() {
         le = $1; sub(/.*le="/, "", le); sub(/".*/, "", le)
         buckets = buckets (buckets == "" ? "" : ",") le "=" $2
       }
-      END { if (buckets != "") printf "srv\t%d\t%s\t%d\t%d\t%d\t%s\n", now, id, normal, alone, lost, buckets }')
+      END { if (buckets != "") printf "srv\t%d\t%s\t%d\t%d\t%d\t%s\n", now, id, normal, alone, lost, buckets }' <<< "$text")
     # Starting, going away, or a version from before the metrics port.
     [ -n "$line" ] || line=$(printf 'miss\t%s' "$now")
     printf '%s\n' "$line" >> "$file"
+    if [[ "$line" != srv* ]]; then
+      # Up for minutes and still no answer: the worst kind of overload, or a broken server.
+      started=$(date -d "${started:-now}" +%s 2> /dev/null) || started=$now
+      [ $((now - started)) -lt 180 ] || silent=1
+      continue
+    fi
+    use=$(container_use "$id")
+    line=$(awk '
+      $1 == "matches_active" { m = $2 } $1 == "clients_connected" { p = $2 } $1 == "matches_capacity" { c = $2 }
+      $1 == "nodejs_eventloop_lag_p99_seconds" { l = $2 * 1000 } $1 == "matches_refused_total" { r = $2 }
+      $1 ~ /^action_latency_seconds_bucket\{.*le="0.25"/ { quick = $2 }
+      $1 == "action_latency_seconds_count" { all = $2 }
+      END { printf "%d %d %d %.0f %d %d %d", m, p, c, l, r, all - quick, all }' <<< "$text")
+    numbers+="server $id $now $use $line"$'\n'
   done < <(awk '$2 ~ /^server/ { print $1 }' <<< "$slots")
+  db=$(awk '$2 == "db" { print $1; exit }' <<< "$slots")
+  [ -z "$db" ] || numbers+="db $db $now $(container_use "$db") 0 0 0 0 0 0 0"$'\n'
+  if [[ "$numbers" == server* ]] || [ "$silent" = 1 ]; then
+    free=$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+    line=$(awk -v now="$now" -v free="$free" -v pct="$FILLING_PCT" -v lag_max="$LAG_MAX_MS" -v cpu_max="$CPU_MAX_PCT" -v silent="$silent" '
+      function more(a, b) { return a == "-" || b > a ? b : a }
+      # The counters are totals since the container started: without the sample before, nothing is known of this minute.
+      NF == 6 { at[$1] = $2; cpu0[$1] = $3; refused0[$1] = $4; slow0[$1] = $5; all0[$1] = $6; next }
+      NF == 13 {
+        share = "-"
+        if (($2 in at) && $3 > at[$2] && $4 != "-" && cpu0[$2] != "-" && $4 >= cpu0[$2] && $5 > 0)
+          share = ($4 - cpu0[$2]) / 10 / ($3 - at[$2]) / $5
+        if ($1 == "db") { if (share != "-") db = share; db_mb = $6; next }
+        if (share != "-") srv = more(srv, share)
+        mb += $6; matches += $7; people += $8
+        if ($9 > cap) cap = $9
+        lag = more(lag, $10)
+        read_slots++
+        if (!($2 in at) || $13 < all0[$2]) next
+        refused += $11 - refused0[$2]
+        slow = $12 - slow0[$2]
+        all = $13 - all0[$2]
+        # Actions slower than 250 ms: more than one in twenty, of at least 20 in this minute.
+        if (all >= 20 && slow * 20 > all) late = 1
+      }
+      BEGIN { srv = db = lag = db_mb = "-" }
+      END {
+        filling = cap > 0 && matches * 100 >= cap * pct
+        busy = silent || late || (lag != "-" && lag > lag_max) || (srv != "-" && srv >= cpu_max) || (db != "-" && db >= cpu_max)
+        printf "cap\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%d\n", now, (read_slots ? matches + 0 : "-"), (read_slots ? people + 0 : "-"), (cap > 0 ? cap : "-"), lag, \
+          (srv == "-" ? srv : sprintf("%.0f", srv)), (db == "-" ? db : sprintf("%.0f", db)), mb, db_mb, free, filling, busy, refused
+      }' "$([ -r "$prev" ] && echo "$prev" || echo /dev/null)" - <<< "$numbers")
+    fresh=$(awk 'NF == 13 { print $2, $3, $4, $11, $12, $13 }' <<< "$numbers")
+    # A slot that runs but was not read now keeps its last counters.
+    [ ! -r "$prev" ] || fresh+=$'\n'$(awk 'NR == FNR { if (NF == 6) read_now[$1]; else running[$1]; next } ($1 in running) && !($1 in read_now)' \
+      <(printf '%s\n' "$fresh" "$slots") "$prev")
+    printf '%s\n' "$fresh" > "$prev"
+    # The load test keeps this machine busy on purpose (its own containers, project rollisle-load).
+    load=$(timeout 3 docker ps -q --filter label=com.docker.compose.project=rollisle-load 2> /dev/null)
+    [ -z "$load" ] || line=$(awk 'BEGIN { FS = OFS = "\t" } { $13 = 0; print }' <<< "$line")
+    [ -z "$line" ] || printf '%s\n' "$line" >> "$file"
+  fi
   find "$DIR" -maxdepth 1 -name '*.tsv' -mtime +"$KEEP_DAYS" -delete
+  # Last: a slow Sentry must not cost the sample.
+  if [[ "${line:-}" == cap* ]]; then
+    local -a cap
+    IFS=$'\t' read -r -a cap <<< "$line"
+    capacity_alerts "${cap[2]}" "${cap[3]}" "${cap[4]}" "${cap[5]}" "${cap[6]}" "${cap[7]}" "${cap[13]}"
+  fi
 }
 
 case "${1:-}" in

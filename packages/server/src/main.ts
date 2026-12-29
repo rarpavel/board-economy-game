@@ -15,6 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { APP_ORIGIN, createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { loginEmailFromEnv } from './auth/login-email.ts';
 import { authSecretsFromEnv } from './auth/secrets.ts';
+import { capacityFromEnv } from './capacity.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
@@ -85,6 +86,7 @@ if (scale !== 1) {
   MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
   MatchRoom.timeScale = scale;
 }
+MatchRoom.capacity = capacityFromEnv(process.env);
 const env = (name: string): string | null => {
   const v = process.env[name];
   return v === undefined || v === '' ? null : v;
