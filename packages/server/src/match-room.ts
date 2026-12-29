@@ -591,9 +591,13 @@ function jsonBytes(raw: unknown): number {
   }
 }
 
+let statesSent = 0;
+
 function send(client: Client, msg: Outgoing | EventsMessage | HistoryMessage): void {
-  // D83: room messages fit a 16 KB frame (the protocol tests bound the largest state); log if one does not.
-  if (msg.type === 'state' || msg.type === 'events') {
+  // D83: room messages fit a 16 KB frame (the protocol tests bound the largest state); log if one does not. Every
+  // 17th state is measured: a state too large stays so for many moves, and writing each one out as JSON only for
+  // this was 5 % of the server's CPU.
+  if (msg.type === 'events' || (msg.type === 'state' && statesSent++ % 17 === 0)) {
     const bytes = frameBytes(msg);
     if (bytes > MAX_FRAME_BYTES)
       console.error(`${msg.type} frame of ${bytes} bytes above the limit`);

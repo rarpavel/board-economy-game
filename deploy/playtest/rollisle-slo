@@ -11,8 +11,10 @@
 #   miss <unix time>      a running slot (or Docker itself) did not give its counters
 #   cap <unix time> <matches> <people> <capacity> <lag ms> <server CPU %> <db CPU %> <server MB> <db MB> <free MB>
 #       <filling 0|1> <slow 0|1> <refused>
-#                         all slots together, lag and server CPU of the worst one. CPU in % of the container's own
-#                         limit since the sample before; `-` = not known. The last three are what the alerts read.
+#                         all slots together, lag and server CPU of the worst one. CPU since the sample before, `-` =
+#                         not known: the database in % of its own limit, a slot in % of one core at most (the game is
+#                         one Node process; more than a core only helps its helper threads). The last three are what
+#                         the alerts read.
 # A minute without a line means that this machine or its timer stood still; the report counts it as down.
 set -uo pipefail
 umask 077
@@ -37,14 +39,20 @@ alert() { ALERT_EVERY_SEC=86400 timeout 10 "${ALERT:-/usr/local/sbin/rollisle-al
 
 # container_use <container id>: its CPU time so far in µs, its CPU limit in 1/1000 of a core, its memory in MB.
 container_use() {
-  local id=$1 full nano dir cpu mem
-  read -r full nano < <(timeout 2 docker inspect -f '{{.Id}} {{.HostConfig.NanoCpus}}' "$id" 2> /dev/null)
-  for dir in "$CGROUP/system.slice/docker-$full.scope" "$CGROUP/docker/$full"; do
-    [ -n "${full:-}" ] && [ -r "$dir/cpu.stat" ] || continue
+  local id=$1 dir cpu mem limit='' nano=''
+  # Everything from the cgroup files: a busy Docker may not answer in time.
+  for dir in "$CGROUP/system.slice/docker-$id"*.scope "$CGROUP/docker/$id"*; do
+    [ -r "$dir/cpu.stat" ] || continue
+    # `<µs> <period>`, or `max <period>` without a limit.
+    limit=$(awk '$1 + 0 > 0 && $2 > 0 { printf "%d", $1 * 1000 / $2 }' "$dir/cpu.max" 2> /dev/null)
+    if [ -z "$limit" ]; then
+      read -r _ nano < <(timeout 2 docker inspect -f '{{.Id}} {{.HostConfig.NanoCpus}}' "$id" 2> /dev/null)
+      limit=$((${nano:-0} / 1000000))
+    fi
     cpu=$(awk '$1 == "usage_usec" { print $2 }' "$dir/cpu.stat")
     # Without the file cache, which the kernel takes back when it needs memory.
     mem=$(awk '$1 == "anon" { printf "%d", $2 / 1048576 }' "$dir/memory.stat" 2> /dev/null)
-    echo "${cpu:--} $((${nano:-0} / 1000000)) ${mem:--}"
+    echo "${cpu:--} $limit ${mem:--}"
     return 0
   done
   echo '- 0 -'
@@ -136,6 +144,7 @@ sample() {
       NF == 6 { at[$1] = $2; cpu0[$1] = $3; refused0[$1] = $4; slow0[$1] = $5; all0[$1] = $6; next }
       NF == 13 {
         share = "-"
+        if ($1 == "server" && $5 > 1000) $5 = 1000
         if (($2 in at) && $3 > at[$2] && $4 != "-" && cpu0[$2] != "-" && $4 >= cpu0[$2] && $5 > 0)
           share = ($4 - cpu0[$2]) / 10 / ($3 - at[$2]) / $5
         if ($1 == "db") { if (share != "-") db = share; db_mb = $6; next }

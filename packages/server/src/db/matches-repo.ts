@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
-import type { Db } from './client.ts';
+import { type Db, executeNamed } from './client.ts';
 import type { RouteRow } from '../deploy/routing.ts';
 import { assertIntegerJson, toJournalEntry } from './journal-entry.ts';
 import { BOT_LEVELS, nextLadder } from '@rollisle/bots';
@@ -240,7 +240,11 @@ export async function appendActions(
       action: e.action,
     })),
   );
-  const r = await db.execute(sql`
+  // Named: parsing and planning it anew was a quarter of what a move cost the database.
+  const r = await executeNamed(
+    db,
+    'append_actions',
+    sql`
     with moved as (
       update ${matches} set last_seq = ${last.seq}
       where ${and(
@@ -261,7 +265,8 @@ export async function appendActions(
     from moved
     on conflict (match_id) do update
       set seq = excluded.seq, state = excluded.state, room = excluded.room, written_at = now()
-    returning match_id`);
+    returning match_id`,
+  );
   return r.rows.length === 1 ? { ok: true } : { ok: false, reason: 'conflict' };
 }
 
