@@ -7,6 +7,13 @@ on:
   schedule:
     - cron: '30 6 * * *'
   workflow_dispatch:
+  # GitHub delays or drops scheduled runs here (29.12: the 06:30 run never came, nightly CI 02:00 started at 08:56), so
+  # the daily Smoke run, which does come, starts this check too. The script reads the last 24 h, so a second run on the
+  # same day finds the same and comments on the same issue.
+  workflow_run:
+    workflows: [Smoke]
+    types: [completed]
+    branches: [main]
   # A pull request that changes the check runs it without alerting: a workflow file GitHub cannot read fails only on the
   # schedule otherwise, unseen (the first version did, with `: ` in a plain run line).
   pull_request:
@@ -17,6 +24,8 @@ permissions:
   contents: read
 jobs:
   health:
+    # Only after Smoke's own scheduled run, not after one started by hand or by a pull request.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
