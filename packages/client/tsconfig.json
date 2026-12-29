@@ -13,6 +13,7 @@
     "scripts",
     "spikes",
     "e2e",
+    "e2e-phone",
     "e2e-smoke",
     "e2e-bench",
     "playwright.bench.config.ts",

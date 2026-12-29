@@ -1371,10 +1371,15 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /**
    * #99 «Реванш разом»: what a guest of this room's rematch waits for: `waiting` until the vote is decided, then the
-   * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them).
+   * rematch room's id, or `gone` (no rematch, not a guest, or no seat was left for them). `hidden`: their page asks
+   * from the background, so nobody looks at it and the push is due (spec §25 З1061).
    */
-  rematchGuestStatus(userId: string): 'waiting' | 'gone' | { readonly roomId: string } {
-    if (this.rematchGuests.has(userId)) this.guestPolledAt.set(userId, MatchRoom.now());
+  rematchGuestStatus(
+    userId: string,
+    hidden = false,
+  ): 'waiting' | 'gone' | { readonly roomId: string } {
+    if (hidden) this.guestPolledAt.delete(userId);
+    else if (this.rematchGuests.has(userId)) this.guestPolledAt.set(userId, MatchRoom.now());
     const went = MatchRoom.rematchGuestRoom(this.roomId, userId);
     if (went !== null) return { roomId: went };
     if (!this.rematchGuests.has(userId) || this.shuttingDown) return 'gone';
