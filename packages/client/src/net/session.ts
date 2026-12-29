@@ -64,7 +64,7 @@ export interface RoomSession {
   readonly hint: Msg<'hint'> | null;
   /** issue 101: the newest reactions, oldest first (a bubble lasts 2.5 s, so a few are enough). */
   readonly reactions: readonly Msg<'reaction'>[];
-  /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). Not known after a rejoin. */
+  /** The waiting room had a newcomer (D132): the role pick marks the «Проста» roles (Р6-К7). A rejoin has it from the device (З633). */
   readonly newcomerRoom: boolean;
   /** issue 99 «Покликати друга»: this session took a bot's seat mid-match; «Твоя ситуація» shows once. */
   readonly calledIn: boolean;
@@ -164,13 +164,15 @@ export function rejoinedSession(
   held: RoomSession | null,
   matchId: string,
   messages: readonly ServerMessage[],
+  /** З633: what this device remembers of the waiting room; a page that was reloaded holds no session. */
+  newcomerRoom = false,
 ): RoomSession {
   // The seq-guarded pictures go: after a restart the room can be back at an earlier seq (D167), and its new presence,
   // timers and «Запас» run would be dropped as older than the held ones.
   const base =
     held !== null && held.matchId === matchId
       ? { ...held, presence: null, timers: null, zapasRun: null, leftSeats: null, hint: null }
-      : emptySession(matchId);
+      : { ...emptySession(matchId), newcomerRoom };
   return messages.reduce(applyMessage, base);
 }
 
