@@ -1370,6 +1370,9 @@ export const uk = {
   'ui.hub.play': 'Грати',
   'ui.hub.playSub': 'З ботами або з друзями',
   'ui.hub.enterCodeDesc': 'Кімната друга',
+  // §4.325: the hub tile that calls the friends of the last match (З730).
+  'ui.hub.company': 'Зіграти ще раз разом',
+  'ui.hub.companyWho': 'Покликати: {nicks}',
   'ui.hub.friendsOnline': 'Друзі в мережі',
   'ui.common.all': 'Усі',
   'ui.hub.clock': 'Годинник партії',

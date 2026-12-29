@@ -2,6 +2,8 @@
  * Friends API client (issue 110 decisions 3–6, server PR 278): the list with status, incoming requests, requests by
  * code, accept / decline, remove. Every answer is checked; anything else reads as «no connection».
  */
+import { MAX_ROOM_SEATS, MIN_ROOM_SEATS } from '@rollisle/protocol';
+
 export type FriendStatus =
   | { readonly kind: 'online' }
   | { readonly kind: 'inMatch'; readonly minutes: number }
@@ -81,6 +83,14 @@ export interface InboxInvite {
   readonly nick: string | null;
   readonly tag: number | null;
   readonly expiresAt: string;
+}
+
+/** Spec §25 З730: friends of the latest match with friends who can be invited now, and that match's seats. */
+export interface Company {
+  readonly seats: number;
+  readonly friends: readonly { readonly userId: string; readonly nick: string }[];
+  /** An open room invite to this player from one of them: joined instead of opening a second room. */
+  readonly invite: string | null;
 }
 
 export type RoomInviteResult =
@@ -230,6 +240,23 @@ export function parseRecent(body: unknown): RecentPlayer[] | null {
   return out;
 }
 
+/** Null when there is nobody to offer, and for any answer that is not one (an older server). */
+export function parseCompany(body: unknown): Company | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const c = (b['company'] ?? {}) as Record<string, unknown>;
+  const seats = count(c['seats']);
+  if (seats === null || seats < MIN_ROOM_SEATS || seats > MAX_ROOM_SEATS) return null;
+  const friends = (Array.isArray(c['friends']) ? (c['friends'] as unknown[]) : []).flatMap((f) => {
+    const r = (f ?? {}) as Record<string, unknown>;
+    const userId = str(r['userId']);
+    const nick = str(r['nick']);
+    return userId === null || nick === null ? [] : [{ userId, nick }];
+  });
+  if (friends.length === 0) return null;
+  const invite = str(b['invite']);
+  return { seats, friends, invite: invite !== null && INVITE_ID.test(invite) ? invite : null };
+}
+
 /** UX v2 §4.1: online first, then the rest (the server keeps its order within each). */
 export function sortFriends(list: readonly Friend[]): Friend[] {
   const rank = (f: Friend): number =>
@@ -342,6 +369,13 @@ export class FriendsApi {
     const res = await this.call('/api/friends/recent');
     if (res === null || !res.ok) return null;
     return parseRecent(await res.json().catch(() => null));
+  }
+
+  /** З730: whom «Зіграти ще раз разом» calls; `failed` tells «no answer» from «nobody». */
+  async company(): Promise<Company | null | 'failed'> {
+    const res = await this.call('/api/friends/company');
+    if (res === null || !res.ok) return 'failed';
+    return parseCompany(await res.json().catch(() => null));
   }
 
   /** One tap after a shared match (decision 3): the other side confirms. */

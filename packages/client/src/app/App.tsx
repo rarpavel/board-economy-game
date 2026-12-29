@@ -23,6 +23,7 @@ import {
 } from '../net/connection.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
+import { inviteLineOf, type InvitedFriend, type InviteLine } from './inviteLine.ts';
 import { withGuest } from '../net/guest.ts';
 import { joinedHere, markNewcomerRoom, markWaited, wasNewcomerRoom } from '../net/lastResult.ts';
 import { ActionOutbox } from '../net/outbox.ts';
@@ -112,7 +113,6 @@ import { RematchHold, RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
-import type { MessageKey } from '../i18n/i18n.ts';
 import { Banner } from '../ui/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
 
@@ -1109,52 +1109,38 @@ export function App({
   }, [newcomerMatch]);
 
   // Issue 110 decision 7: «Запросити» from a friend row opens a waiting room, then invites the friend to it.
-  const pendingFriend = useRef<{ readonly userId: string; readonly nick: string | null } | null>(
-    null,
-  );
-  const [inviteLine, setInviteLine] = useState<{
-    readonly key: MessageKey;
-    readonly nick?: string;
-  } | null>(null);
+  // З730: or the friends of the last company, all at once.
+  const pendingFriends = useRef<readonly InvitedFriend[]>([]);
+  const [inviteLine, setInviteLine] = useState<InviteLine | null>(null);
   /** Scenario audit r2 group 4 M-1: friends called from this waiting room, so their rows say «Запрошення надіслано». */
   const [invitedHere, setInvitedHere] = useState<{
     readonly roomId: string;
     readonly users: ReadonlySet<string>;
   } | null>(null);
-  const inviteToRoom = useCallback((friend: string, room: string, nick?: string | null): void => {
+  const inviteToRoom = useCallback((friends: readonly InvitedFriend[], room: string): void => {
     void TOKENS.get().then(async (token) => {
       if (token === null) return;
-      const r = await new FriendsApi(ENDPOINT, token).inviteToRoom(friend, room);
-      if ('ok' in r)
+      const api = new FriendsApi(ENDPOINT, token);
+      const answers = await Promise.all(
+        friends.map(async (friend) => ({ friend, r: await api.inviteToRoom(friend.userId, room) })),
+      );
+      const sent = answers.flatMap(({ friend, r }) => ('ok' in r ? [friend] : []));
+      if (sent.length > 0)
         setInvitedHere((prev) => ({
           roomId: room,
-          users: new Set([...(prev?.roomId === room ? prev.users : []), friend]),
+          users: new Set([
+            ...(prev?.roomId === room ? prev.users : []),
+            ...sent.map((f) => f.userId),
+          ]),
         }));
-      // Clarity audit r2 menus L7: from the hub the line names the friend invited. Backlog C21 (З469): from the waiting
-      // room the friend's own row says it in the button's place, so no second line far from it.
-      setInviteLine(
-        'ok' in r
-          ? nick === undefined
-            ? null
-            : nick === null
-              ? { key: 'ui.friends.invited' }
-              : { key: 'ui.friends.invitedTo', nick }
-          : {
-              key:
-                r.refused === 'inMatch'
-                  ? 'ui.friends.err.inMatch'
-                  : r.refused === 'notFriends'
-                    ? 'ui.friends.err.notFriends'
-                    : 'ui.hub.noConnection',
-            },
-      );
+      setInviteLine(inviteLineOf(answers.map(({ friend, r }) => ({ nick: friend.nick, r }))));
     });
   }, []);
   useEffect(() => {
-    const friend = pendingFriend.current;
-    if (friend === null || lobbyCode === null || roomId === null) return;
-    pendingFriend.current = null;
-    inviteToRoom(friend.userId, roomId, friend.nick);
+    const friends = pendingFriends.current;
+    if (friends.length === 0 || lobbyCode === null || roomId === null) return;
+    pendingFriends.current = [];
+    inviteToRoom(friends, roomId);
   }, [lobbyCode, roomId, inviteToRoom]);
   // Scenario audit r2 group 4 M-1: the viewer's friends, read per waiting room (not for a solo room).
   const [roomFriends, setRoomFriends] = useState<{
@@ -1181,7 +1167,7 @@ export function App({
   // A room that never opened (refused, offline) must not invite the friend into the next one.
   const idleHome = view.kind === 'home' && !view.busy;
   useEffect(() => {
-    if (idleHome) pendingFriend.current = null;
+    if (idleHome) pendingFriends.current = [];
   }, [idleHome]);
   useEffect(() => {
     if (inviteLine === null) return;
@@ -1189,6 +1175,16 @@ export function App({
     return () => window.clearTimeout(id);
   }, [inviteLine]);
 
+  /** A waiting room of `seats` for these friends; the invites go once it opens. */
+  const openRoomFor = (seats: number, friends: readonly InvitedFriend[]): void => {
+    pendingSolo.current = null;
+    pendingFriends.current = friends;
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.create(ENDPOINT, seats, null, tabStorage(), stable, token),
+      ),
+    );
+  };
   /** «Почати з ботами»: a solo room with these seats and options, remembered for «Нова гра» on its results. */
   const startSolo = (seats: number, options: SoloOptions): void => {
     pendingSolo.current = options;
@@ -1320,16 +1316,9 @@ export function App({
           );
           setSelfStart(true);
         }}
-        onInviteFriend={(userId, nick) => {
-          // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
-          pendingSolo.current = null;
-          pendingFriend.current = { userId, nick: nick ?? null };
-          void enter(() =>
-            withGuest(ENDPOINT, TOKENS, (token) =>
-              RoomConnection.create(ENDPOINT, 4, null, tabStorage(), stable, token),
-            ),
-          );
-        }}
+        // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
+        onInviteFriend={(userId, nick) => openRoomFor(4, [{ userId, nick: nick ?? null }])}
+        onGather={openRoomFor}
         onJoin={(code) => {
           pendingSolo.current = null;
           void enter(
@@ -1497,7 +1486,7 @@ export function App({
                   }))
               : []
           }
-          onInviteFriend={(userId) => inviteToRoom(userId, session.matchId)}
+          onInviteFriend={(userId) => inviteToRoom([{ userId }], session.matchId)}
         />
       )}
       {phase === 'match' && (

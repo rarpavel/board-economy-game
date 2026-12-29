@@ -5,6 +5,8 @@
  *   → `{ ok: 'sent' | 'accepted' }` or 409 `{ refused }` (a block answers like an unknown code)
  * - `POST /api/friends/requests/{id}/accept|decline`, `DELETE /api/friends/{userId}`
  * - `GET  /api/friends/recent` → `{ players }` (last 10 matches; `userId` there is a seat reference, D771)
+ * - `GET  /api/friends/company` → `{ company: { seats, friends: [{ userId, nick }] } | null, invite }` (З730, company.ts);
+ *   `invite` is an open room invite to the caller from one of that company, to answer with `…/accept`, or null
  * - `POST /api/blocks` `{ userId }`, `DELETE /api/blocks` `{ userId }` (lifts the caller's own block), `POST /api/reports` `{ userId, kind, matchId? }`
  * - `GET|PUT /api/profile/show-online` → `{ show }` (Settings «Показувати, що я в мережі»; 13–17 always false)
  * - #110 decision 7: `POST /api/friends/{userId}/invite` `{ roomId }` (the caller sits in that waiting room) →
@@ -54,8 +56,9 @@ import {
   touch,
   unblock,
 } from './friends.ts';
+import { companyOf } from './company.ts';
 import { refFitsMatch, seatRefsOf, userOfRef, type SeatedUser } from './seat-ref.ts';
-import { answerInvite, inviteFriend, invitesTo } from './room-invites.ts';
+import { answerInvite, inviteFriend, invitesTo, type InboxInvite } from './room-invites.ts';
 import { INVITE_ID } from '../invites/invites.ts';
 import type { PushPayload } from '../push/push.ts';
 
@@ -236,6 +239,22 @@ export async function handleFriends(
       deps.relay !== undefined &&
       deps.rooms?.byId(roomId) == null &&
       (await deps.relay({ id: roomId }, req, res, raw));
+    /** Room invites to the caller whose room still waits, here or in the other server container. */
+    const openInvites = async (): Promise<InboxInvite[]> => {
+      let missed = false;
+      const local = (roomId: string): string | null => {
+        const room = deps.rooms?.byId(roomId) ?? null;
+        if (room === null) missed = true;
+        return room?.waitingRoom?.code ?? null;
+      };
+      const listed = await invitesTo(db, me, now, local);
+      // Network audit r3 M3: asked again only when an invite's room is not in this process (a rollout).
+      if (!missed || deps.peerCodes === undefined) return listed;
+      const peer = await peerCodesOf(deps, me, now);
+      return peer.size === 0
+        ? listed
+        : invitesTo(db, me, now, (id) => local(id) ?? peer.get(id) ?? null);
+    };
     const path = (req.url ?? '').split('?')[0] ?? '';
     const method = req.method ?? 'GET';
 
@@ -281,25 +300,9 @@ export async function handleFriends(
       });
     }
     if (path === '/api/inbox' && method === 'GET') {
-      let missed = false;
-      const local = (roomId: string): string | null => {
-        const room = deps.rooms?.byId(roomId) ?? null;
-        if (room === null) missed = true;
-        return room?.waitingRoom?.code ?? null;
-      };
       seenNow(db, me, now);
-      const [requests, here] = await Promise.all([
-        incomingOf(db, me, now),
-        invitesTo(db, me, now, local),
-      ]);
-      let listed = here;
-      // Network audit r3 M3: asked again only when an invite's room is not in this process (a rollout).
-      if (missed && deps.peerCodes !== undefined) {
-        const peer = await peerCodesOf(deps, me, now);
-        if (peer.size > 0)
-          listed = await invitesTo(db, me, now, (id) => local(id) ?? peer.get(id) ?? null);
-      }
-      return send(res, 200, { requests, invites: listed });
+      const [requests, invites] = await Promise.all([incomingOf(db, me, now), openInvites()]);
+      return send(res, 200, { requests, invites });
     }
     await touch(db, me, now);
     if (path === '/api/friends/requests-from' && method === 'PUT') {
@@ -342,6 +345,14 @@ export async function handleFriends(
     }
     if (path === '/api/friends/recent' && method === 'GET') {
       return send(res, 200, { players: await recentPlayersView(db, me, now) });
+    }
+    if (path === '/api/friends/company' && method === 'GET') {
+      const company = await companyOf(db, user, now);
+      const ids = new Set(company?.friends.map((f) => f.userId));
+      // Two of one company tap at once: the second joins the first one's room instead of opening another.
+      const invite =
+        company === null ? undefined : (await openInvites()).find((i) => ids.has(i.fromUserId));
+      return send(res, 200, { company, invite: invite?.id ?? null });
     }
     if (path === '/api/friends/requests' && method === 'POST') {
       // D313: a suspended account sends no requests (accepting, declining, blocking and reporting stay open).
