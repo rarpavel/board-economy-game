@@ -84,3 +84,11 @@ it('the report shows the calls of the tail on a line of their own', () => {
   expect(lines).toContainEqual(expect.stringMatching(/^\| soak outside the events \| 100 \|/));
   expect(lines).toContainEqual(expect.stringMatching(/^\| wind-down, after the soak \| 5000 \|/));
 });
+
+it('a match that plays on past its time limit fails the run, one cut off by a short wind-down does not', () => {
+  const d = { ...data(() => ({}), []), leftInPlay: 1 };
+  expect(soak({ ...d, args: { ...d.args, windDownS: 1440 } })?.failures).toEqual([
+    'matches still in play after their time limit 1',
+  ]);
+  expect(soak({ ...d, args: { ...d.args, windDownS: 5 } })?.pass).toBe(true);
+});

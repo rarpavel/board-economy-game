@@ -111,6 +111,8 @@ export interface ReleaseData {
   readonly stackGone: boolean;
   /** Every counted drop of a socket and what came of it; `t` = seconds of the run. */
   readonly drops?: readonly TimedDrop[];
+  /** Matches that did not end by themselves in the wind-down. */
+  readonly leftInPlay?: number;
 }
 
 export type TimedDrop = Omit<DropRecord, 'at'> & { readonly t: number };
@@ -247,13 +249,17 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       f.push(`server memory grew ${(growth * 100).toFixed(0)}% from ${from} s to ${to} s`);
     // A release run (with a deploy, an hour or more) must judge memory: a late drain or an early restart that leaves
     // less than 10 min of warm process would otherwise switch the check off without a word.
-    if (growth === null && d.deploy !== null && end >= 3600)
+    if (growth === null && d.deploy !== null && Math.min(end, soakEnd) >= 3600)
       f.push(`server memory not judged: warm window ${from}–${to} s is under 10 min`);
     if (last.latency === 0) f.push('no actions accepted');
     if (last.nonGameRejects > 0) f.push(`non-game rejects ${last.nonGameRejects}`);
     if (startFailures > 0) f.push(`matches not started ${startFailures}`);
     if (last.stalled > 0) f.push(`stalled matches ${last.stalled}`);
     if (drops > 0) f.push(`dropped sockets outside the restart ${drops}`);
+    // A shorter wind-down (local runs) leaves matches in play on purpose.
+    const left = d.leftInPlay ?? 0;
+    if (left > 0 && (d.args.windDownS ?? 0) >= generationS)
+      f.push(`matches still in play after their time limit ${left}`);
     if (lag > 50) f.push(`event-loop lag p99 ms ${lag.toFixed(1)} > 50`);
     if (p95 !== null && p95 > 250) f.push(`client p95 ms ${p95.toFixed(1)} > 250`);
     if (http !== null && http > HTTP_P95_LIMIT_MS)
@@ -264,6 +270,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     phase('soak', f, {
       seconds: Math.min(end, soakEnd),
       windDownS: Math.max(0, end - soakEnd),
+      leftInPlay: d.leftInPlay ?? null,
       matchesStarted: last.started,
       matchesFinished: last.finished,
       actions: last.latency,
@@ -287,7 +294,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     const before = lat(Math.max(0, s.at - 600), s.at);
     // The spike ends when its matches do (they are not replaced): their time limit and the last round after it.
     const over = s.at + SPIKE_RAMP_S + generationS;
-    const after = over + 300 <= end ? lat(over, over + 300) : null;
+    const after = over + 300 <= Math.min(end, soakEnd) ? lat(over, over + 300) : null;
     const rejects = delta('nonGameRejects', s.at, to);
     const failed = delta('startFailures', s.at, to);
     if (p95 === null) f.push('not measured');
@@ -681,7 +688,11 @@ export async function release(a: ReleaseArgs): Promise<number> {
   // Ramp: evenly over `rampS` (default the first minute, like the capacity steps).
   const rampS = a.rampS ?? Math.min(60, a.seconds / 3);
   for (let i = 0; i < a.matches; i++)
-    track(sleep(((rampS * i) / a.matches) * 1000).then(() => open(false)));
+    track(
+      sleep(((rampS * i) / a.matches) * 1000).then(() => {
+        if (now() < a.seconds) open(false);
+      }),
+    );
 
   const rows: Row[] = [];
   let deploy: ReleaseData['deploy'] = null;
@@ -693,6 +704,48 @@ export async function release(a: ReleaseArgs): Promise<number> {
   let nextSample = 0;
   let silent = 0;
   let stackGone = false;
+
+  const sample = async (t: number): Promise<void> => {
+    const scrapes = await Promise.all(a.metrics.map((u) => scrape(u, true)));
+    silent = scrapes.some((s) => s.size > 0) ? 0 : silent + 1;
+    if (silent >= GONE_SAMPLES) {
+      stackGone = true;
+      console.error(`no slot answers for ${(GONE_SAMPLES * SAMPLE_MS) / 1000} s: ending the run`);
+    }
+    const used = process.cpuUsage(cpu);
+    const wall = performance.now() - cpuAt;
+    cpu = process.cpuUsage();
+    cpuAt = performance.now();
+    rows.push({
+      t: Math.round(t),
+      live: live.size,
+      started,
+      finished,
+      startFailures,
+      stalled,
+      dropped: stats.dropped,
+      rejoined: stats.rejoinMs.length,
+      lostSeats: stats.lostSeats,
+      lobbyDrops: stats.lobbyDrops,
+      nonGameRejects: [...stats.rejects].reduce(
+        (s, [code, c]) => (NON_GAME_REJECTS.has(code) ? s + c : s),
+        0,
+      ),
+      latency: stats.latencyMs.length,
+      http: http.httpMs.length,
+      httpErrors: [...http.httpErrors.values()].reduce((x, y) => x + y, 0),
+      generatorCpu: wall > 0 ? (used.user + used.system) / 1000 / wall : 0,
+      slots: scrapes.map((s) => {
+        const lag = s.get('nodejs_eventloop_lag_p99_seconds');
+        return {
+          up: s.size > 0,
+          matches: s.get('matches_active') ?? 0,
+          lagMs: lag === undefined ? null : lag * 1000,
+          rssBytes: s.get('process_resident_memory_bytes') ?? null,
+        };
+      }),
+    });
+  };
 
   const windDownS = a.windDownS ?? generationOf(a.limitMin) + LAST_ROUND_S;
   const inPlay = (): boolean => live.size > 0 || pending.size > 0;
@@ -712,13 +765,13 @@ export async function release(a: ReleaseArgs): Promise<number> {
       // After the soak nothing new starts: the matches in play end one by one.
       if (!m.spike && t < a.seconds) open(false);
     }
-    if (a.spike !== null && !spiked && t >= a.spike.at) {
+    if (a.spike !== null && !spiked && t >= a.spike.at && t < a.seconds) {
       spiked = true;
       console.log(`spike: +${a.spike.matches} matches at ${t.toFixed(0)} s`);
       for (let i = 0; i < a.spike.matches; i++)
         track(sleep(((SPIKE_RAMP_S * i) / a.spike.matches) * 1000).then(() => open(true)));
     }
-    if (a.deploy !== null && deploy === null && t >= a.deploy.at) {
+    if (a.deploy !== null && deploy === null && t >= a.deploy.at && t < a.seconds) {
       console.log(`deploy at ${t.toFixed(0)} s: ${a.deploy.cmd}`);
       deploy = { at: t, doneAt: null, code: -1, output: '', probes: 0, probesFailed: 0 };
       const d = deploy;
@@ -766,7 +819,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
         );
       }
     }
-    if (a.restart !== null && restart === null && t >= a.restart.at) {
+    if (a.restart !== null && restart === null && t >= a.restart.at && t < a.seconds) {
       console.log(`restart at ${t.toFixed(0)} s: ${a.restart.cmd}`);
       restart = { at: t, doneAt: null, code: -1, output: '' };
       const at = t;
@@ -779,55 +832,17 @@ export async function release(a: ReleaseArgs): Promise<number> {
     }
     if (t >= nextSample) {
       nextSample = t + SAMPLE_MS / 1000;
-      const scrapes = await Promise.all(a.metrics.map((u) => scrape(u, true)));
-      silent = scrapes.some((s) => s.size > 0) ? 0 : silent + 1;
-      if (silent >= GONE_SAMPLES) {
-        stackGone = true;
-        console.error(`no slot answers for ${(GONE_SAMPLES * SAMPLE_MS) / 1000} s: ending the run`);
-      }
-      const used = process.cpuUsage(cpu);
-      const wall = performance.now() - cpuAt;
-      cpu = process.cpuUsage();
-      cpuAt = performance.now();
-      rows.push({
-        t: Math.round(t),
-        live: live.size,
-        started,
-        finished,
-        startFailures,
-        stalled,
-        dropped: stats.dropped,
-        rejoined: stats.rejoinMs.length,
-        lostSeats: stats.lostSeats,
-        lobbyDrops: stats.lobbyDrops,
-        nonGameRejects: [...stats.rejects].reduce(
-          (s, [code, c]) => (NON_GAME_REJECTS.has(code) ? s + c : s),
-          0,
-        ),
-        latency: stats.latencyMs.length,
-        http: http.httpMs.length,
-        httpErrors: [...http.httpErrors.values()].reduce((x, y) => x + y, 0),
-        generatorCpu: wall > 0 ? (used.user + used.system) / 1000 / wall : 0,
-        slots: scrapes.map((s) => {
-          const lag = s.get('nodejs_eventloop_lag_p99_seconds');
-          return {
-            up: s.size > 0,
-            matches: s.get('matches_active') ?? 0,
-            lagMs: lag === undefined ? null : lag * 1000,
-            rssBytes: s.get('process_resident_memory_bytes') ?? null,
-          };
-        }),
-      });
+      await sample(t);
     }
     await sleep(1000);
   }
   const rest = [...live];
-  if (rest.length > 0 && !stackGone)
-    console.log(`${rest.length} matches left in play after the wind-down`);
   const leaveS = stackGone ? 0 : LEAVE_S;
   rest.forEach((m, i) => track(sleep(((leaveS * i) / rest.length) * 1000).then(() => close(m))));
   await sleep(leaveS * 1000 * (rest.length > 0 ? 1 : 0));
   await Promise.race([Promise.all([...pending]), sleep(60_000)]);
+  // What the last matches' ends left behind (drops, HTTP errors) is in no row yet.
+  await sample(now());
 
   const data: ReleaseData = {
     args: {
@@ -851,6 +866,7 @@ export async function release(a: ReleaseArgs): Promise<number> {
     restart,
     networkMs,
     stackGone,
+    leftInPlay: stackGone ? 0 : rest.length,
     drops: stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 })),
   };
   const phases = judgeRelease(data);

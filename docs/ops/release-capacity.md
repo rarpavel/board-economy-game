@@ -8,7 +8,7 @@ Run [52408383714](https://github.com/rarpavel/board-economy-game/actions/runs/52
 | --- | --- | --- |
 | Steps, 25 and 50 matches | pass on both quotas | |
 | Steps, 100 matches | quota-1: loop lag 65.9 ms, HTTP p95 431 ms; quota-2: loop lag 36 ms, HTTP p95 766 ms | match ends and hub queries (below) |
-| Soak, HTTP p95 8361 ms | the last second of the run | the generator: it left all 100 matches at 7200 s and 183 clients opened the hub at once, about 740 calls in a second. Without that second p95 is 710 ms, still over 300 |
+| Soak, HTTP p95 8361 ms | the last second of the run | the generator: it left all matches still in play at 7200 s, and their 183 clients opened the hub at once, 4 calls each. Without that second p95 is 710 ms, still over 300 |
 | Soak, loop lag p99 131 ms | at 2758 s, the old slot with 120–150 matches | match ends (below); at most 91 ms on the new slot with 100 |
 | Soak, memory | pass: +0.7% | |
 | Spike +50 | pass | |
@@ -37,7 +37,7 @@ Server = duration in the load stack's Caddy log; generator = the report, network
 
 ### Changed after this run, not measured on the VPS yet
 1. One statement per journal write instead of five round trips (#1024); hub indexes and fewer queries (#1023).
-2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
+2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, with #1024 and #1031 together, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
 3. The generator lets the last matches end on their own time.
 
 ## Release run, 27.12.2026: red, and why
