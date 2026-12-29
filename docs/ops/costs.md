@@ -3,16 +3,14 @@
 ## What we pay for now (З891)
 The game runs on one VPS ([ADR 0009](../adr/0009-single-vps-hosting.md)), so the Fly parts below are off until the variable `FLY_COST_CHECK` is `on` (the job shows as skipped).
 
-`ops/costs.json` lists the paid things and their price per month (VPS, domain), the total monthly budget and the price of the backup storage. `null` means «not set yet»: the daily run says so as a warning and in its summary, and stays green. `.github/workflows/cost-check.yml`, job `paid`, 06:00 UTC:
-- adds the prices and the backup storage in R2 above its free 10 GB (measured; [prices](https://developers.cloudflare.com/r2/pricing/) as of 28.12.2026: 0.0185 USD per GB-month; requests and the skin packs in another bucket are not counted, though the free 10 GB are for the whole account);
-- compares the total with `monthlyBudget`, and the storage with the free 10 GB, at 50, 80 and 100%. One issue for each (label `ops:alert`), a comment for every new level. The issue closes by itself at 45%; a level counts as left 5 points below it; closing it by hand silences it until the next level;
+`ops/costs.json` lists the paid things. Pasha agreed on the VPS and the domain and on nothing above them (29.12.2026): both are marked `agreed`, never alert, and their prices are not kept in this public repo. `extraBudget` (0) is what may be spent above the agreed things. `.github/workflows/cost-check.yml`, job `paid`, 06:00 UTC:
+- adds the prices of what is not agreed and the backup storage in R2 above its free 10 GB (measured; [prices](https://developers.cloudflare.com/r2/pricing/) as of 28.12.2026: 0.0185 USD per GB-month; requests and the skin packs in another bucket are not counted, though the free 10 GB are for the whole account);
+- compares the total with `extraBudget` (with 0, any cost is 100%), and the storage with the free 10 GB, at 50, 80 and 100%. One issue for each (label `ops:alert`), a comment for every new level. The issue closes by itself at 45%; a level counts as left 5 points below it; closing it by hand silences it until the next level (with `extraBudget` 0, until the next increase);
 - opens «Cost check broken» when the size cannot be read.
 
-A new paid service is a new line in `ops/costs.json` in the PR that starts to use it. The VPS and the domain have fixed prices; their bills are not read.
+A new paid service is a new line with its `monthly` price in `ops/costs.json` in the PR that starts to use it (a line without a price fails the check); it alerts until Pasha agrees and the line gets `agreed`. The VPS and the domain have fixed prices; their bills are not read.
 
 Test that an alert arrives: Actions › Cost check › Run workflow, mode `drill`. It opens issues «Drill: …» with invented numbers, one comment per level, and closes them.
-
-Pasha, once: the monthly budget and the prices of the VPS and the domain in `ops/costs.json` (#71).
 
 ## Fly (not used now)
 Fly.io has no spend limit, so the repo caps what can run and watches the bill. Neon and Cloudflare have their own limits, set once in their dashboards.
