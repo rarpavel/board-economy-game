@@ -8,7 +8,8 @@ Source of truth: docs/product/spec.md §16 (v9) and the ADRs in [docs/adr/](adr/
 | engine | Pure rules state machine: (state, action) → state + events | nothing |
 | protocol | Zod schemas of room messages, spectator projection | engine |
 | bots | Bot players, 3 levels | engine, protocol |
-| server | Colyseus rooms, journal + snapshots, timers, RNG, auth, DB | engine, protocol, bots, skins |
+| table | One match at a table, no network and no Node: match, timers, bots in seats, messages per viewer (З980) | engine, protocol, bots |
+| server | Colyseus rooms, journal + snapshots, RNG, auth, DB | engine, protocol, bots, table, skins |
 | client | React UI + PixiJS board, DOM "Plan" layer for screen readers | engine, protocol, skins; bots/advice only in src/advice (З970) |
 | skins | Versioned skin packs: JSON manifest + Zod schema + assets, CI validates and publishes to CDN | nothing |
 
