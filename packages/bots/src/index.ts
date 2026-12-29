@@ -40,6 +40,7 @@ export {
   type Chance,
   type Pending,
 } from './legal.ts';
+export { botMoment, globalMoment, rollMoment } from './moment.ts';
 export { drawChance } from './sim/chance.ts';
 export {
   ANIM,

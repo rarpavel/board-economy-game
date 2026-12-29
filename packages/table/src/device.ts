@@ -37,7 +37,14 @@ import {
   type RoomSkinId,
   type SeatCommand,
 } from '@rollisle/protocol';
-import { challengeById, CHALLENGE_YOU, layChallenge } from '@rollisle/protocol/challenges';
+import {
+  challengeById,
+  CHALLENGE_YOU,
+  layChallenge,
+  type ChallengeTable,
+} from '@rollisle/protocol/challenges';
+import { dailyDice, dailyTable, diceSeed, seedOf } from '@rollisle/protocol/daily';
+import type { DayId } from '@rollisle/protocol/day';
 import { dealStart, matchSetup } from './deal.ts';
 import { Match } from './match.ts';
 import {
@@ -69,6 +76,8 @@ export type DeviceSetup =
       readonly level: BotLevel;
     }
   | { readonly kind: 'challenge'; readonly id: ChallengeId }
+  /** З1020: the challenge of a date, with the dice and cards of that date. */
+  | { readonly kind: 'daily'; readonly day: DayId }
   | {
       /** З1000: several people on this device, bots on the other seats. */
       readonly kind: 'together';
@@ -98,8 +107,8 @@ export type TableAsk =
 
 /** An unfinished match as the device keeps it. Read back only by the same engine (`savedMatch`). */
 export interface DeviceSave {
-  /** 2 = several people (З1000): a build that does not know them must not offer it. */
-  readonly v: 1 | 2;
+  /** 2 = several people (З1000), 3 = the challenge of a day (З1020): a build that does not know them must not offer it. */
+  readonly v: 1 | 2 | 3;
   readonly engine: string;
   readonly matchId: string;
   readonly setup: DeviceSetup;
@@ -107,6 +116,8 @@ export interface DeviceSave {
   readonly you: SeatId;
   /** З1000: the seat of each of `setup.names`; absent = `you` alone. */
   readonly people?: readonly SeatId[];
+  /** З1020: which draw the day had; another calendar would go on with another goal and other dice. */
+  readonly draw?: string;
   readonly state: MatchState;
   readonly timers: TimersSnapshot;
   /** The last events, for the journal on the screen. */
@@ -126,6 +137,7 @@ export interface DeviceHost {
   readonly ask?: (ask: TableAsk | null) => void;
 }
 
+const SAVE_VERSION = { solo: 1, challenge: 1, together: 2, daily: 3 } as const;
 /** Events kept for the journal after the page is opened again: as many as one `history` message holds. */
 const RECENT_KEPT = 64;
 /** After a refused step of the table itself (a bug) it tries again this much later instead of at once. */
@@ -145,7 +157,9 @@ const TURN_ANSWERS: ReadonlySet<string> = new Set([
 /** The saved match when this build can go on with it (the rules must be the very same), else null. */
 export function savedMatch(raw: unknown): DeviceSave | null {
   const s = raw as Partial<DeviceSave> | null | undefined;
-  return (s?.v === 1 || (s?.v === 2 && Array.isArray(s.people))) &&
+  return (s?.v === 1 ||
+    (s?.v === 2 && Array.isArray(s.people)) ||
+    (s?.v === 3 && s.setup?.kind === 'daily' && s.draw === drawOf(s.setup.day))) &&
     s.engine === ENGINE_VERSION &&
     typeof s.matchId === 'string' &&
     s.state?.status !== undefined &&
@@ -154,9 +168,22 @@ export function savedMatch(raw: unknown): DeviceSave | null {
     : null;
 }
 
+const drawOf = (day: DayId): string => diceSeed(seedOf(day));
+
+/** The prepared table of a challenge; null for a match dealt as usual. */
+function preparedTable(setup: DeviceSetup): ChallengeTable | null {
+  if (setup.kind === 'challenge') return challengeById(setup.id);
+  return setup.kind === 'daily' ? dailyTable(setup.day) : null;
+}
+
+/** Dice, cards and the bots' chance: of the device, or, for the challenge of a day, of that day. */
+const chanceOf = (setup: DeviceSetup, host: DeviceHost): Rng =>
+  setup.kind === 'daily' ? dailyDice(setup.day) : host.rng;
+
 export class DeviceTable {
   readonly matchId: string;
   private readonly host: DeviceHost;
+  private readonly rng: Rng;
   private readonly setup: DeviceSetup;
   private readonly skin: RoomSkinId;
   private readonly you: SeatId;
@@ -193,6 +220,7 @@ export class DeviceTable {
     timers: RoomTimers,
   ) {
     this.host = host;
+    this.rng = chanceOf(at.setup, host);
     this.matchId = at.matchId;
     this.setup = at.setup;
     this.skin = at.skin;
@@ -205,7 +233,7 @@ export class DeviceTable {
     timers.setPeople(this.people);
     const { settings, seats } = match.state;
     this.gate = new TradeGate(settings.tradeCooldownSec * 1000, match.state);
-    const level = at.setup.kind === 'challenge' ? challengeById(at.setup.id).bots : at.setup.level;
+    const level = 'level' in at.setup ? at.setup.level : (preparedTable(at.setup)?.bots ?? 'easy');
     const botSeats = seats.map((x) => x.seat).filter((seat) => !this.people.includes(seat));
     this.styles = level === 'expert' ? dealStyles(at.matchId, botSeats) : new Map();
     this.bots = new RoomBots(
@@ -218,18 +246,20 @@ export class DeviceTable {
   }
 
   static start(host: DeviceHost, setup: DeviceSetup, skin: RoomSkinId): DeviceTable {
-    const { rng } = host;
-    const challenge = setup.kind === 'challenge' ? challengeById(setup.id) : null;
+    const rng = chanceOf(setup, host);
+    rng.at?.('start');
+    const challenge = preparedTable(setup);
     const persons = setup.kind === 'together' ? setup.names.length : 1;
     const seats =
-      setup.kind === 'challenge'
+      setup.kind === 'challenge' || setup.kind === 'daily'
         ? 1 + (challenge?.rivals.length ?? 0)
         : setup.kind === 'together'
           ? persons + setup.bots
           : setup.seats;
     const { settings, timing, config } = matchSetup(seats, {
       noTimers: true,
-      limitMin: setup.kind === 'challenge' ? MAX_LIMIT_MIN : setup.limitMin,
+      limitMin:
+        'limitMin' in setup ? setup.limitMin : challenge === null ? undefined : MAX_LIMIT_MIN,
     });
     const humans = Array.from({ length: persons }, (_, i) => `human-${i}`);
     const everyone = [...humans, ...Array.from({ length: seats - persons }, (_, i) => `bot-${i}`)];
@@ -273,7 +303,7 @@ export class DeviceTable {
     const table = new DeviceTable(
       host,
       saved,
-      Match.resume(state, host.rng),
+      Match.resume(state, chanceOf(saved.setup, host)),
       RoomTimers.restore(state.settings, host.now(), saved.timers, timingOf(saved.setup, timing)),
     );
     // Checked before anything is sent: a broken save fails here, not on the screen.
@@ -561,7 +591,7 @@ export class DeviceTable {
       fresh = [];
       if (now < this.retryAt) break;
       const before = match.state;
-      const step = this.personOut() ? NO_HUMANS : timers.due(before, now, host.rng);
+      const step = this.personOut() ? NO_HUMANS : timers.due(before, now, this.rng);
       if (step !== null) {
         const r = match.applySystem(step);
         if (!r.ok) {
@@ -572,7 +602,7 @@ export class DeviceTable {
         const notice = timers.lastDueSilent ? null : timeoutNotice(before, step, match.state.seq);
         if (notice !== null) notices.push(notice);
       } else {
-        const move = bots.due(before, now, host.rng);
+        const move = bots.due(before, now, this.rng);
         if (move === null) break;
         // D231: the cooldown holds for bots too; a refused bot decides again after its delay.
         if (this.gate.refuses(before, move.seat, move.intent, now)) continue;
@@ -653,13 +683,14 @@ export class DeviceTable {
       state.status === 'finished'
         ? null
         : {
-            v: this.setup.kind === 'together' ? 2 : 1,
+            v: SAVE_VERSION[this.setup.kind],
             engine: ENGINE_VERSION,
             matchId: this.matchId,
             setup: this.setup,
             skin: this.skin,
             you: this.you,
             ...(this.setup.kind === 'together' ? { people: this.people } : {}),
+            ...(this.setup.kind === 'daily' ? { draw: drawOf(this.setup.day) } : {}),
             state,
             timers: this.timers.snapshot(),
             recent: this.recent,

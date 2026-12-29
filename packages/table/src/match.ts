@@ -16,7 +16,14 @@ import type {
   Spare,
   SystemAction,
 } from '@rollisle/engine';
-import { pendingDecisions, toAction, type Chance, type Rng } from '@rollisle/bots';
+import {
+  globalMoment,
+  pendingDecisions,
+  rollMoment,
+  toAction,
+  type Chance,
+  type Rng,
+} from '@rollisle/bots';
 import type { ClientIntent } from '@rollisle/protocol';
 import type { StartPayload } from './deal.ts';
 import { rollDie as die, shuffle } from './random.ts';
@@ -291,6 +298,7 @@ export class Match {
     }
     const earlier = seen.get(clientActionId);
     if (earlier !== undefined) return earlier;
+    this.rng.at?.(rollMoment(this.current));
     const chance: Chance = {
       dice: [die(this.rng), die(this.rng)],
       spare: drawSpare(this.rng, this.current.config),
@@ -316,6 +324,7 @@ export class Match {
   applySystem(payload: SystemPayload): Outcome {
     const a = { ...payload, seq: (this.current?.seq ?? 0) + 1, by: 'system' } as SystemAction;
     if (a.type === 'SYS_TIMEOUT' && a.scope !== 'rolePick') {
+      this.rng.at?.(rollMoment(this.current));
       return this.apply({
         ...a,
         dice: [die(this.rng), die(this.rng)],
@@ -356,6 +365,7 @@ export class Match {
       };
     }
     if (s.roundStart) {
+      this.rng.at?.(globalMoment(s));
       return { type: 'SYS_GLOBAL_DRAW', order: shuffle(this.rng, s.config.globalMiniDeck) };
     }
     const top = s.interrupts[s.interrupts.length - 1];
