@@ -30,7 +30,10 @@ export function parseCosts(json: unknown): Costs {
     !c.fixed.every(
       (f: Partial<Costs['fixed'][number]>) =>
         typeof f.name === 'string' &&
-        (f.agreed === true || f.monthly === null || isAmount(f.monthly)),
+        (f.agreed === true ||
+          isAmount(f.monthly) ||
+          // With a budget for extras a missing price would hide a new cost.
+          (f.monthly === null && c.extraBudget === undefined)),
     ) ||
     !isAmount(c.backupStorage?.freeGb) ||
     c.backupStorage.freeGb === 0 ||
@@ -114,6 +117,17 @@ export const keptLevels = (m: Meter, told: readonly number[]): number[] => {
   return LEVELS.filter((l) => reached.includes(l) || (told.includes(l) && share(m) > l - LEFT_BY));
 };
 
+/**
+ * What to tell now. With a budget of nothing the first cent is already the last level, so there every further
+ * increase is news too.
+ */
+export function newLevels(m: Meter, body: string | null): number[] {
+  const told = toldLevels(body);
+  const amount = Number(/<!-- used: ([\d.]+) -->/.exec(body ?? '')?.[1] ?? 0);
+  if (m.limit === 0 && Number(m.used.toFixed(2)) > amount) return [100];
+  return reachedLevels(m).filter((l) => !told.includes(l));
+}
+
 export const meterTitle = (m: Meter): string =>
   `${m.title}: ${share(m)}% of ${m.key === 'total' ? 'the budget' : 'the free space'}`;
 
@@ -123,6 +137,7 @@ export function meterBody(m: Meter, told: readonly number[] = []): string {
     '',
     'What counts and what to do: docs/ops/costs.md.',
     meterMarker(m),
+    `<!-- used: ${m.used.toFixed(2)} -->`,
     `<!-- told: ${keptLevels(m, told).join(',')} -->`,
   ].join('\n');
 }

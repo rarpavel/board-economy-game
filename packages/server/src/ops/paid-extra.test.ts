@@ -1,7 +1,15 @@
 /** З892: the server and the domain are agreed; nothing may be spent above them. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { meterTitle, paidReport, parseCosts, reachedLevels, type Costs } from './paid.ts';
+import {
+  meterBody,
+  meterTitle,
+  newLevels,
+  paidReport,
+  parseCosts,
+  reachedLevels,
+  type Costs,
+} from './paid.ts';
 
 const file = new URL('../../../../ops/costs.json', import.meta.url);
 const real = parseCosts(JSON.parse(readFileSync(file, 'utf8')));
@@ -30,6 +38,23 @@ describe('a budget of nothing above the agreed things', () => {
     const [total] = paidReport(added(false), 0).meters;
     expect(total && meterTitle(total)).toBe('Extra monthly costs: 100% of the budget');
     expect(levels(added(true), 0)['total']).toEqual([]);
+  });
+
+  it('tells every further cost, not only the first one', () => {
+    const total = (monthly: number) => {
+      const m = paidReport({ ...real, fixed: [{ name: 'New service', monthly }] }, 0).meters[0];
+      if (m === undefined) throw new Error('no total');
+      return m;
+    };
+    const told = meterBody(total(1), [50, 80, 100]);
+    expect(newLevels(total(1), told)).toEqual([]);
+    expect(newLevels(total(51), told)).toEqual([100]);
+    expect(newLevels(total(0.5), told)).toEqual([]);
+  });
+
+  it('does not take a new thing without a price', () => {
+    const fixed = [{ name: 'New service', monthly: null }];
+    expect(() => parseCosts({ ...real, fixed })).toThrow();
   });
 
   it('may be more than nothing, and must be an amount', () => {

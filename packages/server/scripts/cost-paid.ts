@@ -15,6 +15,7 @@ import {
   meterBody,
   meterMarker,
   meterTitle,
+  newLevels,
   paidReport,
   parseCosts,
   reachedLevels,
@@ -82,11 +83,11 @@ async function tell(m: Meter): Promise<void> {
     return;
   }
   const told = toldLevels(issue.body);
-  const news = levels.filter((l) => !told.includes(l));
+  const news = newLevels(m, issue.body);
   // The comment is what sends the mail, so it goes first: a failure after it repeats a level instead of losing it.
   if (news.length > 0)
     await github(`issues/${issue.number}/comments`, 'POST', {
-      body: `${news.map((l) => `${l}%`).join(', ')} reached. ${title}.`,
+      body: `${news.map((l) => `${l}%`).join(', ')} reached. ${title} (${m.used.toFixed(2)} ${m.unit}).`,
     });
   // Closing the issue silences it until the next level.
   const state =
