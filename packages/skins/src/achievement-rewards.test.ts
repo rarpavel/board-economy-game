@@ -1,13 +1,9 @@
 /** #113: the 30 achievement rewards match texts-v1 §8.1 (23 titles) and §8.2 (7 frames). */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readTexts } from '../../../scripts/texts-doc.mjs';
 import { ACHIEVEMENT_REWARDS, achievementReward, COSMETICS } from './cosmetics.ts';
 
-const TEXTS = readFileSync(
-  fileURLToPath(new URL('../../../docs/product/texts-v1.md', import.meta.url)),
-  'utf8',
-);
+const TEXTS = readTexts();
 
 /** `| G01 Name | ... | UK | EN |` rows of one section: id → last two cells. */
 function section(heading: string): Map<string, { uk: string; en: string }> {

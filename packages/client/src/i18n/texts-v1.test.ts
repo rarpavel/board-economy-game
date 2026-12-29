@@ -2,13 +2,10 @@
  * The catalogue matches docs/product/texts-v1.md: every key it shares with texts-v1 has the same UK and EN text, so a
  * copy change lands in the document first (texts-v1 §9 owners) and this test points at the catalogue line to update.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { en } from './en.ts';
 import { uk } from './uk.ts';
-
-const DOC = fileURLToPath(new URL('../../../../docs/product/texts-v1.md', import.meta.url));
+import { readTexts } from '../../../../scripts/texts-doc.mjs';
 
 interface DocRow {
   readonly uk: string;
@@ -19,7 +16,7 @@ interface DocRow {
 function docRows(): Map<string, DocRow> {
   const rows = new Map<string, DocRow>();
   const clean = (s: string): string => s.replace(/\s*✎ v[\d.]+\s*$/, '').trim();
-  for (const line of readFileSync(DOC, 'utf8').split('\n')) {
+  for (const line of readTexts().split('\n')) {
     const m = /^\| `([a-z][\w.]*)`(?: ✎ v[\d.]+)? \|(.*)\|\s*$/.exec(line);
     if (m === null) continue;
     const key = m[1] ?? '';

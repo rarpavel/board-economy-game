@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_CODE_TEXTS,
@@ -8,8 +6,7 @@ import {
   emailSenderFromEnv,
   postmarkEmailSender,
 } from './email-sender.ts';
-
-const DOC = fileURLToPath(new URL('../../../../docs/product/texts-v1.md', import.meta.url));
+import { readTexts } from '../../../../scripts/texts-doc.mjs';
 
 interface Call {
   readonly url: string;
@@ -35,7 +32,7 @@ describe('email code letter', () => {
   });
 
   it('copy matches texts-v1 (a change lands there first)', () => {
-    const doc = readFileSync(DOC, 'utf8');
+    const doc = readTexts();
     const row = doc.split('\n').find((l) => l.startsWith('| `email.code.body` |'));
     expect(row).toBe(`| \`email.code.body\` | ${EMAIL_CODE_TEXTS.uk} | ${EMAIL_CODE_TEXTS.en} |`);
     expect(doc).toContain(`| \`email.code.subject\` | ${EMAIL_CODE_TEXTS.subject} |`);

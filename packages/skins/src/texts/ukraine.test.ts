@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SkinManifest } from '../manifest.ts';
 import { applyTexts, deckMismatches, parseUkraineTexts, textDifferences } from './ukraine.ts';
+import { readTexts } from '../../../../scripts/texts-doc.mjs';
 
 const path = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-const textsMd = readFileSync(path('../../../../docs/product/texts-v1.md'), 'utf8');
+const textsMd = readTexts();
 const deckMd = readFileSync(path('../../../../docs/product/event-deck.md'), 'utf8');
 const versions = readdirSync(path('../../packs/ua')).sort((a, b) =>
   a.localeCompare(b, 'en', { numeric: true }),
