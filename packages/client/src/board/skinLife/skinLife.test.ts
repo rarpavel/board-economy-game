@@ -11,7 +11,7 @@ import { Rare, type SkinStage } from './kit.ts';
 import { meteorPaths, planetAt } from './space.ts';
 
 /** Skins with their own life; a new one joins the checks below with its id. */
-const SKINS = ['fantasy', 'space'] as const;
+const SKINS = ['fantasy', 'space', 'steam'] as const;
 const W = 600;
 const H = 390;
 

@@ -3,6 +3,7 @@
  * picture of the player's own result and a link to the game; where there is no such menu the picture is downloaded, and
  * where a download is dropped too it opens on the screen with the link beside it. Nothing goes to the server.
  */
+import { copyText } from '../app/copyText.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BoardLook } from '../board/looks.ts';
 import { formatAmount } from '../i18n/i18n.ts';
@@ -117,11 +118,8 @@ export function ShareResult({
       await navigator.share({ text }).catch(() => undefined);
       return;
     }
-    const copied = await navigator.clipboard?.writeText(location.origin).then(
-      () => true,
-      () => false,
-    );
-    say(copied === true ? t('ui.friends.copied') : location.origin);
+    const copied = await copyText(location.origin);
+    say(copied ? t('ui.friends.copied') : location.origin);
   };
 
   return (
