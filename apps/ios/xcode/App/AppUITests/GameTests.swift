@@ -10,7 +10,7 @@ final class GameTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(uk)"]
-        XCUIDevice.shared.appearance = .light
+        phone(dark: false)
     }
 
     /// The first steps and the first match with bots, then the same player after the app was closed.
@@ -47,7 +47,7 @@ final class GameTests: XCTestCase {
     /// «Тема»: light at first also on a dark phone; «as in the system» follows the phone while the game is open, and holds
     /// after a restart.
     func test2ThemeOfTheSystem() {
-        XCUIDevice.shared.appearance = .dark
+        phone(dark: true)
         app.launch()
         openSettings()
         XCTAssertFalse(isDark(), "light until the player chooses")
@@ -65,10 +65,10 @@ final class GameTests: XCTestCase {
         system.allElementsBoundByIndex.filter(\.isHittable).max { $0.frame.minY < $1.frame.minY }?.tap()
         expect(dark: true, "dark with the phone")
         shot("8-theme-dark")
-        XCUIDevice.shared.appearance = .light
+        phone(dark: false)
         expect(dark: false, "light again with the phone")
         shot("8-theme-light")
-        XCUIDevice.shared.appearance = .dark
+        phone(dark: true)
         app.terminate()
         app.launch()
         openSettings()
@@ -120,6 +120,16 @@ final class GameTests: XCTestCase {
     private func openSettings() {
         press("Налаштування", within: slow)
         see(text("Вібрація"))
+    }
+
+    /// `XCUIDevice.appearance` alone left the simulator light, so the Mac sets it too: apps-ios.yml watches this file.
+    private func phone(dark: Bool) {
+        XCUIDevice.shared.appearance = dark ? .dark : .light
+        do {
+            try (dark ? "dark" : "light")
+                .write(toFile: "/tmp/rollisle-appearance", atomically: true, encoding: .utf8)
+        } catch { XCTFail("the Mac does not hear: \(error)") }
+        sleep(3)
     }
 
     private func expect(dark: Bool, _ what: String) {

@@ -68,6 +68,18 @@ jobs:
       - name: First match, restart, link
         run: |
           set -o pipefail
+          # The phone's own theme, as the test asks for it (GameTests.swift, `phone(dark:)`).
+          (
+            last=
+            while sleep 0.5; do
+              want=$(cat /tmp/rollisle-appearance 2> /dev/null || true)
+              if [ "$want" != "$last" ]; then
+                last=$want
+                echo "$(date +%T) was $(xcrun simctl ui "$DEVICE" appearance), asked for $want"
+                xcrun simctl ui "$DEVICE" appearance "$want"
+              fi
+            done
+          ) > shots/appearance.log 2>&1 &
           xcodebuild test-without-building -project apps/ios/xcode/App/App.xcodeproj -scheme App \
             -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath shots/first.xcresult \
             -only-testing:AppUITests/GameTests/test1FirstMatchAndRestart \
