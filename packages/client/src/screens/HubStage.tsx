@@ -6,7 +6,7 @@
  * and buttons say everything. Two boats and two clouds in the island's clay drift over the water around it (#82);
  * a field in the sky has small ships and rocks instead.
  */
-import { DEFAULT_ROOM_SKIN, roomSkinPref } from '../skin/roomSkin.ts';
+import { DEFAULT_ROOM_SKIN, useRoomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
 import cloud from './hub/cloud.webp';
 import fantasyStill from './hub/still-fantasy.webp';
@@ -14,6 +14,7 @@ import islandStill from './hub/still-island.webp';
 import rock from './hub/rock.webp';
 import ship from './hub/ship.webp';
 import spaceStill from './hub/still-space.webp';
+import steamStill from './hub/still-steam.webp';
 import uaStill from './hub/still-ua.webp';
 
 interface Still {
@@ -29,6 +30,7 @@ const STILLS: Readonly<Record<string, Still>> = {
   'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
   'skin.fantasy': { src: fantasyStill, water: 'var(--hub-water-fantasy)' },
   'skin.space': { src: spaceStill, water: 'var(--hub-water-space)', sky: true },
+  'skin.steam': { src: steamStill, water: 'var(--hub-water-steam)' },
 };
 
 /** The still of a field that has one (round-3 audit u1 M8: «Скіни» shows it on the field's tile); null otherwise. */
@@ -43,9 +45,9 @@ export function hubStill(skin: string): Still {
   );
 }
 
-/** The still for this device's field choice, read on each render: «Скіни → Поле» changes it while the hub waits. */
+/** The still for this device's field choice, followed: «Скіни → Поле» and the «Грати» sheet change it (З740). */
 export function useHubStill(): Still {
-  return hubStill(roomSkinPref());
+  return hubStill(useRoomSkinPref());
 }
 
 export function HubStage({ still }: { still: Still }) {

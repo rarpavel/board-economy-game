@@ -95,7 +95,7 @@ function escapeLike(s: string): string {
  */
 export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   accounts: 'export: provider and date (no password, no provider tokens)',
-  sessions: 'export: created, expires, IP address, user agent (no token)',
+  sessions: 'export: created, expires, IP address and user agent of the first 30 days (no token)',
   match_seats: 'export: match, seat, turns (no seat-token or device hash)',
   match_results: 'export',
   user_progress: 'export',
@@ -109,7 +109,7 @@ export const EXPORT_COVERAGE: Readonly<Record<string, string>> = {
   checkouts: 'export: item, status, country, waiver (no provider session id)',
   skin_wants: 'export',
   skin_trials: 'export',
-  push_subscriptions: 'export: user agent and dates (no endpoint or keys)',
+  push_subscriptions: 'export: dates (no endpoint or keys)',
   push_prefs: 'export',
   push_log: 'export: kind and time',
   friendships: 'export: a count (the other side is another player)',
@@ -213,7 +213,6 @@ export async function exportUser(db: Db, userId: string): Promise<Record<string,
     skinTrials: await db.select().from(skinTrials).where(eq(skinTrials.userId, userId)),
     pushDevices: await db
       .select({
-        userAgent: pushSubscriptions.userAgent,
         createdAt: pushSubscriptions.createdAt,
         lastOkAt: pushSubscriptions.lastOkAt,
       })

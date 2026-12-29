@@ -7,6 +7,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { colorNumber, fontFamilies } from '../design/tokens.ts';
 import type { Point } from './path.ts';
+import { releaseText } from './releaseText.ts';
 import { SUM_FONT_PX } from './sizes.ts';
 
 /** The badge's font: a step under the dice sum, in canvas px. */
@@ -68,6 +69,11 @@ export class PlazaBadge {
     this.text.anchor.set(0.5, 0.58);
     this.layer.addChild(this.back, this.text);
     this.layer.visible = false;
+  }
+
+  /** The board is going away (see `releaseText`). */
+  release(): void {
+    releaseText(this.text);
   }
 
   /** Shows `label` at `at` (world px); null hides the badge. */

@@ -132,7 +132,7 @@ import {
 } from './pieceArt.ts';
 import { drawPawnPiece, type Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
-import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
+import { DIE_PX, MAX_DIE_CSS_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
@@ -187,6 +187,9 @@ const NAMES_FROM_STEP = 40;
  * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
  */
 const DICE_PER_STEP = 1.6;
+/** The finale's rings: radius in world px, and the radius on the page (CSS px) from which one of them is left out. */
+const FINALE_RING_R = 14;
+const FINALE_RING_MAX_CSS = 68;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -423,8 +426,8 @@ export class BoardView {
     (dt) => this.lifeFrame(dt),
     // Re-audit r3 i4 M2: frames count once the pack is on the board, not while the skin loads and the board is built.
     // Re-audit r5 i4 L4: and once the match plays, not while the role cards are dealt over the board.
-    (gap) => {
-      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap);
+    (gap, now) => {
+      if (this.diorama !== null && this.state?.status === 'playing') this.watch?.frame(gap, now);
     },
   );
   /** The page asked for life (a match, not a bench); it runs only in «Звичайні» and «Швидкі» animations. */
@@ -683,6 +686,8 @@ export class BoardView {
     this.unwatch?.();
     // Also stops a pending font load from laying the names out on a destroyed app.
     this.nameLayer.destroy();
+    this.dice.release();
+    this.badge.release();
     for (const g of this.tokens.values()) dropMotionOf(g);
     for (const s of [...this.dice.roll.dice, this.dice.roll.sum]) dropMotionOf(s);
   }
@@ -826,7 +831,7 @@ export class BoardView {
     this.watch = null;
     this.power = 0;
     if (on) {
-      this.watch = new FrameWatch({ capAware: true, onWindow: reportPowerWindow });
+      this.watch = new FrameWatch({ capAware: true, again: true, onWindow: reportPowerWindow });
       this.power = powerStep();
       this.unwatch = onPowerStep((step) => {
         this.power = step;
@@ -2172,8 +2177,11 @@ export class BoardView {
     const grow = this.mode !== 'reduced';
     const at = { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
     const color = colorNumber(`player-${this.colourOf(player)}`);
-    for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
-      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
+    // Spec §25 З771, WCAG 2.3.1: three rings this large, one after another, flash over the limit; two do not.
+    const large = FINALE_RING_R * this.cssPerWorldAtOverview() * ZOOM > FINALE_RING_MAX_CSS;
+    const rings = grow ? FINALE_RINGS - (large ? 1 : 0) : 1;
+    for (let k = 0; k < rings; k++)
+      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, FINALE_RING_R);
     this.wakeFrame();
   }
 
@@ -2295,7 +2303,11 @@ export class BoardView {
   placeTokens(positions: ReadonlyMap<number, number>): void {
     if (positions !== this.cellOf) {
       this.cellOf.clear();
-      for (const [player, cell] of positions) this.cellOf.set(player, cell);
+      for (const [player, cell] of positions) {
+        this.cellOf.set(player, cell);
+        // Back on the board after their leaving had played (a replay going back, З790).
+        this.left.delete(player);
+      }
     }
     for (const g of this.tokens.values()) stopMotionOf(g);
     this.spots.clear();
@@ -2436,7 +2448,11 @@ export class BoardView {
     const stepCss = this.geo.cellLength * this.cssPerWorldAtOverview();
     if (!(stepCss > 0)) return 1;
     const floor = Math.max(MIN_DIE_CSS_PX / dieCss, MIN_SUM_CSS_PX / (SUM_FONT_PX * this.display));
-    return Math.min(1, Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss));
+    return Math.min(
+      1,
+      MAX_DIE_CSS_PX / dieCss,
+      Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss),
+    );
   }
 
   /** A die's size on the page, in CSS px (dev hook for e2e). */

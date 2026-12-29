@@ -121,4 +121,5 @@ export type RateLimitedWhat =
   | 'friendInvite'
   | 'safety'
   | 'friendCodeChange'
-  | 'export';
+  | 'export'
+  | 'replay';

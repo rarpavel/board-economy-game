@@ -17,6 +17,8 @@ export interface ProfileStats {
   readonly role: string | null;
   /** How many times other players paid this player rent. */
   readonly rents: number;
+  /** З651: the largest single rent received. Absent without one, or when only matches before З640 had rent. */
+  readonly topRent?: number;
 }
 
 export async function statsOf(db: Pick<Db, 'select'>, userId: string): Promise<ProfileStats> {
@@ -27,6 +29,7 @@ export async function statsOf(db: Pick<Db, 'select'>, userId: string): Promise<P
       matches: sql<number>`count(*)::int`,
       wins: sql<number>`(count(*) filter (where ${matchResults.place} = 1))::int`,
       rents: sql<number>`coalesce(sum((${matchResults.facts}->>'rentReceived')::int), 0)::int`,
+      topRent: sql<number | null>`max((${matchResults.facts}#>>'{story,rentGot,amount}')::int)`,
     })
     .from(matchResults)
     .innerJoin(matches, eq(matches.id, matchResults.matchId))
@@ -35,10 +38,12 @@ export async function statsOf(db: Pick<Db, 'select'>, userId: string): Promise<P
     .orderBy(desc(sql`count(*)`), desc(sql`max(${matches.finishedAt})`));
   const sum = (pick: (r: (typeof rows)[number]) => number): number =>
     rows.reduce((n, r) => n + pick(r), 0);
+  const topRent = Math.max(0, ...rows.map((r) => r.topRent ?? 0));
   return {
     matches: sum((r) => r.matches),
     wins: sum((r) => r.wins),
     role: rows.find((r) => r.role !== null)?.role ?? null,
     rents: sum((r) => r.rents),
+    ...(topRent > 0 ? { topRent } : {}),
   };
 }

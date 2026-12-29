@@ -36,6 +36,7 @@ import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
+import { closeOnBack } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -59,7 +60,10 @@ import { CardSeen } from '../analytics/CardSeen.tsx';
 import { LegalUpdated } from '../legal/LegalUpdated.tsx';
 import { ConsentCard } from '../analytics/ConsentCard.tsx';
 import { analytics } from '../analytics/instance.ts';
+import { FieldPicker } from '../skin/FieldPicker.tsx';
+import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { NewsCard } from '../news/NewsCard.tsx';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
@@ -187,6 +191,8 @@ export function Home({
   const [settings, setSettings] = useState(false);
   const layout = useLayoutClass();
   const still = useHubStill();
+  const field = useRoomSkinPref();
+  const randomField = useRandomField();
   const wide = layout === 'desktop' || layout === 'tablet';
   // From 768 px there is no sheet: a rotation or a resize past it must not reopen one later by itself.
   useEffect(() => {
@@ -311,6 +317,7 @@ export function Home({
   }, [away]);
   useEffect(() => {
     const onPop = (): void => {
+      if (closeOnBack()) return;
       setSettings(false);
       setLinked(null);
       setTab('play');
@@ -429,6 +436,13 @@ export function Home({
   // A phone opens them in the «Грати» sheet; from 768 px they are the panel on the right of the hub.
   const modes = (
     <>
+      {/* Spec §25 З740: one field for both ways to play, with its picture. */}
+      <FieldPicker
+        testId="hub-field"
+        skin={field}
+        random={randomField}
+        onPick={(choice) => pickField(choice)}
+      />
       {onSolo !== undefined && (
         <section aria-labelledby="bots-h" className="rl-card play-option" data-testid="play-bots">
           <h2 id="bots-h">
@@ -628,50 +642,34 @@ export function Home({
       <h1 id="hub-how" className="hub-ask">
         {t('ui.hub.howPlay')}
       </h1>
-      {/* Inert under the modal sheet; also hidden from the accessibility tree so only the sheet's «Ввести код» is a
-          button with that name. */}
+      {/* Inert under the modal sheet; also hidden from the accessibility tree so its tiles are not
+          buttons to find while the sheet is open. */}
       <div className="hub-play-actions" {...(playSheet ? { 'aria-hidden': true } : {})}>
+        {/* З770, WCAG 2.5.3: the big line and the small one are the button's name together, so it can be said by voice as
+            it reads. The space keeps the last word of one and the first of the other apart. */}
         <button
           type="button"
           className="rl-cta hub-play-hero"
           data-testid="hub-play"
-          aria-labelledby="hub-play-label"
-          aria-describedby="hub-play-sub"
           onClick={() => openPlay()}
         >
           <Icon name="dice" size={32} />
-          <span id="hub-play-label" className="hub-play-label">
-            {t('ui.hub.play')}
-          </span>
-          <span id="hub-play-sub" className="sub">
-            {summary}
-          </span>
+          <span className="hub-play-label">{t('ui.hub.play')}</span>{' '}
+          <span className="sub">{summary}</span>
         </button>
         <div className="hub-tiles">
-          <button
-            type="button"
-            className="hub-tile"
-            aria-labelledby="hub-tile-friends-t"
-            aria-describedby="hub-tile-friends"
-            onClick={() => openPlay('friends')}
-          >
+          <button type="button" className="hub-tile" onClick={() => openPlay('friends')}>
             <span className="hub-tile-icon teal" aria-hidden="true">
               <Icon name="people" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-friends-t" className="hub-tile-title">
-                {t('ui.hub.withFriends')}
-              </span>
-              <span id="hub-tile-friends" className="hub-tile-desc">
-                {t('ui.hub.createRoom')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.withFriends')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.createRoom')}</span>
             </span>
           </button>
           <button
             type="button"
             className="hub-tile"
-            aria-labelledby="hub-tile-code-t"
-            aria-describedby="hub-tile-code"
             data-testid="hub-code"
             onClick={() => openPlay('code')}
           >
@@ -679,12 +677,8 @@ export function Home({
               <Icon name="key" />
             </span>
             <span className="hub-tile-text">
-              <span id="hub-tile-code-t" className="hub-tile-title">
-                {t('ui.hub.enterCode')}
-              </span>
-              <span id="hub-tile-code" className="hub-tile-desc">
-                {t('ui.hub.enterCodeDesc')}
-              </span>
+              <span className="hub-tile-title">{t('ui.hub.enterCode')}</span>{' '}
+              <span className="hub-tile-desc">{t('ui.hub.enterCodeDesc')}</span>
             </span>
           </button>
         </div>
@@ -851,6 +845,12 @@ export function Home({
             {hubPlay}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
+            {/* З720: last on the page, so «Грати» stays where it was. */}
+            <NewsCard
+              newcomer={newcomer}
+              hidden={(fork && onFirstGame !== undefined) || notice !== null || returnShown}
+              onOpen={(to) => (to === 'settings' ? setSettings(true) : select(to))}
+            />
           </main>
         )}
         {!rail && !(page && settings) && (
