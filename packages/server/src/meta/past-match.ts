@@ -9,6 +9,7 @@ import { matchResults, matchSeats, matches, snapshots } from '../db/schema.ts';
 import { blockedAmong } from '../friends/friends.ts';
 import { ROOM_SKIN } from '../invites/invites.ts';
 import { peopleOf } from '../room-people.ts';
+import type { SeatFacts } from './facts.ts';
 import { replayable, type Unavailable } from './match-replay.ts';
 import { storyOf, type StorySeat } from './story.ts';
 
@@ -28,6 +29,11 @@ export interface PastSeat {
 export interface PastMatch {
   readonly skin: string;
   readonly seats: readonly PastSeat[];
+  /**
+   * З751: the waiting-room slot of each person's seat, as the room told it (`seatSlots`): their colour in the match.
+   * Empty for matches counted before.
+   */
+  readonly slots: readonly { readonly seat: number; readonly slot: number }[];
   /** Null for matches counted before З640. */
   readonly story: { readonly seats: readonly StorySeat[] } | null;
   /** З790: whether the match can be watched again (match-replay.ts). */
@@ -61,6 +67,7 @@ export async function pastMatchOf(
     .select({
       seat: matchResults.seat,
       place: matchResults.place,
+      facts: matchResults.facts,
       userId: matchSeats.userId,
       botLevel: matchSeats.botLevel,
     })
@@ -94,6 +101,10 @@ export async function pastMatchOf(
             ? null
             : (people.get(r.userId)?.nick ?? null),
       };
+    }),
+    slots: rows.flatMap((r) => {
+      const slot = (r.facts as SeatFacts).slot ?? null;
+      return slot === null ? [] : [{ seat: r.seat, slot }];
     }),
     story: await storyOf(db, userId, matchId),
     replay: replayable({ ...mine, stored: mine.storedSeq !== null }, now),
