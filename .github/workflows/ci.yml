@@ -250,7 +250,7 @@ jobs:
       # (e2e/fonts/fonts.conf), so baselines made in an agent's container hold on this runner. A deliberate look change
       # updates them in its own PR: `playwright test --project=scripted <file> --update-snapshots=all`.
       # E2E_SCRIPTED_ONLY: only the scripted server pair starts (playwright.config.ts), the e2e/ pair would only take CPU.
-      # `@matrix`: the action-card sizes of cards-matrix.e2e.ts but one (1366×650) wait for the nightly e2e job, which
+      # `@matrix`: the action-card sizes of cards-matrix.e2e.ts but one (1366×650) wait for the nightly e2e-matrix job, which
       # runs them all (spec §25 З337); each size plays a match of two to round 6, about 2.5 minutes.
       - run: |
           set -o pipefail
@@ -327,7 +327,8 @@ jobs:
         timeout-minutes: 18
         env:
           PW_INSTALL_SEC: 240
-      - run: pnpm --filter @rollisle/client e2e --shard=${{ matrix.shard }}/5
+      # The card matrix has a job of its own (e2e-matrix, below).
+      - run: pnpm --filter @rollisle/client exec playwright test --trace off --grep-invert 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/5
         env:
           CI: 'true'
       # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
@@ -344,6 +345,40 @@ jobs:
           path: packages/client/test-results/
           retention-days: 7
       # The same error context in the log, readable without downloading the artifact.
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
+  e2e-matrix:
+    # The action cards at every size and text scale but the pull request's own (cards-matrix*.e2e.ts, `@matrix`): 28 tests,
+    # each a match of two to round 6, 2-5 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
+    # on one shard, which was cancelled at 45 min on 29.12 (issue 341). Seven to a shard, two at a time.
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
+      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/4
+        env:
+          CI: 'true'
+          E2E_SCRIPTED_ONLY: '1'
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-matrix-results-${{ matrix.shard }}
+          path: packages/client/test-results/
+          retention-days: 7
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   e2e-db:
@@ -488,7 +523,8 @@ jobs:
     # A red nightly run opens (or comments on) one issue labelled `ci-nightly` (the record) and goes to the ops channel
     # (deploy/playtest/rollisle-alert, Sentry tag `ops`), since nobody watches scheduled runs.
     # Tech-lead audit r3: e2e-scripted too (L2), and a job that hit its timeout, which ends `cancelled` (M1).
-    needs: [check, db, recovery, e2e-scripted, e2e, e2e-db, playtest-images, golden, audit]
+    needs:
+      [check, db, recovery, e2e-scripted, e2e, e2e-matrix, e2e-db, playtest-images, golden, audit]
     if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

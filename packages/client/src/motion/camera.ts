@@ -140,13 +140,15 @@ export class Camera {
    * picked cell) is not slid up past the top of the visible part, or `keep.top` if lower (З415).
    */
   setInset(px: number, keep?: { x: number; y: number; top?: number }): void {
+    // Where the kept cell is heading now, a kept shift included: a card that changes its height in two steps (a slow
+    // phone) would else start the second from the place under the HUD that the first one kept it out of (issue 341).
+    const before = keep === undefined ? 0 : this.settledY(keep.y);
     // The last kept shift is undone first, if the look is still where it put it, so closing the card gives back the
     // player's own view.
     const shift = this.keepShift;
     this.keepShift = null;
     if (shift !== null && this.target.y === shift.y)
       this.target = { ...this.target, y: shift.y + shift.dy };
-    const before = keep === undefined ? 0 : this.settledY(keep.y);
     this.insetTarget = Math.min(Math.max(0, px), this.view.height * MAX_INSET);
     if (keep === undefined || this.follow !== null) return;
     // Postponed Low E03 (island re-audit r6 i2 L2, spec §25 З415): the strip over the card is shorter, so the look

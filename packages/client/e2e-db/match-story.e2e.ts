@@ -17,18 +17,22 @@ async function finished(page: Page): Promise<void> {
   const roll = page.getByRole('button', { name: 'Кинути', exact: true });
   await expect(roll).toBeEnabled({ timeout: 60_000 });
   await roll.click();
-  await page.waitForTimeout(1_500);
+  // The surrender must come before the round ends by itself, about 6 s from here: no pause, and the clicks go straight to
+  // the buttons, without Playwright's wait for two still frames, which takes seconds on a slow runner (nightly of 29.12).
   const menu = page.getByTestId('menu-open');
   if ((await menu.count()) > 0) {
-    await menu.click();
+    await menu.dispatchEvent('click');
     await page
       .getByTestId('match-menu')
       .getByRole('button', { name: 'Здатися', exact: true })
-      .click();
-    await page.getByTestId('match-confirm-confirm').click();
+      .dispatchEvent('click');
+    await page.getByTestId('match-confirm-confirm').dispatchEvent('click');
   } else {
-    await page.getByRole('button', { name: 'Здатися', exact: true }).click();
-    await page.locator('.consequence').getByRole('button', { name: 'Здатися' }).click();
+    await page.getByRole('button', { name: 'Здатися', exact: true }).dispatchEvent('click');
+    await page
+      .locator('.consequence')
+      .getByRole('button', { name: 'Здатися' })
+      .dispatchEvent('click');
   }
 }
 

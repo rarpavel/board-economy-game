@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openPlay } from './hub.ts';
 
 test('a role pick that times out says which role the room picked', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const errors: string[] = [];
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -17,7 +17,8 @@ test('a role pick that times out says which role the room picked', async ({ brow
   await expect(page.locator('.role-card')).toHaveCount(2);
 
   await expect(page.getByTestId('toast')).toHaveText(/^Роль обрано випадково: \S+/, {
-    timeout: 20_000,
+    // The e2e server gives 30 s to pick (ROLE_PICK_MIN_SEC, playwright.config.ts).
+    timeout: 45_000,
   });
   expect(errors).toEqual([]);
   await context.close();
