@@ -17,6 +17,8 @@ export interface Replay {
   readonly seat: number;
   readonly config: Config;
   readonly frames: readonly ReplayFrame[];
+  /** З970: seqs of the player's own moves; an older server does not say, and then there is no advice. */
+  readonly own?: readonly number[];
 }
 
 /** `gone`: past the 30 days; `rules`: the game's rules changed since; `failed`: no answer. */
@@ -46,6 +48,7 @@ export function parseReplay(body: unknown): Replay | NoReplay {
   if (!isRaw(replay) || !Array.isArray(replay['frames'])) return 'failed';
   const config = RulesetConfig.safeParse(replay['config']);
   const seat = replay['seat'];
+  const own = Array.isArray(replay['own']) ? (replay['own'] as unknown[]) : [];
   const frames: ReplayFrame[] = [];
   for (const raw of replay['frames'] as unknown[]) {
     const frame = parseFrame(raw);
@@ -53,7 +56,7 @@ export function parseReplay(body: unknown): Replay | NoReplay {
     frames.push(frame);
   }
   return config.success && typeof seat === 'number' && frames.length > 1
-    ? { seat, config: config.data, frames }
+    ? { seat, config: config.data, frames, own: own.filter((x) => typeof x === 'number') }
     : 'failed';
 }
 
