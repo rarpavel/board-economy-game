@@ -132,7 +132,7 @@ import {
 } from './pieceArt.ts';
 import { drawPawnPiece, type Pieces } from './pieces.ts';
 import { diceAnchor, IslandDice } from './islandDice.ts';
-import { DIE_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
+import { DIE_PX, MAX_DIE_CSS_PX, MIN_DIE_CSS_PX, MIN_SUM_CSS_PX, SUM_FONT_PX } from './sizes.ts';
 import { badgeAnchor, badgeGain, PlazaBadge } from './plazaBadge.ts';
 import { groundCacheResolution } from './pixiApp.ts';
 
@@ -2436,7 +2436,11 @@ export class BoardView {
     const stepCss = this.geo.cellLength * this.cssPerWorldAtOverview();
     if (!(stepCss > 0)) return 1;
     const floor = Math.max(MIN_DIE_CSS_PX / dieCss, MIN_SUM_CSS_PX / (SUM_FONT_PX * this.display));
-    return Math.min(1, Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss));
+    return Math.min(
+      1,
+      MAX_DIE_CSS_PX / dieCss,
+      Math.max(floor, (DICE_PER_STEP * stepCss) / dieCss),
+    );
   }
 
   /** A die's size on the page, in CSS px (dev hook for e2e). */

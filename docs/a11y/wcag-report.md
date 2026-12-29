@@ -1,8 +1,8 @@
 # WCAG 2.1 AA report (#108)
 
-Evidence for each row of the table in UX spec v2 §7.5. Checked on 28.12.2026 on the code of this file's commit, in headless Chromium.
+Evidence for each row of the table in UX spec v2 §7.5. Checked on 28–29.12.2026 on the code of this file's commit, in headless Chromium.
 
-**Result: the gate is not passed yet.** No known failure is open, but 5 of the 20 rows wait for a check that no machine here can make: a person with a real screen reader ([plan-manual-check.md](plan-manual-check.md), Pasha's devices) and a measurement of flashes.
+**Result: the gate is not passed yet.** No known failure is open, but 4 of the 20 rows wait for a check that no machine here can make: a person with a real screen reader ([plan-manual-check.md](plan-manual-check.md), Pasha's devices).
 
 - **pass**: an automated check covers the row and is green.
 - **part**: the automated half is green; what is left is named in the row.
@@ -15,6 +15,7 @@ Evidence for each row of the table in UX spec v2 §7.5. Checked on 28.12.2026 on
 | axe-core 4.14, all rules tagged `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, plus three experimental ones with those tags (`css-orientation-lock`, `table-fake-caption`, `td-has-header`); nothing on the page excluded. Not run: the experimental `p-as-heading`, tried on 28.12, named only three values in bold type that are not headings (the room code, the match length, the highest bid); the deprecated `aria-roledescription` and `audio-caption`, which axe leaves out | `packages/client/e2e-scripted/a11y-menus.e2e.ts`, `a11y-match.e2e.ts` | every PR that touches the client or what it renders (job `e2e-scripted`) |
 | Contrast of token pairs, group colours of the packs, player colours under colour blindness | `src/ui/contrast.test.ts`, `src/design/contrast-v2.test.ts`, `src/skin/palette.test.ts`, `src/design/cvd.test.ts` | every PR (`pnpm test`) |
 | Contrast as drawn: timer seconds, results | `e2e-scripted/rendered-contrast.e2e.ts`, `results-contrast.e2e.ts` | every PR that touches the client |
+| Flashes of every board, still and through every event of a match | `packages/client/e2e-bench/flash.e2e.ts` | nightly |
 | Keyboard alone, from the hub to the results | `e2e-scripted/keyboard-match.e2e.ts`, `auction-keys.e2e.ts` | the same |
 
 Screens under axe (0 violations):
@@ -45,13 +46,27 @@ Paths are from `packages/client`.
 | 2.1.1 Keyboard | pass | A match with the keyboard alone: `e2e-scripted/keyboard-match.e2e.ts`, `auction-keys.e2e.ts` | |
 | 2.1.4 Character key shortcuts | pass | B and T switch off and are silent in inputs: `src/plan/matchKeys.test.ts` | |
 | 2.2.1 Timing adjustable | pass | «Без таймерів»: `e2e-scripted/keyboard-match.e2e.ts`; «Спокійний темп»: `e2e/settings.e2e.ts`; personal ×2 (D209): `e2e/a11y-tempo.e2e.ts`, server `src/timers.a11y.test.ts`, `src/match-room.a11y-tempo.test.ts` | |
-| 2.3.1 Three flashes | open | From the code only: the timer pulses once a second, a bought tile flashes once, the tiles of a completed group flash once each, 80 ms apart (`src/motion/timing.ts`) | Measure a recording of the dice, a completed group and the finale with a flash analyser |
+| 2.3.1 Three flashes | pass | Measured frame by frame, see [Flashes](#flashes): `e2e-bench/flash.e2e.ts` (nightly), the meter's own test `bench/flashMeter.test.ts` | |
 | 2.4.3, 2.4.7 Focus order and visible | pass | Order by Tab: `e2e-scripted/keyboard-match.e2e.ts`; focus on «Твій хід»: `src/plan/matchKeys.test.ts`; the ring's contrast: `src/ui/contrast.test.ts` | |
 | 2.5.1 Pointer gestures | pass | «+», «−» and «Центрувати» do what a pinch and a drag do: `e2e/board-buttons-after-drag.e2e.ts` (nightly) | |
 | 3.1.1, 3.1.2 Language | pass | axe `html-has-lang`, `html-lang-valid`, `valid-lang`; `lang` follows the chosen language: `e2e-scripted/a11y-menus.e2e.ts` | |
 | 3.3.1, 3.3.2 Errors and labels | pass | axe `label`; the reason under the field: `e2e/join-errors.e2e.ts`, `src/onboarding/ageNextWhy.test.tsx`, `e2e/friends.e2e.ts` | |
 | 4.1.2 Name, role, value | part | axe `aria-*`, `button-name`, `nested-interactive`, `label-content-name-mismatch` | Manual steps 4, 7, 8, 9 |
 | 4.1.3 Status messages | part | Live regions: `src/plan/announce.test.ts`, `e2e/announce.e2e.ts`, `e2e-scripted/screen-reader-buy.e2e.ts` | Manual steps 2, 3, 5, 10 |
+
+## Flashes
+
+The limit of 2.3.1: at most three flashes a second over more than a quarter of any 341 × 256 CSS px. `bench/flashMeter.ts` counts them on every frame; «changes» are half-flashes, so six in a second pass.
+
+| What was measured (29.12) | Most changes a second over the area |
+| --- | --- |
+| A still board for a minute with its skin's own life: «Україна», «Острів», «Мерехтливий острів» (dragon), «Далека колонія» (meteors, landing lights, ship), and «Мідна гавань» from its branch | 0 |
+| Every event of a match with no pause between them, and the finale: the same five boards at 360, 1080 and 1560 px wide, from afar and (360 and 1560 px) from the own turn's zoom, and at 1560 px «Швидкі» with the ×2 catch-up | 6 |
+| The page itself, recorded from the menu to the results at 360×640, 844×390 and 1920×1080 on «Україна», a second between taps | 6 |
+
+- Found and fixed: two tumbling dice on a board 1560 px wide made 7–8 changes over up to 1.3 of the allowed area. A die is now at most 110 CSS px (З771); boards up to 1100 px wide look as before.
+- The own turn's camera slides over the board, and details pass each spot more often than that. A slide moves the picture and does not flash, so the board's measurement keeps the camera still. «Менше руху» has no slide.
+- Not measured: a real monitor or phone, and menus tapped through faster than a second a screen.
 
 ## Screen readers on real devices
 
