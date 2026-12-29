@@ -42,9 +42,11 @@ export function DeviceCard({
   return (
     <section className="rl-card inbox" data-testid="device-saved">
       <p>
-        {saved.challenge === null
-          ? t('ui.device.saved', { round: saved.round })
-          : t('ui.device.savedChallenge', { name: challengeName(t, locale, saved.challenge) })}
+        {saved.names !== undefined
+          ? t('ui.together.saved', { names: saved.names.join(', '), round: saved.round })
+          : saved.challenge === null
+            ? t('ui.device.saved', { round: saved.round })
+            : t('ui.device.savedChallenge', { name: challengeName(t, locale, saved.challenge) })}
       </p>
       <div className="card-actions">
         <Button variant="primary" disabled={busy} onClick={onContinue}>

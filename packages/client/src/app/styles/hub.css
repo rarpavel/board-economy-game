@@ -453,6 +453,16 @@
     }
   }
 
+  /* Spec §25 З1000: who plays round this device. */
+  .together-form {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .together-names {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-2);
+  }
   /* The modes in the sheet and in the side panel. */
   .hub-modes,
   .hub-side {
