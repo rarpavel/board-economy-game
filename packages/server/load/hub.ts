@@ -3,12 +3,15 @@
  * the room. Before the room: `GET /api/me`, `GET /api/config`; on the hub: friends, items, inbox; as a consenting
  * player (#100) one analytics batch. Public HTTP routes only; latency and 5xx answers go into the run's stats.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { PROTOCOL_VERSION } from '@rollisle/protocol';
+import { CALL_ID } from './server-times.ts';
 
 /** One call: when it was sent (performance.now()), what, how long and how it ended (status 0 = no answer). */
 export interface HttpCall {
   readonly at: number;
+  /** In the call's query: finds it in the access log (server-times.ts). */
+  readonly id: string;
   readonly method: string;
   readonly path: string;
   readonly ms: number;
@@ -36,11 +39,12 @@ async function call(
   method = 'GET',
   body?: unknown,
 ): Promise<void> {
+  const id = randomBytes(8).toString('hex');
   const t0 = performance.now();
   let failed: boolean;
   let status = 0;
   try {
-    const res = await fetch(`${endpoint}${path}`, {
+    const res = await fetch(`${endpoint}${path}?${CALL_ID}=${id}`, {
       method,
       headers: {
         authorization: `Bearer ${token}`,
@@ -56,7 +60,7 @@ async function call(
   }
   const ms = performance.now() - t0;
   stats.httpMs.push(ms);
-  stats.calls.push({ at: t0, method, path, ms, status });
+  stats.calls.push({ at: t0, id, method, path, ms, status });
   if (failed) stats.httpErrors.set(path, (stats.httpErrors.get(path) ?? 0) + 1);
 }
 

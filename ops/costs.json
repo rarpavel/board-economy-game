@@ -1,9 +1,10 @@
 {
   "currency": "EUR",
   "monthlyBudget": null,
+  "extraBudget": 0,
   "fixed": [
-    { "name": "VPS cloudalert-1 (Hetzner)", "monthly": null },
-    { "name": "Domain rollisle.com", "monthly": null }
+    { "name": "VPS cloudalert-1 (Hetzner)", "agreed": true },
+    { "name": "Domain rollisle.com", "agreed": true }
   ],
   "backupStorage": { "freeGb": 10, "perGbMonth": 0.0185 }
 }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { COSMETICS, CosmeticItem, LEVEL_REWARDS, levelRewardsBetween } from './cosmetics.ts';
+import { readTexts } from '../../../scripts/texts-doc.mjs';
 
 const doc = (name: string): string =>
   readFileSync(fileURLToPath(new URL(`../../../docs/product/${name}`, import.meta.url)), 'utf8');
@@ -66,7 +67,7 @@ describe('cosmetics catalogue', () => {
   });
 
   it('titles and frames carry the texts-v1 §8.3 names (UK and EN)', () => {
-    const table = rows(doc('texts-v1.md'), '### 8.3 Нагороди рівнів');
+    const table = rows(readTexts(), '### 8.3 Нагороди рівнів');
     expect(table).toHaveLength(10);
     for (const [lvl, , uk, en] of table) {
       const n = Number((lvl ?? '').replace(/\D.*$/, ''));

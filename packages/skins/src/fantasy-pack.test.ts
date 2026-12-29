@@ -13,6 +13,7 @@ import { referencedAssets, SkinManifest } from './manifest.ts';
 import { readPack } from './pack.ts';
 import { parseIslandTexts } from './texts/island.ts';
 import { textDifferences } from './texts/ukraine.ts';
+import { readTexts } from '../../../scripts/texts-doc.mjs';
 
 const DIR = fileURLToPath(new URL('../packs/fantasy/1.0.0', import.meta.url));
 const doc = (name: string): string =>
@@ -25,7 +26,7 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 describe('fantasy/1.0.0', () => {
   it('says what docs/product/fantasy-skin.md says, in both languages', () => {
     const md = doc('fantasy-skin.md');
-    const texts = parseIslandTexts(md, doc('texts-v1.md'));
+    const texts = parseIslandTexts(md, readTexts());
     // The parser takes the terms of the island skin from texts-v1; this skin lists its own in §7.
     const terms = [...md.matchAll(/^\| `(term\.\w+)`\s*\| (.+?) \/ (.+?)\s*\|$/gm)];
     expect(terms).toHaveLength(10);

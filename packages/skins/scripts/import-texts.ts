@@ -15,6 +15,7 @@ import {
   textDifferences,
   type SkinTexts,
 } from '../src/texts/ukraine.ts';
+import { readTexts } from '../../../scripts/texts-doc.mjs';
 
 /** Skins whose texts live in one document of their own. */
 const SKIN_DOCS: Readonly<Record<string, string>> = {
@@ -34,7 +35,7 @@ if (version === undefined) {
 }
 const root = join(import.meta.dirname, '..', '..', '..');
 const docs = join(root, 'docs', 'product');
-const textsMd = readFileSync(join(docs, 'texts-v1.md'), 'utf8');
+const textsMd = readTexts();
 let texts: SkinTexts;
 const doc = SKIN_DOCS[skin];
 if (doc !== undefined) {

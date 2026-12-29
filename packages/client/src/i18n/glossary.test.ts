@@ -2,16 +2,13 @@
  * #96 decision 7: the 20 glossary terms come from docs/product/texts-v1.md §2 (D64). The term is the first cell up to
  * its skin notes; the EN cell is «term — definition», shown with the definition's first letter capitalised.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { en } from './en.ts';
 import { uk } from './uk.ts';
-
-const DOC = fileURLToPath(new URL('../../../../docs/product/texts-v1.md', import.meta.url));
+import { readTexts } from '../../../../scripts/texts-doc.mjs';
 
 function glossaryRows(): { n: number; uk: [string, string]; en: [string, string] }[] {
-  const lines = readFileSync(DOC, 'utf8').split('\n');
+  const lines = readTexts().split('\n');
   const start = lines.findIndex((l) => l.startsWith('## 2. '));
   const end = lines.findIndex((l, i) => i > start && l.startsWith('## 3. '));
   const out: { n: number; uk: [string, string]; en: [string, string] }[] = [];

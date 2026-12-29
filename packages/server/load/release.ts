@@ -15,6 +15,7 @@ import { type HttpCall, type HttpStats, newHttpStats, visitHub } from './hub.ts'
 import { drained, type RunningMatch, scrape, sleep, startMatch } from './match.ts';
 import { type DropRecord, LoadPlayer, newStats, type PlayerStats } from './player.ts';
 import { HTTP_P95_LIMIT_MS, NON_GAME_REJECTS, percentile } from './report.ts';
+import { missingTimes, serverTimes } from './server-times.ts';
 
 const SAMPLE_MS = 5_000;
 /** A match whose clients got no state for this long is counted as stalled and left. */
@@ -102,6 +103,8 @@ export interface ReleaseData {
   readonly httpMs: readonly number[];
   /** Every HTTP call with its time: the verdicts place them (quiet soak or an event's window). Absent = all quiet. */
   readonly httpCalls?: readonly TimedCall[];
+  /** The calls carry the server's own time and the limit reads it; otherwise the generator's (no access log). */
+  readonly httpOnServer?: boolean;
   readonly rejoinMs: readonly number[];
   readonly deploy: (CommandResult & { probes: number; probesFailed: number }) | null;
   readonly restart: CommandResult | null;
@@ -124,6 +127,10 @@ export interface TimedCall {
   readonly path: string;
   readonly ms: number;
   readonly status: number;
+  /** Time on the server, from the access log; null = not in it. */
+  readonly serverMs?: number | null;
+  /** The id in the access log (server-times.ts). */
+  readonly id?: string;
 }
 
 export interface PhaseResult {
@@ -179,13 +186,26 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
   const inEvents = (k: keyof Omit<Row, 'slots'>): number =>
     eventWindows.reduce((s, [from, to]) => s + delta(k, from, to), 0);
   const calls = d.httpCalls;
-  const httpP95 = (keep: (t: number) => boolean): number | null =>
+  /** With the generator's network. */
+  const httpSeenP95 = (keep: (t: number) => boolean): number | null =>
     calls === undefined
       ? percentile(d.httpMs, 95)
       : percentile(
           calls.filter((c) => keep(c.t)).map((c) => c.ms),
           95,
         );
+  /** The number the limit reads: the time on the server when the run has it. */
+  const httpP95 = (keep: (t: number) => boolean): number | null =>
+    d.httpOnServer === true
+      ? percentile(
+          (calls ?? []).flatMap((c) =>
+            keep(c.t) && typeof c.serverMs === 'number' ? [c.serverMs] : [],
+          ),
+          95,
+        )
+      : httpSeenP95(keep);
+  const httpMissing = (keep: (t: number) => boolean): string | null =>
+    d.httpOnServer === true ? missingTimes((calls ?? []).filter((c) => keep(c.t))) : null;
   const within = (from: number, to: number) => (t: number) => t >= from && t <= to;
   // The slot that held the matches before the deploy, and when its process was gone (null: never seen gone).
   const oldSlotOf = (dep: CommandResult): number =>
@@ -264,6 +284,8 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
     if (p95 !== null && p95 > 250) f.push(`client p95 ms ${p95.toFixed(1)} > 250`);
     if (http !== null && http > HTTP_P95_LIMIT_MS)
       f.push(`HTTP p95 ms ${http.toFixed(1)} > ${HTTP_P95_LIMIT_MS}`);
+    const missing = httpMissing(quiet);
+    if (missing !== null) f.push(missing);
     if (httpErrors > 0) f.push(`HTTP errors ${httpErrors}`);
     if (rss > d.args.vmMemoryBytes * 0.75)
       f.push(`server memory ${(rss / 2 ** 20).toFixed(0)} MB > 75%`);
@@ -276,6 +298,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       actions: last.latency,
       clientP95Ms: p95,
       httpP95Ms: http,
+      httpWithNetworkP95Ms: httpSeenP95(quiet),
       lagPeakMs: lag,
       serverMemoryPeakMb: rss / 2 ** 20,
       serverMemoryGrowthPct: growth === null ? null : growth * 100,
@@ -353,6 +376,8 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
       if (errors > 0) f.push(`HTTP errors ${errors}`);
       if (calls !== undefined && depHttp !== null && depHttp > HTTP_P95_LIMIT_MS)
         f.push(`HTTP p95 ms ${depHttp.toFixed(1)} > ${HTTP_P95_LIMIT_MS}`);
+      const missing = httpMissing(within(dep.at, window));
+      if (missing !== null) f.push(missing);
       if (lost > 0) f.push(`seats lost ${lost}`);
       if (stalled > 0) f.push(`stalled matches ${stalled}`);
       if (grew > 0) f.push(`${grew} new matches on the draining slot`);
@@ -372,6 +397,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         matchesOnNewSlotPeak: newPeak,
         clientP95Ms: lat(dep.at, dep.at + QUIET_AFTER_EVENT_S),
         httpP95Ms: depHttp,
+        httpWithNetworkP95Ms: httpSeenP95(within(dep.at, window)),
       });
     }
     if (dep === null) phase('deploy', f, {});
@@ -418,6 +444,7 @@ export function judgeRelease(d: ReleaseData): PhaseResult[] {
         liveBefore: at(r.at).live,
         liveAfter: at(to).live,
         httpP95Ms: httpP95(within(r.at, to)),
+        httpWithNetworkP95Ms: httpSeenP95(within(r.at, to)),
       });
     }
   }
@@ -466,9 +493,14 @@ export function httpLines(d: ReleaseData): string[] {
   if (d.restart !== null) events.push(['restart', d.restart.at]);
   const eventOf = (t: number): string | null =>
     events.find(([, e]) => t >= e && t <= e + QUIET_AFTER_EVENT_S)?.[0] ?? null;
+  const onServer = d.httpOnServer === true;
+  const serverCells = (cs: readonly TimedCall[]): string => {
+    const own = cs.flatMap((c) => (typeof c.serverMs === 'number' ? [c.serverMs] : []));
+    return ` ${n(percentile(own, 50))} | ${n(percentile(own, 95))} |`;
+  };
   const row = (name: string, cs: readonly TimedCall[]): string => {
     const ms = cs.map((c) => c.ms);
-    return `| ${name} | ${cs.length} | ${n(percentile(ms, 50))} | ${n(percentile(ms, 95))} | ${n(ms.length === 0 ? null : Math.max(...ms))} | ${cs.filter(failedCall).length} |`;
+    return `| ${name} | ${cs.length} | ${n(percentile(ms, 50))} | ${n(percentile(ms, 95))} | ${n(ms.length === 0 ? null : Math.max(...ms))} | ${cs.filter(failedCall).length} |${onServer ? serverCells(cs) : ''}`;
   };
   const quiet = calls.filter((c) => eventOf(c.t) === null && c.t <= d.args.seconds);
   const windDown = calls.filter((c) => eventOf(c.t) === null && c.t > d.args.seconds);
@@ -477,10 +509,13 @@ export function httpLines(d: ReleaseData): string[] {
   return [
     '## HTTP calls',
     '',
-    `Seen from the generator: each includes the network (networkMs ${n(d.networkMs)}, a call on a warm connection).`,
+    `Seen from the generator: each includes the network (networkMs ${n(d.networkMs)}, a call on a warm connection).` +
+      (onServer
+        ? ` The limit of ${HTTP_P95_LIMIT_MS} ms reads the last column: the time on the server, from the access log.`
+        : ''),
     '',
-    '| Part | Calls | p50 ms | p95 ms | Max ms | Errors |',
-    '| --- | --- | --- | --- | --- | --- |',
+    `| Part | Calls | p50 ms | p95 ms | Max ms | Errors |${onServer ? ' Server p50 ms | Server p95 ms |' : ''}`,
+    `| --- | --- | --- | --- | --- | --- |${onServer ? ' --- | --- |' : ''}`,
     row('soak outside the events', quiet),
     ...events.map(([name, e]) =>
       row(
@@ -582,15 +617,33 @@ function timelineTsv(rows: readonly Row[]): string {
   return [head.join('\t'), ...body, ''].join('\n');
 }
 
-function timed(c: HttpCall, t0: number): TimedCall {
-  return { t: (c.at - t0) / 1000, method: c.method, path: c.path, ms: c.ms, status: c.status };
+function timed(c: HttpCall, t0: number, times: Map<string, number> | undefined): TimedCall {
+  return {
+    t: (c.at - t0) / 1000,
+    method: c.method,
+    path: c.path,
+    ms: c.ms,
+    status: c.status,
+    id: c.id,
+    ...(times === undefined ? {} : { serverMs: times.get(c.id) ?? null }),
+  };
 }
 
 function httpTsv(calls: readonly TimedCall[]): string {
   const body = [...calls]
     .sort((x, y) => x.t - y.t)
-    .map((c) => [c.t.toFixed(1), c.method, c.path, c.ms.toFixed(0), c.status].join('\t'));
-  return ['t\tmethod\tpath\tms\tstatus', ...body, ''].join('\n');
+    .map((c) =>
+      [
+        c.t.toFixed(1),
+        c.method,
+        c.path,
+        c.ms.toFixed(0),
+        c.status,
+        c.serverMs?.toFixed(0) ?? '',
+        c.id ?? '',
+      ].join('\t'),
+    );
+  return ['t\tmethod\tpath\tms\tstatus\tserver_ms\tid', ...body, ''].join('\n');
 }
 
 function dropsTsv(drops: readonly TimedDrop[]): string {
@@ -844,6 +897,13 @@ export async function release(a: ReleaseArgs): Promise<number> {
   // What the last matches' ends left behind (drops, HTTP errors) is in no row yet.
   await sample(now());
 
+  // First what is known already: the access log comes over ssh and may take minutes.
+  const drops = stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 }));
+  mkdirSync(a.out, { recursive: true });
+  writeFileSync(join(a.out, 'timeline.tsv'), timelineTsv(rows));
+  writeFileSync(join(a.out, 'drops.tsv'), dropsTsv(drops));
+  const times = await serverTimes();
+
   const data: ReleaseData = {
     args: {
       matches: a.matches,
@@ -860,25 +920,23 @@ export async function release(a: ReleaseArgs): Promise<number> {
     rows,
     latencyMs: stats.latencyMs,
     httpMs: http.httpMs,
-    httpCalls: http.calls.map((c) => timed(c, t0)),
+    httpCalls: http.calls.map((c) => timed(c, t0, times)),
+    httpOnServer: times !== undefined,
     rejoinMs: stats.rejoinMs,
     deploy,
     restart,
     networkMs,
     stackGone,
     leftInPlay: stackGone ? 0 : rest.length,
-    drops: stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 })),
+    drops,
   };
   const phases = judgeRelease(data);
-  mkdirSync(a.out, { recursive: true });
   writeFileSync(
     join(a.out, 'report.json'),
     JSON.stringify({ phases, deploy, restart, networkMs }, null, 2),
   );
   writeFileSync(join(a.out, 'report.md'), releaseMarkdown(data, phases));
-  writeFileSync(join(a.out, 'timeline.tsv'), timelineTsv(rows));
   writeFileSync(join(a.out, 'http.tsv'), httpTsv(data.httpCalls ?? []));
-  writeFileSync(join(a.out, 'drops.tsv'), dropsTsv(data.drops ?? []));
   console.log(releaseMarkdown(data, phases));
   if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
   console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));

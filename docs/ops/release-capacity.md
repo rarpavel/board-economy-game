@@ -29,7 +29,7 @@ Server = duration in the load stack's Caddy log; generator = the report, network
 
 - The server's numbers for the three hub calls are given for them together. Whether they include the last second was not noted.
 - So the network alone takes a call that costs the server nothing (`/api/config`) over the 300 ms at p95, and the hub calls are over it on the server too: each made 6–8 queries one after another, with Postgres at its half core (throttled 197 s over the run).
-- Which of the two times the 300 ms limit should read is an open decision. The verdict still uses the generator's.
+- Decided 29.12 (Pasha): the 300 ms limit reads the time on the server, and the time with the network is shown next to it. The limit itself and every other limit stay. This run was judged by the generator's time; by the server's the hub calls would have failed too.
 
 ### Loop lag: the end of a match
 - The 160 five-second samples over 40 ms (of 1350) hold 1.26 match ends each, against 0.39 on average.
@@ -38,7 +38,8 @@ Server = duration in the load stack's Caddy log; generator = the report, network
 ### Changed after this run, not measured on the VPS yet
 1. One statement per journal write instead of five round trips (#1024); hub indexes and fewer queries (#1023).
 2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, with #1024 and #1031 together, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
-3. The generator lets the last matches end on their own time.
+3. The generator lets the last matches end on their own time (#1036).
+4. The HTTP limit reads the time on the server: every call carries an id, and its duration comes from the load stack's Caddy access log. A run whose log misses more than 1% of the calls fails as not measured.
 
 ## Release run, 27.12.2026: red, and why
 
