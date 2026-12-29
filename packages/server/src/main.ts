@@ -12,7 +12,7 @@
  */
 import { devProgressFromEnv } from './meta/dev-level.ts';
 import { randomBytes } from 'node:crypto';
-import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
+import { APP_ORIGIN, createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { loginEmailFromEnv } from './auth/login-email.ts';
 import { authSecretsFromEnv } from './auth/secrets.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
@@ -167,6 +167,7 @@ const auth = createAuth({
   previousSecret,
   db: db?.db ?? null,
   webOrigin,
+  appOrigin: APP_ORIGIN,
   baseURL: env('BETTER_AUTH_URL'),
   limits,
   socialLogins,

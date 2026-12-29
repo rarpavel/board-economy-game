@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'apps/**'
+      - '!apps/ios/**' # apps-ios.yml
       - '.github/workflows/apps.yml'
   # After a merge auto-merge.yml starts it on main (a merge by GITHUB_TOKEN gives no `push` run).
   workflow_dispatch:

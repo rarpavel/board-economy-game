@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
+    "build:app": "node scripts/app-bundle.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
