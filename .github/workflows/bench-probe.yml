@@ -2,7 +2,12 @@ name: bench probe (temporary)
 on:
   push:
     branches: [claude/bench-machine-speed]
-    paths: ['packages/client/e2e-bench/**', 'packages/client/bench/**', '.github/workflows/bench-probe.yml']
+    paths:
+      [
+        'packages/client/e2e-bench/**',
+        'packages/client/bench/**',
+        '.github/workflows/bench-probe.yml',
+      ]
 permissions:
   contents: read
 concurrency:
@@ -15,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        n: [1, 2, 3, 4, 5]
+        slow: [1, 3]
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -25,6 +31,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
-      - run: pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts probe
+      - run: |
+          grep -m1 'model name' /proc/cpuinfo
+          if [ ${{ matrix.slow }} = 3 ]; then
+            sed -i '/^document.getElementById(.board.)?.append(app.canvas);/a const once = app.renderer.render.bind(app.renderer) as (o: unknown) => void; (app.renderer as unknown as { render: (o: unknown) => void }).render = (o) => { once(o); once(o); once(o); };' packages/client/bench/diorama.ts packages/client/bench/life.ts
+            git diff --stat
+          fi
+          pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts diorama life skin-life
         env:
           CI: 'true'
