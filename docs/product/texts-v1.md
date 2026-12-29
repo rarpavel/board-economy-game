@@ -2502,6 +2502,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Рядок | Вхід завершиться там. Цю вкладку можна закрити | You'll finish signing in there. You can close this tab |
 | Кнопка | Відкрити Rollisle | Open Rollisle |
 
+### 4.340 Новіша версія застосунку ✎ v1.12
+
+Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налаштуваннях, лише в застосунку, встановленому файлом, і лише коли є новіший файл і публічне місце, де його взяти (зараз місця немає, тож ніхто її не бачить). `ui.appOld.text`: замість `ui.oldBrowser.text` у застосунку, чий вбудований браузер старіший за мінімум гри (§4.34); той самий текст у заставці `index.html`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.appUpdate.title` | Є новіша версія застосунку | A newer app version is out |
+| `ui.appUpdate.note` | Застосунок сам не оновлюється. Встанови новий поверх старого: прогрес залишиться | The app doesn't update itself. Install the new one over the old one: your progress stays |
+| `ui.appOld.text` | Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом. | This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way. |
+
 ### 4.245 Поле «Далека колонія» ✎ v1.12
 
 Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З550, D810, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [space-skin.md](space-skin.md).
