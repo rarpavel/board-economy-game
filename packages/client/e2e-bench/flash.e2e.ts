@@ -21,10 +21,12 @@ const RUNS = [
 
 for (const { skin, scene } of RUNS)
   test(`${skin}, ${scene}: flashes stay under the limit`, async ({ page }) => {
+    // 45 to 90 s in the dev container; the slowest runners draw four times slower (issue 341).
+    test.setTimeout(660_000);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(`/bench/flash.html?skin=skin.${skin}&size=wide&${scene}`);
     const out = page.getByTestId('bench-result');
-    await expect(out).toHaveAttribute('data-done', 'true', { timeout: 280_000 });
+    await expect(out).toHaveAttribute('data-done', 'true', { timeout: 600_000 });
     const r = JSON.parse((await out.textContent()) ?? '{}') as FlashBenchResult;
     console.log(`flash ${skin} ${scene}: ${JSON.stringify(r)}`);
     expect(r.frames).toBeGreaterThan(500);
