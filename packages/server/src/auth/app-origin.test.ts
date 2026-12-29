@@ -15,6 +15,7 @@ beforeAll(async () => {
     secret: 'test-secret-0123456789-abcdefghijklmnop',
     db: null,
     webOrigin: WEB_ORIGIN,
+    appOrigin: APP_ORIGIN,
   });
   server = createGameServer({ auth, webOrigin: WEB_ORIGIN });
   await server.listen(PORT);

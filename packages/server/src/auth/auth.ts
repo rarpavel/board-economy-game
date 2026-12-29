@@ -86,6 +86,8 @@ export interface AuthOptions {
   readonly db: Db | null;
   /** WEB_ORIGIN: the only browser origin trusted for auth requests; null = none besides the server itself. */
   readonly webOrigin: string | null;
+  /** ADR 0011: the origin of the iPhone app's page (APP_ORIGIN), trusted beside `webOrigin`; the server passes it. */
+  readonly appOrigin?: string;
   /** Public URL of the server (BETTER_AUTH_URL); null = taken from each request. */
   readonly baseURL?: string | null;
   /** Per-IP limits on (tests turn them off). Default true. */
@@ -287,7 +289,7 @@ export function createAuth(options: AuthOptions) {
     // Apple answers with a form post from its own origin (Better Auth's Apple guide).
     trustedOrigins: [
       ...trustedOrigins(options.webOrigin),
-      APP_ORIGIN,
+      ...(options.appOrigin === undefined ? [] : [options.appOrigin]),
       ...(options.socialLogins?.apple === undefined ? [] : ['https://appleid.apple.com']),
     ],
     database,
