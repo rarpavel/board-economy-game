@@ -55,10 +55,10 @@ jobs:
           {
             echo "all=false"
             echo "code=true"
-            echo "server=$(has "^packages/(engine|protocol|bots|skins|server)/|$shared")"
+            echo "server=$(has "^packages/(engine|protocol|bots|table|skins|server)/|$shared")"
             echo "engine=$(has "^packages/engine/|^tools/|^golden/|$shared")"
             echo "deploy=$(has "^deploy/|^packages/server/(src/main\.ts|package\.json)$|$shared")"
-            echo "client=$(has "^packages/(client|engine|protocol|skins|server)/|$shared")"
+            echo "client=$(has "^packages/(client|engine|protocol|table|skins|server)/|$shared")"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
   engine-version:

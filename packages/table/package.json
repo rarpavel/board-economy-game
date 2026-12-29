@@ -1,0 +1,18 @@
+{
+  "name": "@rollisle/table",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rollisle/bots": "workspace:*",
+    "@rollisle/engine": "workspace:*",
+    "@rollisle/protocol": "workspace:*"
+  }
+}

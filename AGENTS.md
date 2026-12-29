@@ -16,12 +16,13 @@ CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every 
 - packages/engine – pure rules: (state, action) → state. Shared by server, client and bots.
 - packages/protocol – Zod schemas of room messages and spectator projection.
 - packages/bots – bot players (3 levels).
+- packages/table – one match at a table without network or Node: match, timers, bots in seats, messages per viewer (З980). Shared by the server's room and the offline match on the device.
 - packages/server – Colyseus rooms, match journal, timers, RNG, auth, DB (Drizzle).
 - packages/client – React UI + PixiJS board diorama.
 - packages/skins – versioned skin packs (JSON manifest + Zod schema + assets).
 - tools/reference-engine – Python reference engine (R9-2) used to export golden replays. Read-only reference, not shipped.
 - docs/product – normative product spec v9 and companions.
-Dependency direction: engine ← protocol ← {bots, server, client}; skins ← {server, client}. One exception: packages/client/src/advice may import @rollisle/bots/advice (З970, loaded on a tap). engine imports nothing from other packages and no I/O, timers or randomness.
+Dependency direction: engine ← protocol ← {bots, server, client}; bots ← table ← server; skins ← {server, client}. One exception: packages/client/src/advice may import @rollisle/bots/advice (З970, loaded on a tap). engine imports nothing from other packages and no I/O, timers or randomness.
 
 ## Workflow
 - One GitHub issue = one branch ({issue-number}-{slug}) = one small PR (reviewable in 15–30 min).
