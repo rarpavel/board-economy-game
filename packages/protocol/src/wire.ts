@@ -5,7 +5,13 @@
 import { z } from 'zod';
 import { ActionEnvelope, JoinOptions, RematchCommand, SeatCommand } from './client.ts';
 import { ReactCommand } from './reactions.ts';
-import { CreateMatchOptions, HostCommand, JoinByCodeOptions, SpectateOptions } from './room.ts';
+import {
+  CreateChallengeOptions,
+  CreateMatchOptions,
+  HostCommand,
+  JoinByCodeOptions,
+  SpectateOptions,
+} from './room.ts';
 import { ServerMessage } from './server.ts';
 
 /** JSON Schema of every room message, by name. */
@@ -47,6 +53,7 @@ export function wireSchemas(): WireSchemas {
   out['join'] = json(JoinOptions);
   out['joinByCode'] = json(JoinByCodeOptions);
   out['create'] = json(CreateMatchOptions);
+  out['createChallenge'] = json(CreateChallengeOptions);
   out['spectate'] = json(SpectateOptions);
   return out;
 }

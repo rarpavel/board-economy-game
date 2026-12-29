@@ -50,6 +50,8 @@ export interface MatchMenuProps {
   readonly soloPause?: boolean;
   /** The match round: from round 5 a surrender earns XP for the rounds played (D150), so «XP 0» is not said. */
   readonly round?: number | undefined;
+  /** Spec §25 З950: leaving ends the challenge; «Здатися» would be the same thing twice. */
+  readonly challenge?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -80,6 +82,7 @@ export function MatchMenu({
   side = false,
   soloPause,
   round,
+  challenge = false,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -237,14 +240,14 @@ export function MatchMenu({
           <ReportProblem />
         </div>
         {/* Clarity audit r4 L7 (З430): the note scrolls with the menu; only the buttons stay at its bottom edge. */}
-        {running && soloPause === true && playing && (
+        {running && soloPause === true && playing && !challenge && (
           <p className="match-menu-call-note" data-testid="solo-pause-note">
             {t('ui.match.pauseNote')}
           </p>
         )}
         {running && (
           <div className="match-menu-exit">
-            {playing && (
+            {playing && !challenge && (
               <button type="button" className="rl-btn2" onClick={() => setAsk('surrender')}>
                 <Icon name="flag" />
                 {t('ui.match.surrender')}
@@ -261,7 +264,9 @@ export function MatchMenu({
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         description={
-          ask === 'leave' ? (
+          challenge ? (
+            t('ui.challenge.leaveInfo')
+          ) : ask === 'leave' ? (
             out || !playing ? (
               t(out ? 'ui.match.leaveOut' : 'ui.match.leaveInfo')
             ) : (

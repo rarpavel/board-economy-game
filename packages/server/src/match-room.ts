@@ -22,6 +22,7 @@ import {
   ACTION_MESSAGE,
   ActionEnvelope,
   ClientActionId,
+  CreateChallengeOptions,
   CreateMatchOptions,
   HOST_MESSAGE,
   HostCommand,
@@ -541,15 +542,29 @@ const INVITE_KEY = 'invite';
 export const INVITE_PENDING_MAX = 4;
 const REJOIN_PENDING_MS = 15_000;
 
+/** What a `create` asks for: a room with these options, or a challenge (З950); null when it asks for neither. */
+function parseCreate(
+  options: unknown,
+): (Omit<CreateMatchOptions, 'seats'> & { seats: number; challenge: Challenge | null }) | null {
+  const challenge = CreateChallengeOptions.safeParse(options);
+  if (challenge.success) {
+    const { challenge: id, ...rest } = challenge.data;
+    const table = challengeById(id);
+    return { ...rest, ...CHALLENGE_ROOM, seats: 1 + table.rivals.length, challenge: table };
+  }
+  const match = CreateMatchOptions.safeParse(options);
+  return match.success ? { ...match.data, challenge: null } : null;
+}
+
 function parseJoin(options: unknown): JoinRequest {
   const version = (o: { protocolVersion: number }): void => {
     // ADR 0003 §6: a different version is told apart from a malformed request; the client asks to update.
     if (o.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
   };
-  const create = CreateMatchOptions.safeParse(options);
-  if (create.success) {
-    version(create.data);
-    return { kind: 'create', hints: create.data.hints ?? true };
+  const create = parseCreate(options);
+  if (create !== null) {
+    version(create);
+    return { kind: 'create', hints: create.hints ?? true };
   }
   const code = JoinByCodeOptions.safeParse(options);
   if (code.success) {
@@ -806,15 +821,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       if (user.suspended && !isSeatRejoin(options) && !returnsToOwnSeat(options, user.id))
         throw new ServerError(403, 'suspended');
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
-      if (
-        MatchRoom.limits !== null &&
-        !isLoopback(ip) &&
-        CreateMatchOptions.safeParse(options).success
-      ) {
+      const create = parseCreate(options);
+      if (MatchRoom.limits !== null && !isLoopback(ip) && create !== null) {
         await createLimit(MatchRoom.limits, user.id);
       }
-      const create = CreateMatchOptions.safeParse(options);
-      if (create.success && create.data.preset === 'firstGame') {
+      if (create?.preset === 'firstGame') {
         // #95 decision 1, D176: one per account, used up here at once (the preset starts on join), so parallel
         // creates cannot both pass and a crash still counts.
         let ok: boolean;
@@ -1594,11 +1605,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       await this.createRematch(pending);
       return;
     }
-    const parsed = CreateMatchOptions.safeParse(options);
-    if (!parsed.success) throw new ServerError(400, 'invalid create options');
-    if (parsed.data.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
-    if (parsed.data.preset !== undefined && parsed.data.challenge !== undefined)
-      throw new ServerError(400, 'invalid create options');
+    const create = parseCreate(options);
+    if (create === null) throw new ServerError(400, 'invalid create options');
+    if (create.protocolVersion !== PROTOCOL_VERSION) throw versionMismatch();
     const persistence = MatchRoom.persistence;
     // D91, D123: while saving lags or the storage is down, running matches go on but new ones don't start.
     if (persistence !== null && !persistence.health.canStartMatches(MatchRoom.now())) {
@@ -1607,14 +1616,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // roomId = matchId (ADR 0006 §1): clients find the match again with joinById.
     this.roomId = randomUUID();
     // #95 decision 1: the preset fixes the room; the client's seats and timing do not count.
-    this.preset = parsed.data.preset === 'firstGame';
-    this.challenge =
-      parsed.data.challenge === undefined ? null : challengeById(parsed.data.challenge);
-    const room = this.preset
-      ? FIRST_GAME
-      : this.challenge !== null
-        ? { seats: 1 + this.challenge.rivals.length, ...CHALLENGE_ROOM }
-        : parsed.data;
+    this.preset = create.preset === 'firstGame';
+    const { challenge, ...asked } = create;
+    this.challenge = challenge;
+    const room = this.preset ? FIRST_GAME : asked;
     this.maxClients = roomPlaces(room.seats);
     this.lobby = new Lobby(room.seats);
     this.settings = new RoomSettingsModel(room.seats, room);
@@ -1630,7 +1635,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           id: this.roomId,
           code: this.code,
           seats: room.seats,
-          settings: this.preset ? { ...FIRST_GAME, ...FIRST_GAME_PACE, preset: 'firstGame' } : room,
+          settings: this.preset
+            ? { ...FIRST_GAME, ...FIRST_GAME_PACE, preset: 'firstGame' }
+            : challenge !== null
+              ? { ...room, challenge: challenge.id }
+              : room,
         });
       } catch (e) {
         console.error('storing the new room failed', (e as Error).message);

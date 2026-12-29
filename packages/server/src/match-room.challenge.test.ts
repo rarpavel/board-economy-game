@@ -44,7 +44,6 @@ async function open(options: object): Promise<{ room: Room; inbox: ServerMessage
   c.auth.token = ((await res.json()) as { token: string }).token;
   const room = await c.create(MATCH_ROOM, {
     protocolVersion: PROTOCOL_VERSION,
-    seats: 4,
     ...options,
   });
   const inbox: ServerMessage[] = [];

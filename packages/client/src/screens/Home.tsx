@@ -22,6 +22,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type EventProps,
+  type ChallengeId,
 } from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
@@ -65,6 +66,7 @@ import { analytics } from '../analytics/instance.ts';
 import { FieldPicker } from '../skin/FieldPicker.tsx';
 import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
 import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
@@ -130,6 +132,10 @@ export interface HomeProps {
   readonly onGather?: (seats: number, friends: Company['friends']) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
+  /** «Випробування» (spec §25 З950). */
+  readonly onChallenge?: (id: ChallengeId) => void;
+  /** Open the list of challenges at once: the player comes back from one. */
+  readonly atChallenges?: boolean;
   /** #95: «Зіграти першу гру» of the solo fork. */
   readonly onFirstGame?: () => void;
   /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
@@ -147,6 +153,8 @@ export function Home({
   onCreate,
   onJoin,
   onSolo,
+  onChallenge,
+  atChallenges = false,
   onFirstGame,
   onInviteFriend,
   onGather,
@@ -172,6 +180,7 @@ export function Home({
   const friendsMode = useRef<HTMLElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
+  const [challenges, setChallenges] = useState(atChallenges);
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
@@ -599,6 +608,14 @@ export function Home({
           )
         )}
       </section>
+      {onChallenge !== undefined && (
+        <ChallengeCard
+          onOpen={() => {
+            setPlaySheet(false);
+            setChallenges(true);
+          }}
+        />
+      )}
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
   );
@@ -776,6 +793,20 @@ export function Home({
           {sub.el}
         </HubPanel>
       )}
+      {onChallenge !== undefined && (
+        <ChallengeSheet
+          open={challenges}
+          busy={busy}
+          onClose={() => setChallenges(false)}
+          onStart={(id) => {
+            closeFork();
+            setFieldJoin(false);
+            // Back on the hub, which shows a failed start.
+            setChallenges(false);
+            onChallenge(id);
+          }}
+        />
+      )}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
         {sub !== null && (
           <div
@@ -880,7 +911,11 @@ export function Home({
             <NewsCard
               newcomer={newcomer}
               hidden={(fork && onFirstGame !== undefined) || notice !== null || returnShown}
-              onOpen={(to) => (to === 'settings' ? setSettings(true) : select(to))}
+              onOpen={(to) => {
+                if (to === 'settings') setSettings(true);
+                else if (to === 'challenges') setChallenges(true);
+                else select(to);
+              }}
             />
           </main>
         )}

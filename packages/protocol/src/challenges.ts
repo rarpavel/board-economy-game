@@ -194,7 +194,9 @@ export function layChallenge(state: MatchState, c: Challenge): MatchState {
 
 export type ChallengeStatus = 'open' | 'won' | 'lost';
 
-type Seen = Pick<ProjectedState, 'status' | 'seats' | 'cells' | 'round' | 'interrupts' | 'result'>;
+type Seen = Pick<ProjectedState, 'status' | 'seats' | 'cells' | 'round'> & {
+  readonly interrupts: readonly unknown[];
+};
 
 /** Holdings of the largest part of one group `you` own, with the group's size: «2 з 3». */
 export function bestGroup(

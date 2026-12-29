@@ -6,7 +6,7 @@ import { appearanceMap } from '../profile/Worn.tsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { screenReaderOn } from '../settings/screenReader.ts';
-import type { ServerMessage, WireEvent } from '@rollisle/protocol';
+import type { ChallengeId, ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
   inviteLink,
@@ -89,6 +89,7 @@ import { matchSoon, warmField } from './warmUp.ts';
 import { resumeAfterReload } from '../net/roomSdk.ts';
 import { leftCodeIs, rememberLeftCode } from '../net/leftMatch.ts';
 import { useOwnNick } from './ownNick.ts';
+import { challengeOfMatch } from '../challenges/progress.ts';
 import {
   callFromLocation,
   callFromUrl,
@@ -699,6 +700,17 @@ export function App({
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   }, [outbox]);
+  /** «До списку» of a challenge: the hub opens with their list. */
+  const [atChallenges, setAtChallenges] = useState(false);
+  /** A challenge is over: its room closes at once (З950), and the table stays on screen under the outcome. */
+  const endChallenge = useCallback((): void => {
+    const c = conn.current;
+    conn.current = null;
+    inRoom.current = false;
+    generation.current += 1;
+    setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+    void c?.leave();
+  }, []);
   /**
    * Postponed Low C20 (scenario audit r5 g1 L-4, spec §25 З481): a friend's code link from the player's own waiting
    * room joins the friend's room first and leaves the own one only once in. A refusal (full, started, a wrong code)
@@ -1204,6 +1216,17 @@ export function App({
     setLastSolo({ seats, options });
     setSelfStart(true);
   };
+  /** «Випробування» (spec §25 З950): the room lays the table and starts itself on join. */
+  const startChallenge = (id: ChallengeId): void => {
+    pendingSolo.current = null;
+    setAtChallenges(false);
+    void enter(() =>
+      withGuest(ENDPOINT, TOKENS, (token) =>
+        RoomConnection.createChallenge(ENDPOINT, id, tabStorage(), stable, token),
+      ),
+    );
+    setSelfStart(true);
+  };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -1259,6 +1282,8 @@ export function App({
           );
         }}
         onSolo={startSolo}
+        onChallenge={startChallenge}
+        atChallenges={atChallenges}
         onReachable={() =>
           setView((v) =>
             v.kind === 'home' && (v.notice === 'network' || v.notice === 'serverBusy')
@@ -1335,6 +1360,7 @@ export function App({
   }
 
   const { session, dropped } = view;
+  const challenge = challengeOfMatch(tabStorage(), session.matchId);
   const restoring = view.restoring === true;
   // A device that knows it is offline is never told the server restarts (network audit r1 M1).
   const serverSide = view.serverSide === true && online;
@@ -1520,6 +1546,22 @@ export function App({
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             onWatch={(allowed) => conn.current?.tapHost({ type: 'watch', allowed })}
+            {...(challenge === null
+              ? {}
+              : {
+                  challenge: {
+                    id: challenge,
+                    onEnd: endChallenge,
+                    onStart: (id: ChallengeId) => {
+                      leaveRoom();
+                      startChallenge(id);
+                    },
+                    onList: () => {
+                      setAtChallenges(true);
+                      leaveRoom();
+                    },
+                  },
+                })}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
             rematchOpenUntil={
               sawPlaying.current === session.matchId ? resultsOpenUntil.current : null
