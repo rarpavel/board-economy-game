@@ -6,6 +6,7 @@
  * and buttons say everything. Two boats and two clouds in the island's clay drift over the water around it (#82);
  * a field in the sky has small ships and rocks instead, one on the sea bed submarines and jellyfish.
  */
+import { useState } from 'react';
 import { hubArt } from '../skin/hubArt.ts';
 import { DEFAULT_ROOM_SKIN, useRoomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
@@ -13,6 +14,8 @@ import cloud from './hub/cloud.webp';
 
 interface Still {
   readonly src: string;
+  /** The small picture of the same view: the device keeps it for every field (З942). */
+  readonly small: string;
   /** The open water at the still's edge, as the board draws it (shaded pack water), for the page around it: a token. */
   readonly water: string;
   /** No open water around the island (a starry sky, the deep): what drifts there instead, with no shadow on water. */
@@ -35,6 +38,7 @@ export function fieldStill(skin: string): Still | null {
   if (own === undefined) return null;
   return {
     src: hubArt(skin, 'still'),
+    small: hubArt(skin, 'thumb'),
     water: own.water,
     ...(own.drift && { drift: { near: hubArt(skin, 'near'), high: hubArt(skin, 'high') } }),
   };
@@ -51,15 +55,31 @@ export function useHubStill(): Still {
 }
 
 export function HubStage({ still }: { still: Still }) {
+  /** Pictures that did not come: without a network a field not kept on the device has only its small one. */
+  const [lost, setLost] = useState<readonly string[]>([]);
+  const lose = (src: string) => () => setLost((l) => (l.includes(src) ? l : [...l, src]));
+  const island = lost.includes(still.src) ? still.small : still.src;
   const { near, high } = still.drift ?? { near: boat, high: cloud };
   return (
     <div className={still.drift ? 'hub-stage sky' : 'hub-stage'} aria-hidden="true">
-      <img className="hub-island" src={still.src} alt="" decoding="async" draggable={false} />
-      {(['cloud far', 'cloud', 'boat far', 'boat'] as const).map((k) => (
-        <span key={k} className={`hub-drift ${k}`}>
-          <img src={k.startsWith('boat') ? near : high} alt="" decoding="async" draggable={false} />
-        </span>
-      ))}
+      {!lost.includes(island) && (
+        <img
+          className="hub-island"
+          src={island}
+          alt=""
+          decoding="async"
+          draggable={false}
+          onError={lose(island)}
+        />
+      )}
+      {(['cloud far', 'cloud', 'boat far', 'boat'] as const).map((k) => {
+        const src = k.startsWith('boat') ? near : high;
+        return lost.includes(src) ? null : (
+          <span key={k} className={`hub-drift ${k}`}>
+            <img src={src} alt="" decoding="async" draggable={false} onError={lose(src)} />
+          </span>
+        );
+      })}
     </div>
   );
 }

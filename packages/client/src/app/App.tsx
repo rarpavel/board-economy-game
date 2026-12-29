@@ -11,6 +11,7 @@ import {
   RoomConnection,
   inviteLink,
   isFirstGame,
+  noteLastMatch,
   hubFailure,
   joinFailure,
   newRoomFailure,
@@ -1250,6 +1251,7 @@ export function App({
       const skin = await fieldOnDevice(roomSkinPref());
       const link = openDeviceMatch(what === 'saved' ? what : { setup: what, skin }, stable);
       setLastDevice(link.setup);
+      noteLastMatch(tabStorage(), link.matchId);
       return link;
     });
     setSelfStart(true);
@@ -1561,7 +1563,8 @@ export function App({
         >
           <MatchScreen
             session={session}
-            ownNick={ownNick}
+            // З942: without a network nobody tells the nick of a player on this device («Гравець 1» in the log).
+            ownNick={ownNick ?? (device ? t('ui.hud.you') : null)}
             feed={feed}
             send={(action) => {
               const seat = session.welcome?.seat;

@@ -1482,6 +1482,7 @@ export const uk = {
   'ui.news.title': 'Що нового',
   'ui.news.ok': 'Зрозуміло',
   'ui.news.boards': 'Чотири нові поля: від космосу до міста під водою',
+  'ui.news.offline': 'Немає інтернету? Грай з ботами просто на пристрої',
   'ui.news.theme': 'Темна тема: увімкни її в Налаштуваннях',
   'ui.news.music': 'У грі є музика, своя для кожного поля',
   'ui.news.story': 'Твоя статистика в Профілі, історія партії на підсумках',
@@ -1559,6 +1560,9 @@ export const uk = {
   'ui.device.saved': 'Незакінчена партія на цьому пристрої, раунд {round}',
   'ui.device.savedChallenge': 'Незакінчене випробування на цьому пристрої: «{name}»',
   'ui.device.continue': 'Продовжити',
+  // docs/product/texts/z942-offline-seams.md §4.421
+  'ui.device.surrenderInfo': 'Останнє місце, майно піде на аукціон',
+  'ui.device.field': 'Твого поля на цьому пристрої ще немає, тож партія піде на полі «{skin}».',
   'ui.advice.title': 'Поради після партії',
   'ui.advice.open': 'Показати поради',
   'ui.advice.busy': 'Переглядаємо партію…',

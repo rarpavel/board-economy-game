@@ -12,6 +12,10 @@ export interface KeepHost {
   readonly loaded: () => readonly string[];
   /** Directory of the player's field pack, ending in `/`; null when this build has no packs. */
   readonly pack: string | null;
+  /** Another field's pack: the unfinished device match may be on it, and a new build starts a new copy (З942). */
+  readonly savedPack?: string | null;
+  /** Small pictures of every field for the hub's picker (З942). */
+  readonly thumbs?: readonly string[];
   readonly fetch: (url: string, init?: RequestInit) => Promise<Response>;
   readonly caches: Pick<CacheStorage, 'keys' | 'open' | 'delete'>;
 }
@@ -57,12 +61,15 @@ export async function keepCopy(host: KeepHost): Promise<boolean> {
     await cache.put(url, res.clone());
     return res;
   };
-  // The field first: a player who already has the page may have picked another one since.
-  if (host.pack !== null) {
-    const { pack } = host;
+  const addPack = async (pack: string): Promise<void> => {
     const manifest: unknown = await (await add(`${pack}manifest.json`)).json();
     await Promise.all(packFiles(manifest).map((f) => add(`${pack}${f}`)));
-  }
+  };
+  // The field first: a player who already has the page may have picked another one since.
+  if (host.pack !== null) await addPack(host.pack);
+  // Without these the game still opens, only plainer, so a missing one does not leave the player without a copy.
+  if (host.savedPack != null) await addPack(host.savedPack).catch(() => undefined);
+  await Promise.allSettled((host.thumbs ?? []).map(add));
   if ((await cache.match(COPY_PAGE, { ignoreVary: true })) === undefined) {
     const loaded = host.loaded().filter((f) => f.startsWith('/assets/') && !SOUND.test(f));
     await Promise.all([...new Set([...pageFiles(host.doc), ...loaded])].map(add));

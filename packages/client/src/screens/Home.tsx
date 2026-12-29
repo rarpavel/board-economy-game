@@ -70,6 +70,7 @@ import { FieldPicker } from '../skin/FieldPicker.tsx';
 import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
 import { DeviceCard, DeviceNote } from '../device/DeviceCard.tsx';
+import { savedDeviceMatch } from '../device/deviceMatch.ts';
 import type { DeviceSetup } from '../device/deviceLink.ts';
 import { useOnline } from '../net/online.ts';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
@@ -194,6 +195,7 @@ export function Home({
     (noNetwork || notice === 'network' || notice === 'serverBusy' || notice === 'serverFull');
   /** The server cannot be asked at all: the room's own button and settings step aside. */
   const deviceOnly = cut && noNetwork;
+  const [deviceSaved] = useState(() => savedDeviceMatch() !== null);
   /** With a network but no room on the server the player picks where a challenge runs. */
   const [challengeHere, setChallengeHere] = useState(true);
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(deviceStorage()));
@@ -841,6 +843,19 @@ export function Home({
       }}
     />
   );
+  /** З942: while a match on the server waits and can be reached, its card is the only one above «Грати»; this one follows the tiles. */
+  const deviceCard = onDevice !== undefined && (
+    <DeviceCard
+      offline={noNetwork}
+      failed={notice === 'network'}
+      busy={busy}
+      onContinue={() => {
+        closeFork();
+        setFieldJoin(false);
+        onDevice('saved');
+      }}
+    />
+  );
   // One shell for every state, so the bar keeps its focus and the hub its scroll when a destination opens. Under a
   // panel only the hub's content is inert: the rail and the bar stay live (round 2 re-audit H8).
   const hidden = sub !== null && wide ? { inert: true, 'aria-hidden': true } : {};
@@ -919,7 +934,9 @@ export function Home({
               ) &&
               // Scenario audit r7 g3 L-1 (З428): the waiting room was not left to close; its match goes on (the
               // return card says so), so «за 30 хв партію так і не почали» would be wrong.
-              !(notice === 'expired' && returnShown) && (
+              !(notice === 'expired' && returnShown) &&
+              // З942: «Немає інтернету. Можна зіграти…» already says it.
+              !(notice === 'network' && deviceOnly && !deviceSaved) && (
                 <>
                   <Banner tone="hint" role="alert" testId="notice">
                     {t(NOTICE[notice], { email: OPERATOR_EMAIL })}
@@ -948,17 +965,7 @@ export function Home({
                 }}
               />
             )}
-            {onDevice !== undefined && (
-              <DeviceCard
-                offline={noNetwork}
-                busy={busy}
-                onContinue={() => {
-                  closeFork();
-                  setFieldJoin(false);
-                  onDevice('saved');
-                }}
-              />
-            )}
+            {!(returnShown && !noNetwork) && deviceCard}
             {sub === null && inbox}
             {!landscape && cards}
 
@@ -981,6 +988,7 @@ export function Home({
             )}
 
             {hubPlay}
+            {returnShown && !noNetwork && deviceCard}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
             {!wide && consent}
@@ -991,7 +999,8 @@ export function Home({
               onOpen={(to) => {
                 if (to === 'settings') setSettings(true);
                 else if (to === 'challenges') setChallenges(true);
-                else select(to);
+                else if (to !== 'play') select(to);
+                else if (!wide) openPlay();
               }}
             />
           </main>

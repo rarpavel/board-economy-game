@@ -1471,6 +1471,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.news.title': "What's new",
   'ui.news.ok': 'Got it',
   'ui.news.boards': 'Four new boards, from space to a city under the sea',
+  'ui.news.offline': 'No internet? Play against bots right on your device',
   'ui.news.theme': 'Dark theme: turn it on in Settings',
   'ui.news.music': 'The game has music now, its own for each board',
   'ui.news.story': 'Your stats in Profile, the story of a match on its results',
@@ -1547,6 +1548,9 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.device.saved': 'Unfinished match on this device, round {round}',
   'ui.device.savedChallenge': 'Unfinished challenge on this device: “{name}”',
   'ui.device.continue': 'Continue',
+  // docs/product/texts/z942-offline-seams.md §4.421
+  'ui.device.surrenderInfo': 'Last place, your properties go to auction',
+  'ui.device.field': 'Your board is not on this device yet, so the match will be on “{skin}”.',
   'ui.advice.title': 'Advice after the match',
   'ui.advice.open': 'Show advice',
   'ui.advice.busy': 'Going through the match…',
