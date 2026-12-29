@@ -37,7 +37,7 @@ import { setScreen } from '../analytics/taps.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { soloLimitMin, useNewcomer } from './soloLimit.ts';
 import { realMin } from './roomSettings.ts';
-import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
+import { lastBotLevel, loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
 import { closeOnBack } from '../ui/overlay/backCloses.ts';
@@ -69,6 +69,9 @@ import { analytics } from '../analytics/instance.ts';
 import { FieldPicker } from '../skin/FieldPicker.tsx';
 import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { DeviceCard, DeviceNote } from '../device/DeviceCard.tsx';
+import type { DeviceSetup } from '../device/deviceLink.ts';
+import { useOnline } from '../net/online.ts';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
@@ -150,6 +153,8 @@ export interface HomeProps {
   readonly onChallenge?: (id: ChallengeId) => void;
   /** Open the list of challenges at once: the player comes back from one. */
   readonly atChallenges?: boolean;
+  /** Spec §25 З980: a match with bots on this device, without the server; `'saved'` goes on with the unfinished one. */
+  readonly onDevice?: (what: DeviceSetup | 'saved') => void;
   /** #95: «Зіграти першу гру» of the solo fork. */
   readonly onFirstGame?: () => void;
   /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
@@ -169,6 +174,7 @@ export function Home({
   onSolo,
   onChallenge,
   atChallenges = false,
+  onDevice,
   onFirstGame,
   onInviteFriend,
   onGather,
@@ -177,6 +183,19 @@ export function Home({
   onReachable,
 }: HomeProps) {
   const { t } = useI18n();
+  const online = useOnline();
+  /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
+  const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
+  /** Some browsers say «offline» with a working network (a VPN): a server that has just answered counts for more. */
+  const noNetwork = !online && botLevel === null;
+  /** З980: no way to the server now, so a match with bots is offered on the device (D1244). */
+  const cut =
+    onDevice !== undefined &&
+    (noNetwork || notice === 'network' || notice === 'serverBusy' || notice === 'serverFull');
+  /** The server cannot be asked at all: the room's own button and settings step aside. */
+  const deviceOnly = cut && noNetwork;
+  /** With a network but no room on the server the player picks where a challenge runs. */
+  const [challengeHere, setChallengeHere] = useState(true);
   const [last, setLast] = useState<PlayChoice | null>(() => loadPlayChoice(deviceStorage()));
   const choose = (c: PlayChoice): void => {
     savePlayChoice(deviceStorage(), c);
@@ -275,8 +294,6 @@ export function Home({
     },
     [],
   );
-  /** #97 decision 5: the level the solo bots get, read again after Settings (the lock may have changed). */
-  const [botLevel, setBotLevel] = useState<BotLevel | null>(null);
   // Round-3 audit u4 M7: «Грати» names the limit the solo room will really get (20 min for a newcomer, D143).
   const newcomer = useNewcomer();
   // Retention audit r2 M6 (З264): after the first match the solo clock is the player's to pick, like a friends room;
@@ -302,7 +319,7 @@ export function Home({
     return () => {
       live = false;
     };
-  }, [soloOffered, settings]);
+  }, [soloOffered, settings, online]);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -455,13 +472,17 @@ export function Home({
     );
   }
 
-  const startBots = (): void => {
+  const startBots = (onThisDevice: boolean): void => {
     if (onSolo === undefined) return;
     closeFork();
     choose('bots');
     // Back on the hub, so a failed start shows its notice there instead of behind the sheet.
     setPlaySheet(false);
     setFieldJoin(false);
+    if (onThisDevice) {
+      onDevice?.({ kind: 'solo', seats: bots + 1, limitMin: soloLimit, level: lastBotLevel() });
+      return;
+    }
     onSolo(bots + 1, {
       noTimers,
       calmPace: calmPace && !noTimers,
@@ -486,13 +507,13 @@ export function Home({
           </h2>
           <p className="meta">{t('ui.hub.vsBotsDesc')}</p>
           <p className="meta" data-testid="solo-limit">
-            {noTimers
+            {noTimers || deviceOnly
               ? t('ui.tempo.notimers.desc')
               : t('ui.tempo.normal.desc', { 'room.realMin': soloReal })}
           </p>
-          {botLevel !== null && (
+          {(botLevel !== null || deviceOnly) && (
             <p className="meta" data-testid="solo-bot-level">
-              {t(`ui.hub.botLevel.${botLevel}`)}
+              {t(`ui.hub.botLevel.${botLevel ?? lastBotLevel()}`)}
             </p>
           )}
           <Stepper
@@ -519,24 +540,41 @@ export function Home({
               valueTestId="solo-limit-value"
             />
           )}
-          <Switch
-            testId="solo-notimers"
-            checked={noTimers}
-            onChange={setNoTimers}
-            label={t('ui.tempo.notimers.desc')}
-            hint={t('ui.tempo.notimers.hint')}
-          />
-          <Switch
-            testId="solo-calm"
-            checked={calmPace}
-            disabled={noTimers}
-            onChange={setCalmPace}
-            label={t('ui.tempo.calm.name')}
-            hint={t('ui.tempo.calm.desc')}
-          />
-          <ContextButton disabled={busy} onClick={startBots}>
-            {t('ui.hub.startBots')}
-          </ContextButton>
+          {!deviceOnly && (
+            <>
+              <Switch
+                testId="solo-notimers"
+                checked={noTimers}
+                onChange={setNoTimers}
+                label={t('ui.tempo.notimers.desc')}
+                hint={t('ui.tempo.notimers.hint')}
+              />
+              <Switch
+                testId="solo-calm"
+                checked={calmPace}
+                disabled={noTimers}
+                onChange={setCalmPace}
+                label={t('ui.tempo.calm.name')}
+                hint={t('ui.tempo.calm.desc')}
+              />
+              <ContextButton disabled={busy} onClick={() => startBots(false)}>
+                {t('ui.hub.startBots')}
+              </ContextButton>
+            </>
+          )}
+          {cut && (
+            <>
+              <DeviceNote />
+              <Button
+                variant={deviceOnly ? 'primary' : 'secondary'}
+                data-testid="device-start"
+                disabled={busy}
+                onClick={() => startBots(true)}
+              >
+                {t('ui.device.start')}
+              </Button>
+            </>
+          )}
         </section>
       )}
 
@@ -818,13 +856,16 @@ export function Home({
         <ChallengeSheet
           open={challenges}
           busy={busy}
+          device={!cut ? null : deviceOnly ? 'only' : challengeHere}
+          onDevice={setChallengeHere}
           onClose={() => setChallenges(false)}
           onStart={(id) => {
             closeFork();
             setFieldJoin(false);
             // Back on the hub, which shows a failed start.
             setChallenges(false);
-            onChallenge(id);
+            if (cut && (deviceOnly || challengeHere)) onDevice?.({ kind: 'challenge', id });
+            else onChallenge(id);
           }}
         />
       )}
@@ -907,6 +948,17 @@ export function Home({
                 }}
               />
             )}
+            {onDevice !== undefined && (
+              <DeviceCard
+                offline={noNetwork}
+                busy={busy}
+                onContinue={() => {
+                  closeFork();
+                  setFieldJoin(false);
+                  onDevice('saved');
+                }}
+              />
+            )}
             {sub === null && inbox}
             {!landscape && cards}
 
@@ -917,10 +969,13 @@ export function Home({
                 onClose={() => setFork(false)}
                 onDone={(next) => {
                   setFork(false);
-                  if (next === 'firstGame') {
+                  // З980: the first game needs the server; what a match on the device is stands beside its button.
+                  if (deviceOnly) {
+                    if (!wide) openPlay();
+                  } else if (next === 'firstGame') {
                     setFieldJoin(false);
                     onFirstGame();
-                  } else startBots();
+                  } else startBots(false);
                 }}
               />
             )}

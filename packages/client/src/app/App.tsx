@@ -23,6 +23,7 @@ import {
   type MatchLink,
 } from '../net/connection.ts';
 import type { DeviceSetup } from '../device/deviceLink.ts';
+import { fieldOnDevice } from '../offline/field.ts';
 import { dropDeviceMatch, isDeviceMatch } from '../device/deviceMatch.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
@@ -1246,10 +1247,8 @@ export function App({
     pendingSolo.current = null;
     void enter(async () => {
       const { openDeviceMatch } = await retryImport(() => import('../device/deviceLink.ts'));
-      const link = openDeviceMatch(
-        what === 'saved' ? what : { setup: what, skin: roomSkinPref() },
-        stable,
-      );
+      const skin = await fieldOnDevice(roomSkinPref());
+      const link = openDeviceMatch(what === 'saved' ? what : { setup: what, skin }, stable);
       setLastDevice(link.setup);
       return link;
     });
@@ -1311,6 +1310,7 @@ export function App({
         }}
         onSolo={startSolo}
         onChallenge={startChallenge}
+        onDevice={startDevice}
         atChallenges={atChallenges}
         onReachable={() =>
           setView((v) =>

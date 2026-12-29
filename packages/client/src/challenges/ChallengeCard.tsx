@@ -4,8 +4,10 @@ import type { ChallengeId } from '@rollisle/protocol';
 import { importOrReloadOnce, reloadPage } from '../app/retryImport.ts';
 import { keepInTabOverReload, tabStorage } from '../app/storage.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Switch } from '../ui/forms/index.ts';
 import { Button } from '../ui/index.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
+import { DeviceNote } from '../device/DeviceCard.tsx';
 import { CHALLENGE_COUNT, passedChallenges } from './progress.ts';
 
 const importList = () => import('./ChallengeList.tsx');
@@ -40,11 +42,16 @@ export function ChallengeCard({ onOpen }: { readonly onOpen: () => void }) {
 export function ChallengeSheet({
   open,
   busy,
+  device = null,
+  onDevice,
   onClose,
   onStart,
 }: {
   readonly open: boolean;
   readonly busy: boolean;
+  /** Spec §25 З980: runs on this device (`'only'`: no other way now) or not; null = the question does not arise. */
+  readonly device?: boolean | 'only' | null;
+  readonly onDevice?: (on: boolean) => void;
   readonly onClose: () => void;
   readonly onStart: (id: ChallengeId) => void;
 }) {
@@ -58,6 +65,15 @@ export function ChallengeSheet({
       size="tall"
       testId="challenge-sheet"
     >
+      {typeof device === 'boolean' && onDevice !== undefined && (
+        <Switch
+          testId="challenge-on-device"
+          checked={device}
+          onChange={onDevice}
+          label={t('ui.device.start')}
+        />
+      )}
+      {(device === 'only' || device === true) && <DeviceNote />}
       <Suspense fallback={null}>
         <ChallengeList passed={passedChallenges()} busy={busy} onStart={onStart} />
       </Suspense>
