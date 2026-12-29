@@ -19,6 +19,7 @@
  * - `GET /api/profile/matches` → `{ matches }`, the last 5 finished matches for «Профіль» (retention audit r2 M5)
  * - `GET /api/profile/matches/{matchId}/story` → `{ story }`, how the player's own match went (З640); null until the
  *   meta job counted it, and for a match the player did not sit in
+ * - `GET /api/profile/matches/{matchId}` → `{ match }`, one finished match of the player (З750); 404 for anyone else's
  * - `GET /api/profile/stats` → `{ matches, wins, role, rents }`, the player's own numbers for «Профіль» (З650)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
@@ -36,6 +37,7 @@ import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
 import { historyOf } from '../meta/history.ts';
 import { storyOf } from '../meta/story.ts';
+import { pastMatchOf } from '../meta/past-match.ts';
 import { statsOf } from '../meta/stats.ts';
 import { cancelledByUpdateOf, lastResultOf } from '../meta/last-result.ts';
 import { appearanceOf, equip, equipEvent } from './appearance.ts';
@@ -83,6 +85,7 @@ export const PROGRESS_PATH = '/api/profile/progress';
 export const LAST_RESULT_PATH = '/api/profile/last-result';
 export const HISTORY_PATH = '/api/profile/matches';
 export const STORY_PATH = /^\/api\/profile\/matches\/([^/]+)\/story$/;
+export const PAST_MATCH_PATH = /^\/api\/profile\/matches\/([^/]+)$/;
 export const STATS_PATH = '/api/profile/stats';
 export const GOALS_PATH = '/api/goals';
 export const GOALS_REPLACE_PATH = '/api/goals/replace';
@@ -422,6 +425,12 @@ export async function handleShop(
       return id.success
         ? send(res, 200, { story: await storyOf(db, me, id.data) })
         : send(res, 404);
+    }
+    const past = PAST_MATCH_PATH.exec(path);
+    if (past !== null && method === 'GET') {
+      const id = Uuid.safeParse(past[1]);
+      const match = id.success ? await pastMatchOf(db, me, id.data) : null;
+      return match === null ? send(res, 404) : send(res, 200, { match });
     }
     if (path === STATS_PATH && method === 'GET') {
       return send(res, 200, await statsOf(db, me));

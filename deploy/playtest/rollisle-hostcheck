@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Five-minute look at the VPS (timer rollisle-hostcheck.timer): disk, memory, the kernel's OOM killer, the game's
-# containers and the age of the newest local dump. Anything wrong goes to rollisle-alert (Sentry, tag `ops`), at most
-# once in 6 hours per kind and subject. Read-only: it changes nothing on the machine. Installed as /usr/local/sbin/rollisle-hostcheck.
+# containers and the age of the newest local dump; it also has rollisle-backup copy the list of deleted players (З830)
+# off the database. Anything wrong goes to rollisle-alert (Sentry, tag `ops`), at most
+# once in 6 hours per kind and subject. Otherwise read-only. Installed as /usr/local/sbin/rollisle-hostcheck.
 set -uo pipefail
 
 STATE_DIR=${STATE_DIR:-/var/lib/rollisle}
@@ -61,6 +62,13 @@ elif [ $(($(date +%s) - ${newest%.*})) -gt $((DUMP_MAX_HOURS * 3600)) ]; then
   bad ops.backup "the newest local dump is $((($(date +%s) - ${newest%.*}) / 3600)) hours old: check rollisle-backup.service" local
 else
   good ops.backup local
+fi
+
+# The list of deleted players, outside the database and off the machine: a restore deletes them again from it.
+if timeout 120 "${BACKUP:-/usr/local/sbin/rollisle-backup}" deletions > /dev/null; then
+  good ops.backup deletions
+else
+  bad ops.backup 'the list of deleted players was not copied: sudo rollisle-backup deletions (docs/ops/backups.md)' deletions
 fi
 
 # An update that waits far longer than a match lasts (rollisle-deploy, MAX_WAIT_SEC is 6 hours).

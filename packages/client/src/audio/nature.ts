@@ -182,3 +182,23 @@ export function wind(rate: number, hz: number): Samples {
   }
   return out;
 }
+
+/** Steam let off somewhere behind the houses: a soft hiss of three seconds that swells quickly and dies slowly. */
+export function steam(rate: number): Samples {
+  const seconds = 3;
+  const len = Math.ceil(seconds * rate);
+  const out = new Float32Array(len);
+  const rnd = noise(0x57ea);
+  const a = 1 - Math.exp((-2 * Math.PI * 5200) / rate);
+  const b = 1 - Math.exp((-2 * Math.PI * 2400) / rate);
+  let high = 0;
+  let low = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / rate;
+    const env = t < 0.5 ? Math.sin(Math.PI * t) ** 2 : ((seconds - t) / (seconds - 0.5)) ** 2.4;
+    high += a * (rnd() - high);
+    low += b * (high - low);
+    out[i] = (high - low) * env;
+  }
+  return out;
+}
