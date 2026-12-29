@@ -223,6 +223,10 @@ const page = await fetch(`${BASE}/`);
 assert.equal(page.status, 200);
 const index = await page.text();
 assert.match(index, /<div id="root">/);
+// The phone check (docs/release/phone-check.md) is a page of its own beside the client.
+const phoneCheck = await fetch(`${BASE}/phone-check/`);
+assert.equal(phoneCheck.status, 200);
+assert.match(await phoneCheck.text(), /src="\/phone-check\/assets\/[^"]+\.js"/);
 // З601: the page and its script come as the brotli copies made at the image build, as they were built.
 const script = /src="(\/assets\/[^"]+\.js)"/.exec(index)?.[1];
 assert(script !== undefined, 'the page has no script');

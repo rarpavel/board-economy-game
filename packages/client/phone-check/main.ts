@@ -28,6 +28,7 @@ const start = byId<HTMLButtonElement>('start');
 const notify = byId<HTMLButtonElement>('notify');
 const copy = byId<HTMLButtonElement>('copy');
 const model = byId<HTMLInputElement>('model');
+const place = byId<HTMLSelectElement>('place');
 const status = byId('status');
 const board = byId('board');
 const report = byId('report');
@@ -39,10 +40,13 @@ const source = skinSource(
   import.meta.env['VITE_SKINS_URL'] as string | undefined,
 );
 
+/** BoardCanvas's FILL_MIN_RESOLUTION; not imported, or React would load with the page. */
+const FILL_FLOOR = 0.5;
+
 let result: PhoneCheck | null = null;
 function show(): void {
   if (result === null) return;
-  result = { ...result, model: model.value };
+  result = { ...result, model: model.value, place: place.value };
   report.textContent = reportText(result);
 }
 
@@ -63,15 +67,26 @@ async function run(): Promise<void> {
   let bench: PhoneCheck['bench'] = null;
   try {
     // After the tap, so its time and size count, as the match screen's do in the game.
-    const [{ runDiorama }, { loadSkin }] = await Promise.all([
-      import('../bench/runDiorama.ts'),
-      import('../src/skin/loadSkin.ts'),
-    ]);
+    const [{ runDiorama, PHONE_CANVAS }, { loadSkin }, { fittedResolution, lowPowerHere }] =
+      await Promise.all([
+        import('../bench/runDiorama.ts'),
+        import('../src/skin/loadSkin.ts'),
+        import('../src/board/pixiApp.ts'),
+      ]);
     bench = await runDiorama({
       board,
       seconds,
       longMs: 50,
       scene: 'phone',
+      // As the match's full-screen board (BoardCanvas `fill`), so a weak phone is not asked for more pixels than there.
+      resolution: fittedResolution(
+        innerWidth / PHONE_CANVAS.width,
+        devicePixelRatio,
+        lowPowerHere(),
+        PHONE_CANVAS.width,
+        PHONE_CANVAS.height,
+        FILL_FLOOR,
+      ),
       loadSkin: () =>
         source === null
           ? Promise.resolve(null)
@@ -89,6 +104,7 @@ async function run(): Promise<void> {
   board.replaceChildren();
   result = {
     model: model.value,
+    place: place.value,
     toldModel: await toldModel(),
     userAgent: navigator.userAgent,
     screen: `${screen.width}×${screen.height}, щільність ${devicePixelRatio}`,
@@ -111,6 +127,7 @@ async function run(): Promise<void> {
 
 start.addEventListener('click', () => void run());
 model.addEventListener('input', show);
+place.addEventListener('change', show);
 notify.addEventListener('click', () => {
   void showNotice().then((answer) => {
     if (result === null) return;

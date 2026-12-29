@@ -61,6 +61,8 @@ export async function showNotice(): Promise<NotifyAnswer> {
       body: 'Сповіщення працюють',
       icon: '/icon-192.png',
       tag: 'phone-check',
+      // A tap comes back to this page, not to the hub in its place: the report lives only here.
+      data: { url: location.pathname + location.search },
     });
     return 'shown';
   } catch {

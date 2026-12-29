@@ -22,6 +22,7 @@ const check: PhoneCheck = {
   toldModel: '',
   userAgent: 'UA',
   screen: '393×851, щільність 2.75',
+  place: 'Telegram',
   inApp: false,
   installed: false,
   socketMs: 120,
@@ -55,6 +56,7 @@ describe('reportText', () => {
     expect(text).toContain('Телефон: Pixel 4a\n');
     expect(text).toContain('(WebSocket): так, 120 мс');
     expect(text).toContain('Екран не гасне: так');
+    expect(text).toContain('Відкрито: Telegram');
     expect(text).toContain('Плавність: так');
     expect(text).toContain('59.8 за секунду, p95 17.1 мс');
     expect(text).toContain('2.3 с від натискання, завантажено 1.23 МБ');

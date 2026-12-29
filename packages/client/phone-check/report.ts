@@ -17,6 +17,8 @@ export interface PhoneCheck {
   readonly toldModel: string;
   readonly userAgent: string;
   readonly screen: string;
+  /** Where the person says the link was opened: not every messenger names itself. */
+  readonly place: string;
   readonly inApp: boolean;
   readonly installed: boolean;
   readonly socketMs: number | null;
@@ -67,7 +69,7 @@ export function reportText(c: PhoneCheck): string {
     `Телефон: ${c.model.trim() || 'не вказано'}${c.toldModel === '' ? '' : ` (браузер каже: ${c.toldModel})`}`,
     `Браузер: ${c.userAgent}`,
     `Екран: ${c.screen}`,
-    `Всередині іншої програми: ${yes(c.inApp)}; встановлена гра: ${yes(c.installed)}`,
+    `Відкрито: ${c.place} (за ознаками браузера всередині іншої програми: ${yes(c.inApp)}); встановлена гра: ${yes(c.installed)}`,
     `Зв'язок із сервером гри (WebSocket): ${c.socketMs === null ? 'ні' : `так, ${c.socketMs} мс`}`,
     `Екран не гасне: ${WAKE[c.wakeLock]}`,
     `Сповіщення від сервера (push): ${c.pushApi ? 'браузер уміє' : 'браузер не вміє'}`,

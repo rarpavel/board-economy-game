@@ -36,13 +36,16 @@ export interface BenchResult {
 
 const START_MS = 2_000;
 
+/** The match's board on a phone held upright, canvas px. */
+export const PHONE_CANVAS = { width: 600, height: 1300 };
+
 /**
  * Re-audit r2 island 4 M4: the scene a player gets, not only the 600 × 390 slice. `?scene=phone`: a phone held
  * upright, the canvas 600 × 1300 at resolution 1.3 (1.32 MP, as the match frame); `?scene=wide`: 600 × 390 at 3.07
  * (2.2 MP, the pixel budget on a tablet or a desktop at DPR 2). Both with the island's life on, as in a match.
  */
 const SCENES: Record<string, { width: number; height: number; resolution: number }> = {
-  phone: { width: 600, height: 1300, resolution: 1.3 },
+  phone: { ...PHONE_CANVAS, resolution: 1.3 },
   wide: { width: 600, height: 390, resolution: 3.07 },
 };
 
@@ -59,6 +62,8 @@ export interface BenchOptions {
   readonly longMs: number;
   /** One of SCENES, or null for the 600 × 390 slice. */
   readonly scene: string | null;
+  /** Backing px per canvas px instead of the scene's own: the phone check draws what the game would on that phone. */
+  readonly resolution?: number;
   readonly loadSkin: () => Promise<LoadedSkin | null>;
   /** The board is up with its pack and the first frame is about to be drawn. */
   readonly onFirstFrame?: () => void;
@@ -126,7 +131,8 @@ export async function runDiorama(opts: BenchOptions): Promise<BenchResult> {
   const positions = new Map<number, number>([1, 2, 3, 4, 5].map((p) => [p, p * 6]));
   view.placeTokens(positions);
   // The match's size, laid out after the skin as BoardCanvas does once the board is up.
-  if (sized !== undefined) view.resize(sized.width, sized.height, sized.resolution);
+  if (sized !== undefined)
+    view.resize(sized.width, sized.height, opts.resolution ?? sized.resolution);
 
   view.setMotion('normal', lowPower);
   if (sized !== undefined) view.setLife(true);

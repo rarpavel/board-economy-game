@@ -3,18 +3,22 @@
 https://play.rollisle.com/phone-check/ answers on a real phone what no emulator can. It needs no account and opens no room; it sends nothing about the device. The person copies the text at the end and sends it to us.
 
 ## For the person (about 2 minutes per place)
-1. Open the link, type the phone's model, press «Почати перевірку» and leave the phone alone for a minute.
+1. Open the link, type the phone's model, choose where the link was opened, press «Почати перевірку» and leave the phone alone for a minute.
 2. Press «Перевірити сповіщення», allow them; a notice «Сповіщення працюють» should show.
 3. Press «Скопіювати результат» and send the text.
 4. Do the same where the link opens differently: Safari and the installed game on an iPhone, Chrome on Android, the link opened inside Telegram and inside Instagram.
 
 The installed game on an iPhone opens at the home screen and has no address bar: there, check the game itself (a match keeps the screen on, «Твій хід» comes as a notice).
 
+Good to know:
+- Allowing notices here does not switch on the game's own: do that in the game, Налаштування. Refusing them here blocks them for the game too, in that browser.
+- A page left open while the game is updated may say «поле не запустилось». Open it again.
+
 ## What each line answers
 
 | Line | Question | Where it goes |
 | --- | --- | --- |
-| Плавність, Кадри | 60 s of the match's board (canvas 600×1300, the Ukrainian pack, 5 pawns hopping, buildings, coins): ≥ 55 fps, p95 ≤ 20 ms, no frame over 50 ms. Frames over 50 ms in the first 2 s, while the pictures go to the GPU, are also counted apart | #8, an ADR; row 5 of [checklist.md](checklist.md) |
+| Плавність, Кадри | 60 s of the match's board (as many pixels as the game draws on that phone, the Ukrainian pack, 5 pawns hopping, buildings, coins): ≥ 55 fps, p95 ≤ 20 ms, no frame over 50 ms. Frames over 50 ms in the first 2 s, while the pictures go to the GPU, are also counted apart | #8, an ADR; row 5 of [checklist.md](checklist.md) |
 | Перший кадр поля | Time from the tap and bytes over the network. Open the page anew for a cold number: a second run comes from the cache | #8 (≤ 5 MB); row 5 |
 | Екран не гасне | Screen Wake Lock held through the run without a touch | #11 |
 | Зв'язок із сервером гри | A WebSocket to the live server opens here. Joining a room in the same browser is still to be tried by hand | #11 |
