@@ -18,6 +18,7 @@ import { catalogueOf, SHOP_ITEMS } from '../shop/catalogue.ts';
 import { handleShop } from '../shop/http.ts';
 import { achievementsOf, type AchievementView } from './achievements-store.ts';
 import { syncFieldAchievements } from './field-achievements.ts';
+import { leaguePointsOfMatch } from './league-store.ts';
 import { runNextMetaJob } from './worker.ts';
 
 const T0 = new Date('2027-03-01T12:00:00Z');
@@ -230,7 +231,7 @@ describe('where it runs (D1171)', () => {
       .select()
       .from(matchResults)
       .where(and(eq(matchResults.matchId, id), eq(matchResults.userId, a)));
-    const named = (mine?.xpBreakdown as { unlocked?: string[] }).unlocked ?? [];
+    const named = (mine?.xpBreakdown as { fields?: string[] }).fields ?? [];
     expect(named.filter((x) => /^F0|F91/.test(x))).toEqual([]);
     expect((await achievementsOf(h.db, a)).find((v) => v.id === 'F91')?.unlockedAt).toBeTruthy();
   });
@@ -242,14 +243,19 @@ describe('where it runs (D1171)', () => {
     const results = await h.db.select().from(matchResults).where(eq(matchResults.matchId, id));
     const named = (userId: string): string[] =>
       (
-        (results.find((r) => r.userId === userId)?.xpBreakdown as { unlocked?: string[] })
-          .unlocked ?? []
+        (results.find((r) => r.userId === userId)?.xpBreakdown as { fields?: string[] }).fields ??
+        []
       )
         .filter((x) => x.startsWith('F'))
         .sort();
     expect(named(a)).toEqual(['F05', 'F91']);
     expect(named(b)).toEqual(['F05']);
     expect(await open(a)).toEqual(['F01', 'F02', 'F03', 'F04', 'F05', 'F91']);
+    // Never in `unlocked`: a room and a client from before З910 read that and have no text for them.
+    const told = await leaguePointsOfMatch(h.db, id);
+    expect(told?.find((r) => r.seat === 0)?.fields).toEqual(['F05', 'F91']);
+    expect(told?.find((r) => r.seat === 0)?.rewards?.unlocked.join()).toMatch(/^G01/);
+    expect(told?.flatMap((r) => r.rewards?.unlocked ?? []).join()).not.toContain('F');
 
     // Too short to count (M7): it gives no board.
     const [c, d] = [await user(), await user()];
