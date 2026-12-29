@@ -149,6 +149,9 @@ function useWatch({ matchId, connect = connectHere, token = hubToken }: WatchScr
       // The room may speak before the join is answered here.
       let open = false;
       try {
+        const who = await deps.current.token();
+        // Closed meanwhile: a join now would take the place of the screen that is open.
+        if (!live) return;
         const link = await deps.current.connect(
           matchId,
           {
@@ -165,7 +168,7 @@ function useWatch({ matchId, connect = connectHere, token = hubToken }: WatchScr
             },
             onEnd: over,
           },
-          await deps.current.token(),
+          who,
         );
         if (live) leave = link.leave;
         else link.leave();
