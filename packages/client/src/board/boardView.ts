@@ -187,6 +187,9 @@ const NAMES_FROM_STEP = 40;
  * 1). Above 1.5 so that desktops and upright phones, at 1.55–1.65 steps per die, keep their dice.
  */
 const DICE_PER_STEP = 1.6;
+/** The finale's rings: radius in world px, and the radius on the page (CSS px) from which one of them is left out. */
+const FINALE_RING_R = 14;
+const FINALE_RING_MAX_CSS = 72;
 /**
  * Island plan I-G3 (D169 changed): a picked cell smaller than this on screen brings the camera in until it is this big,
  * as far as MAX_MANUAL_ZOOM goes: 44 pt under a finger, less under a mouse, which a desktop's overview stays above.
@@ -2172,8 +2175,11 @@ export class BoardView {
     const grow = this.mode !== 'reduced';
     const at = { x: g.x, y: g.y - 8 * PAWN * this.pawnSize(player) };
     const color = colorNumber(`player-${this.colourOf(player)}`);
-    for (let k = 0; k < (grow ? FINALE_RINGS : 1); k++)
-      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, 14);
+    // Spec §25 З771, WCAG 2.3.1: three rings this large, one after another, flash over the limit; two do not.
+    const large = FINALE_RING_R * this.cssPerWorldAtOverview() * ZOOM > FINALE_RING_MAX_CSS;
+    const rings = grow ? FINALE_RINGS - (large ? 1 : 0) : 1;
+    for (let k = 0; k < rings; k++)
+      this.fx.ring(at, color, k * FINALE_STAGGER_MS, grow, FINALE_RING_MS, FINALE_RING_R);
     this.wakeFrame();
   }
 

@@ -156,6 +156,8 @@ const MatchScreen = lazy(async () => ({
 /** Drops the invite (`/r/CODE?i=…` or `?room=`) from the address bar once used, so a reload does not join again. */
 /** How long «Гравець не може приєднатися» stays up. */
 const CANNOT_JOIN_MS = 4000;
+/** A room that starts by itself is given this long before its waiting room shows after all. */
+const SELF_START_MS = 6000;
 
 function clearInviteFromUrl(): void {
   if (callFromUrl(location.pathname) !== null) history.replaceState(null, '', '/');
@@ -260,6 +262,16 @@ export function App({
   useEffect(() => {
     soloShape.current = lastSolo;
   }, [lastSolo]);
+  /**
+   * Spec §25 З772: a room that starts by itself shows the board's loading place, not a waiting room for a blink. A start
+   * the server did not take gives the waiting room back after SELF_START_MS.
+   */
+  const [selfStart, setSelfStart] = useState(false);
+  useEffect(() => {
+    if (!selfStart || view.kind !== 'room') return;
+    const id = window.setTimeout(() => setSelfStart(false), SELF_START_MS);
+    return () => window.clearTimeout(id);
+  }, [selfStart, view.kind]);
   /** A solo start waits for the room's answer to its skin (the check is async), so the match deals on that field. */
   const skinWait = useRef<SkinWait | null>(null);
   /** StrictMode runs the first-load effect twice in dev; a second rejoin would replace the first socket. */
@@ -556,6 +568,7 @@ export function App({
       resend.current = null;
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.
       setLastSolo(null);
+      setSelfStart(false);
       early.current = [];
       skinWait.current = null;
       inRoom.current = false;
@@ -1153,6 +1166,7 @@ export function App({
       ),
     );
     setLastSolo({ seats, options });
+    setSelfStart(true);
   };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
@@ -1248,6 +1262,7 @@ export function App({
               RoomConnection.create(ENDPOINT, DEFAULT_BOTS + 1, null, tabStorage(), stable, token),
             ),
           );
+          setSelfStart(true);
         }}
         onFirstGame={() => {
           // #95 decision 4: the room's «Перша гра» preset. An account that already had its first game gets a 400;
@@ -1264,6 +1279,7 @@ export function App({
               }
             }),
           );
+          setSelfStart(true);
         }}
         onInviteFriend={(userId, nick) => {
           // No waiting room yet: one with the host defaults (4 seats, the default limit), as «Створити кімнату».
@@ -1384,7 +1400,12 @@ export function App({
               : ''}
         </p>
       )}
-      {phase === 'lobby' && session.lobby !== null && (
+      {phase !== 'match' && selfStart && (
+        <main className="screen match-loading">
+          <LoadingBoard />
+        </main>
+      )}
+      {phase === 'lobby' && !selfStart && session.lobby !== null && (
         <WaitingRoom
           lobby={session.lobby}
           link={

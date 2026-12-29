@@ -319,11 +319,12 @@ jobs:
     # the load of two workers, four servers and the browsers. Shards split the suite evenly by count; on a public
     # repository standard runners cost no minutes. By 28.12 it was 440 tests and the second of three shards, with most
     # of the 2–4 min @matrix sizes, was cancelled at 35 min on test 127 of 146: five shards now.
+    # 45 min: the bench on shard 1 also measures flashes, about 7 min in an agent's container (issue 108).
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5]
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -341,7 +342,8 @@ jobs:
         env:
           CI: 'true'
       # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
-      - if: matrix.shard == 1
+      # Also after a failed e2e: from 25 to 28.12 the nightly skipped it every night (issue 108).
+      - if: ${{ !cancelled() && matrix.shard == 1 }}
         run: pnpm --filter @rollisle/client bench
         env:
           CI: 'true'

@@ -1,12 +1,9 @@
 /**
  * Flashes by WCAG 2.1 (2.3.1 Three Flashes or Below Threshold), counted on frames of what the player sees (issue 108,
- * spec §25 З770). A flash is a pair of opposing changes: of relative luminance by 0.1 or more with the darker side
+ * spec §25 З771). A flash is a pair of opposing changes: of relative luminance by 0.1 or more with the darker side
  * under 0.8 (general), or into and out of a saturated red (red). It counts where
- * the spots that flash and change the same way together cover more than a quarter of any 341 × 256 CSS px (10° of
- * vision); a second may hold three.
- *
- * The camera moving over the board also makes a spot lighter and darker, but its neighbours not at the same moment:
- * that is why the area is taken of one change at a time and not of every spot that changed within the second.
+ * the spots that change the same way together cover more than a quarter of any 341 × 256 CSS px (10° of vision),
+ * whichever spots they are each time; a second may hold three.
  */
 /** A spot is this many CSS px wide and high: the meter reads the picture scaled down by it. */
 export const SPOT = 4;
@@ -15,8 +12,8 @@ export const CHANGES_LIMIT = 6;
 const WINDOW = { width: Math.round(341 / SPOT), height: 256 / SPOT };
 /** A quarter of the window, in spots. */
 const AREA_LIMIT = (WINDOW.width * WINDOW.height) / 4;
-/** Changes kept of each spot: more than this many a second are not told apart. */
-const KEPT = 16;
+/** The window is tried at every fourth spot. */
+const STRIDE = 4;
 /** Just under a second, so three even flashes, whose seventh change starts the next second, stay three. */
 const SECOND = 999;
 /** Changes this close are one: half of a flash that comes more than three times a second is shorter. */
@@ -31,7 +28,7 @@ export interface FlashReport {
   /** Most changes a second over more than the allowed area; two are one flash, CHANGES_LIMIT may pass. */
   readonly general: number;
   readonly red: number;
-  /** The largest area that changed more often than CHANGES_LIMIT, as a share of the allowed one: over 1 fails. */
+  /** The largest area that changed the same way together, as a share of the allowed one: under 1 nothing counts. */
   readonly generalArea: number;
   readonly redArea: number;
   /** When the most changes were seen, in ms from the first frame. */
@@ -47,13 +44,13 @@ class Changes {
   private readonly darkUnder: number;
   private readonly low: Float32Array;
   private readonly high: Float32Array;
-  /** The way each spot changed last (1 up, -1 down), how often it changed, and when: the last KEPT times as a ring. */
+  /** The way each spot changed last (1 up, -1 down), and when it last rose and fell. */
   private readonly way: Int8Array;
-  private readonly count: Uint32Array;
-  private readonly times: Float64Array;
-  /** Changes of each spot within the last second, for the spots that changed just now; 0 for the others. */
-  private readonly recent: Uint8Array;
+  private readonly rose: Float64Array;
+  private readonly fell: Float64Array;
   private readonly sums: Uint32Array;
+  /** Of each window: the way it changed last, and when it changed within the last second. */
+  private readonly windows = new Map<number, { way: number; times: number[] }>();
   private lastChange = -Infinity;
   most = 0;
   area = 0;
@@ -68,9 +65,8 @@ class Changes {
     this.low = new Float32Array(n).fill(Infinity);
     this.high = new Float32Array(n).fill(-Infinity);
     this.way = new Int8Array(n);
-    this.count = new Uint32Array(n);
-    this.times = new Float64Array(n * KEPT).fill(-Infinity);
-    this.recent = new Uint8Array(n);
+    this.rose = new Float64Array(n).fill(-Infinity);
+    this.fell = new Float64Array(n).fill(-Infinity);
     this.sums = new Uint32Array((columns + 1) * (rows + 1));
   }
 
@@ -87,59 +83,64 @@ class Changes {
     this.high[i] = value;
     // Further the same way is the same change.
     if (way === this.way[i]) return;
-    const k = this.count[i] as number;
     this.way[i] = way;
-    this.count[i] = k + 1;
-    this.times[i * KEPT + (k % KEPT)] = now;
+    (way === 1 ? this.rose : this.fell)[i] = now;
     this.lastChange = now;
   }
 
-  /** After every spot of a frame: the most changes that enough spots made together. */
+  /** After every spot of a frame: which windows changed over more than the allowed area. */
   measure(now: number): void {
     if (now !== this.lastChange) return;
-    const { recent, times, count } = this;
-    for (let i = 0; i < recent.length; i++) {
-      const last = times[i * KEPT + (((count[i] as number) + KEPT - 1) % KEPT)] as number;
-      let n = 0;
-      if (now - last < TOGETHER)
-        for (let k = i * KEPT; k < (i + 1) * KEPT; k++)
-          if (now - (times[k] as number) < SECOND) n += 1;
-      recent[i] = n;
-    }
-    for (const way of [1, -1]) {
-      this.area = Math.max(this.area, this.largest(way, CHANGES_LIMIT + 1));
-      while (this.most < KEPT && this.largest(way, this.most + 1) > 1) {
-        this.most += 1;
-        this.at = now;
-      }
-    }
+    this.measureWay(this.rose, 1, now);
+    this.measureWay(this.fell, -1, now);
   }
 
-  /** The largest area, as a share of the allowed one, whose spots just went `way` as their `changes`th change. */
-  private largest(way: number, changes: number): number {
+  private measureWay(when: Float64Array, way: number, now: number): void {
     const { columns, rows, sums } = this;
     const wide = columns + 1;
-    let any = false;
     for (let y = 0; y < rows; y++) {
       let line = 0;
       for (let x = 0; x < columns; x++) {
-        const i = y * columns + x;
-        if ((this.recent[i] as number) >= changes && this.way[i] === way) {
-          line += 1;
-          any = true;
-        }
+        if (now - (when[y * columns + x] as number) < TOGETHER) line += 1;
         sums[(y + 1) * wide + x + 1] = (sums[y * wide + x + 1] as number) + line;
       }
     }
-    if (!any) return 0;
     const w = Math.min(WINDOW.width, columns);
     const h = Math.min(WINDOW.height, rows);
     const sum = (x: number, y: number): number => sums[y * wide + x] as number;
-    let spots = 0;
-    for (let y = h; y <= rows; y++)
-      for (let x = w; x <= columns; x++)
-        spots = Math.max(spots, sum(x, y) - sum(x - w, y) - sum(x, y - h) + sum(x - w, y - h));
-    return spots / AREA_LIMIT;
+    for (let y = 0; y + h <= rows; y += STRIDE)
+      for (let x = 0; x + w <= columns; x += STRIDE) {
+        const spots = sum(x + w, y + h) - sum(x, y + h) - sum(x + w, y) + sum(x, y);
+        this.area = Math.max(this.area, spots / AREA_LIMIT);
+        if (spots <= AREA_LIMIT) continue;
+        const id = y * columns + x;
+        const seen = this.windows.get(id);
+        if (seen?.way === way) continue;
+        const last = seen?.times.at(-1) ?? -Infinity;
+        // What changed before the window's last change belongs to that one, not to the way back.
+        if (last > now - TOGETHER && this.since(when, last, x, y, w, h) <= AREA_LIMIT) continue;
+        const times = [...(seen?.times ?? []).filter((t) => now - t < SECOND), now];
+        this.windows.set(id, { way, times });
+        if (times.length > this.most) {
+          this.most = times.length;
+          this.at = now;
+        }
+      }
+  }
+
+  /** Spots of one window that changed after `last`. */
+  private since(
+    when: Float64Array,
+    last: number,
+    x0: number,
+    y0: number,
+    w: number,
+    h: number,
+  ): number {
+    let n = 0;
+    for (let y = y0; y < y0 + h; y++)
+      for (let x = x0; x < x0 + w; x++) if ((when[y * this.columns + x] as number) > last) n += 1;
+    return n;
   }
 }
 

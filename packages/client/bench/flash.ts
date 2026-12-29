@@ -1,22 +1,26 @@
 /**
  * Flashes on the board (issue 108, WCAG 2.3.1, spec §25 З771): the real BoardView on a room's skin, stepped by hand,
- * every frame read by the flash meter. The camera never slides here: a slide moves the picture, it does not flash.
+ * every frame read by the flash meter. The camera stands still, `?camera=slides`
+ * apart: that one measures the own turn's camera, whose slide moves details over every spot of the picture.
  *
  * - `?skin=skin.space`: the skin.
- * - `?size=phone|desktop|wide`: the board's size on the page.
+ * - `?size=phone|desktop|wide|large|huge`: the board's size on the page; `huge` is that of a 4K monitor without scaling.
  * - `?scene=life`: a minute of a still board, the skin's rare scenes included; `?scene=play`: every event of a match that
  *   lights something up, with nothing between them, to the finale.
  * - `?camera=near`: from as close as an own turn brings it, where every effect is larger.
- * - `?motion=fast`: «Швидкі»; `?speed=2`: the catch-up that plays events twice as fast.
+ * - `?motion=fast|reduced`: «Швидкі», «Менше руху»; `?speed=2`: the catch-up that plays events twice as fast.
  * - `?fps=60`: frames a second.
  */
 import { createRulesetConfig } from '@rollisle/engine';
 import { BoardView } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
+import { diceLook } from '../src/board/looks.ts';
+import { loadPieces } from '../src/board/pieces.ts';
 import { createBoardApp } from '../src/board/pixiApp.ts';
 import { colorNumber } from '../src/design/tokens.ts';
 import { advanceMotion } from '../src/motion/clock.ts';
 import { dropTotal } from '../src/motion/durations.ts';
+import { zoomFor } from '../src/motion/cues.ts';
 import { hopTotal, LEAP_MS, LEAVE_MS, TIMING } from '../src/motion/timing.ts';
 import { loadSkin } from '../src/skin/loadSkin.ts';
 import { DEFAULT_ROOM_SKIN, packUrl } from '../src/skin/roomSkin.ts';
@@ -34,19 +38,27 @@ const SIZES: Record<string, readonly [number, number]> = {
   phone: [360, 640],
   desktop: [1080, 800],
   wide: [1560, 1000],
+  large: [1816, 1300],
+  huge: [3096, 1900],
 };
 
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'life';
 const STEP_MS = 1000 / Number(params.get('fps') ?? '60');
-const mode = params.get('motion') === 'fast' ? 'fast' : 'normal';
+const motion = params.get('motion');
+const mode = motion === 'fast' || motion === 'reduced' ? motion : 'normal';
 const speed = Number(params.get('speed') ?? '1');
 /** The camera stands over the whole board or, `near`, where an own turn brings it: effects are larger there. */
 const near = params.get('camera') === 'near';
+const slides = params.get('camera') === 'slides';
 const [width, height] = SIZES[params.get('size') ?? 'phone'] ?? [360, 640];
 const out = document.getElementById('result') as HTMLPreElement;
 const config = createRulesetConfig(40, 4) as unknown as Config;
-const app = await createBoardApp({ width: 600, height: 390, background: colorNumber('surface-2') });
+const app = await createBoardApp({
+  width: 600,
+  height: 390,
+  background: colorNumber('island-water'),
+});
 document.getElementById('board')?.append(app.canvas);
 const view = new BoardView(app, config);
 
@@ -64,6 +76,18 @@ const state = (): State =>
     turn: { seat: 0 },
   }) as unknown as State;
 view.render(state());
+// The clay dice and pawns the match draws, and every dice material, one a player.
+const pieces = await loadPieces();
+if (pieces === null) throw new Error('no pieces');
+view.attachPieces(pieces);
+view.setLooks(
+  new Map(
+    ['base', 'oak', 'painted-ceramic', 'river-glass'].map((id, k) => [
+      k + 1,
+      { pawn: null, pawnSet: null, dice: diceLook(`diceMaterial.${id}`) },
+    ]),
+  ),
+);
 const key = __SKIN_DEV_KEY__;
 if (key === null) throw new Error('no dev skins');
 const skin = await loadSkin({
@@ -141,15 +165,19 @@ function match(): void {
     positions.set(player, from);
     view.placeTokens(positions);
     view.hideDice();
-    view.roll([6, 6], '×2', T.dice / speed, false, player, turn);
+    if (slides) view.focusToken(player, zoomFor(12));
+    view.roll([6, 6], '×2', T.dice / speed, mode === 'reduced', player, turn);
     play(T.dice);
     const hop = hopTotal(12, mode);
     view.hideDice(hop / speed);
+    if (slides) view.followToken(player, zoomFor(12));
     view.hop(player, from, to, hop / speed, true, mode);
     play(hop);
     positions.set(player, to);
     view.arrived(to, player);
     view.payMoney(player, null, 250, T.rent / speed);
+    // A salary comes in the same frame.
+    view.payMoney(null, player, 200, T.rent / speed);
     view.propertyTaken(to, player, group);
     play(T.buy);
     view.bounce(to);
@@ -167,14 +195,17 @@ function match(): void {
     for (const cell of group) {
       const from = levels[cell] ?? 0;
       levels[cell] = to;
-      view.changeLevel(cell, from, to, T.build / speed);
-      play(T.build);
+      // A run of sales goes at half the slot (motion/durations.ts).
+      const slot = to < from ? T.build / 2 : T.build;
+      view.changeLevel(cell, from, to, slot / speed);
+      play(slot);
       view.render(state());
     }
+  view.lowerFlags();
   view.playerLeft(4, LEAVE_MS[mode] / speed);
   play(LEAVE_MS[mode]);
   view.finale(1);
-  view.snapCamera();
+  if (!slides) view.snapCamera();
   play(3000 * speed);
 }
 

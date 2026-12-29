@@ -47,6 +47,16 @@ describe('flash meter', () => {
     expect(r.generalArea).toBeGreaterThan(0.6);
   });
 
+  test('halves of the picture that flash in turn count as one flashing picture', () => {
+    const r = film((x, _y, s) => {
+      const half = Math.floor(s * 10 + 1e-6);
+      return half % 2 === 1 && Math.floor(half / 2) % 2 === (x < COLUMNS / 2 ? 0 : 1)
+        ? WHITE
+        : BLACK;
+    });
+    expect(r.general).toBeGreaterThan(CHANGES_LIMIT);
+  });
+
   test('a change of luminance under 0.1, or between two light colours, is no flash', () => {
     expect(flashing([120, 120, 120], [130, 130, 130], 5, 100).generalArea).toBe(0);
     expect(flashing([232, 232, 232], WHITE, 5, 100).generalArea).toBe(0);

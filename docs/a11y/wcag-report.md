@@ -2,7 +2,7 @@
 
 Evidence for each row of the table in UX spec v2 §7.5. Checked on 28–29.12.2026 on the code of this file's commit, in headless Chromium.
 
-**Result: the gate is not passed yet.** No known failure is open, but 4 of the 20 rows wait for a check that no machine here can make: a person with a real screen reader ([plan-manual-check.md](plan-manual-check.md), Pasha's devices).
+**Result: the gate is not passed yet.** No known failure is open, but 5 of the 20 rows are not closed. Four wait for a person with a real screen reader ([plan-manual-check.md](plan-manual-check.md), Pasha's devices). The fifth, 2.3.1, holds only if a picture that slides is not a flash, which is our reading ([Flashes](#flashes)).
 
 - **pass**: an automated check covers the row and is green.
 - **part**: the automated half is green; what is left is named in the row.
@@ -46,7 +46,7 @@ Paths are from `packages/client`.
 | 2.1.1 Keyboard | pass | A match with the keyboard alone: `e2e-scripted/keyboard-match.e2e.ts`, `auction-keys.e2e.ts` | |
 | 2.1.4 Character key shortcuts | pass | B and T switch off and are silent in inputs: `src/plan/matchKeys.test.ts` | |
 | 2.2.1 Timing adjustable | pass | «Без таймерів»: `e2e-scripted/keyboard-match.e2e.ts`; «Спокійний темп»: `e2e/settings.e2e.ts`; personal ×2 (D209): `e2e/a11y-tempo.e2e.ts`, server `src/timers.a11y.test.ts`, `src/match-room.a11y-tempo.test.ts` | |
-| 2.3.1 Three flashes | pass | Measured frame by frame, see [Flashes](#flashes): `e2e-bench/flash.e2e.ts` (nightly), the meter's own test `bench/flashMeter.test.ts` | |
+| 2.3.1 Three flashes | part | Every board measured frame by frame with the camera still, see [Flashes](#flashes): `e2e-bench/flash.e2e.ts` (nightly), the meter's own test `bench/flashMeter.test.ts` | Confirm our reading of slides with an accepted flash analyser on a recording |
 | 2.4.3, 2.4.7 Focus order and visible | pass | Order by Tab: `e2e-scripted/keyboard-match.e2e.ts`; focus on «Твій хід»: `src/plan/matchKeys.test.ts`; the ring's contrast: `src/ui/contrast.test.ts` | |
 | 2.5.1 Pointer gestures | pass | «+», «−» and «Центрувати» do what a pinch and a drag do: `e2e/board-buttons-after-drag.e2e.ts` (nightly) | |
 | 3.1.1, 3.1.2 Language | pass | axe `html-has-lang`, `html-lang-valid`, `valid-lang`; `lang` follows the chosen language: `e2e-scripted/a11y-menus.e2e.ts` | |
@@ -56,17 +56,29 @@ Paths are from `packages/client`.
 
 ## Flashes
 
-The limit of 2.3.1: at most three flashes a second over more than a quarter of any 341 × 256 CSS px. `bench/flashMeter.ts` counts them on every frame; «changes» are half-flashes, so six in a second pass.
+The limit of 2.3.1: at most three flashes a second over more than a quarter of any 341 × 256 CSS px. `bench/flashMeter.ts` counts them on every frame. A «change» is half a flash, so six in a second pass. The meter is stricter than the text of the criterion: spots that change within a sixth of a second count together, and a window counts whichever of its spots changed.
 
-| What was measured (29.12) | Most changes a second over the area |
-| --- | --- |
-| A still board for a minute with its skin's own life: «Україна», «Острів», «Мерехтливий острів» (dragon), «Далека колонія» (meteors, landing lights, ship), and «Мідна гавань» from its branch | 0 |
-| Every event of a match with no pause between them, and the finale: the same five boards at 360, 1080 and 1560 px wide, from afar and (360 and 1560 px) from the own turn's zoom, and at 1560 px «Швидкі» with the ×2 catch-up | 6 |
-| The page itself, recorded from the menu to the results at 360×640, 844×390 and 1920×1080 on «Україна», a second between taps | 6 |
+Measured on 29.12 at 60 frames a second, camera still, players with vector, oak, ceramic and glass dice:
 
-- Found and fixed: two tumbling dice on a board 1560 px wide made 7–8 changes over up to 1.3 of the allowed area. A die is now at most 110 CSS px (З771); boards up to 1100 px wide look as before.
-- The own turn's camera slides over the board, and details pass each spot more often than that. A slide moves the picture and does not flash, so the board's measurement keeps the camera still. «Менше руху» has no slide.
-- Not measured: a real monitor or phone, and menus tapped through faster than a second a screen.
+| What | Board width, CSS px | Most changes a second |
+| --- | --- | --- |
+| A still board for a minute with its skin's own life («Мерехтливий острів»: dragon; «Далека колонія»: meteors, landing lights, ship; the others have none) | 360, 1560 | 0 |
+| Every event of a match with no pause between them, and the finale | 360 to 1816 | 5 |
+| The same with «Швидкі» and the ×2 catch-up | 1560 | 6 |
+| The same on a 4K monitor without scaling | 3096 | 6 |
+| The same with «Менше руху» («Україна», «Далека колонія») | 1560 | 1 |
+
+All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (measured from its branch, before it was merged; its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows of the four skins in main, «Швидкі» on «Україна» only.
+
+Found and fixed (З771, З772):
+
+- Two tumbling dice on a board 1560 px wide made 9 changes. A die is now at most 90 CSS px; boards up to 900 px wide look as before.
+- The finale's three rings on a 4K monitor made 8. There it now has two.
+- «Почати з ботами» drew the waiting room for a few frames between the menu and the match. It no longer does.
+
+**Slides are counted apart.** When the camera follows a token, light and dark parts of the board pass the same place; with the camera moving, the same meter gives 12 changes at 360 px and 16 at 1560 px, with up to 2 of saturated red. The page recorded from the menu to the results on «Україна» (Chromium's screencast, JPEG, one second before each tap) gives 8 at 360×640 and 844×390 and 9 at 1440×900, all of them during a slide: of the camera, or of a panel closing. We read these as movement, not flashes: nothing on the screen turns light and dark, the picture moves. The criterion does not say so in words, so the row stays «part». «Менше руху» turns the camera's slide off.
+
+Not measured: a real monitor or phone, the ×0.7 pace of others' turns, the badge of a global event, highlights of cells, prices and names over the cells on the bench (they were in the recordings), and menus tapped through faster than a second a screen.
 
 ## Screen readers on real devices
 
