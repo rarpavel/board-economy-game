@@ -4,8 +4,8 @@
  * privacy policy in docs/privacy/retention.md; changing a term is a one-line edit here and there.
  *
  * Tables of features not built yet get their rule with their feature (analytics #100, invites #99, push #120 have theirs);
- * friend requests and reports (#110) have theirs below. `rate_limits` keeps its own hourly prune (#70,
- * db/rate-limit-store.ts): its rows go a day after their window ends.
+ * friend requests and reports (#110) have theirs below. `rate_limits` keeps its own prune (#70,
+ * db/rate-limit-store.ts): its rows go a day after their window starts.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
