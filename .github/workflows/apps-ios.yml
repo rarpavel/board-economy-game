@@ -98,10 +98,30 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # The simulator has the Mac's network, so the Mac goes offline. If this step hangs, `on` comes by itself in 9 minutes.
+      - name: Without a network
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          kill "$(cat server.pid)"
+          networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' > /tmp/services
+          network() { while read -r s; do sudo networksetup -setnetworkserviceenabled "$s" "$1" < /dev/null; done < /tmp/services; }
+          (sleep 540; network on) > /dev/null 2>&1 &
+          trap 'network on' EXIT
+          network off
+          sleep 5
+          ! curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null || { echo "::error::the Mac still has a network"; exit 1; }
+          xcodebuild test-without-building -project apps/ios/xcode/App/App.xcodeproj -scheme App \
+            -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath shots/offline.xcresult \
+            -only-testing:AppUITests/GameTests/test4WithoutNetwork > shots/offline.log 2>&1 || failed=1
+          network on
+          for _ in $(seq 60); do curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null && break; sleep 2; done
+          tail -40 shots/offline.log
+          grep 'offline ok' shots/offline.log | sort -u | sed 's/^/::notice::/' || true
+          [ -z "${failed:-}" ] || { echo "::error::$(grep -E 'error:' shots/offline.log | sort -u | head -c 3000 | tr '\n' ' ')"; exit 1; }
       - name: Server and site of the next protocol
         if: ${{ !cancelled() }}
         run: |
-          kill "$(cat server.pid)"
           perl -pi -e 's/^(export const PROTOCOL_VERSION = )(\d+)/$1.($2+1)/e' packages/protocol/src/version.ts
           git diff --stat packages/protocol
           nohup node packages/server/src/main.ts > shots/server-2.log 2>&1 &
@@ -121,7 +141,7 @@ jobs:
         if: always()
         run: |
           mkdir -p shots; echo shots=yes >> "$GITHUB_OUTPUT"
-          for run in first next; do
+          for run in first offline next; do
             [ -d shots/$run.xcresult ] || continue
             xcrun xcresulttool export attachments --path shots/$run.xcresult --output-path shots/$run
             rm -rf shots/$run.xcresult

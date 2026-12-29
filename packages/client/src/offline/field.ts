@@ -16,6 +16,8 @@ async function fieldsHere(
   if (onLine || copies === undefined) return fields;
   try {
     const names = (await copies.keys()).filter((n) => n.startsWith(COPY_PREFIX));
+    // No copy of the game: the iPhone app has every pack inside it (З922).
+    if (names.length === 0) return fields;
     const caches = await Promise.all(names.map((n) => copies.open(n)));
     const here = await Promise.all(
       fields.map(async (skin) => {

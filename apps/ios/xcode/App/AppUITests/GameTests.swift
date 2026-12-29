@@ -89,7 +89,90 @@ final class GameTests: XCTestCase {
         shot("7-match")
     }
 
+    /// Without a network and without the server (the workflow takes both away): the matches that run on the phone.
+    func test4WithoutNetwork() {
+        app.launch()
+        openPlay(until: "Грати на цьому пристрої", within: slow)
+        shot("9-offline-play")
+        // Only a page that knows it has no network leaves the ordinary button out.
+        XCTAssertFalse(button("Почати з ботами").exists, "the app knows there is no network")
+        press("Грати на цьому пристрої", until: text("Обери роль"))
+        pickRole()
+        press("Кинути", within: slow)
+        see(text("Раунд"))
+        sleep(6)
+        shot("9-offline-bots")
+        done("bots")
+
+        app.terminate()
+        app.launch()
+        press("Продовжити", until: text("Раунд"), within: slow)
+        shot("9-offline-again")
+        done("goes on after a restart")
+
+        // The first «Почати» of the list is the challenge of the day, the second the first of the six.
+        for (index, name) in ["day", "six"].enumerated() {
+            app.terminate()
+            app.launch()
+            openPlay(until: "Обрати випробування", within: slow)
+            press("Обрати випробування", until: text("Випробування дня"))
+            let start = controls.matching(NSPredicate(format: "label == %@", "Почати")).element(boundBy: index)
+            see(start)
+            shot("9-offline-challenges")
+            for _ in 0..<8 where !start.isHittable { app.swipeUp(velocity: .slow) }
+            start.tap()
+            see(text("Мета"), within: slow)
+            see(text("Раунд 1"))
+            shot("9-offline-challenge-\(name)")
+            done("challenge: \(name)")
+        }
+
+        app.terminate()
+        app.launch()
+        openPlay(until: "Зібрати гравців", within: slow)
+        press("Зібрати гравців", until: button("Почати партію"))
+        shot("9-offline-together")
+        press("Почати партію", until: text("Передай телефон"))
+        for _ in 0..<2 {
+            see(button("Це я"))
+            sleep(1)
+            press("Це я", until: text("Обери роль"))
+            pickRole()
+        }
+        // The one who picked last may be the first to move: then the phone stays with them.
+        let next = controls.matching(NSPredicate(format: "label CONTAINS 'Це я' OR label CONTAINS 'Кинути'"))
+        see(next.firstMatch)
+        shot("9-offline-two-people")
+        done("two people on one phone")
+    }
+
     // MARK: - Steps
+
+    /// A line for the log: which part of a long test passed.
+    private func done(_ what: String) {
+        print("offline ok: \(what)")
+    }
+
+    private func pickRole() {
+        let roles = ["Будівельник", "Переговник", "Аукціоніст", "Логіст", "Фінансист", "Мандрівник"]
+        let card = app.buttons.matching(
+            NSPredicate(format: roles.map { "label CONTAINS '\($0)'" }.joined(separator: " OR "))).firstMatch
+        see(card)
+        card.tap()
+    }
+
+    /// The ways to play, scrolled to the button that is looked for.
+    private func openPlay(until name: String, within seconds: TimeInterval = 30) {
+        see(button("Грати"), within: seconds)
+        if button("Не зараз").waitForExistence(timeout: 5) { button("Не зараз").tap() }
+        // The hub's big button and its tab both begin with this name; the tab only stays on the hub.
+        for play in controls.matching(NSPredicate(format: "label BEGINSWITH %@", "Грати")).allElementsBoundByIndex {
+            play.tap()
+            if button(name).waitForExistence(timeout: 5) { break }
+        }
+        see(button(name))
+        for _ in 0..<8 where !button(name).isHittable { app.swipeUp(velocity: .slow) }
+    }
 
     private func firstSteps() {
         press("Українська", until: text("Місяць"), within: slow)
