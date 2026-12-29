@@ -17,6 +17,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { isDeleting } from '../accounts/deleting.ts';
 import type { GameAuth } from '../auth/auth.ts';
+import { isBotActionId } from '../bot-action-id.ts';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
 import { journal, matchResults, matchSeats, matches, snapshots } from '../db/schema.ts';
@@ -49,6 +50,26 @@ export interface MatchReplay {
   readonly seat: SeatId;
   readonly config: RulesetConfig;
   readonly frames: readonly ReplayFrame[];
+  /** Spec §25 З970: seqs of the player's own moves; the room's timeouts and the substitute are not. */
+  readonly own: readonly number[];
+}
+
+/**
+ * The moves of `seat` that the person made: the room's own (a timeout) have no client action id, and its bot in the
+ * person's place marks them (bot-action-id.ts). `substituted`: turns that bot played, as the match counted them. With
+ * some and no mark the journal is older than the mark and cannot tell whose moves they are: then none is the person's.
+ */
+export function ownMoves(
+  entries: readonly JournalEntry[],
+  seat: SeatId,
+  viewer: (seq: number) => Viewer,
+  substituted: number,
+): number[] {
+  const sent = entries.filter(
+    (e) => e.actor === seat && e.clientActionId !== undefined && viewer(e.seq).kind === 'seat',
+  );
+  const own = sent.filter((e) => !isBotActionId(e.clientActionId ?? ''));
+  return substituted > 0 && own.length === sent.length ? [] : own.map((e) => e.seq);
 }
 
 /**
@@ -141,6 +162,7 @@ export async function matchReplayOf(
       lastSeq: matches.lastSeq,
       joinedSeq: matchSeats.joinedSeq,
       leftSeq: matchSeats.leftSeq,
+      substituted: matchSeats.turnsSubstituted,
       storedSeq: snapshots.seq,
       stored: snapshots.state,
     })
@@ -168,12 +190,11 @@ export async function matchReplayOf(
   if (rows.length !== mine.lastSeq || rows.some((r, i) => r.seq !== i + 1)) return 'gone';
   const seat = mine.seat as SeatId;
   try {
-    const played = await replayFrames(
-      rows.map(toJournalEntry),
-      { seq: mine.storedSeq, state: mine.stored },
-      viewerAt(seat, mine.joinedSeq, mine.leftSeq),
-    );
-    if (played !== null) return { seat, ...played };
+    const entries = rows.map(toJournalEntry);
+    const viewer = viewerAt(seat, mine.joinedSeq, mine.leftSeq);
+    const played = await replayFrames(entries, { seq: mine.storedSeq, state: mine.stored }, viewer);
+    if (played !== null)
+      return { seat, ...played, own: ownMoves(entries, seat, viewer, mine.substituted) };
     console.error(`match ${matchId}: the replay differs from the match`);
   } catch (e) {
     console.error(`match ${matchId}: the replay failed`, (e as Error).message);

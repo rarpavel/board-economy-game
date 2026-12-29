@@ -21,7 +21,7 @@ CI (.github/workflows/ci.yml) runs format:check, lint, typecheck, test on every 
 - packages/skins – versioned skin packs (JSON manifest + Zod schema + assets).
 - tools/reference-engine – Python reference engine (R9-2) used to export golden replays. Read-only reference, not shipped.
 - docs/product – normative product spec v9 and companions.
-Dependency direction: engine ← protocol ← {bots, server, client}; skins ← {server, client}. engine imports nothing from other packages and no I/O, timers or randomness.
+Dependency direction: engine ← protocol ← {bots, server, client}; skins ← {server, client}. One exception: packages/client/src/advice may import @rollisle/bots/advice (З970, loaded on a tap). engine imports nothing from other packages and no I/O, timers or randomness.
 
 ## Workflow
 - One GitHub issue = one branch ({issue-number}-{slug}) = one small PR (reviewable in 15–30 min).

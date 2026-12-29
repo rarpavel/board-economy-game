@@ -56,6 +56,7 @@ import {
   RoomSkinId,
 } from '@rollisle/protocol';
 import { seatUserOfToken, type GameAuth } from './auth/auth.ts';
+import { botActionId } from './bot-action-id.ts';
 import { dealStart, matchSetup, type HostSettings, type MatchSetup } from './deal.ts';
 import {
   REMATCH_WINDOW_MS,
@@ -3071,7 +3072,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** A bot's intent through the same pipeline as a client's: envelope schema, then `Match.submit`. */
   private botAct(match: Match, move: BotMove): boolean {
     const env = ActionEnvelope.safeParse({
-      clientActionId: randomUUID(),
+      clientActionId: botActionId(),
       seatId: move.seat,
       action: move.intent,
     });

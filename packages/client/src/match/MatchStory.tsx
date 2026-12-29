@@ -5,6 +5,7 @@
  * it is a slider) shows everyone's capital in that round.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
+import { MatchAdvice } from '../advice/MatchAdvice.tsx';
 import { playerOfSeat } from '../board/model.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -69,16 +70,25 @@ function useStory(matchId: string, load: (matchId: string) => Promise<Story | nu
 
 export function MatchStory({ load = loadStoryDefault, ...props }: MatchStoryProps) {
   const { matchId, ...labels } = props;
+  const { cellLabel, groupLabel } = labels;
   const story = useStory(matchId, load);
-  return story === null ? null : <StoryView {...labels} story={story} />;
+  if (story === null || !hasStory(story)) return null;
+  // The server counts a match and keeps its replay at once, so the advice can be asked for as soon as the story is here.
+  return (
+    <>
+      <StoryView {...labels} story={story} />
+      <MatchAdvice key={matchId} matchId={matchId} cellLabel={cellLabel} groupLabel={groupLabel} />
+    </>
+  );
 }
 
 type StoryViewProps = Omit<MatchStoryProps, 'load' | 'matchId'> & { readonly story: Story };
 
+const hasStory = (story: Story): boolean => (story.seats[0]?.capital.length ?? 0) - 1 >= MIN_ROUNDS;
+
 /** The card of a story that is already here (З750: a past match in «Профіль»); nothing for a short match. */
 export function StoryView(props: StoryViewProps) {
-  const rounds = (props.story.seats[0]?.capital.length ?? 0) - 1;
-  return rounds < MIN_ROUNDS ? null : <StoryCard {...props} />;
+  return hasStory(props.story) ? <StoryCard {...props} /> : null;
 }
 
 function StoryCard({ story, you, cellLabel, groupLabel }: StoryViewProps) {

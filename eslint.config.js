@@ -27,9 +27,9 @@ const GSAP_ONLY_IN_MOTION = {
     'Only packages/client/src/motion/ imports gsap (ADR 0004); use the motion module instead.',
 };
 
-/** @param {string} pkg */
-function importRestrictions(pkg) {
-  const allowed = ALLOWED_IMPORTS[pkg] ?? [];
+/** @param {string} pkg @param {string[]} [more] */
+function importRestrictions(pkg, more = []) {
+  const allowed = [...(ALLOWED_IMPORTS[pkg] ?? []), ...more];
   const forbidden = PACKAGES.filter((p) => p !== pkg && !allowed.includes(p));
   /** @type {{ regex: string, message: string }[]} */
   const patterns = [
@@ -90,6 +90,22 @@ export default tseslint.config(
     files: ['packages/client/src/motion/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: importRestrictions('client') }],
+    },
+  },
+  {
+    // З970: the advice after a match asks the expert bot; the one file loaded on a tap takes it, so it never joins the first load.
+    files: ['packages/client/src/advice/AdviceList.tsx', 'packages/client/src/advice/*.test.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...importRestrictions('client', ['bots']),
+            GSAP_ONLY_IN_MOTION,
+            { regex: '^@rollisle/bots$', message: 'The client takes only @rollisle/bots/advice.' },
+          ],
+        },
+      ],
     },
   },
   {
