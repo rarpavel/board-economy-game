@@ -10,6 +10,7 @@ final class GameTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(uk)"]
+        XCUIDevice.shared.appearance = .light
     }
 
     /// The first steps and the first match with bots, then the same player after the app was closed.
@@ -51,8 +52,9 @@ final class GameTests: XCTestCase {
         openSettings()
         XCTAssertFalse(isDark(), "light until the player chooses")
         shot("8-theme-light-on-dark-phone")
+        // WebKit names a list by its caption and its choice.
         let theme = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Тема", "Світла")).firstMatch
+            .matching(NSPredicate(format: "label == %@", "Тема Світла")).firstMatch
         for _ in 0..<8 where !(theme.exists && theme.isHittable) { app.swipeUp(velocity: .slow) }
         see(theme)
         theme.tap()
@@ -71,7 +73,6 @@ final class GameTests: XCTestCase {
         app.launch()
         openSettings()
         expect(dark: true, "still dark after a restart")
-        XCUIDevice.shared.appearance = .light
     }
 
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
@@ -108,8 +109,8 @@ final class GameTests: XCTestCase {
         if button("Не зараз").waitForExistence(timeout: 15) { button("Не зараз").tap() }
         see(button("Грати"))
         shot("play")
-        // The hub's big button and its tab have the same name; the tab only stays on the hub.
-        for play in controls.matching(NSPredicate(format: "label == %@", "Грати")).allElementsBoundByIndex {
+        // The hub's big button and its tab both begin with this name; the tab only stays on the hub.
+        for play in controls.matching(NSPredicate(format: "label BEGINSWITH %@", "Грати")).allElementsBoundByIndex {
             play.tap()
             if button("Почати з ботами").waitForExistence(timeout: 5) { break }
         }
