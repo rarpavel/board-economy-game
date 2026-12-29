@@ -31,26 +31,26 @@ hard bot does and why. Wrong advice is worse than none, so each kind had to prov
 
 ## Is it worth following
 
-`pnpm --filter @rollisle/bots advice 560 40 <seed>`, seeds 101–104, bots 1.8.0: 1351 matches of nine models of a
+`pnpm --filter @rollisle/bots advice 540 40 <seed>`, seeds 101–104, bots 1.8.0: 1776 matches of nine models of a
 person (from one who never builds to the bots themselves) against bots of every level. From the first advised turn the
 rest of the match was played 40 times without the advice and 40 times with it. Mean gain, 95 % interval:
 
 | Kind | Pieces | Chance to win, pp | Share of all capital, pp | Surely helps | Surely harms |
 | --- | --- | --- | --- | --- | --- |
-| `build` | 192 | +14.0 ± 3.1 | +6.2 ± 1.2 | 111 | 0 |
-| `offer` | 191 | +14.3 ± 3.7 | +5.7 ± 1.3 | 80 | 7 |
-| `lots` | 65 | +7.7 ± 2.3 | +4.6 ± 1.0 | 29 | 0 |
-| all | 448 | +13.2 ± 2.1 | +5.7 ± 0.8 | 220 | 7 |
+| `build` | 243 | +15.0 ± 2.9 | +6.2 ± 1.1 | 138 | 0 |
+| `offer` | 219 | +17.6 ± 3.7 | +6.5 ± 1.3 | 103 | 4 |
+| `lots` | 83 | +7.2 ± 2.0 | +4.5 ± 0.9 | 36 | 0 |
+| all | 545 | +14.9 ± 2.0 | +6.1 ± 0.7 | 277 | 4 |
 
 «Surely» is two standard errors of the share within one piece of advice; about 2 % would land on either side by chance
-alone. Against expert bots the gain is smaller (+3.6 ± 2.4 pp to win). The run used no floor for `lots`; those with less
-than 60 saved gained least, so the floor was added after it and the table shows the rest.
+alone. Against expert bots the gain is smaller (+4.2 ± 2.2 pp to win), and all four harmful ones are there. The floor of 60 for
+`lots` came from an earlier run, where smaller savings gained least.
 
 Tried and left out, because the gain was not there: a single move that differs from the bot's, «you should not have
 accepted this trade» (63 pieces, −0.9 ± 1.2 pp to win), pledging cells to build, offers in a duel.
 
-Strong play gets almost none: the model that plays as the medium bot had advice in 2 of 156 matches, the expert in 3
-of 156. The people are models, not players; real numbers need real matches.
+Strong play gets almost none: the model that plays as the medium bot had advice in 3 of 218 matches, the expert in none
+of 204. The people are models, not players; real numbers need real matches.
 
 ## Must not change
 
