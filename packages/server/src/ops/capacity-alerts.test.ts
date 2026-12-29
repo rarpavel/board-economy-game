@@ -200,6 +200,12 @@ describe('rollisle-slo: how full the server is', { timeout: 60_000 }, () => {
     expect(sent('ops.overload')).toEqual([]);
   });
 
+  it('without rollisle-alert the sample is still taken', () => {
+    rmSync(join(dir, 'alert'));
+    minute({ matches: 3 });
+    expect(caps()).toHaveLength(1);
+  });
+
   it('the load test on the same machine is not an overload', () => {
     file('load', 'eee\n');
     for (let i = 0; i < 10; i++) minute({ lagMs: 200 });

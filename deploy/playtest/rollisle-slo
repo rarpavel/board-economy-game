@@ -33,7 +33,7 @@ CALM_MIN=${CALM_MIN:-60}
 CGROUP=${CGROUP:-/sys/fs/cgroup}
 
 # Bounded, the whole sample must fit into the unit's 50 s; one that was not sent is tried again in a minute.
-alert() { ALERT_EVERY_SEC=86400 timeout 10 "${ALERT:-/usr/local/sbin/rollisle-alert}" "$@"; }
+alert() { ALERT_EVERY_SEC=86400 timeout 10 "${ALERT:-/usr/local/sbin/rollisle-alert}" "$@" || true; }
 
 # container_use <container id>: its CPU time so far in µs, its CPU limit in 1/1000 of a core, its memory in MB.
 container_use() {
