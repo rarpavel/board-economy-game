@@ -1,9 +1,11 @@
 /**
  * Spec §25 З1090: at 200 % text on a 360×640 phone the hub tiles' icons keep to their boxes, a hint of the first games
  * reads whole over the dock with five players, the seconds stay inside the timer's ring, and the menu's «Surrender» and
- * «Leave» break no word. English, where the words are longest. No server: the match runs on the page.
+ * «Leave» break no word. English, where the words are longest. The first test needs no server: the match runs on
+ * the page. The second: the results' heading stays one word.
  */
 import { expect, test, type Locator } from '@playwright/test';
+import { openPlay } from '../e2e/hub.ts';
 
 const PEOPLE = 5;
 test.use({
@@ -124,5 +126,45 @@ test('EN 360×640 at 200 %: hub icons, hint, timer ring and the menu’s way out
     const words = ((await button.textContent()) ?? '').trim().split(/\s+/).length;
     expect(lines, 'a line breaks only between words').toBeLessThanOrEqual(words);
   }
+  // The way out must not take the menu itself: at least half of the sheet is left to the rest.
+  const share = await page
+    .locator('.match-menu-exit')
+    .evaluate((e) => e.clientHeight / (e.parentElement?.clientHeight ?? 1));
+  expect(share, 'the menu has room over its way out').toBeLessThan(0.5);
+  // No session yet, so «Move to another device» is not offered: no bare card stands in its place.
+  await expect(page.getByTestId('menu-transfer')).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('menu-en-200.png') });
+});
+
+test('UK 360×640 at 200 %: the heading of the results breaks no word', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    localStorage.setItem('rl.locale', 'uk');
+    localStorage.setItem('rl.onboarded', '1');
+    localStorage.setItem('rl.textScale', '200');
+    localStorage.setItem('rl.motion', 'none');
+  });
+  await page.goto('/');
+  await openPlay(page);
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Місця −' }).click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).click();
+  await page.getByRole('button', { name: 'Старт' }).click();
+  await page.locator('.role-card').first().click({ timeout: 20_000 });
+  await page.getByTestId('menu-open').click();
+  await page
+    .getByTestId('match-menu')
+    .getByRole('button', { name: 'Здатися', exact: true })
+    .click();
+  await page.getByTestId('match-confirm-confirm').click();
+  const heading = page.getByTestId('results-heading');
+  await expect(heading).toBeVisible({ timeout: 20_000 });
+  // The winner's word is the longest one; the match above is lost, so it is put in place of the heading's own.
+  const lines = await heading.evaluate((h) => {
+    h.textContent = 'Перемога';
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(lines, 'one word, one line').toBe(1);
 });

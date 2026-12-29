@@ -1390,10 +1390,15 @@
     justify-content: center;
     gap: var(--space-2);
   }
-  /* З1090: side by side at 200 % on a 360 px phone they broke words («Sur/ren/der»); there each takes its own row. */
+  /* З1090: at 200 % on a 360 px phone they broke words («Sur/ren/der»), and a row each left the rest of the menu one
+     line high: they stay side by side without the icons, their text at 150 % at most. */
   @media (max-width: 599.98px) {
     html[data-text-large] .match-menu-exit > button {
-      flex-basis: 100%;
+      padding-inline: var(--space-2);
+      zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+    }
+    html[data-text-large] .match-menu-exit > button > .rl-icon {
+      display: none;
     }
   }
 

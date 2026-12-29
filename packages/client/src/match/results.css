@@ -559,8 +559,14 @@
       margin: 0;
       text-align: center;
     }
+    /* З1090: past 140 % «Перемога» ran wider than a 360 px phone and broke inside the word. */
     html[data-text-large] .results-heading {
       color: var(--ink-inverse);
+      zoom: min(1, calc(1.4 / var(--text-scale, 1)));
+    }
+    /* З1090: three steps share a 360 px phone: a capital of five digits stays inside its own. */
+    html[data-text-large] .results-pod .step > :not(.num) {
+      zoom: min(1, calc(1.5 / var(--text-scale, 1)));
     }
     html[data-text-large] .results-podium {
       order: 1;

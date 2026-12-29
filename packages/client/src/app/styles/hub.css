@@ -659,6 +659,10 @@
     border: 1.5px solid var(--line);
     border-radius: var(--r-md);
   }
+  /* З1090: before the first online session «Перейти на інший пристрій» renders nothing, and the menu showed a bare card. */
+  .rl-set-card:empty {
+    display: none;
+  }
   .rl-set-card--more {
     gap: var(--space-2);
     padding-block: var(--space-3);
