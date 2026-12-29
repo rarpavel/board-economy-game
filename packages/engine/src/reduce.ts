@@ -76,7 +76,21 @@ const HANDLERS: Handlers = {
 /** A writable copy of everything but the frozen config. */
 function draftOf(state: MatchState): DraftState {
   const { config, ...rest } = state;
-  return { ...(JSON.parse(JSON.stringify(rest)) as Omit<DraftState, 'config'>), config };
+  return { ...(copyJson(rest) as Omit<DraftState, 'config'>), config };
+}
+
+/**
+ * What `JSON.parse(JSON.stringify(value))` gives for a state (plain objects, arrays, integers, strings, booleans,
+ * null), about three times faster: it runs on every action, also on the ones only tried out (#127).
+ */
+export function copyJson(value: unknown): unknown {
+  // JSON has no negative zero.
+  if (typeof value === 'number') return value + 0;
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) return value.map(copyJson);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) if (v !== undefined) out[k] = copyJson(v);
+  return out;
 }
 
 function spareOf(a: Action): Spare | null {

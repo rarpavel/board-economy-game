@@ -15,6 +15,7 @@ import { and, asc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { Db } from '../db/client.ts';
 import { toJournalEntry } from '../db/journal-entry.ts';
+import type { JournalEntry } from '../match.ts';
 import {
   friendships,
   invites,
@@ -30,12 +31,13 @@ import {
 } from '../db/schema.ts';
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
-import { extractFacts, type SeatFacts } from './facts.ts';
+import { factSteps, type SeatFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
 import { leaguePoints } from './league.ts';
 import { grantLevelRewards } from '../shop/rewards.ts';
 import { levelOf } from './levels.ts';
 import { dayKey } from './time.ts';
+import { runInSlices } from '../slices.ts';
 import { matchXp, type HumanContext } from './xp.ts';
 
 export const META_MAX_ATTEMPTS = 5;
@@ -156,6 +158,10 @@ async function invitersOf(
   return [...out].sort((a, b) => a - b);
 }
 
+function* journalEntries(rows: readonly unknown[]): Generator<JournalEntry> {
+  for (const row of rows) yield toJournalEntry(row);
+}
+
 /** Runs one job inside `tx`. Returns the level-ups it caused (already written) and the human seats' ends. */
 async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise<JobResult> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId));
@@ -191,7 +197,8 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
   const left = seatRows.flatMap((s) =>
     s.leftSeq === null ? [] : [{ seat: s.seat as HumanContext['seat'], seq: s.leftSeq }],
   );
-  const facts = extractFacts(rows.map(toJournalEntry), { left, joined });
+  // #127: in slices, the rows parsed one by one as they are replayed: live matches share this process.
+  const facts = await runInSlices(factSteps(journalEntries(rows), { left, joined }));
   const [snap] = await tx.select().from(snapshots).where(eq(snapshots.matchId, matchId));
   const state = snap?.state as MatchState | undefined;
   const roomSnap = snap?.room as
