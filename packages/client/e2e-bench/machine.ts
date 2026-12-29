@@ -31,11 +31,14 @@ export const benchSeconds = (seconds: number, slow: Slowness): number =>
   Math.ceil(seconds * slow.draw);
 
 /**
- * The diorama's «frame over 50 ms» on this machine. Frames end on display ticks and 50 ms is three of them, so the
+ * The diorama's «frame over 50 ms» on this machine. Frames end on display ticks and 50 ms is three of them, so a
  * stretched bound is a whole number of ticks too, the nearest one (plus 1 ms for the clock): 62 ms would count every
- * frame of four ticks as long.
+ * frame of four ticks as long. Within three ticks the bound stays 50 ms.
  */
-export const longFrameMs = (slow: Slowness): number => Math.round(3 * slow.draw) * (1000 / 60) + 1;
+export const longFrameMs = (slow: Slowness): number => {
+  const ticks = Math.round(3 * slow.draw);
+  return ticks <= 3 ? 50 : ticks * (1000 / 60) + 1;
+};
 
 const slowness = (ms: number, reference: number): number =>
   Math.min(CEILING, Math.max(1, ms / reference));
