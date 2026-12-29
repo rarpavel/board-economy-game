@@ -184,12 +184,12 @@ jobs:
           find . -maxdepth 2 \( -name '*.apk' -o -name '*.aab' -o -name 'Rollisle-mac.zip' -o -name '*-shots.zip' \) -print0 |
             xargs -0 -r gh release upload apps-trial --clobber
   again:
-    # GitHub drops a job that got no Mac within 15 minutes. Three more tries; a Mac job that ran and failed is not
-    # repeated. After `files`: the new run cancels what is left of this one (concurrency).
+    # GitHub drops a job that got no Mac within 15 minutes. Tries for three hours (29.12: no Mac for a whole hour); a
+    # Mac job that ran and failed is not repeated. After `files`: the new run cancels what is left of this one (concurrency).
     needs: [mac, files]
     if: >-
       !cancelled() && github.event_name == 'workflow_dispatch' &&
-      needs.mac.result != 'success' && fromJSON(inputs.attempt) < 4
+      needs.mac.result != 'success' && fromJSON(inputs.attempt) < 12
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

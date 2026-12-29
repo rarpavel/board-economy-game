@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from 'playwright-core';
+import { forgetCopy } from './forget-copy.mjs';
 import { check, keptGuest, startFirstMatch, until } from './play.mjs';
 
 const PKG = 'com.ralevio.rollisle';
@@ -96,6 +97,7 @@ try {
   await settle(4000);
   shot('6-link.png');
 
+  await forgetCopy(page);
   sh(`am force-stop ${PKG}`);
   sh('svc wifi disable; svc data disable');
   await settle(4000);
@@ -110,6 +112,10 @@ try {
   await page.locator('#again').click();
   await page.waitForURL(`${SITE}/**`);
   console.log('ok: «Спробувати ще» opens the game');
+  // The game installs its service worker again now. Playwright talks to a new worker at once, and an app removed in that
+  // moment breaks the pipe and ends the test.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await settle(8000);
 
   // The file people get is the release build, shrunk by R8 and closed to a debugger: see that it starts and stays up.
   adb('uninstall', PKG);
