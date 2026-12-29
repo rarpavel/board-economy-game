@@ -89,7 +89,7 @@
   .rl-sheetov-head.rib {
     color: var(--ink-inverse);
     background: var(--rib, var(--infra));
-    border-bottom: 4px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-bottom: 4px solid color-mix(in srgb, var(--graphite) 22%, transparent);
     padding-bottom: var(--space-3);
   }
   .rl-sheetov-head.rib .rl-grab {

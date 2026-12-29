@@ -257,6 +257,8 @@ export type LeaguePointsOf = (matchId: string) => Promise<ReadonlyArray<{
     readonly level: number | null;
     readonly unlocked: readonly string[];
   };
+  /** З910: the field achievements the match unlocked for the seat. */
+  readonly fields?: readonly string[];
   /** Retention audit r3 M1 (З269): no XP because a bot played over half of the seat's turns. */
   readonly byBot?: true;
 }> | null>;
@@ -1370,6 +1372,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     SeatId,
     { readonly xp: number; readonly level: number | null; readonly unlocked: readonly string[] }
   > = new Map();
+  /** З910: the field achievements the match unlocked, by seat. */
+  private fieldRewards: ReadonlyMap<SeatId, readonly string[]> = new Map();
   /** Retention audit r3 M1 (З269): seats whose match gave no XP because a bot played over half of their turns. */
   private xpByBot: ReadonlySet<SeatId> = new Set();
   /** D9: «Роль: +N» of the results, by seat; null until the match ends. */
@@ -3817,16 +3821,19 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
             SeatId,
             { xp: number; level: number | null; unlocked: readonly string[] }
           >();
+          const fields = new Map<SeatId, readonly string[]>();
           const byBot = new Set<SeatId>();
           for (const r of rows) {
             if (r.byBot === true) byBot.add(r.seat as SeatId);
             if (r.rewards !== undefined) rewards.set(r.seat as SeatId, r.rewards);
+            if (r.fields !== undefined) fields.set(r.seat as SeatId, r.fields);
             if (r.points !== null) league.set(r.seat as SeatId, r.points);
             else if (r.skip != null) skips.set(r.seat as SeatId, r.skip);
           }
           this.leagueSkips = skips;
           this.xpByBot = byBot;
           this.rewards = rewards;
+          this.fieldRewards = fields;
           this.league = league;
           for (const c of this.clients) this.sendLeague(c);
         },
@@ -3854,6 +3861,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         unlocked: got.unlocked.slice(0, 60),
       });
     else if (this.xpByBot.has(viewer.seat)) send(client, { type: 'xpZero', why: 'byBot' });
+    const fields = this.fieldRewards.get(viewer.seat);
+    if (fields !== undefined && fields.length > 0)
+      send(client, { type: 'fieldRewards', unlocked: fields.slice(0, 60) });
   }
 
   /**

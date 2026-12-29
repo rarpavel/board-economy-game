@@ -105,11 +105,11 @@ describe('store', () => {
     expect((await ach(a, 'S08'))?.unlockedAt).not.toBeNull();
   });
 
-  it('GET-able view: all 30, progress capped at the target, unlock date', async () => {
+  it('GET-able view: all 37 (30 and the 7 for boards, З910), progress capped at the target, unlock date', async () => {
     const a = await user();
     await applyAchievementSteps(h.db, a, [count('G01')], T0);
     const view = await achievementsOf(h.db, a);
-    expect(view).toHaveLength(30);
+    expect(view).toHaveLength(37);
     expect(view.find((v) => v.id === 'G01')).toEqual({
       id: 'G01',
       count: 1,

@@ -82,7 +82,7 @@
     fill: var(--ink-inverse);
   }
   .room-qr-ink {
-    fill: var(--ink);
+    fill: var(--graphite);
   }
   .room-qr-count {
     margin: 0;

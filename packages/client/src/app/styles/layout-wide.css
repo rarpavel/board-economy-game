@@ -569,7 +569,7 @@
     padding: var(--space-2) 14px 14px;
     border-radius: 0 0 var(--r-lg) var(--r-lg);
     background: var(--surface-0);
-    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--graphite) 35%, transparent);
   }
   /* Spec §25 З431 (CI of PR 937): at 1366×650 and 200 % that foot («Надіслати» with its reason) was 190 px of a 422 px
      panel and lay over the holdings: a test's tap on the first one hit «Надіслати». From 150 % it is no larger than at

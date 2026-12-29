@@ -445,6 +445,18 @@ export const ServerMessage = z.discriminatedUnion('type', [
    */
   z.strictObject({ type: z.literal('xpZero'), why: z.enum(['byBot']) }),
   /**
+   * Spec §25 З910: the field achievements the finished match unlocked for this seat. Sent like `matchRewards`, right
+   * after it, and only when there are any: an older client has no text for these ids, so they never join
+   * `matchRewards.unlocked`. Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('fieldRewards'),
+    unlocked: z
+      .array(z.string().regex(/^F\d{2}$/))
+      .min(1)
+      .max(60),
+  }),
+  /**
    * D209, D224 (spec 106 decision 6): seats that play with personal ×2 timers (screen reader or «План»), for the
    * mark «Таймери ×2» every viewer sees. Sent to everyone when a seat is added and on join when not empty; a seat
    * stays in it for the rest of the match. Additive message (protocol 8): older clients ignore it.
