@@ -1412,6 +1412,13 @@ export const uk = {
   'ui.replay.failed': "Перегляд не відкрився. Перевір зв'язок і спробуй ще раз",
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
+  // texts-v1 §4.330 Вибір поля
+  'ui.field.title': 'Обери поле',
+  'ui.field.change': 'Змінити',
+  'ui.field.changeA11y': 'Змінити поле',
+  'ui.field.random': 'Випадкове',
+  'ui.field.randomDesc': 'Щоразу інше',
+  'ui.field.randomOn': 'Обрано випадково',
   // texts-v1 §4.290 Як складалася партія
   'ui.story.title': 'Як складалася партія',
   'ui.story.start': 'Початок партії',

@@ -2647,6 +2647,18 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New fields: a magic isle, space and a steam town |
 | `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each field |
 | `ui.news.story` | Твоя статистика в Профілі, історія партії на підсумках | Your stats in Profile, the story of a match on its results |
+### 4.330 Вибір поля ✎ v1.12
+
+Рядок із малюнком поля в шторці «Грати» й у кімнаті очікування та вікно «Обери поле» (spec §25 З740, D1000, 28.12). Назва поля в рядку це `ui.room.field`, назви полів `invite.og.skin.*`. «Випадкове» є і в «Скіни → Поле». Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.field.title` | Обери поле | Choose a board |
+| `ui.field.change` | Змінити | Change |
+| `ui.field.changeA11y` | Змінити поле | Change the board |
+| `ui.field.random` | Випадкове | Random |
+| `ui.field.randomDesc` | Щоразу інше | A new one every time |
+| `ui.field.randomOn` | Обрано випадково | Picked at random |
 
 ### 4.335 Минула партія в профілі ✎ v1.12
 

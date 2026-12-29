@@ -1,0 +1,111 @@
+/* The field of the next match (spec §25 З740): a line with a small picture, and the grid «Змінити» opens. */
+@layer features {
+  .field-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .field-art {
+    display: block;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    background: var(--island-water);
+  }
+  .field-row > .field-art {
+    flex: none;
+    width: 72px;
+    border-radius: var(--r-sm);
+  }
+  .field-row-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .field-row-text > p {
+    margin: 0;
+    font: var(--text-label);
+    overflow-wrap: anywhere;
+  }
+  .field-row-text > .field-row-note {
+    color: var(--ink-muted);
+    font: var(--text-caption-soft);
+  }
+  .field-row > .rl-btn2 {
+    flex: none;
+    padding-inline: var(--space-3);
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    /* Room for the chosen tile's outline inside the scrolling card. */
+    padding: 3px;
+    list-style: none;
+  }
+  .field-grid > li {
+    display: grid;
+  }
+  .field-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    min-height: 0;
+    padding: 0 0 var(--space-2);
+    overflow: hidden;
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--card);
+    color: var(--ink);
+    text-align: start;
+    white-space: normal;
+    cursor: pointer;
+  }
+  .field-tile[aria-pressed='true'] {
+    outline: 3px solid var(--honey);
+  }
+  .field-tile > .field-art {
+    width: 100%;
+  }
+  .field-tile-name,
+  .field-tile-note {
+    padding: var(--space-1) var(--space-2) 0;
+    overflow-wrap: anywhere;
+  }
+  .field-tile-name {
+    font: var(--text-label);
+  }
+  .field-tile-note {
+    padding-top: 0;
+    color: var(--ink-muted);
+    font: var(--text-caption-soft);
+  }
+  .field-tile-mark {
+    position: absolute;
+    top: var(--space-1);
+    left: var(--space-1);
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-pill);
+    background: var(--honey);
+    color: var(--ink);
+  }
+  /* A phone on its side: three in a row, so all six are on the screen. */
+  @media (orientation: landscape) and (max-height: 479.98px) {
+    .rl-modal:has(> .field-grid) {
+      width: min(100%, 40rem);
+    }
+    .field-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .field-tile > .field-art {
+      aspect-ratio: 16 / 7;
+    }
+  }
+}
