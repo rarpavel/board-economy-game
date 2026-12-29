@@ -25,7 +25,7 @@ import {
   type MatchLink,
 } from '../net/connection.ts';
 import type { DeviceRound, DeviceSetup } from '../device/deviceLink.ts';
-import { fieldOnDevice } from '../offline/field.ts';
+import { drawNextField, fieldOnDevice } from '../offline/field.ts';
 import { dropDeviceMatch, isDeviceMatch } from '../device/deviceMatch.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
@@ -1261,6 +1261,7 @@ export function App({
       setLastDevice(link.setup);
       setDeviceRound(link.round);
       noteLastMatch(tabStorage(), link.matchId);
+      if (what !== 'saved') void drawNextField(skin);
       return link;
     });
     setSelfStart(true);

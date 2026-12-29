@@ -1475,6 +1475,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.news.ok': 'Got it',
   'ui.news.boards': 'Four new boards, from space to a city under the sea',
   'ui.news.offline': 'No internet? Play against bots right on your device',
+  'ui.news.together': 'No internet? Play against bots or with friends on one phone',
   'ui.news.theme': 'Dark theme: turn it on in Settings',
   'ui.news.music': 'The game has music now, its own for each board',
   'ui.news.story': 'Your stats in Profile, the story of a match on its results',
