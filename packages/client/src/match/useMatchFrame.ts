@@ -374,7 +374,7 @@ function pageTop(el: HTMLElement): number {
 
 /** Cards in the slot and the dock that ask the player to act (the buy, jail and role cards sit in the action bar). */
 export const DECISION_SELECTOR =
-  '.action-bar > .rl-card, .action-bar > .role-pick, [data-testid="jail-card"], .auction-card, .event-card.choice, .trade-card.incoming, [data-testid="play-on"]';
+  '.action-bar > .rl-card, .action-bar > .role-pick, [data-testid="jail-card"], .auction-card, .event-card.choice, .trade-card.incoming, [data-testid="play-on"], [data-testid="pass-card"]';
 
 /**
  * Calls `onArrive` each time the number of decision cards in `boxes` grows (redesign M1): the page closes an open sheet,

@@ -14,6 +14,8 @@ export const isDeviceMatch = (matchId: string): boolean => matchId.startsWith('d
 export interface SavedDeviceMatch {
   readonly challenge: ChallengeId | null;
   readonly round: number;
+  /** З1000: the names of the people round this device; absent for a match of one. */
+  readonly names?: readonly string[];
 }
 
 /** The unfinished match of this device, or null. One of other rules cannot go on, so it is not offered. */
@@ -25,14 +27,20 @@ export function savedDeviceMatch(
       readonly v?: unknown;
       readonly engine?: unknown;
       readonly matchId?: unknown;
-      readonly setup?: { readonly id?: unknown };
+      readonly setup?: { readonly id?: unknown; readonly names?: unknown };
       readonly state?: { readonly round?: unknown; readonly status?: unknown };
     } | null;
     const round = s?.state?.round;
-    if (s?.v !== 1 || s.engine !== ENGINE_VERSION || typeof s.matchId !== 'string') return null;
+    if ((s?.v !== 1 && s?.v !== 2) || s.engine !== ENGINE_VERSION || typeof s.matchId !== 'string')
+      return null;
     if (typeof round !== 'number' || s.state?.status === 'finished') return null;
     const id = ChallengeId.safeParse(s.setup?.id);
-    return { challenge: id.success ? id.data : null, round };
+    const names = s.setup?.names;
+    return {
+      challenge: id.success ? id.data : null,
+      round,
+      ...(Array.isArray(names) ? { names: names.filter((n) => typeof n === 'string') } : {}),
+    };
   } catch {
     return null;
   }

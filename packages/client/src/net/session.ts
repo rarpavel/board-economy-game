@@ -201,6 +201,19 @@ function sameConfig(held: Msg<'welcome'> | null, next: Msg<'welcome'>): Msg<'wel
     : next;
 }
 
+/** З1000: the device went to another person of the same match: what the session keeps for one seat goes. */
+function ofAnotherSeat(s: RoomSession): RoomSession {
+  return {
+    ...s,
+    closedOffers: {},
+    tradeWaits: {},
+    sentOffers: {},
+    waitClock: newWaitClock(),
+    lastRejection: null,
+    hint: null,
+  };
+}
+
 /** Applies one server message. Messages of another match are ignored. */
 export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
   switch (msg.type) {
@@ -217,7 +230,7 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       // A new welcome (rejoin) starts from the room's current picture; a pause is sent again if it still holds.
       return msg.matchId === s.matchId
         ? {
-            ...s,
+            ...(s.welcome !== null && s.welcome.seat !== msg.seat ? ofAnotherSeat(s) : s),
             welcome: sameConfig(s.welcome, msg),
             lobby: null,
             storagePaused: false,
