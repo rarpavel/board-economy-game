@@ -13,7 +13,7 @@ on:
     - cron: '20 5 * * 1' # the client moves on without touching apps/ios
   workflow_dispatch:
 concurrency:
-  group: apps-ios-${{ github.sha }}
+  group: apps-ios-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -23,7 +23,7 @@ env:
   SITE: http://localhost:4173
 jobs:
   iphone:
-    # The App Store takes Xcode 27 builds, but GitHub rarely has a free Mac with it; the code is the same for 26.
+    # Xcode 26: the `xcode-27` Macs were busy for hours, and a job that waits 15 minutes for one is dropped.
     runs-on: macos-26
     timeout-minutes: 45
     outputs:

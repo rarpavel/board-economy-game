@@ -15,6 +15,7 @@ import { TransferSession } from '../settings/TransferSession.tsx';
 import { HowToPlay } from '../glossary/HowToPlay.tsx';
 import { AnalyticsSetting } from '../settings/AnalyticsSetting.tsx';
 import { HelpSetting } from '../settings/HelpSetting.tsx';
+import { InstallSetting } from '../settings/InstallSetting.tsx';
 import { LegalSetting } from '../settings/LegalSetting.tsx';
 import { BotLevelSetting } from '../settings/BotLevelSetting.tsx';
 import { HintsSetting } from '../settings/HintsSetting.tsx';
@@ -83,6 +84,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
         <LeftHandSetting />
         <ScreenReaderSetting />
       </Section>
+      <InstallSetting />
       <NotificationsSetting />
       <AnalyticsSetting />
       <HelpSetting />

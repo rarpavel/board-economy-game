@@ -4,6 +4,8 @@
  * pans without picking.
  */
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
+import { doubleTap } from './doubleTap.ts';
 import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
@@ -54,26 +56,6 @@ function touch(
   });
 }
 
-/**
- * Waits until the camera rests. The camera also eases with the board's motion `idle`: when the bar with «Кинути» comes
- * up, the board's safe area changes and the camera eases to the new inset (boardEvents `easeCamera`). A cell read then
- * is not where the double tap lands.
- */
-async function cameraAtRest(page: Page): Promise<void> {
-  let last = '';
-  await expect
-    .poll(
-      async () => {
-        const now = JSON.stringify(await cell(page, 0));
-        const still = now === last;
-        last = now;
-        return still;
-      },
-      { intervals: [250] },
-    )
-    .toBe(true);
-}
-
 test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({
@@ -90,9 +72,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
   const whole = await spread(page);
 
   const c = await cell(page, 9);
-  await page.touchscreen.tap(c.x, c.y);
-  await page.waitForTimeout(100);
-  await page.touchscreen.tap(c.x, c.y);
+  await doubleTap(page, cdp, c);
   await expect.poll(() => spread(page)).toBeGreaterThan(whole * 1.4);
   await expect.poll(() => hook(page, 'selectedCell()')).toBe(9);
   // The zoom eases there: the cell is back under the finger once it settles (mid-ease it drifts 5–14 px).
@@ -117,9 +97,7 @@ test('phone: double tap zooms in on its cell, a drag pans, a pinch zooms', async
 
   // Double tap again: back to the whole board.
   const p = { x: before.x, y: before.y + 60 };
-  await page.touchscreen.tap(p.x, p.y);
-  await page.waitForTimeout(100);
-  await page.touchscreen.tap(p.x, p.y);
+  await doubleTap(page, cdp, p);
   await expect.poll(() => spread(page)).toBeLessThan(whole * 1.05);
 
   const mid = await cell(page, 4);

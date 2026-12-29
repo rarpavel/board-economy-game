@@ -96,15 +96,22 @@ export async function fetchRetrying(
   return fetch(url);
 }
 
-/** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
-export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
-  preferPageDecodeOnWebKit();
+/** The pack's verified manifest alone; null as `loadSkin`. */
+export async function loadManifest(
+  opts: Pick<LoadSkinOptions, 'baseUrl' | 'publicKey' | 'allowDraft'>,
+): Promise<SkinManifest | null> {
   const res = await fetchRetrying(`${opts.baseUrl}manifest.json`);
   if (!res.ok) return null;
   const manifest = await verifiedManifest(await res.text(), opts.publicKey);
-  if (manifest === null || (manifest.draft && !opts.allowDraft)) return null;
-  const output = manifest.output;
-  if (output === undefined) return null;
+  return manifest === null || (manifest.draft && !opts.allowDraft) ? null : manifest;
+}
+
+/** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
+export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
+  preferPageDecodeOnWebKit();
+  const manifest = await loadManifest(opts);
+  const output = manifest?.output;
+  if (manifest === null || output === undefined) return null;
 
   /** Verified bytes of an output file. */
   const fetchFile = async (path: string): Promise<ArrayBuffer> => {

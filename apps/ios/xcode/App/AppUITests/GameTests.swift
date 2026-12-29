@@ -18,6 +18,9 @@ final class GameTests: XCTestCase {
         firstSteps()
         press("Так, почати навчальну партію")
         see(text("Мета"), within: slow)
+        press("Кинути")
+        see(text("Раунд"))
+        sleep(6)
         shot("3-match")
 
         app.terminate()
@@ -34,6 +37,10 @@ final class GameTests: XCTestCase {
         // The room does not exist, and the guest's own match still runs: the hub says why it did not open.
         see(text("Посилання друга"), within: slow)
         shot("5-link")
+        // Only a page that can buzz shows this switch, so the shell's script works.
+        press("Налаштування")
+        see(text("Вібрація"))
+        shot("5-settings")
     }
 
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
@@ -48,7 +55,7 @@ final class GameTests: XCTestCase {
         XCTAssertFalse(button("Українська").exists, "the same player on the site's client")
         // Only the site's client speaks this server's protocol.
         startMatchWithBots()
-        see(button("Меню"), within: slow)
+        see(text("Раунд"), within: slow)
         shot("7-match")
     }
 
