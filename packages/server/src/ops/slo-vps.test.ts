@@ -1,6 +1,6 @@
 /** #128: the error budget from the minute samples of `rollisle-slo` on the VPS. */
 import { describe, expect, it } from 'vitest';
-import { coversWeek, p95, parseSamples, weekFromSamples } from './slo-vps.ts';
+import { countersCover, coversWeek, p95, parseSamples, weekFromSamples } from './slo-vps.ts';
 import { judgeWeek, lastFullWeeks, type Week } from './slo.ts';
 
 const WEEK = lastFullWeeks(Date.parse('2027-03-03T12:00:00Z'), 1)[0] as Week;
@@ -11,11 +11,11 @@ const up = (minute: number, ok = 1): string => `up\t${START + minute * 60 + 1}\t
 /** `fast` actions under 50 ms, `slow` ones between 250 and 500 ms, both since the container started. */
 const srv = (minute: number, id: string, normal: number, lost: number, fast: number, slow = 0) =>
   `srv\t${START + minute * 60 + 1}\t${id}\t${normal}\t0\t${lost}\t0.05=${fast},0.25=${fast},0.5=${fast + slow},+Inf=${fast + slow}`;
-/** Every minute of the week answered, without the minutes in `skip`. */
+/** Every minute of the week answered and an idle slot read, without the minutes in `skip`. */
 const allUp = (skip: (m: number) => boolean = () => false): string[] =>
   Array.from({ length: MINUTES }, (_, m) => m)
     .filter((m) => !skip(m))
-    .map((m) => up(m));
+    .flatMap((m) => [up(m), srv(m, 'idle', 0, 0, 0)]);
 
 describe('p95 of cumulative buckets', () => {
   it('interpolates inside the bucket and has no value without observations', () => {
@@ -60,6 +60,25 @@ describe('a week from the samples', () => {
     const row = judgeWeek({ week: WEEK, ...w, planned: [], clientCrashes: 0 }).rows[2];
     expect(row?.value).toContain('«Slow actions» ×1');
     expect(row?.pass).toBe(false);
+  });
+
+  it('does not judge matches and latency when a slot was not read for hours', () => {
+    const judged = (lines: string[]): (boolean | null)[] => {
+      const w = weekFromSamples(parseSamples(lines.join('\n')), WEEK);
+      return judgeWeek({ week: WEEK, ...w, planned: [], clientCrashes: 0 }).rows.map((x) => x.pass);
+    };
+    const busy = (from: number): string[] =>
+      Array.from({ length: MINUTES - from }, (_, i) => srv(from + i, 'a', i, 0, i));
+    const miss = (n: number): string[] =>
+      Array.from({ length: n }, (_, i) => `miss\t${START + i * 60 + 2}`);
+    // An update a day: a few minutes are missed, nothing is lost.
+    expect(judged([...allUp(), ...busy(0), ...miss(20)])).toEqual([true, true, true, true]);
+    // One of the two slots does not answer for a day.
+    expect(judged([...allUp(), ...busy(0), ...miss(1440)])).toEqual([null, true, null, null]);
+    // A version without the metrics port until the last hour.
+    const ups = allUp().filter((l) => l.startsWith('up'));
+    expect(judged([...ups, ...busy(MINUTES - 60)])).toEqual([null, true, null, null]);
+    expect(countersCover(parseSamples(ups.join('\n')), WEEK)).toBe(false);
   });
 
   it('does not judge a week that began before the sampling, and skips cut lines', () => {

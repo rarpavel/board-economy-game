@@ -4,5 +4,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
+# A oneshot has no time limit of its own, and the timer waits for the sample before.
+TimeoutStartSec=50
 ExecStart=/usr/local/sbin/rollisle-slo sample
 Nice=10

@@ -23,7 +23,7 @@ import {
   type SentryConfig,
   type SourceConfig,
 } from '../src/ops/slo-sources.ts';
-import { coversWeek, parseSamples, weekFromSamples } from '../src/ops/slo-vps.ts';
+import { countersCover, coversWeek, parseSamples, weekFromSamples } from '../src/ops/slo-vps.ts';
 import {
   judgeWeek,
   lastFullWeeks,
@@ -102,6 +102,10 @@ function fromVps(file: string): (week: Week) => Promise<WeekInput> {
     if (first !== undefined && !coversWeek(samples, week))
       notes.push(
         `Week of ${week.label}: not judged, the samples begin on ${new Date(first.at).toISOString()}.`,
+      );
+    else if (first !== undefined && !countersCover(samples, week))
+      notes.push(
+        `Week of ${week.label}: matches and latency are not judged, a game slot did not give its counters for more than 5% of the week.`,
       );
     const own = weekFromSamples(samples, week);
     return {

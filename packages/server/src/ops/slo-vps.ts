@@ -12,6 +12,11 @@ const GAP_MINUTES = 3;
 const P95_WINDOW_MIN = 5;
 /** Samples may start this late into a week and still judge it. */
 const START_SLACK_MS = 10 * MINUTE_MS;
+/**
+ * Minutes without the counters of a running slot, in percent of the week. Counters only grow, so a missed minute
+ * during an update loses nothing; a slot that cannot be read for hours would hide lost matches.
+ */
+const MAX_UNREAD_PERCENT = 5;
 
 /** Cumulative counts by upper bound, as Prometheus gives them: `[[0.005, 3], …, [Infinity, 9]]`. */
 export type Buckets = readonly (readonly [number, number])[];
@@ -28,17 +33,21 @@ interface SlotSample {
 export interface Samples {
   readonly up: readonly { readonly at: number; readonly ok: boolean }[];
   readonly slots: readonly SlotSample[];
+  /** Times when a running slot did not give its counters. */
+  readonly misses: readonly number[];
 }
 
 /** Lines that are cut or unknown are skipped: a crash in the middle of a write must not stop the report. */
 export function parseSamples(text: string): Samples {
   const up: { at: number; ok: boolean }[] = [];
   const slots: SlotSample[] = [];
+  const misses: number[] = [];
   for (const line of text.split('\n')) {
     const f = line.split('\t');
     const at = Number(f[1]) * 1000;
     if (!Number.isInteger(at) || at <= 0) continue;
     if (f[0] === 'up' && (f[2] === '0' || f[2] === '1')) up.push({ at, ok: f[2] === '1' });
+    if (f[0] === 'miss') misses.push(at);
     if (f[0] !== 'srv' || f.length !== 7) continue;
     const [normal, noHumans, abandoned] = f.slice(3, 6).map(Number);
     const latency = (f[6] ?? '').split(',').map((b): [number, number] => {
@@ -51,7 +60,7 @@ export function parseSamples(text: string): Samples {
   }
   up.sort((a, b) => a.at - b.at);
   slots.sort((a, b) => a.at - b.at);
-  return { up, slots };
+  return { up, slots, misses };
 }
 
 /** p95 the way `histogram_quantile` computes it: linear inside the bucket; null without observations. */
@@ -109,6 +118,19 @@ export function coversWeek(samples: Samples, week: Week): boolean {
   return first !== undefined && first.at <= week.start + START_SLACK_MS;
 }
 
+/** Whether the counters were read for (almost) every minute in which the site answered. */
+export function countersCover(samples: Samples, week: Week): boolean {
+  const minutes = (times: readonly number[]): Set<number> =>
+    new Set(
+      times.filter((t) => t >= week.start && t < week.end).map((t) => Math.floor(t / MINUTE_MS)),
+    );
+  const read = minutes(samples.slots.map((s) => s.at));
+  const missed = minutes(samples.misses);
+  const answered = [...minutes(samples.up.filter((u) => u.ok).map((u) => u.at))];
+  const unread = answered.filter((m) => !read.has(m) || missed.has(m)).length;
+  return unread * MINUTE_MS * 100 <= MAX_UNREAD_PERCENT * (week.end - week.start);
+}
+
 function uptime(samples: Samples, week: Week): UptimeBucket[] {
   const byMinute = new Map<number, boolean>();
   for (const u of samples.up) {
@@ -138,7 +160,7 @@ function uptime(samples: Samples, week: Week): UptimeBucket[] {
 
 /**
  * One week from the samples. A week that began before the sampling has no input at all (every row «no data»): half a
- * week must not pass for a whole one.
+ * week must not pass for a whole one. The same for matches and latency when the counters were not read.
  */
 export function weekFromSamples(
   samples: Samples,
@@ -146,6 +168,8 @@ export function weekFromSamples(
 ): Pick<WeekInput, 'finished' | 'actionP95S' | 'p95Series' | 'uptime'> {
   const finished = { normal: 0, noHumans: 0, abandoned: 0 };
   if (!coversWeek(samples, week)) return { finished, actionP95S: null, p95Series: [], uptime: [] };
+  if (!countersCover(samples, week))
+    return { finished, actionP95S: null, p95Series: [], uptime: uptime(samples, week) };
   let all: Buckets = [];
   const minutes = new Map<number, Buckets>();
   for (const s of increases(samples.slots)) {
