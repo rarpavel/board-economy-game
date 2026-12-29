@@ -10,6 +10,7 @@ import type { Db } from '../db/client.ts';
 import { dropAgeCodes } from './age-code.ts';
 import {
   blocks,
+  deletedUsers,
   entitlements,
   friendRequests,
   friendships,
@@ -135,13 +136,31 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
   },
 ];
 
+/**
+ * Why the users go (З830). `asked`: the person or support deleted them, so a restored backup must delete them again.
+ * `expired`: a retention rule found them; it finds them again after a restore, so nothing is kept. `mergedInto`: a
+ * guest whose data now belongs to an account; it is deleted again only if that account is.
+ */
+export type DeleteReason = 'asked' | 'expired' | { readonly mergedInto: string };
+
 /** Runs every step and deletes the users inside `tx`; returns how many users went. */
-export async function deleteUsersIn(tx: Tx, userIds: readonly string[]): Promise<number> {
+export async function deleteUsersIn(
+  tx: Tx,
+  userIds: readonly string[],
+  reason: DeleteReason = 'asked',
+): Promise<number> {
   if (userIds.length === 0) return 0;
   for (const step of DELETE_STEPS) await step.run(tx, userIds);
   const gone = await tx
     .delete(users)
     .where(inArray(users.id, [...userIds]))
     .returning({ id: users.id });
+  if (reason !== 'expired' && gone.length > 0) {
+    const mergedInto = reason === 'asked' ? null : reason.mergedInto;
+    await tx
+      .insert(deletedUsers)
+      .values(gone.map(({ id }) => ({ id, at: new Date(), mergedInto })))
+      .onConflictDoNothing();
+  }
   return gone.length;
 }

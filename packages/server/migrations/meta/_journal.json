@@ -274,6 +274,13 @@
       "when": 1798443750891,
       "tag": "0038_nick_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798492475708,
+      "tag": "0039_deleted_users",
+      "breakpoints": true
     }
   ]
 }

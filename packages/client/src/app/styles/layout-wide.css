@@ -598,8 +598,35 @@
   /* Re-audit r3 A6 (u1 M6): the own turn's quiet moment shows the cell the viewer stands on in the «Хід» tab, laid out
      like the picked cell's card (board-cells.css) but in the panel's flow. Any card of the turn before it (an event, an
      auction, a hint) takes the tab instead. */
-  .screen.match.side-grid [data-testid='panel-turn'] > :not(.global-banner) ~ .cell-card-panel {
+  .screen.match.side-grid
+    [data-testid='panel-turn']
+    > :not(.global-banner)
+    ~ :is(.cell-card-panel, .turn-wait) {
     display: none;
+  }
+  /* Spec §25 З702: others' turn: the place and who moves next over the cell of the one who moves now. */
+  .screen.match.side-grid .turn-wait,
+  .screen.match.side-grid .turn-wait-line {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .screen.match.side-grid .turn-wait-line {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .screen.match.side-grid .turn-wait-line > p {
+    margin: 0;
+  }
+  /* Spec §25 З701: the tab opens the draft itself; this button is only what the key «T» presses. */
+  .screen.match.side-grid .trade-open > button[data-key='trade'] {
+    display: none;
+  }
+  /* Spec §25 З700: «Чиє майно» takes the row beside the summary. */
+  .screen.match.side-grid .holdings-head > .rl-select-field {
+    flex: 1 1 8rem;
+    min-width: 0;
   }
   .screen.match.side-grid .cell-card-panel .rl-card {
     display: flex;
@@ -871,6 +898,53 @@
       zoom: min(1, calc(1.25 / var(--text-scale, 1)));
       /* Under that zoom the button stays a 44 px target. */
       min-height: max(var(--control-md), calc(var(--control-sm) * var(--text-scale, 1) / 1.25));
+    }
+  }
+
+  /* Spec §25 З703 (backlog A23): the side columns are 168–240 px and the panel's tabs share 320 px, so at 150–200 %
+     the sums were cut («1 80»), the tabs read «Х… Моє … О…», the journal's title broke inside the word and two players of
+     four were in view. In these fixed columns the players, the journal's title and the tabs grow only as far as they
+     fit; the cards, the journal and the buttons keep the chosen size. */
+  html[data-text-grown] .screen.match.side-grid {
+    --side-fit: 1.2;
+  }
+  @media (min-width: 1280px) and (min-height: 760px) {
+    html[data-text-grown] .screen.match.side-grid {
+      --side-fit: 1.4;
+    }
+  }
+  html[data-text-grown] .screen.match.side-grid .players > li,
+  html[data-text-grown] .screen.match.side-grid .side-journal > header,
+  html[data-text-grown] .screen.match.side-grid .panel-head > .rl-tabs {
+    zoom: min(1, calc(var(--side-fit) / var(--text-scale, 1)));
+  }
+  /* Under that zoom a tab and a player's portrait (it opens their card) stay 44 px targets. */
+  html[data-text-grown] .screen.match.side-grid .panel-head .rl-tabs-tab {
+    min-height: max(
+      var(--control-sm),
+      calc(var(--control-sm) * var(--text-scale, 1) / var(--side-fit))
+    );
+  }
+  html[data-text-grown] .screen.match.side-grid .players > li {
+    --face: max(
+      var(--control-sm),
+      calc(var(--control-sm) * var(--text-scale, 1) / var(--side-fit))
+    );
+    grid-template-columns: var(--face) minmax(0, 1fr) auto;
+  }
+  html[data-text-grown] .screen.match.side-grid .players > li .rl-av {
+    width: var(--face);
+    height: var(--face);
+  }
+  /* «Журнал» and its round on two lines rather than a word broken in the 168 px column. */
+  html[data-text-grown] .screen.match.side-grid .side-journal > header {
+    flex-wrap: wrap;
+  }
+  /* The journal's least height was in rem: 192 px of a 640 px window at 200 %, taken from the players' rows. */
+  @media (max-height: 759.98px) {
+    html[data-text-grown] .screen.match.side-grid .side-journal {
+      flex-basis: 120px;
+      min-height: 120px;
     }
   }
 }
