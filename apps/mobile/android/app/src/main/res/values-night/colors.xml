@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for a player who chose «as in the system» (ShellTheme.java): everything else is light or dark by the choice. -->
+<resources>
+    <color name="page_system">@color/page_dark</color>
+    <bool name="system_is_light">false</bool>
+</resources>

@@ -27,6 +27,11 @@ final class GameViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         guard let webView, let app = bridge?.config.localURL else { return }
-        shell = Shell(webView: webView, app: app)
+        shell = Shell(webView: webView, app: app, controller: self)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        shell?.themeWindow()
     }
 }

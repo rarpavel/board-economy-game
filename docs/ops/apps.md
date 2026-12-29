@@ -119,3 +119,10 @@ jarsigner -verify rollisle-play.aab
 Google Cloud нічого додавати не треба: адреса повернення та сама, що й для сайту. Як це захищено:
 [docs/specs/109-app-google-sign-in.md](../specs/109-app-google-sign-in.md). У старішому застосунку кнопки немає: його треба
 оновити новим файлом.
+
+## Тема (З921)
+
+Гру видно в темі, яку вибрав гравець, а оболонка тримає копію вибору для наступного старту: Android у налаштуваннях
+застосунку (`ShellTheme.java`), Mac і Windows у файлі `rollisle-theme` поруч із даними застосунку (`main.cjs`), iPhone разом
+зі сховищем сторінки (`Shell.swift`). Телефонна оболонка, яка це вміє, має в сторінці функцію `rollisleTheme`; без неї гра не
+пропонує «Як у системі». Перевірки: `test:android-theme`, `test:desktop-theme` і `test2ThemeOfTheSystem` для iPhone.

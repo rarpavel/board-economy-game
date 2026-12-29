@@ -32,6 +32,9 @@
     post({ op: 'clear', area: nameOf(this) });
   };
 
+  // «Тема» in Settings; WebKit then answers prefers-color-scheme by the window's new style.
+  window.rollisleTheme = (choice) => post({ op: 'theme', choice });
+
   if (haptics)
     Object.defineProperty(navigator, 'vibrate', {
       value: (pattern) => {

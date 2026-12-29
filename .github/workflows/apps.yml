@@ -75,11 +75,21 @@ jobs:
             sleep 3
           done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not boot: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
+          # The network comes up after the boot; a game opened before it stays at «No connection».
+          for i in $(seq 20); do
+            adb shell nc -z -w 3 play.rollisle.com 443 && { echo "the network is up (try $i)"; break; }
+            sleep 3
+          done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
       - name: Share a picture on the emulator
         run: |
           pnpm --dir apps test:android-share 2>&1 | tee apps/shots/share.log || { echo "::error::$(tail -c 900 apps/shots/share.log | tr '\n' ' ')"; exit 1; }
+        shell: bash # with pipefail
+      - name: Light and dark theme on the emulator
+        run: |
+          pnpm --dir apps test:android-theme 2>&1 | tee apps/shots/theme.log || { echo "::error::$(tail -c 900 apps/shots/theme.log | tr '\n' ' ')"; exit 1; }
+          adb shell pm clear com.ralevio.rollisle # the next steps start as a new player
         shell: bash # with pipefail
       - name: Sign the release build with the runner's own debug key, for the test only
         run: |
@@ -139,6 +149,7 @@ jobs:
           mkdir -p apps/shots
           pnpm --dir apps test:mac-sign-in 2>&1 | tee apps/shots/sign-in.log || { echo "::error::$(tail -c 900 apps/shots/sign-in.log | tr '\n' ' ')"; exit 1; }
           pnpm --dir apps test:desktop-notice 2>&1 | tee apps/shots/notice.log || { echo "::error::$(tail -c 900 apps/shots/notice.log | tr '\n' ' ')"; exit 1; }
+          pnpm --dir apps test:desktop-theme 2>&1 | tee apps/shots/theme.log || { echo "::error::$(tail -c 900 apps/shots/theme.log | tr '\n' ' ')"; exit 1; }
           pnpm --dir apps test:mac 2>&1 | tee apps/shots/test.log || { echo "::error::$(tail -c 900 apps/shots/test.log | tr '\n' ' ')"; exit 1; }
         shell: bash # with pipefail
       - if: always()

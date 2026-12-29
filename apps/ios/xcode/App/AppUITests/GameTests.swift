@@ -16,8 +16,7 @@ final class GameTests: XCTestCase {
     func test1FirstMatchAndRestart() {
         app.launch()
         firstSteps()
-        press("Так, почати навчальну партію")
-        see(text("Мета"), within: slow)
+        press("Так, почати навчальну партію", until: text("Мета"))
         press("Кинути")
         see(text("Раунд"))
         sleep(6)
@@ -38,9 +37,40 @@ final class GameTests: XCTestCase {
         see(text("Посилання друга"), within: slow)
         shot("5-link")
         // Only a page that can buzz shows this switch, so the shell's script works.
-        press("Налаштування")
-        see(text("Вібрація"))
+        press("Налаштування", until: text("Вібрація"))
         shot("5-settings")
+    }
+
+    /// «Тема»: light at first also on a dark phone; «as in the system» follows the phone while the game is open, and holds
+    /// after a restart.
+    func test2ThemeOfTheSystem() {
+        phone(dark: true)
+        app.launch()
+        openSettings()
+        XCTAssertFalse(isDark(), "light until the player chooses")
+        shot("8-theme-light-on-dark-phone")
+        // WebKit names a list by its caption and its choice.
+        let theme = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Тема Світла")).firstMatch
+        for _ in 0..<8 where !(theme.exists && theme.isHittable) { app.swipeUp(velocity: .slow) }
+        see(theme)
+        theme.tap()
+        let system = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Як у системі"))
+        see(system.firstMatch)
+        // «Анімації» above shows the same words: the list of the theme is the lowest.
+        system.allElementsBoundByIndex.filter(\.isHittable).max { $0.frame.minY < $1.frame.minY }?.tap()
+        expect(dark: true, "dark with the phone")
+        shot("8-theme-dark")
+        phone(dark: false)
+        expect(dark: false, "light again with the phone")
+        shot("8-theme-light")
+        phone(dark: true)
+        app.terminate()
+        app.launch()
+        openSettings()
+        expect(dark: true, "still dark after a restart")
+        phone(dark: false)
     }
 
     /// The server speaks a newer protocol: the client in the app goes on as the site's, with the same player.
@@ -62,12 +92,11 @@ final class GameTests: XCTestCase {
     // MARK: - Steps
 
     private func firstSteps() {
-        press("Українська", within: slow)
+        press("Українська", until: text("Місяць"), within: slow)
         shot("1-age")
         choose("Місяць", "березень")
         choose("Рік", "2000")
-        press("Далі")
-        see(text("Як тебе звати"))
+        press("Далі", until: text("Як тебе звати"))
         shot("2-nick")
         press("Далі")
     }
@@ -77,12 +106,48 @@ final class GameTests: XCTestCase {
         if button("Не зараз").waitForExistence(timeout: 15) { button("Не зараз").tap() }
         see(button("Грати"))
         shot("play")
-        // The hub's big button and its tab have the same name; the tab only stays on the hub.
-        for play in controls.matching(NSPredicate(format: "label == %@", "Грати")).allElementsBoundByIndex {
+        // The hub's big button and its tab both begin with this name; the tab only stays on the hub.
+        for play in controls.matching(NSPredicate(format: "label BEGINSWITH %@", "Грати")).allElementsBoundByIndex {
             play.tap()
             if button("Почати з ботами").waitForExistence(timeout: 5) { break }
         }
         press("Почати з ботами")
+    }
+
+    private func openSettings() {
+        press("Налаштування", until: text("Вібрація"), within: slow)
+    }
+
+    /// The Mac switches the phone's theme: apps-ios.yml watches this file. `XCUIDevice.appearance` is ignored on the
+    /// simulator's first boot, and once asked it keeps `simctl` from switching too.
+    private func phone(dark: Bool) {
+        let theme = dark ? "dark" : "light"
+        do {
+            try theme.write(toFile: "/tmp/rollisle-appearance", atomically: true, encoding: .utf8)
+        } catch { return XCTFail("the Mac does not hear: \(error)") }
+        for _ in 0..<90 {
+            if (try? String(contentsOfFile: "/tmp/rollisle-appearance-now", encoding: .utf8)) == theme { return }
+            sleep(1)
+        }
+        XCTFail("the Mac did not switch the phone")
+    }
+
+    private func expect(dark: Bool, _ what: String) {
+        for _ in 0..<10 where isDark() != dark { sleep(1) }
+        if isDark() != dark { fail(what) }
+    }
+
+    /// The page beside the cards: its left edge, half way down.
+    private func isDark() -> Bool {
+        guard let screen = XCUIScreen.main.screenshot().image.cgImage,
+            let point = screen.cropping(to: CGRect(x: 6, y: screen.height / 2, width: 1, height: 1)),
+            let context = CGContext(
+                data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.draw(point, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let pixel = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        return Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2]) < 3 * 100
     }
 
     /// WebKit gives a pressed or unpressed button (`aria-pressed`) as a switch.
@@ -108,6 +173,16 @@ final class GameTests: XCTestCase {
     private func press(_ name: String, within seconds: TimeInterval = 30) {
         see(button(name), within: seconds)
         button(name).tap()
+    }
+
+    /// A press can miss on a busy Mac: the page is drawn before it listens, or moves under the finger.
+    private func press(_ name: String, until next: XCUIElement, within seconds: TimeInterval = 30) {
+        press(name, within: seconds)
+        for _ in 0..<5 {
+            if next.waitForExistence(timeout: 15) { return }
+            if button(name).exists { button(name).tap() }
+        }
+        see(next, within: slow)
     }
 
     private func choose(_ list: String, _ option: String) {
