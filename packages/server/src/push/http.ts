@@ -119,8 +119,6 @@ export async function handlePush(
     if (path === '/api/push/subscriptions' && method === 'POST') {
       const body = parse(Subscribe, await readBody(req, 4096));
       if (body === null) return send(res, 400, { error: 'invalid' });
-      const ua = req.headers['user-agent'];
-      const userAgent = typeof ua === 'string' ? ua.slice(0, 256) : null;
       await db.transaction(async (tx) => {
         await tx
           .insert(pushSubscriptions)
@@ -129,7 +127,6 @@ export async function handlePush(
             endpoint: body.endpoint,
             p256dh: body.keys.p256dh,
             auth: body.keys.auth,
-            userAgent,
             createdAt: now,
           })
           .onConflictDoUpdate({
@@ -138,7 +135,7 @@ export async function handlePush(
               userId: user.id,
               p256dh: body.keys.p256dh,
               auth: body.keys.auth,
-              userAgent,
+              userAgent: null,
               createdAt: now,
               failures: 0,
             },

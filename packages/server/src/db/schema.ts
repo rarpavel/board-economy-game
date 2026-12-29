@@ -688,6 +688,7 @@ export const pushSubscriptions = pgTable(
     endpoint: text('endpoint').notNull(),
     p256dh: text('p256dh').notNull(),
     auth: text('auth').notNull(),
+    /** No longer written (З821); retention `pushUserAgents` empties old values. */
     userAgent: text('user_agent'),
     createdAt: at('created_at').notNull().defaultNow(),
     lastOkAt: at('last_ok_at'),
