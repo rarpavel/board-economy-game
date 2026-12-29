@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
-import type { State } from '../board/model.ts';
+import { playerOfSeat, type State } from '../board/model.ts';
 import { ZoomControls } from '../board/ZoomControls.tsx';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { useLayoutClass } from '../layout/useLayoutClass.ts';
@@ -22,6 +22,7 @@ import { JournalList } from '../match/JournalList.tsx';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { momentText } from '../match/momentText.ts';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
+import { useSeatColour } from '../match/seatColours.ts';
 import { SeatNamesProvider } from '../match/seatNames.ts';
 import { SeatPortrait, SeatPortraitsProvider } from '../match/SeatPortrait.tsx';
 import { storyMoments, type Moment } from '../match/story.ts';
@@ -140,6 +141,10 @@ function ReplayBoard({ match, replay, onClose }: ReplayScreenProps) {
     onEvents: (playing) => events.busy(playing),
   });
   const { view } = board;
+  const colourOf = useSeatColour();
+  useEffect(() => {
+    view?.setColours(new Map(match.seats.map(({ seat }) => [playerOfSeat(seat), colourOf(seat)])));
+  }, [view, match.seats, colourOf]);
   const skin = useBoardSkin(view, config, match.skin, locale);
   const manifest = skin?.manifest ?? null;
   const t = useMemo(
