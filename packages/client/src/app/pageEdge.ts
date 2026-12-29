@@ -6,9 +6,14 @@
  */
 import { useLayoutEffect } from 'react';
 
-function paint(css: string): void {
-  document.documentElement.style.backgroundColor = css;
-  document.body.style.backgroundColor = css;
+/** The open screen's colour, and that of a layer which covers it whole (the role pick, the results). */
+const edges = { screen: '', layer: '' };
+
+function paint(at: keyof typeof edges, css: string): void {
+  edges[at] = css;
+  const top = edges.layer || edges.screen;
+  document.documentElement.style.backgroundColor = top;
+  document.body.style.backgroundColor = top;
 }
 
 function isIos(): boolean {
@@ -16,10 +21,10 @@ function isIos(): boolean {
 }
 
 /** `css`: the colour at the top of the screen; null when the screen lies on the page's own background. */
-export function usePageEdge(css: string | null): void {
+export function usePageEdge(css: string | null, at: keyof typeof edges = 'screen'): void {
   useLayoutEffect(() => {
     if (css === null || !isIos()) return;
-    paint(css);
-    return () => paint('');
-  }, [css]);
+    paint(at, css);
+    return () => paint(at, '');
+  }, [css, at]);
 }

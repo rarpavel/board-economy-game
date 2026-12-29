@@ -39,6 +39,23 @@ it('iOS: the page takes the colour of the open screen, follows it to the next on
   expect(page()).toEqual(['', '']);
 });
 
+function Layer({ css }: { css: string }) {
+  usePageEdge(css, 'layer');
+  return null;
+}
+function Under({ layer }: { layer: boolean }) {
+  usePageEdge('red');
+  return layer ? <Layer css="blue" /> : null;
+}
+
+it('iOS: a layer over the screen wins, also when both open at once', () => {
+  ios(true);
+  act(() => root.render(<Under layer />));
+  expect(page()).toEqual(['blue', 'blue']);
+  act(() => root.render(<Under layer={false} />));
+  expect(page()).toEqual(['red', 'red']);
+});
+
 it('elsewhere the page keeps its background', () => {
   ios(false);
   show('red');

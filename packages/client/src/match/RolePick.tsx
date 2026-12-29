@@ -6,6 +6,7 @@
  * the board, so the start object of a 5-player room is listed here (D53): «Моє майно» and the cell with its nominal.
  * The character's portrait comes from the pack (#79); until it loads, the ring shows the role's first letter.
  */
+import { usePageEdge } from '../app/pageEdge.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { SkinManifest } from '@rollisle/skins';
 import { audio } from '../audio/engine.ts';
@@ -64,6 +65,11 @@ export function RolePick({
   order = null,
   onPick,
 }: RolePickProps) {
+  // The top of `.role-pick` (role-pick.css): the honey glow on espresso, over the island's water.
+  usePageEdge(
+    'color-mix(in srgb, var(--honey) 18%, color-mix(in srgb, var(--espresso) 82%, var(--island-water)))',
+    'layer',
+  );
   const { t, locale } = useI18n();
   /** The card just tapped, shown as chosen (the other dims) while the pick is on its way (redesign G3). */
   const [picked, setPicked] = useState<RoleId | null>(null);
