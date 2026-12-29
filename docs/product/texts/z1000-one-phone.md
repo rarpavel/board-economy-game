@@ -1,4 +1,4 @@
-## Компанією за одним пристроєм (§4.470–§4.472)
+## Компанією за одним пристроєм (§4.470–§4.473)
 
 Партія на 2–5 людей, які передають один телефон (spec §25 З1000), 29.12.
 
@@ -27,7 +27,7 @@
 | `ui.tableAuction.who`          | Хто ставить                          | Who bids                          |
 | `ui.tableAuction.noMore`       | Більше ніхто                         | Nobody else                       |
 | `ui.tableAuction.bots`         | Далі торгуються лише боти            | Only the bots bid on              |
-| `ui.tableAuction.passed`       | Хто спасував? Дивиться лише {name}        | Who passed? For {name} only       |
+| `ui.tableAuction.passed`       | Хто спасував? Дивиться лише {name}   | Who passed? For {name} only       |
 | `ui.tableAuction.nobodyPassed` | Пасів ще немає                       | No passes yet                     |
 
 ### §4.472 Зібрати гравців і продовжити
@@ -45,3 +45,11 @@
 | `ui.together.namesNote` | Імена лишаються на цьому пристрої.                             | The names stay on this device.                            |
 | `ui.together.start`     | Почати партію                                                  | Start the match                                           |
 | `ui.together.saved`     | Незакінчена партія: {names}. Раунд {round}                     | Unfinished match: {names}. Round {round}                  |
+
+### §4.473 «Що нового»
+
+Рядок замість «Немає інтернету? Грай з ботами просто на пристрої» (§4.421): у картці три рядки.
+
+| Ключ               | UK                                                              | EN                                                          |
+| ------------------ | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| `ui.news.together` | Немає інтернету? Грай з ботами або компанією за одним телефоном | No internet? Play against bots or with friends on one phone |
