@@ -98,7 +98,7 @@
     padding: 2px 9px;
     border-radius: var(--r-pill);
     background: var(--grad-honey);
-    color: var(--ink);
+    color: var(--graphite);
     font: 800 0.75rem/1.4 var(--font-display);
   }
   .profile-xp {
@@ -399,7 +399,7 @@
     border-radius: 50%;
     background: var(--grad-honey);
     box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
-    color: var(--ink);
+    color: var(--graphite);
   }
   .ach[data-open='false'] .ach-medal {
     background: var(--surface-2);

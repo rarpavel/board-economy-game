@@ -19,6 +19,7 @@ import { listenAppReturn } from './net/appSocial.ts';
 import { resumeSocialReturn } from './net/social.ts';
 import { markOnboarded } from './onboarding/state.ts';
 import { applyTextScale, textScale, useTextScale } from './settings/textScale.ts';
+import { applyTheme, themeIsDark, useThemeIsDark } from './settings/theme.ts';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/unbounded';
 import './app/app.css';
@@ -29,6 +30,8 @@ function Root() {
   // Issue 107: «Розмір тексту» scales the root font size (all UI type is in rem), on every screen incl. onboarding.
   const scale = useTextScale();
   useLayoutEffect(() => applyTextScale(scale, document.documentElement), [scale]);
+  const dark = useThemeIsDark();
+  useLayoutEffect(() => applyTheme(dark), [dark]);
   return (
     <I18nProvider locale={locale}>
       <OldBrowserBanner />
@@ -54,6 +57,7 @@ listenInstall();
 
 // The saved scale before the first paint, so a reload does not jump from 100 %.
 applyTextScale(textScale(), document.documentElement);
+applyTheme(themeIsDark());
 const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');
 // An app shell's way back from Google, when no screen waits for it any more: start again as that player.

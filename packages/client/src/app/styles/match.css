@@ -189,11 +189,11 @@
     color: var(--ink-muted);
   }
   .avatar .pole {
-    stroke: var(--ink);
+    stroke: var(--graphite);
     stroke-width: 1.2;
   }
   .avatar .flag {
-    stroke: var(--ink);
+    stroke: var(--graphite);
     stroke-width: 1;
     stroke-linejoin: round;
   }
@@ -532,7 +532,7 @@
     padding: 0.125rem var(--space-2);
     border-radius: var(--r-pill);
     background: color-mix(in srgb, var(--teal) 16%, var(--card));
-    color: var(--teal);
+    color: var(--teal-ink);
     font: var(--text-caption-strong);
   }
   /* Clarity audit r1 H5: the reasons for a grey «Надіслати» stand on their own row right above it. */
@@ -981,8 +981,8 @@
   }
   /* Re-audit r3 u4 M4: «Продати рівень» armed for its second tap is clay, with the rent it leaves beside it. */
   .sell-armed {
-    color: var(--clay);
-    box-shadow: inset 0 0 0 2px var(--clay);
+    color: var(--clay-ink);
+    box-shadow: inset 0 0 0 2px var(--clay-ink);
   }
   .sell-rent {
     align-self: center;

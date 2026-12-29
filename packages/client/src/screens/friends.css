@@ -331,7 +331,7 @@
   .friends .league-row[data-place='1'] .place {
     background: var(--grad-honey);
     box-shadow: 0 2px 0 var(--honey-lip);
-    color: var(--ink);
+    color: var(--graphite);
   }
   .friends .league-row[data-place='2'] .place {
     background: var(--grad-cream);

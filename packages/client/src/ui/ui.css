@@ -204,7 +204,7 @@
     padding: 2px var(--space-2);
     border-radius: var(--radius-pill);
     background: var(--honey);
-    color: var(--ink);
+    color: var(--graphite);
     font: var(--text-caption-strong);
   }
 
@@ -241,13 +241,15 @@
     position: absolute;
     right: -4px;
     bottom: -4px;
-    background: var(--ink);
+    background: var(--graphite);
     color: var(--ink-inverse);
     border-radius: var(--radius-pill);
     font: 800 0.75rem/1 var(--font-ui);
     padding: 2px var(--space-1);
   }
+  /* White in both themes, so the flag's pole and outline (FlagIcon) stay graphite on it. */
   .rl-flagbadge {
+    --ink: var(--graphite);
     position: absolute;
     left: -4px;
     top: -4px;
@@ -408,6 +410,7 @@
   }
   .rl-sheettabs button[aria-selected='true'] {
     background: var(--grad-honey);
+    color: var(--graphite);
     box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .rl-sheettabs button[aria-selected='true']:active {

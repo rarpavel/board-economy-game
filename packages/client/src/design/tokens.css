@@ -11,6 +11,8 @@
   --clay-soft: #f6dccd;
   --honey-hi: #f6c869;
   --honey-lip: #a8701a;
+  --coin-hi: #fdeccf;
+  --art-sky: #f4ecdf;
   --cream-hi: #fffdf9;
   --cream: #f1e6d4;
   --cream-lip: #b79a76;
@@ -20,12 +22,18 @@
   --espresso: #3b2a20;
   --espresso-2: #57402f;
   --espresso-line: #7a5d47;
+  --graphite: #2a2420;
   --surface-0: #fbf6ee;
   --surface-1: #f4ecdf;
   --surface-2: #ebe0cf;
   --card: var(--cream-hi);
   --ink: #2a2420;
   --ink-muted: #6b5e53;
+  --espresso-ink: #3b2a20;
+  --icon-ink: #57402f;
+  --teal-ink: #23787a;
+  --link: #165355;
+  --clay-ink: #a84a22;
   --ink-inverse: #ffffff;
   --line: #e2d5c1;
   --line-strong: #8a765f;
@@ -35,7 +43,9 @@
   --focus: #2a2420;
   --focus-inner: #ffffff;
   --success: #2f7a4b;
+  --success-fill: #2f7a4b;
   --danger: #b3261e;
+  --danger-fill: #b3261e;
   --danger-soft: #f9dcd8;
   --scrim: rgba(42, 36, 32, 0.45);
   --island-water: #9ccfd2;
@@ -102,6 +112,7 @@
   --on-espresso-muted: #d9c7b1;
   --hud: rgba(59, 42, 32, 0.9);
   --disabled-lip: #cbbba3;
+  --slot-disabled-lip: #8a765f;
   --sheen: rgba(255, 255, 255, 0.45);
   --sheen-inset: rgba(255, 255, 255, 0.3);
   --clay-text-shadow: rgba(90, 30, 5, 0.55);
@@ -180,4 +191,40 @@
   --text-caption-soft: 600 0.75rem/1rem var(--font-ui);
   --text-micro: 800 0.6875rem/1rem var(--font-ui);
   --text-label-soft: 600 0.875rem/1.25rem var(--font-ui);
+}
+/* Dark values: settings/theme.ts sets data-theme. Board colors stay. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --honey-ink: #f0c069;
+  --honey-soft: #4d3a1b;
+  --clay-soft: #5c3422;
+  --cream-lip: #15100c;
+  --surface-0: #1f1915;
+  --surface-1: #28201a;
+  --surface-2: #3a2f27;
+  --card: #2f261f;
+  --ink: #f5ecdf;
+  --ink-muted: #c4b5a5;
+  --espresso-ink: #f1e6d4;
+  --icon-ink: #d9c7b1;
+  --teal-ink: #6cc3c2;
+  --link: #7fd0cf;
+  --clay-ink: #ee9a72;
+  --line: #4a3d32;
+  --line-strong: #a08b74;
+  --primary: #e08a60;
+  --focus: #f5ecdf;
+  --focus-inner: #1f1915;
+  --success: #7fd09b;
+  --danger: #ff9a8f;
+  --danger-soft: #55241f;
+  --scrim: rgba(8, 6, 4, 0.6);
+  --disabled-lip: #15100c;
+  --slot-disabled-lip: #15100c;
+  --shadow-card: 0 1px 0 rgba(255, 236, 210, 0.05), 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.4);
+  --e1: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --e2: 0 8px 16px rgba(0, 0, 0, 0.4);
+  --e3: 0 14px 30px rgba(0, 0, 0, 0.55);
+  --grad-cream: linear-gradient(#51443a, #3f342b);
 }
