@@ -280,6 +280,11 @@ test('a room of two on 360×640 phones with a taller HUD: the friend’s auction
           if (!opened) continue;
           const draft = host.getByTestId('trade-draft');
           const holdings = draft.getByRole('group', { name: 'Даєш' }).locator('[data-cell]');
+          // The draft's rows can come a moment after the tap on a slow runner.
+          await holdings
+            .first()
+            .waitFor({ timeout: 5000 })
+            .catch(() => undefined);
           if ((await holdings.count()) > 0) {
             await holdings.first().click();
             const label = (await holdings.first().textContent()) ?? '';
@@ -292,8 +297,25 @@ test('a room of two on 360×640 phones with a taller HUD: the friend’s auction
           }
           // The draft closes by itself when the turn moves on: nothing to cancel then.
           await tap(draft.getByRole('button', { name: 'Скасувати' }));
+          await tap(host.getByRole('button', { name: 'Кинути', exact: true }));
+          continue;
         }
-        await tap(p.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід|Сплатити.*)$/ }));
+        // An event card with a choice waits for the person: without a tap it holds the match for minutes.
+        const card = p.getByRole('button', { name: /^Взяти \d/ });
+        if (await card.isVisible()) {
+          await tap(card);
+          continue;
+        }
+        // Once the host has bought, «Кинути» is left to the offer above: this tap waits up to a second, so it would
+        // roll a turn that has just begun before the draft is opened.
+        await tap(
+          p.getByRole('button', {
+            name:
+              p === host && bought
+                ? /^(Кинути ще|Завершити хід|Сплатити.*)$/
+                : /^(Кинути|Кинути ще|Завершити хід|Сплатити.*)$/,
+          }),
+        );
       }
       await host.waitForTimeout(200);
     }
