@@ -440,6 +440,7 @@ jobs:
           grep -q "'8080:80'" "$APP_DIR/compose.yml"
           printf 'SITE_ADDRESS=:80\nDB_PASSWORD=ci\nAUTH_SECRET=ci-only-not-a-secret-0123456789abcdef\nINTERNAL_TOKEN=ci-drain-token\nANALYTICS_SECRET=ci-only-analytics-0123456789abcdef\n' > "$APP_DIR/env"
           node deploy/playtest/smoke.ts ci
+          node deploy/playtest/deletions-smoke.ts
         env:
           APP_DIR: ${{ runner.temp }}/app
           STATE_DIR: ${{ runner.temp }}/state

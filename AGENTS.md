@@ -56,6 +56,6 @@ Dependency direction: engine ← protocol ← {bots, server, client}; skins ← 
 - Never: commit secrets or read .env files; force push; edit applied migrations, committed tests or golden replays; disable or skip tests; use Math.random; write to the Neon DB through MCP (it is read-only by design).
 
 ## Docs
-Product spec: docs/product/spec.md (v9) · Rules companions: docs/product/edge-cases.md, event-deck.md, engine-draft.md · Content: docs/product/meta-game.md, neutral-skin.md, space-skin.md, ux-spec-v2.md, texts-v1.md · Architecture: docs/architecture.md · Feature specs: docs/specs/ · Review rules: REVIEW.md
+Product spec: docs/product/spec.md (v9) · Rules companions: docs/product/edge-cases.md, event-deck.md, engine-draft.md · Content: docs/product/meta-game.md, neutral-skin.md, space-skin.md, steam-skin.md, ux-spec-v2.md, texts-v1.md · Architecture: docs/architecture.md · Feature specs: docs/specs/ · Review rules: REVIEW.md
 
 <!-- project-init -->
