@@ -15,9 +15,10 @@ import {
   type StorySeat,
 } from '../net/story.ts';
 import { PlotSlider } from '../ui/forms/index.ts';
+import { momentText } from './momentText.ts';
 import { useSeatColour } from './seatColours.ts';
 import { useSeatName } from './seatNames.ts';
-import { lastRoundOf, scaleTop, spread, storyMoments, type Moment } from './story.ts';
+import { lastRoundOf, scaleTop, spread, storyMoments } from './story.ts';
 import './story.css';
 
 /** Waits before each try: the server counts a match within a few seconds of its end. */
@@ -67,17 +68,20 @@ function useStory(matchId: string, load: (matchId: string) => Promise<Story | nu
 }
 
 export function MatchStory({ load = loadStoryDefault, ...props }: MatchStoryProps) {
-  const story = useStory(props.matchId, load);
-  const rounds = (story?.seats[0]?.capital.length ?? 0) - 1;
-  return story === null || rounds < MIN_ROUNDS ? null : <StoryCard {...props} story={story} />;
+  const { matchId, ...labels } = props;
+  const story = useStory(matchId, load);
+  return story === null ? null : <StoryView {...labels} story={story} />;
 }
 
-function StoryCard({
-  story,
-  you,
-  cellLabel,
-  groupLabel,
-}: Omit<MatchStoryProps, 'load' | 'matchId'> & { readonly story: Story }) {
+type StoryViewProps = Omit<MatchStoryProps, 'load' | 'matchId'> & { readonly story: Story };
+
+/** The card of a story that is already here (З750: a past match in «Профіль»); nothing for a short match. */
+export function StoryView(props: StoryViewProps) {
+  const rounds = (props.story.seats[0]?.capital.length ?? 0) - 1;
+  return rounds < MIN_ROUNDS ? null : <StoryCard {...props} />;
+}
+
+function StoryCard({ story, you, cellLabel, groupLabel }: StoryViewProps) {
   const { t, locale } = useI18n();
   const nick = useSeatName();
   const colourOf = useSeatColour();
@@ -114,29 +118,7 @@ function StoryCard({
   for (const m of moments)
     if (ticks.every((r) => Math.abs(x(r) - x(m.round)) >= TICK_GAP)) ticks.push(m.round);
   const roundName = at === 0 ? t('ui.story.start') : t('ui.plan.round', { round: String(at) });
-  const text = (m: Moment): string => {
-    switch (m.kind) {
-      case 'lead':
-        return m.seat === you
-          ? t('ui.story.lead.you')
-          : t('ui.story.lead.other', { nick: nick(m.seat) });
-      case 'group': {
-        const what = { group: groupLabel(m.group), amount: amount(m.amount) };
-        return m.seat === you
-          ? t('ui.story.group.you', what)
-          : t('ui.story.group.other', { ...what, nick: nick(m.seat) });
-      }
-      case 'paid':
-      case 'got':
-        return t(`ui.story.${m.kind}`, {
-          amount: amount(m.amount),
-          cell: cellLabel(m.cell),
-          nick: nick(m.seat),
-        });
-      default:
-        return t(`ui.story.${m.kind}`);
-    }
-  };
+  const words = { t, locale, you, nick, cellLabel, groupLabel };
   return (
     <section className="story" data-testid="results-story" aria-labelledby="story-title">
       <h3 id="story-title" className="story-title">
@@ -146,7 +128,7 @@ function StoryCard({
         <ol className="story-moments" data-testid="story-moments">
           {moments.map((m) => (
             <li key={m.kind}>
-              <b>{t('ui.plan.round', { round: String(m.round) })}</b> {text(m)}
+              <b>{t('ui.plan.round', { round: String(m.round) })}</b> {momentText(m, words)}
             </li>
           ))}
         </ol>

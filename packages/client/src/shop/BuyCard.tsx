@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { LinkEmail } from '../account/LinkEmail.tsx';
+import { copyText } from '../app/copyText.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { isNativeApp } from '../app/nativeApp.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -132,13 +133,7 @@ export function BuyCard({
           <ContextButton
             onClick={() => {
               if (open !== null) return go(open);
-              const write = navigator.clipboard?.writeText(location.href);
-              if (write === undefined) setCopied(false);
-              else
-                void write.then(
-                  () => setCopied(true),
-                  () => setCopied(false),
-                );
+              void copyText(location.href).then(setCopied);
             }}
           >
             {t('onb.webview.open')}

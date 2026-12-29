@@ -32,6 +32,7 @@ describe('«Скіни» rows', () => {
       'skin.island',
       'skin.fantasy',
       'skin.space',
+      'skin.steam',
     ]);
     expect(skins.every((r) => r.state.kind === 'unlocked')).toBe(true);
     const dice = skinRows(

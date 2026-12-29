@@ -53,8 +53,9 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    ```
    `<admin>` is the admin user's exact name; root can no longer log in over SSH after this. Check in a second
    terminal that `ssh <admin>@<ip>` still works before you close the first.
-2. **DNS.** In Vercel (domain `rollisle.com`), point `play`, `stats` and the apex/`www` records at the new IP, TTL
-   60 s. They take minutes to an hour; go on meanwhile.
+2. **DNS.** In Vercel (domain `rollisle.com`), point `play` and `stats.play` at the new IP, TTL 60 s. They
+   take minutes to an hour; go on meanwhile. Leave the apex and `www` alone: since 27.12 they are the landing page on
+   Vercel, which sends old invite links on to `play` itself.
 3. **Newest dump and its secrets from R2. Mac:**
    ```bash
    # An R2 API token with Object Read on the backup bucket (Cloudflare → R2 → Manage API tokens); a new one is fine.
@@ -64,11 +65,16 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    # the newest pair: …/rollisle-<utc>.dump.age and …/rollisle-<utc>.env.age (the same <utc>)
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.dump.age db.dump.age
    aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.env.age env.age
+   # the newest list of deleted players from BEFORE the loss (a new machine sends its own, nearly empty ones), never one
+   # older than the dump: …/rollisle-<utc>.deletions.age. None at all: nobody was deleted, leave it out in step 7
+   aws s3 ls --endpoint-url "$r2" s3://rollisle-backups/backups/ --recursive | grep 'deletions\.age$' | sort | tail -n 5
+   aws s3 cp --endpoint-url "$r2" s3://rollisle-backups/<key>.deletions.age deletions.age
    # or download the pair in the Cloudflare dashboard (no token needed): the folder comes in front of the file names
    # (backups_<yyyy>_<mm>_<dd>_rollisle-<utc>.dump.age); rename them to db.dump.age and env.age
    # the private key from the password manager into key.txt (umask 077), then:
    age --decrypt --identity key.txt --output db.dump db.dump.age
    age --decrypt --identity key.txt --output restore.env env.age
+   age --decrypt --identity key.txt --output deletions.list deletions.age
    ```
    `restore.env` holds the session secret(s), the derived-keys seed, the analytics key and the site names. Do not
    open it in an editor that syncs, and never paste it anywhere.
@@ -82,12 +88,14 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    `[<host>]:2222 ssh-ed25519 …`.
 5. **Install, with the old secrets. Mac:**
    ```bash
-   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ')
-   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "$aliases,<ip>.sslip.io"
+   # without the names that live on Vercel, if an old backup still has them
+   aliases=$(sed -n 's/^SITE_ALIASES=//p' restore.env | tr -d ' ' | tr ',' '\n' | grep -vxE '(www\.)?rollisle\.com' | paste -sd, -)
+   RESTORE_ENV=restore.env deploy/playtest/install.sh <admin>@<ip> play.rollisle.com deploy_key.pub "${aliases:+$aliases,}<ip>.sslip.io"
    ```
    The fourth argument is the whole list of the other host names: those of the old machine plus the new
    `<ip>.sslip.io`, because the deploy workflow checks `https://<PLAYTEST_HOST>/` (step 4). The script refuses a file
-   that is not a decrypted `.env.age`.
+   that is not a decrypted `.env.age`. `rollisle.com` and `www.rollisle.com` do not belong in the list: Caddy would
+   keep asking for certificates for names that point at Vercel.
 
    In a drill the site is `<ip>.sslip.io` and the fourth argument only `www.<ip>.sslip.io`: without it the production
    names come from `restore.env`, and it must differ from the site.
@@ -103,11 +111,12 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    ```
    This leaves out the logins, email, Sentry and the off-site backup: after a real loss run the workflow as soon as
    it works again. In a drill leave them out on purpose, so that the copy never writes to the production bucket.
-7. **Restore.** **Mac:** `scp db.dump <admin>@<ip>:/tmp/db.dump`. **VPS:**
+7. **Restore.** **Mac:** `scp db.dump deletions.list <admin>@<ip>:/tmp/`. **VPS:**
    ```bash
-   sudo rollisle-deploy restore /tmp/db.dump && sudo rm /tmp/db.dump
+   sudo rollisle-deploy restore /tmp/db.dump /tmp/deletions.list && sudo rm /tmp/db.dump /tmp/deletions.list
    ```
-   A good run prints `ended N matches that were live in the dump`, `restore check: … migrations <n>` and ends with
+   A good run prints `ended N matches that were live in the dump`, `restore check: … migrations <n>`,
+   `deletions repeated: N players deleted again, …` and ends with
    `running: <sha> in server-<slot> on the restored database`. Any failure changes nothing; read the line above it.
 8. **Dashboards** (only if Grafana ran before): **Mac:** `deploy/stats/install.sh <admin>@<ip>`.
 9. **Check.**
@@ -120,7 +129,7 @@ Commands marked **Mac** run in the repository on the Mac; **VPS** run over SSH a
    - In a drill: ask `https://<ip>.sslip.io/game/healthz` instead, `sudo rollisle-backup` prints `off-site copy: not set
      up`, and skip the Backup workflow (it and `play.rollisle.com` are the live production). After a real recovery with a
      deploy by hand, repeat the backup checks once the Deploy playtest workflow has run.
-10. **Clean up. Mac:** `rm -P db.dump db.dump.age env.age restore.env key.txt deploy_key deploy_key.pub` (or `rm` and
+10. **Clean up. Mac:** `rm -P db.dump db.dump.age env.age restore.env deletions.age deletions.list key.txt deploy_key deploy_key.pub` (or `rm` and
     empty the bin). Revoke the R2 token of step 3 if you made one. In the hosting console, delete the old VPS if it is
     still listed.
 
@@ -131,11 +140,15 @@ public key to `~<admin>/.ssh/authorized_keys`. Keep a second admin key (with its
 so this is a fallback, not the plan.
 
 ## After a recovery
-- **Repeat what support did after the dump's time.** The dump knows nothing of later `support.ts delete` runs and
-  moderation decisions (suspensions, nick resets, closed reports): a deleted player is back and can sign in. Take
-  every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
-  (`rollisle-<utc>.dump`) and run it again. Deletions a player asked for in the game before the dump finish by
-  themselves.
+- **Deleted players stay deleted** (З830): the restore repeats every deletion of the list, asked in the game or by
+  `support.ts delete`, puts accounts in their 7 days of undo back there, and keeps those whose player changed their mind. Not covered: a
+  deletion in the last 5 minutes before the machine was lost; deletions before the list existed (the release of
+  З830); a guest or a support deletion made while a release older than З830 runs; after an earlier restore, a guest
+  merged into an account before it.
+- **Repeat what support did after the dump's time.** The dump knows nothing of later moderation decisions
+  (suspensions, nick resets, closed reports) and corrected ages. Take every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
+  (`rollisle-<utc>.dump`) and run it again, except `delete`. `adult` and `teen` take the id with `--replay`, since the code from the game is gone:
+  `teen <userId> <YYYY-MM> --yes --replay`. Without it a 13–17 player can be back without their protection.
 - Sentry: the uptime monitor already watches `https://play.rollisle.com/game/healthz`; nothing to change.
 - If the old machine might have been compromised (not just lost), rotate the secrets afterwards: [secrets.md](secrets.md).
 

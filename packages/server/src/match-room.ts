@@ -120,7 +120,8 @@ import { tooManyRequests } from './http-guard.ts';
 import { FRIEND_DOUBLE_TURNS, RoomTimers } from './timers.ts';
 import { TradeGate } from './trade-gate.ts';
 import { TradeResults, type TradeResult } from './analytics/trade-results.ts';
-import { roleGains } from './role-gains.ts';
+import { roleGainSteps } from './role-gains.ts';
+import { runInSlices } from './slices.ts';
 import { RoomCodes } from './room-code.ts';
 import { metrics } from './metrics.ts';
 import { reportError } from './observability/sentry.ts';
@@ -2152,11 +2153,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.setSkin(ROOM_SKIN, false, null);
   }
 
+  /** #127: one move sends each client up to seven messages; batched, they leave in one socket write. */
+  private onAction(client: Client, raw: unknown): void {
+    this.batchMessages(() => this.takeAction(client, raw));
+  }
+
   /**
    * ADR 0003 §3, spec §16 D83: token bucket → frame size → Zod → seat → engine (with the room's randomness) →
    * journal. Never throws out: any error is a rejection and the action is not applied.
    */
-  private onAction(client: Client, raw: unknown): void {
+  private takeAction(client: Client, raw: unknown): void {
     const receivedAt = performance.now();
     const id = ClientActionId.safeParse(
       (raw as { clientActionId?: unknown } | null)?.clientActionId,
@@ -3012,7 +3018,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     );
     if (Number.isFinite(at)) {
       this.wake = this.clock.setTimeout(
-        () => this.fireDue(true),
+        () => this.batchMessages(() => this.fireDue(true)),
         Math.max(0, (at - now) * MatchRoom.timeScale),
       );
     }
@@ -3416,11 +3422,13 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (first?.type !== 'SYS_START') throw new Error(`match ${rec.match.id}: no SYS_START`);
     const tokens = new Map<number, string>();
     const users = new Map<number, string>();
+    const joined = new Map<number, number>();
     for (const s of rec.seats) {
+      if (s.joinedSeq != null) joined.set(s.seat, s.joinedSeq);
       if (s.tokenHash !== null) tokens.set(s.seat, s.tokenHash);
       if (s.userId !== null) users.set(s.seat, s.userId);
     }
-    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users);
+    this.lobby = Lobby.restored(settings.seats, first.seatOrder, tokens, users, joined);
     this.code = null;
     void this.setMetadata({ code: null });
     this.creatorJoined = true;
@@ -3743,13 +3751,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.rematchStep();
     this.pollLeague(0);
     if (this.match !== null) {
-      // The line is an extra of the results: a failure here must not touch the finished match.
-      try {
-        this.roleGain = roleGains(this.match.journal);
-        for (const c of this.clients) this.sendRoleGain(c);
-      } catch (e) {
-        reportError('role gain', e);
-      }
+      // The line is an extra of the results: a failure here must not touch the finished match. #127: in slices, a
+      // moment after the results, so the other matches of this process do not wait for a whole journal's replay.
+      runInSlices(roleGainSteps(this.match.journal))
+        .then((gains) => {
+          this.roleGain = gains;
+          for (const c of this.clients) this.sendRoleGain(c);
+        })
+        .catch((e: unknown) => reportError('role gain', e));
     }
   }
 

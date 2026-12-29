@@ -5,6 +5,7 @@
  * Authorization header). #109 part 2 adds the logins a guest links (Google, Apple, Discord, a 6-digit email code;
  * no passwords, no magic links) with linking only from a signed-in session: same-email sign-in never links (D88).
  */
+import { createHmac } from 'node:crypto';
 import { metrics } from '../metrics.ts';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -86,6 +87,8 @@ export interface AuthOptions {
   readonly db: Db | null;
   /** WEB_ORIGIN: the only browser origin trusted for auth requests; null = none besides the server itself. */
   readonly webOrigin: string | null;
+  /** ADR 0011: the origin of the iPhone app's page (APP_ORIGIN), trusted beside `webOrigin`; the server passes it. */
+  readonly appOrigin?: string;
   /** Public URL of the server (BETTER_AUTH_URL); null = taken from each request. */
   readonly baseURL?: string | null;
   /** Per-IP limits on (tests turn them off). Default true. */
@@ -120,8 +123,27 @@ export interface AuthOptions {
   readonly onLinked?: OnLinked;
 }
 
+/**
+ * З821: a sign-in needs only the provider's account id, and the game calls no provider API, so the tokens a provider
+ * gives are never written. Revoking an Apple sign-in on deletion (App Store) will need its refresh token kept.
+ */
+const NO_PROVIDER_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+} as const;
+
 /** #109: sign-ins that merge the signed-in guest into an existing account. */
 const MERGING_SIGN_INS: ReadonlySet<string> = new Set(['/sign-in/social', '/sign-in/email-otp']);
+
+/**
+ * ADR 0011: the page of the iPhone app, whose client lies inside it (apps/ios; Capacitor's default address). It signs in
+ * with a bearer token: the session cookie never leaves the site. Any app can use this address in a page of its own, but
+ * only for that app's own requests, which carry no session of ours.
+ */
+export const APP_ORIGIN = 'capacitor://localhost';
 
 /**
  * Browser origins allowed to call the auth routes besides the server's own: WEB_ORIGIN, or outside production with
@@ -195,11 +217,27 @@ async function guestLimit(store: RateLimitStore, ip: string): Promise<void> {
   }
 }
 
-/** #109 decision 1, #70: email codes sent, per address and per client IP; throws 429 past either. */
-export async function otpLimit(store: RateLimitStore, email: string, ip: string): Promise<void> {
+/** The counter of an address (З821): a keyed hash, so `rate_limits` holds no email. */
+export function otpEmailKey(email: string, secret: string): string {
+  const hash = createHmac('sha256', secret)
+    .update(`otp-e:${email.trim().toLowerCase()}`)
+    .digest('hex');
+  return `otp-e:${hash}`;
+}
+
+/**
+ * #109 decision 1, #70: email codes sent, per address and per client IP; throws 429 past either. `secret` is Better
+ * Auth's own (`$context`): a rotation only starts the hour's count again.
+ */
+export async function otpLimit(
+  store: RateLimitStore,
+  email: string,
+  ip: string,
+  secret: string,
+): Promise<void> {
   const now = Date.now();
   const keys = [
-    [`otp-e:${email.trim().toLowerCase()}`, OTP_LIMITS.email],
+    [otpEmailKey(email, secret), OTP_LIMITS.email],
     ...(isLoopback(ip) ? [] : [[`otp-ip:${ip}`, OTP_LIMITS.ip] as const]),
   ] as const;
   for (const [key, limit] of keys) {
@@ -280,6 +318,7 @@ export function createAuth(options: AuthOptions) {
     // Apple answers with a form post from its own origin (Better Auth's Apple guide).
     trustedOrigins: [
       ...trustedOrigins(options.webOrigin),
+      ...(options.appOrigin === undefined ? [] : [options.appOrigin]),
       ...(options.socialLogins?.apple === undefined ? [] : ['https://appleid.apple.com']),
     ],
     database,
@@ -404,7 +443,7 @@ export function createAuth(options: AuthOptions) {
           await guestLimit(limits, ip);
         }
         if (limits !== null && ctx.path === '/email-otp/send-verification-otp') {
-          await otpLimit(limits, emailOf(ctx.body), ip);
+          await otpLimit(limits, emailOf(ctx.body), ip, ctx.context.secret);
         }
         if (options.holdsSeat !== undefined && MERGING_SIGN_INS.has(ctx.path)) {
           // Plugin hooks (bearer) have not run yet: read the bearer token itself. A refusal only, so the token's
@@ -455,7 +494,10 @@ export function createAuth(options: AuthOptions) {
     },
     databaseHooks: {
       account: {
+        // A later sign-in updates the row with fresh tokens: dropped the same way.
+        update: { before: async () => ({ data: NO_PROVIDER_TOKENS }) },
         create: {
+          before: async () => ({ data: NO_PROVIDER_TOKENS }),
           // #109 decision 2: a login linked to a guest makes it an account with the same id (seats, ledger, ladder
           // and history stay); the nick stays too (D90).
           after: async (account, ctx) => {

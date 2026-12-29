@@ -1,0 +1,9 @@
+[Unit]
+Description=Every minute: rollisle-slo sample
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

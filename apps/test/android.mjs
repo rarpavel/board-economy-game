@@ -66,7 +66,7 @@ try {
     noCrash();
     page = await open();
     await page.getByTestId('return-match').getByRole('button').first().click();
-    await page.getByTestId('match').waitFor();
+    await page.getByTestId('match').waitFor({ state: 'attached' });
   }
   check((await seat()) === mine, 'the same match after 20 s in the background');
   await page.getByTestId('board-slot').locator('canvas').waitFor();

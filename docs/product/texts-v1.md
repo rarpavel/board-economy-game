@@ -212,7 +212,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.8 «Що нового» (D67)
 
-Картка в хабі після зміни правил з останнього входу: заголовок «Що нового» / "What's new", до 3 пунктів по одному реченню, кнопка «Зрозуміло» / "Got it". Приклад формату: «Ярмарок: знижка тепер діє на 1 рівень.» Тексти пишемо до кожного релізу; у MVP картка порожня і не показується.
+Картка в хабі після зміни правил з останнього входу: заголовок «Що нового» / "What's new", до 3 пунктів по одному реченню, кнопка «Зрозуміло» / "Got it". Приклад формату: «Ярмарок: знижка тепер діє на 1 рівень.» Тексти пишемо до кожного релізу. ✎ v1.12: крім змін правил, картка каже й про нове в грі, рядки в §4.320 (З720).
 
 ### 4.9 Банери і плашки (≤40 символів)
 
@@ -1002,7 +1002,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 | `ui.appearance.default` | Стандартний | Standard |
 | `ui.appearance.choose` | Обрати | Choose |
 | `ui.appearance.chosen` | Обрано | Chosen |
-| `ui.appearance.level` | Рівень {n} | Level {n} |
+| `ui.appearance.level` | На рівні {n} | Level {n} |
 | `ui.appearance.levelA11y` | Відкриється на рівні {n} | Unlocks at level {n} |
 | `ui.appearance.achievement` | За досягнення | Achievement reward |
 
@@ -1300,7 +1300,7 @@ EN: Buy properties, complete sets and build levels. When the clock reaches {limi
 
 ### 4.55 Сповіщення: налаштування і push ✎ v1.4
 
-Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). На iPhone поза встановленим застосунком на місці кнопки стоять кроки `ui.push.ask.install*` з §4.56, у застосунках для Android і Mac рядок §4.250. Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
+Група «Сповіщення» в Налаштуваннях (UX v2 §4.4; issue #120, рішення 8) і тексти push, які service worker показує під заголовком «Rollisle» мовою застосунку на цьому пристрої (issue #120, примітка «Payload carries no text»). Push буває лише трьох видів: запрошення друга в кімнату, реванш від друга, тижневий підсумок ліги (D77). На iPhone поза встановленим застосунком на місці кнопки стоять кроки `ui.push.ask.install*` з §4.56, у застосунку для Android рядок §4.250, для Mac і Windows §4.310. Нік 13–17 років не приходить, тоді рядок «…NoNick» (D191). EN — чернетка цього розділу.
 
 | Ключ | UK | EN |
 | --- | --- | --- |
@@ -2502,6 +2502,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Рядок | Вхід завершиться там. Цю вкладку можна закрити | You'll finish signing in there. You can close this tab |
 | Кнопка | Відкрити Rollisle | Open Rollisle |
 
+### 4.340 Новіша версія застосунку ✎ v1.12
+
+Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налаштуваннях, лише в застосунку, встановленому файлом, і лише коли є новіший файл і публічне місце, де його взяти (зараз місця немає, тож ніхто її не бачить). `ui.appOld.text`: замість `ui.oldBrowser.text` у застосунку, чий вбудований браузер старіший за мінімум гри (§4.34); той самий текст у заставці `index.html`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.appUpdate.title` | Є новіша версія застосунку | A newer app version is out |
+| `ui.appUpdate.note` | Застосунок сам не оновлюється. Встанови новий поверх старого: прогрес залишиться | The app doesn't update itself. Install the new one over the old one: your progress stays |
+| `ui.appOld.text` | Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом. | This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way. |
+
 ### 4.245 Поле «Далека колонія» ✎ v1.12
 
 Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З550, D810, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [space-skin.md](space-skin.md).
@@ -2518,6 +2528,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.settings.push.app` | У застосунку сповіщень поки немає. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни їх там у Налаштуваннях | The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there |
 
+### 4.310 Сповіщення: застосунки Mac і Windows ✎ v1.12
+
+Рядок під перемикачем `ui.settings.push.yourTurn` у групі «Сповіщення», лише в застосунку для Mac і Windows від версії 0.3.0 (spec §25 З680, D940, 28.12): «Твій хід» він показує сам, а push туди не доходить. Android і старіші версії мають рядок §4.250. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.settings.push.appTurn` | Застосунок сповіщає лише про твій хід, коли вікно згорнуте. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни сповіщення там у Налаштуваннях | The app only tells you about your turn while its window is minimized. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn on notifications in Settings there |
+
 ### 4.265 Картинка з результатом партії ✎ v1.12
 
 Кнопка «Поділитися» на підсумках і слова на картинці (spec §25 З590, D850, 28.12). На картинці немає жодного ніка, і свого теж. `{result}` = `ui.results.won` або `ui.results.placeTitle`, `{link}` = адреса гри. `ui.results.shareShow` бачить лише той, у кого не працює ні меню «Поділитися» з файлом, ні завантаження (застосунок Android до версії 0.3.0, вбудовані браузери месенджерів). Рекомендоване, прийнято за дорученням Pasha.
@@ -2527,7 +2545,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.share` | Поділитися | Share |
 | `ui.results.shareA11y` | Поділитися картинкою з результатом | Share a picture of your result |
 | `ui.results.shareText` | Моя партія в Rollisle: {result}. Спробуй і ти: {link} | My Rollisle match: {result}. Try it too: {link} |
-| `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
+| `ui.results.shareField` | Поле «{skin}» | Board: {skin} |
 | `ui.results.sharePlayers` | Гравців | Players |
 | `ui.results.shareClock` | Час партії | Match time |
 | `ui.results.shareSaved` | Картинка готова: надішли її друзям | Your picture is ready: send it to your friends |
@@ -2535,6 +2553,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.shareShowTitle` | Твій результат | Your result |
 | `ui.results.shareShow` | Звідси картинку не надіслати: зроби знімок екрана й додай до нього посилання на гру | The picture can’t be sent from here: take a screenshot and add the game link to it |
 | `ui.results.shareLink` | Надіслати посилання | Send the link |
+
+### 4.280 Поле «Мідна гавань» ✎ v1.12
+
+Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З620, D880, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [steam-skin.md](steam-skin.md).
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `invite.og.skin.steam` | Мідна гавань | Copper Haven |
 
 ### 4.290 Як складалася партія ✎ v1.12
 
@@ -2567,6 +2593,14 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.profile.stats.wins` | Перемоги | Wins |
 | `ui.profile.stats.role` | Улюблена роль | Favourite role |
 | `ui.profile.stats.rents` | Скільки разів тобі платили ренту | Times you were paid rent |
+
+### 4.296 Найбільша рента у статистиці ✎ v1.12
+
+Ще одне число в блоці §4.295 (spec §25 З651, D911, 29.12): найбільша рента, яку гравцеві заплатили одним платежем. Без такого платежу рядка немає. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.stats.topRent` | Найбільша рента за раз | Biggest rent at once |
 
 ### 4.300 QR-код кімнати ✎ v1.12
 
@@ -2601,6 +2635,20 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
 | `ui.problem.copyText` | Скопіювати текст | Copy the text |
 | `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+### 4.365 Вказано не той вік ✎ v1.12
+
+Рядок у «Допомозі» в Налаштуваннях для гравця, який помилився роком на екрані віку (spec §25 З840, D1080, 28.12). Гостя й гравця з Google у листі не впізнати, тож гра дає код для листа. Рядок і відповідь однакові для всіх і не кажуть, яким гра вважає вік. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.age.wrong` | Вказано не той вік | Wrong age given |
+| `ui.age.wrong.code` | Код: {code}. Діє до {date}, один раз | Code: {code}. Valid until {date}, once |
+| `ui.age.wrong.how` | Напиши на {email}, що саме не так, і додай цей код: за ним ми знайдемо твій профіль. Якщо в акаунті є пошта, пиши з неї. Вік виправляє людина після листа | Email {email} to say what is wrong and include this code, so we can find your profile. If your account has an email address, write from it. A person corrects the age after your email |
+| `ui.age.wrong.mail` | Відкрити лист | Open email |
+| `ui.age.wrong.subject` | Rollisle: вік | Rollisle: age |
+| `ui.age.wrong.letterCode` | Код: {code} | Code: {code} |
+| `ui.age.wrong.letterWhat` | Що не так: | What is wrong: |
+| `ui.age.wrong.rate` | Забагато кодів, спробуй за годину | Too many codes, try again in an hour |
 
 ### 4.315 Чужий хід у бічній панелі ✎ v1.12
 
@@ -2611,6 +2659,76 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.panel.next` | Далі: {names} | Next: {names} |
 | `ui.panel.nextThenYou` | Далі: {names}, потім ти | Next: {names}, then you |
 | `ui.panel.nextIsYou` | Далі твій хід | You are next |
+
+### 4.375 Застосунок для iPhone: дозвіл на збереження фото ✎ v1.12
+
+Системне вікно iOS, коли гравець уперше зберігає картинку з результатом у «Фото» (spec §25 З860, D1100, 28.12). Текст лежить у застосунку (`apps/ios`, InfoPlist.strings), не в словниках клієнта.
+
+| Де | UK | EN |
+| --- | --- | --- |
+| Дозвіл додавати до «Фото» | Щоб зберегти картинку з результатом партії. | To save the picture of your match result. |
+
+### 4.320 Картка «Що нового» ✎ v1.12
+
+Картка на хабі під «Грати» (D67, §4.8, spec §25 З720, D980, 28.12): до трьох рядків про те, що вже є в грі, кожен одним дотиком відкриває свій екран (`fields` «Скіни», `music` Налаштування, `story` Профіль). Нова новина дістає свій рядок тут; рядок, що вже не новина, прибираємо. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.news.title` | Що нового | What's new |
+| `ui.news.ok` | Зрозуміло | Got it |
+| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New boards: a magic isle, space and a steam town |
+| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each board |
+| `ui.news.story` | Твоя статистика в Профілі, історія партії на підсумках | Your stats in Profile, the story of a match on its results |
+### 4.330 Вибір поля ✎ v1.12
+
+Рядок із малюнком поля в шторці «Грати» й у кімнаті очікування та вікно «Обери поле» (spec §25 З740, D1000, 28.12). Назва поля в рядку це `ui.room.field`, назви полів `invite.og.skin.*`. «Випадкове» є і в «Скіни → Поле». Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.field.title` | Обери поле | Choose a board |
+| `ui.field.change` | Змінити | Change |
+| `ui.field.changeA11y` | Змінити поле | Change the board |
+| `ui.field.random` | Випадкове | Random |
+| `ui.field.randomDesc` | Щоразу інше | A new one every time |
+| `ui.field.randomOn` | Обрано випадково | Picked at random |
+
+### 4.325 «Зіграти ще раз разом» ✎ v1.12
+
+Плитка на хабі, що одним дотиком відкриває кімнату й кличе друзів з останньої спільної партії (spec §25 З730, D990, 28.12). `{nicks}` = ніки друзів через кому, лише тих, кого зараз можна запросити. У кімнаті далі каже `ui.friends.invitedTo` з усіма, кому запрошення пішло. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.hub.company` | Зіграти ще раз разом | Play together again |
+| `ui.hub.companyWho` | Покликати: {nicks} | Invite: {nicks} |
+
+### 4.335 Минула партія в профілі ✎ v1.12
+
+Аркуш, що відкривається з рядка «Останніх партій» (spec §25 З750, D1010, 28.12). Заголовок, XP, дата й компанія ті самі, що в рядку; місце = `ui.results.leader`, графік і моменти = §4.290. Бот = `ui.player.bot`; хто видалив акаунт або з ким є блокування = `ui.react.player`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.profile.match.seats` | Місця | Standings |
+| `ui.profile.match.failed` | Партія не відкрилася. Перевір зв'язок і спробуй ще раз | The match did not open. Check your connection and try again |
+
+### 4.345 Перегляд партії хід за ходом ✎ v1.12
+
+Кнопка `ui.replay.open` в аркуші минулої партії й екран, що з неї відкривається (spec §25 З790, D1030, 28.12). Де перегляду немає, замість кнопки стоїть `ui.replay.gone` або `ui.replay.rules`. Перший крок = `ui.story.start`, раунд = `ui.plan.round`, моменти = §4.290, події ходу ті самі, що в журналі партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.replay.open` | Переглянути партію | Watch the match |
+| `ui.replay.title` | Перегляд партії | Match replay |
+| `ui.replay.turn` | Хід {n} з {total} | Turn {n} of {total} |
+| `ui.replay.end` | Кінець партії | End of the match |
+| `ui.replay.next` | Наступний хід | Next turn |
+| `ui.replay.prev` | Попередній хід | Previous turn |
+| `ui.replay.play` | Програвати | Play |
+| `ui.replay.pause` | Пауза | Pause |
+| `ui.replay.slider` | Хід партії | Turn of the match |
+| `ui.replay.moments` | Переломні моменти | Turning points |
+| `ui.replay.gone` | Переглянути партію хід за ходом можна протягом 30 днів. Далі лишається тільки підсумок | A match can be watched turn by turn for 30 days. After that only its summary stays |
+| `ui.replay.rules` | Відтоді правила гри оновилися, тож точно показати цю партію хід за ходом уже не можна | The rules of the game have been updated since, so this match can no longer be shown exactly turn by turn |
+| `ui.replay.failed` | Перегляд не відкрився. Перевір зв'язок і спробуй ще раз | The replay did not open. Check your connection and try again |
 
 ## 5. Дані укр-скіна «Україна»
 
@@ -3070,7 +3188,7 @@ Live-оголошення руху бере той самий `{name}`: «Глі
 
 - Остаточні назви 18 компаній після перевірки в УКРНОІВІ і ЄДР (D95): переклади EN і короткі назви з розділу 5.2 треба буде оновити разом з ними.
 - «Залізницю» і «Енергомережу» укр-скіна перейменовано на «Трамвайне депо» і «Лінія передач» (Pasha, 27.12, §4.200, З502). ✎ IP-юристу показати нові назви разом зі списком (крок 8).
-- Тексти «Що нового» пишуться до кожного релізу; у MVP картка не показується.
+- Тексти «Що нового» пишуться до кожного релізу (§4.320).
 - Знеособлені агрегати аналітики без згоди і дефолт «увімкнено» для 18+: питання юристу (крок 8); тексти екрана згоди пише юрист.
 - Назви з алкоголем у грі 13+ (Винарня «Лиман», Медоварня «Бортник» / Meadery; нейтральна Сидроварня): у список юристу й анкети сторів (R8-4 L7). Перейменування не робимо до висновку.
 - Поле `trade.maxHoldingsPerSide` і рядки `role.traveler.desc`/`hint` у маніфесті — пропозиція для engine-draft і схеми маніфесту на кроці 4.

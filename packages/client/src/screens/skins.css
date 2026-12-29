@@ -32,6 +32,10 @@
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
   }
+  /* Spec §25 З773: with large text a card is as wide as its words need: «кімнат» broke before its last letter. */
+  html[data-text-large] .skin-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  }
   .skin-card {
     display: flex;
     flex-direction: column;
@@ -56,6 +60,10 @@
   }
   .skin-card[data-locked] .skin-preview {
     filter: saturate(0.25) brightness(1.1);
+  }
+  /* З773: with large text the tabs' names fit whole. */
+  html[data-text-large] .skins .rl-tabs-tab {
+    padding-inline: 2px;
   }
   .skin-card-mark {
     position: absolute;

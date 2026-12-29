@@ -7,6 +7,10 @@
 import { capitalOf, reduce } from '@rollisle/engine';
 import type { CellIndex, GroupId, MatchState, Money, RoleId, SeatId } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
+import { roomSlots } from '../room-slots.ts';
+import { runAll } from '../slices.ts';
+
+export { roomSlots };
 
 /** How a seat's match ended (D150, D176). */
 export type ExitKind = 'finished' | 'bankrupt' | 'bankruptLeft' | 'surrender' | 'leave';
@@ -67,6 +71,11 @@ export interface SeatFacts {
   readonly fairLevelsBuilt: number;
   readonly rentReceived: number;
   readonly mortgages: number;
+  /**
+   * З751: the waiting-room slot of a person's seat, which is its colour in the match (З570); null = a bot to the end.
+   * Absent in older facts.
+   */
+  readonly slot?: number | null;
   /** З640. Absent in older facts. */
   readonly story?: SeatStory;
 }
@@ -203,8 +212,17 @@ function bestGroup(a: Acc): SeatStory['group'] {
 
 /** Throws if the journal does not replay or the match did not finish. */
 export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): MatchFacts {
+  return runAll(factSteps(entries, room));
+}
+
+/** `extractFacts` as steps, one per journal entry, for `runInSlices` (#127). */
+export function* factSteps(
+  entries: Iterable<JournalEntry>,
+  room: RoomEnd,
+): Generator<void, MatchFacts> {
   let state: MatchState | null = null;
   let acc: Acc[] = [];
+  let slots: readonly (number | null)[] = [];
   /** turnId → seat, and whether the turn already counts as active. */
   let turn: { seat: SeatId; turnId: number; active: boolean } | null = null;
   /** Cell of an open auction → seat that declined to buy it. */
@@ -213,6 +231,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
   const roundAt = new Map<number, number>();
 
   for (const e of entries) {
+    if (e.action.type === 'SYS_START') slots = roomSlots(e.action.seatOrder, room.joined ?? []);
     const prev: MatchState | null = state;
     const r = reduce(prev as MatchState, e.action);
     if (!r.ok) throw new Error(`journal seq ${e.seq} rejected on replay: ${r.error}`);
@@ -313,6 +332,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
         at(acc, j.seat).rentPaid = null;
       }
     state = next;
+    yield;
   }
 
   if (state === null || state.status !== 'finished' || state.result === null) {
@@ -359,6 +379,7 @@ export function extractFacts(entries: readonly JournalEntry[], room: RoomEnd): M
       fairLevelsBuilt: a.fairLevelsBuilt,
       rentReceived: a.rentReceived,
       mortgages: a.mortgages,
+      slot: slots[seat] ?? null,
       story: {
         capital: a.capital,
         rentGot: a.rentGot,

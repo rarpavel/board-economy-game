@@ -3,7 +3,9 @@
  * picture of the player's own result and a link to the game; where there is no such menu the picture is downloaded, and
  * where a download is dropped too it opens on the screen with the link beside it. Nothing goes to the server.
  */
+import { copyText } from '../app/copyText.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { siteOrigin } from '../app/siteOrigin.ts';
 import type { BoardLook } from '../board/looks.ts';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -63,9 +65,9 @@ export function ShareResult({
         ? []
         : [{ label: t('ui.results.shareClock'), value: clockText(clockMs) }]),
     ],
-    address: location.host,
+    address: new URL(siteOrigin()).host,
   };
-  const text = t('ui.results.shareText', { result: heading, link: location.origin });
+  const text = t('ui.results.shareText', { result: heading, link: siteOrigin() });
   // The facts as text: the picture is drawn again only when something on it changed (the language, a late clock).
   const key = JSON.stringify(facts);
   const drawn = useRef<{ readonly key: string; readonly picture: Promise<Blob> } | null>(null);
@@ -117,11 +119,8 @@ export function ShareResult({
       await navigator.share({ text }).catch(() => undefined);
       return;
     }
-    const copied = await navigator.clipboard?.writeText(location.origin).then(
-      () => true,
-      () => false,
-    );
-    say(copied === true ? t('ui.friends.copied') : location.origin);
+    const copied = await copyText(siteOrigin());
+    say(copied ? t('ui.friends.copied') : siteOrigin());
   };
 
   return (

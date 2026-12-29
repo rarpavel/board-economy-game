@@ -37,7 +37,8 @@ if (failed)
 // З600: what the page itself asks for before the hub shows (its scripts and styles). PixiJS once came in with a one-line
 // import and made this a third larger, unseen, because the total above stayed the same. 28.12: 253 kB. Code that only a
 // room or a match needs belongs behind a dynamic import (app/App.tsx, net/roomSdk.ts), not under a raised ceiling.
-const FIRST_LOAD_CEILING = 275_000;
+// 29.12: 249 kB without the English texts (З781), and a ceiling that notices when they come back.
+const FIRST_LOAD_CEILING = 260_000;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
 const firstFiles = [
   ...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="\/(assets\/[^"]+)"/g),

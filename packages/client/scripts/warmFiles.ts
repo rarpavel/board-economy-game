@@ -31,6 +31,7 @@ export interface WarmFiles {
 
 const ROOM_ENTRY = /\/@colyseus\/sdk\//;
 const MATCH_ENTRY = /\/src\/screens\/MatchScreen\.tsx$/;
+const ENGLISH_ENTRY = /\/src\/i18n\/en\.ts$/;
 /** What Pixi loads by itself for the renderer the board asks for (WebGL); its other renderers stay on the server. */
 const PIXI_LAZY = /\/pixi\.js\/.*\/(browserAll|WebGLRenderer)\.m?js$/;
 
@@ -73,6 +74,15 @@ export function warmFiles(bundle: BundleLike): WarmFiles {
   return { room, match, pictures };
 }
 
+/** З781: the file of the English texts, which index.html asks for early when the player reads English. */
+export function englishFile(bundle: BundleLike): string {
+  const chunk = Object.values(bundle).find(
+    (c) => c.type === 'chunk' && c.isEntry !== true && ENGLISH_ENTRY.test(c.facadeModuleId ?? ''),
+  );
+  if (chunk === undefined) throw new Error('warm files: the English texts must be a lazy chunk');
+  return chunk.fileName;
+}
+
 /** Puts the list into the built index.html; the dev server has none, and warmUp.ts then does nothing. */
 export function warmFilesList(): Plugin {
   let base = '/';
@@ -90,6 +100,11 @@ export function warmFilesList(): Plugin {
         const { room, match, pictures } = warmFiles(ctx.bundle as BundleLike);
         const urls = (files: readonly string[]): string[] => files.map((f) => `${base}${f}`);
         return [
+          {
+            tag: 'meta',
+            attrs: { name: 'en-texts', content: `${base}${englishFile(ctx.bundle as BundleLike)}` },
+            injectTo: 'head',
+          },
           {
             tag: 'script',
             attrs: { type: 'application/json', id: 'warm-files' },

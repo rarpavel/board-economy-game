@@ -12,7 +12,7 @@
  */
 import { devProgressFromEnv } from './meta/dev-level.ts';
 import { randomBytes } from 'node:crypto';
-import { createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
+import { APP_ORIGIN, createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { loginEmailFromEnv } from './auth/login-email.ts';
 import { authSecretsFromEnv } from './auth/secrets.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
@@ -30,7 +30,11 @@ import { blockedAmong } from './friends/friends.ts';
 import { claimCallFriend } from './invites/invites.ts';
 import { PgLedgerStore } from './ledger/store.ts';
 import { PgFirstGameStore } from './accounts/first-game.ts';
-import { PgRateLimitStore, RATE_LIMIT_KEEP_MS } from './db/rate-limit-store.ts';
+import {
+  PgRateLimitStore,
+  RATE_LIMIT_KEEP_MS,
+  RATE_LIMIT_PRUNE_EVERY_MS,
+} from './db/rate-limit-store.ts';
 import { ipPolicy, MemoryRateLimitStore, type RateLimitStore } from './rate-limit.ts';
 import { forgetUserSessions, MatchRoom, roomCodes } from './match-room.ts';
 import { StorageHealth } from './persistence.ts';
@@ -134,7 +138,7 @@ const prune = (): void => {
       .prune(now)
       .catch((e: unknown) => console.error('rate limit prune failed', (e as Error).message));
 };
-setInterval(prune, 60 * 60_000).unref();
+setInterval(prune, RATE_LIMIT_PRUNE_EVERY_MS).unref();
 // #109: the providers whose keys are set (#209). Email codes need a sender: EMAIL_* (Postmark, #209) wherever it is
 // set; without it only local play and e2e get one that writes the code to the log, production has no email login.
 // e2e (#237): DEV_EMAIL_CODES=1 keeps the last code per address for /dev/last-email-code; throws in production.
@@ -167,6 +171,7 @@ const auth = createAuth({
   previousSecret,
   db: db?.db ?? null,
   webOrigin,
+  appOrigin: APP_ORIGIN,
   baseURL: env('BETTER_AUTH_URL'),
   limits,
   socialLogins,

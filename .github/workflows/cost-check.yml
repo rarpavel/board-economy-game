@@ -1,7 +1,10 @@
 name: Cost check
+# Job `paid`, daily at 06:00 UTC: what the game really costs (ops/costs.json, the size of the backups in R2), alerts at
+# 50/80/100% (З891). A budget or price that is not set is a warning on the run, not a failure.
+# Job `fly`, only while the variable FLY_COST_CHECK is `on`; the game does not run there now (ADR 0009), so the job is skipped.
 # Fly has no spend limit (#73, D80). Daily at 06:00 UTC: this month's Fly bill against ops/budget.json; at 50/80/100%
 # the monthly «Hosting budget» issue (label ops:alert), at 150% scale down to one machine. Hourly: destroy stopped
-# machines of an old image left by drain deploys (#72). Until FLY_ORG_TOKEN exists (#71) both only note that.
+# machines of an old image left by drain deploys (#72).
 # Own concurrency group: sharing deploy-live would let a queued cleanup cancel a queued deploy. The hourly run is safe
 # during a drain deploy (the newest machine is the current release and never destroyed; only stopped old ones go).
 # The 150% scale-down may cut a deploy short; that is the D80 rule. The org token runs only from main.
@@ -12,69 +15,98 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: daily (bill) or hourly (cleanup)
+        description: daily (costs), hourly (Fly cleanup) or drill (a test alert with invented numbers)
         required: true
         default: daily
         type: choice
-        options: [daily, hourly]
+        options: [daily, hourly, drill]
 concurrency:
   group: cost-check
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
-  cost:
-    if: github.ref == 'refs/heads/main'
+  paid:
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '17 * * * *' && inputs.mode != 'hourly'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Label
+        run: |
+          gh api "repos/$REPO/labels/ops:alert" >/dev/null 2>&1 \
+            || gh api "repos/$REPO/labels" -f name=ops:alert -f color=d93f0b -f description='Ops alerts' >/dev/null
+      - name: Drill
+        if: inputs.mode == 'drill'
+        run: DRILL=1 COSTS_FILE="$PWD/ops/fixtures/costs.json" pnpm --filter @rollisle/server cost-paid --backup-bytes 10500000000
+      - name: Costs
+        if: inputs.mode != 'drill'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          # As in scripts/backup.sh: a secret pasted with a newline signs every request wrong.
+          for name in R2_ACCOUNT_ID R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            value=${!name:-}
+            export "$name=${value//[[:space:]]/}"
+          done
+          bytes=$(aws s3api list-objects-v2 --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" \
+            --bucket "$R2_BUCKET" --query 'Contents[].Size' --output json | jq 'add // 0')
+          pnpm --filter @rollisle/server cost-paid --backup-bytes "$bytes" --out "$RUNNER_TEMP/costs.md"
+          cat "$RUNNER_TEMP/costs.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Alert
+        if: failure()
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash scripts/ops-alert.sh "Cost check broken" "The daily cost check failed, so nobody watches what the game costs: $RUN (docs/ops/costs.md)."
+  fly:
+    if: github.ref == 'refs/heads/main' && vars.FLY_COST_CHECK == 'on' && inputs.mode != 'drill'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       issues: write
     steps:
-      - name: Mode and secrets
-        id: mode
-        env:
-          FLY_ORG_TOKEN: ${{ secrets.FLY_ORG_TOKEN }}
-          FLY_ORG: ${{ vars.FLY_ORG }}
-          INPUT: ${{ inputs.mode }}
-          CRON: ${{ github.event.schedule }}
-        run: |
-          set -euo pipefail
-          if [ -n "$INPUT" ]; then mode="$INPUT"; elif [ "$CRON" = '0 6 * * *' ]; then mode=daily; else mode=hourly; fi
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          if [ -z "$FLY_ORG_TOKEN" ] || [ -z "$FLY_ORG" ]; then
-            echo "::notice::FLY_ORG_TOKEN / FLY_ORG are not set yet (#71, docs/ops/costs.md): no cost check"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v6
-        if: steps.mode.outputs.skip == 'false'
       - uses: pnpm/action-setup@v6
-        if: steps.mode.outputs.skip == 'false'
       - uses: actions/setup-node@v7
-        if: steps.mode.outputs.skip == 'false'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: steps.mode.outputs.skip == 'false'
       - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master on 27.12.2026 (tech-lead audit r4 L6)
-        if: steps.mode.outputs.skip == 'false'
       - name: Cost check
-        if: steps.mode.outputs.skip == 'false'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_ORG_TOKEN }}
           FLY_ORG: ${{ vars.FLY_ORG }}
           FLY_APP: ${{ vars.FLY_APP }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          MODE: ${{ steps.mode.outputs.mode }}
+          INPUT: ${{ inputs.mode }}
+          CRON: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
+          if [ -n "$INPUT" ]; then mode="$INPUT"; elif [ "$CRON" = '0 6 * * *' ]; then mode=daily; else mode=hourly; fi
           gh api "repos/$REPO/labels/ops:alert" >/dev/null 2>&1 \
             || gh api "repos/$REPO/labels" -f name=ops:alert -f color=d93f0b -f description='Ops alerts' >/dev/null
-          pnpm --filter @rollisle/server cost-check --mode "$MODE"
+          pnpm --filter @rollisle/server cost-check --mode "$mode"
       - name: Alert
         if: failure()
         env:

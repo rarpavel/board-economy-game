@@ -44,6 +44,7 @@ Migrations only go forward and run while the previous release still serves its m
 | Analytics pseudonym key (#100, never change it) | `ANALYTICS_SECRET` in `/opt/rollisle/env` |
 | Retry timer | `rollisle-deploy.timer` |
 | Host check every 5 min (disk, memory, OOM, containers, dump age) | `rollisle-hostcheck.timer` → `/usr/local/sbin/rollisle-hostcheck` |
+| Sample for the error budget every minute (site answers, slot counters) | `rollisle-slo.timer` → `/usr/local/sbin/rollisle-slo`, samples in `/var/lib/rollisle/slo/` |
 | Alerts (Sentry event, tag `ops`; DSN from `server.env`) | `/usr/local/sbin/rollisle-alert` |
 | HTTPS certificate (Caddy renews it) | Docker volume `rollisle_caddy-data` |
 | Database (Postgres 17.12) | container `rollisle-db-1`, Docker volume `rollisle_pg-data` |
@@ -95,7 +96,7 @@ sudo docker exec -it rollisle-db-1 psql -U rollisle rollisle # SQL console
 **Restore a dump** (ends the open matches): one command, no other step before or after it.
 
 ```bash
-sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump
+sudo rollisle-deploy restore /var/backups/rollisle/<file>.dump   # players deleted since are deleted again (З830)
 ```
 
 It holds the deploy lock (the timer and a deploy wait), stops both slots, restores into a new database with
@@ -134,6 +135,8 @@ sudo MAX_WAIT_SEC=0 rollisle-deploy apply
 ```
 
 ## GitHub settings
+After an update the job opens `PLAYTEST_WEB_ORIGIN` (`https://play.rollisle.com`): the page must be the game and `/api/config` must say `shopEnabled: false`; both lines stay in the job's log and summary (release checklist rows 12 and 13).
+
 Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS` (the server's host key line, `[<host>]:<port> ssh-ed25519 …`).
 
 ## First setup

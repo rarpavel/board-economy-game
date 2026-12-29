@@ -3,7 +3,7 @@
  * Rewards (#112) and later purchases (#129) all grant through `grant`; a refund revokes and keeps the row.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Tx } from '../accounts/delete.ts';
 import { entitlements, skinTrialTokens, skinTrials, skinWants, users } from '../db/schema.ts';
@@ -91,23 +91,48 @@ export const REFUNDED_SHOWN_MS = 30 * 24 * 60 * 60 * 1000;
  * went away because the money went back, instead of letting it vanish without a word.
  */
 export async function refundedItems(db: Db, userId: string, now: Date): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ itemId: entitlements.itemId })
-    .from(entitlements)
-    .where(
-      and(
-        eq(entitlements.userId, userId),
-        eq(entitlements.source, 'purchase'),
-        eq(entitlements.status, 'revoked'),
-        gte(entitlements.revokedAt, new Date(now.getTime() - REFUNDED_SHOWN_MS)),
-      ),
-    );
-  const owned = new Set(await ownedItems(db, userId));
-  return rows
-    .map((r) => r.itemId)
-    .filter((id) => !owned.has(id))
-    .sort();
+  return refundedOf(await itemRows(db, userId), now);
 }
+
+export function refundedOf(rows: readonly ItemRow[], now: Date): string[] {
+  const since = now.getTime() - REFUNDED_SHOWN_MS;
+  const owned = new Set(activeOf(rows));
+  const refunded = rows.filter(
+    (r) =>
+      r.source === 'purchase' &&
+      r.status === 'revoked' &&
+      r.revokedAt !== null &&
+      r.revokedAt.getTime() >= since &&
+      !owned.has(r.itemId),
+  );
+  return [...new Set(refunded.map((r) => r.itemId))].sort();
+}
+
+export interface ItemRow {
+  readonly itemId: string;
+  readonly source: string;
+  readonly status: string;
+  readonly revokedAt: Date | null;
+}
+
+/** Every grant of the user, active and revoked, in one read (`GET /api/items`, З870). */
+export async function itemRows(db: Db, userId: string): Promise<ItemRow[]> {
+  return db
+    .select({
+      itemId: entitlements.itemId,
+      source: entitlements.source,
+      status: entitlements.status,
+      revokedAt: entitlements.revokedAt,
+    })
+    .from(entitlements)
+    .where(eq(entitlements.userId, userId));
+}
+
+export const activeOf = (rows: readonly ItemRow[]): string[] =>
+  rows
+    .filter((r) => r.status === 'active')
+    .map((r) => r.itemId)
+    .sort();
 
 /** Active items of the user (free items are owned by everyone and not listed). */
 export async function ownedItems(db: Db, userId: string): Promise<string[]> {

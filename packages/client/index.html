@@ -101,22 +101,25 @@
          is not a failure. After BOOT_SLOW_MS (well past 3G's ~10 s) without the app it says the game is still loading,
          with no button (a reload starts the download over); only after BOOT_GIVE_UP_MS it offers the reload. A reload
          asks again only for the scripts that failed. Old syntax on purpose, so the oldest browsers run it too. Texts
-         from texts-v1 (ui.crash.title, ui.oldBrowser.text, ui.crash.reload, ui.boot.slow); the app, once it starts,
-         replaces all of it. -->
+         from texts-v1 (ui.crash.title, ui.oldBrowser.text, ui.appOld.text, ui.crash.reload, ui.boot.slow); the app, once
+         it starts, replaces all of it. -->
     <script>
       (function () {
         var BOOT_SLOW_MS = 20000;
         var BOOT_GIVE_UP_MS = 90000;
+        var APP_CHROME_FLOOR = 111; // BROWSER_FLOOR.chrome in src/app/browser-support.ts
         var T = {
           uk: {
             slow: 'Повільна мережа: гра ще завантажується',
             title: 'Щось зламалось',
+            app: 'Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом.',
             old: 'Цей браузер застарий: щось може не працювати. Онови його або відкрий гру в іншому.',
             reload: 'Перезавантажити',
           },
           en: {
             slow: 'Slow network: the game is still loading',
             title: 'Something broke',
+            app: 'This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way.',
             old: 'This browser is out of date, so some things may not work. Update it or open the game in another one.',
             reload: 'Reload',
           },
@@ -185,7 +188,13 @@
           var t = T[locale()];
           var box = messageBox();
           var p = document.createElement('p');
-          p.appendChild(document.createTextNode(old ? t.old : t.title));
+          var why = old ? t.old : t.title;
+          if (/\bRollisleApp\//.test(navigator.userAgent)) {
+            // Our own app (spec §25 З761): the player cannot update the browser inside it.
+            var chrome = /\bChrome\/(\d+)/.exec(navigator.userAgent);
+            why = chrome && Number(chrome[1]) < APP_CHROME_FLOOR ? t.app : t.title;
+          }
+          p.appendChild(document.createTextNode(why));
           var b = document.createElement('button');
           b.type = 'button';
           b.appendChild(document.createTextNode(t.reload));
@@ -201,7 +210,8 @@
           ) {
             var url = el.src || el.href;
             if (url) failedFiles.push(url);
-            fail(false);
+            // The English texts are asked for again by the main script, which says when they did not come (З781).
+            if (el !== textsLink) fail(false);
           } else if (e.error && e.error.name === 'SyntaxError') {
             // A truncated or corrupt cached file shows up here: Reload fetches it again (compat r2 N1).
             if (e.filename) failedFiles.push(e.filename);
@@ -209,6 +219,20 @@
           }
         }
         window.addEventListener('error', onError, true);
+        // З781: the English texts are a file of their own (scripts/warmFiles.ts names it here). An English player's page
+        // asks for it at once, not after the main script has run; main.tsx says when it did not come.
+        var textsLink = null;
+        var texts = document.querySelector('meta[name="en-texts"]');
+        if (texts !== null && locale() === 'en') {
+          textsLink = document.createElement('link');
+          textsLink.rel = 'modulepreload';
+          textsLink.href = texts.getAttribute('content');
+          document.head.appendChild(textsLink);
+        }
+        window.addEventListener('rl-boot-fail', function () {
+          if (texts !== null) failedFiles.push(texts.getAttribute('content'));
+          fail(false);
+        });
         setTimeout(slow, BOOT_SLOW_MS);
         setTimeout(function () {
           fail(false);

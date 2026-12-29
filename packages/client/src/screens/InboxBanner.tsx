@@ -15,13 +15,15 @@ export interface InboxBannerProps {
   readonly onJoin: (code: string) => void;
   /** How many friend requests wait, on each answer (scenario audit g6 G2-H2: the badge on «Друзі»). */
   readonly onRequests?: (n: number) => void;
+  /** З730: an invite is on screen, so the hub does not offer to gather the same people beside it. */
+  readonly onOpen?: (open: boolean) => void;
   readonly fetchFn?: typeof fetch;
 }
 
 const withTag = (nick: string, tag: number | null): string =>
   tag === null ? nick : `${nick} #${String(tag).padStart(4, '0')}`;
 
-export function InboxBanner({ onJoin, onRequests, fetchFn = fetch }: InboxBannerProps) {
+export function InboxBanner({ onJoin, onRequests, onOpen, fetchFn = fetch }: InboxBannerProps) {
   const requestsTo = useRef(onRequests);
   requestsTo.current = onRequests;
   const { t } = useI18n();
@@ -62,6 +64,8 @@ export function InboxBanner({ onJoin, onRequests, fetchFn = fetch }: InboxBanner
   }, [api, load]);
 
   const first = invites[0];
+  const open = first !== undefined;
+  useEffect(() => onOpen?.(open), [open, onOpen]);
   if (first === undefined) {
     return gone ? (
       <Banner tone="hint" testId="inbox-gone">

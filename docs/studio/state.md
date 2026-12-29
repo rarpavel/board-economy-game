@@ -72,7 +72,7 @@ Stage 2 (G2 was not held):
 
 ## Open for G4 (already visible)
 
-- every row of the release checklist is «pending», among them Pasha's: real devices, ToS, privacy policy and DPIA with the lawyer (#123), domain and handles (#124), billing provider before `SHOP_ENABLED` (#129);
+- one row of 15 of the [release checklist](../release/checklist.md) passes (29.12.2026); open are, among others, Pasha's: real devices, ToS, privacy policy and DPIA with the lawyer (#123), domain and handles (#124), billing provider before `SHOP_ENABLED` (#129);
 - analytics events are implemented; «live and verified» needs production data.
 
 ## Layout of docs/studio/

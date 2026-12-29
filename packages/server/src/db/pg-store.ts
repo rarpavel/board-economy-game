@@ -15,6 +15,7 @@ import {
   startMatch,
   takeBotSeat,
   writeSnapshot,
+  writtenUpTo,
 } from './matches-repo.ts';
 
 /** Lease of a match row before #64 renews it (D81: 10 s). */
@@ -36,6 +37,8 @@ export class PgMatchStore implements MatchStore {
   private readonly now: () => number;
   /** Rooms of this process whose row is still `waiting` in the DB (their code may already be free in memory). */
   private readonly waiting = new Set<string>();
+  /** Matches whose last journal write failed without an answer: it may have landed all the same. */
+  private readonly unsure = new Set<string>();
 
   constructor(db: Db, machineId: string, serverBuild: string, now: () => number = Date.now) {
     this.db = db;
@@ -82,11 +85,33 @@ export class PgMatchStore implements MatchStore {
 
   async append(...args: Parameters<MatchStore['append']>): ReturnType<MatchStore['append']> {
     const [matchId, expectedSeq, entries, snapshot] = args;
+    const write = (from: number): ReturnType<MatchStore['append']> =>
+      appendActions(
+        this.db,
+        matchId,
+        this.machineId,
+        from,
+        entries.slice(from - expectedSeq),
+        snapshot,
+      );
     try {
-      return await appendActions(this.db, matchId, this.machineId, expectedSeq, entries, snapshot);
+      let r = await write(expectedSeq);
+      if (!r.ok && this.unsure.has(matchId)) {
+        // The write before this one failed without an answer: its entries come again here, maybe with newer ones
+        // after them. If they were stored after all, that is no conflict: only the rest is left to write.
+        const upTo = await writtenUpTo(this.db, matchId, this.machineId, expectedSeq, entries);
+        if (upTo === expectedSeq + entries.length) r = { ok: true };
+        else if (upTo !== null && upTo > expectedSeq) r = await write(upTo);
+      }
+      this.unsure.delete(matchId);
+      return r;
     } catch (e) {
       // The journal primary key is the second guard of the optimistic lock (#63 decision 3).
-      if (pgCode(e) === UNIQUE_VIOLATION) return { ok: false, reason: 'conflict' };
+      if (pgCode(e) === UNIQUE_VIOLATION) {
+        this.unsure.delete(matchId);
+        return { ok: false, reason: 'conflict' };
+      }
+      this.unsure.add(matchId);
       throw e;
     }
   }
