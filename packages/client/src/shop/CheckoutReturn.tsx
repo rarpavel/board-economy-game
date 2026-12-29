@@ -23,16 +23,12 @@ import { boughtItem } from './skinRows.ts';
 import { SkinPreview } from './SkinPreview.tsx';
 import '../screens/skins.css';
 
-export const CHECKOUT_PATH = /^\/shop\/checkout\/([0-9a-f-]{36})\/?$/;
+export { CHECKOUT_PATH, checkoutFromUrl } from './checkoutUrl.ts';
 export const POLL_MS = 2_000;
 export const SLOW_POLL_MS = 10_000;
 export const SPINNER_AFTER_MS = 300;
 export const SLOW_AFTER_MS = 30_000;
 export const GIVE_UP_AFTER_MS = 5 * 60_000;
-
-export function checkoutFromUrl(pathname: string): string | null {
-  return CHECKOUT_PATH.exec(pathname)?.[1] ?? null;
-}
 
 const clock = (): number => Date.now();
 

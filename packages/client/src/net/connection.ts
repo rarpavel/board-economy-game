@@ -395,7 +395,7 @@ export class RoomConnection {
       challenge: id,
       hints: hintsOn(),
     });
-    markChallengeMatch(storage, room.roomId, id);
+    markChallengeMatch(room.roomId, id);
     return RoomConnection.attach(room, storage, handlers);
   }
 

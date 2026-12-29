@@ -6,6 +6,8 @@
  */
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -53,9 +55,10 @@ import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { AwayResult } from './AwayResult.tsx';
 import { HubProgress } from './HubProgress.tsx';
-import { deviceStorage } from '../app/storage.ts';
+import { deviceStorage, keepInTabOverReload, tabStorage } from '../app/storage.ts';
 import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
-import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { importOrReloadOnce, reloadPage } from '../app/retryImport.ts';
+import { checkoutFromUrl } from '../shop/checkoutUrl.ts';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { ModerationNotice } from '../account/ModerationNotice.tsx';
@@ -68,7 +71,6 @@ import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts'
 import { InstallCard } from '../push/InstallCard.tsx';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
-import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
   DEFAULT_BOTS,
@@ -117,6 +119,18 @@ export const NOTICE: Record<RoomEnd, MessageKey> = {
   serverFull: 'ui.hub.serverFull',
   network: 'ui.hub.noConnection',
 };
+
+/** The shop's screens are not in the first load (scripts/budget.ts): most visits never open them. */
+const importSkins = () => import('./Skins.tsx');
+const Skins = lazy(async () => ({
+  default: (await importOrReloadOnce(importSkins, tabStorage(), keepInTabOverReload, reloadPage))
+    .Skins,
+}));
+const importCheckout = () => import('../shop/CheckoutReturn.tsx');
+const CheckoutReturn = lazy(async () => ({
+  default: (await importOrReloadOnce(importCheckout, tabStorage(), keepInTabOverReload, reloadPage))
+    .CheckoutReturn,
+}));
 
 export interface HomeProps {
   readonly notice: RoomEnd | null;
@@ -362,10 +376,12 @@ export function Home({
             }}
           />
         )}
-        <CheckoutReturn
-          checkoutId={checkout}
-          onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
-        />
+        <Suspense fallback={null}>
+          <CheckoutReturn
+            checkoutId={checkout}
+            onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
+          />
+        </Suspense>
         {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
       </div>
     );
@@ -825,7 +841,7 @@ export function Home({
           />
         )}
         {page ? (
-          sub.el
+          <Suspense fallback={null}>{sub.el}</Suspense>
         ) : (
           <main
             className={`${

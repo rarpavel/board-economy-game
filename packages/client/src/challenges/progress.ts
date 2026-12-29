@@ -1,9 +1,9 @@
 /**
  * «Випробування» on this device (spec §25 З950, D1213): which ones are passed, kept only here (nothing goes to the
- * server), and which challenge a match of this tab is, so its goal survives a reload.
+ * server), and which challenge a match is, so its goal survives a reload.
  */
 import { ChallengeId } from '@rollisle/protocol';
-import { deviceStorage } from '../app/storage.ts';
+import { deviceStorage, tabStorage } from '../app/storage.ts';
 
 export const CHALLENGES_PASSED_KEY = 'rl.challengesPassed';
 const MATCH_KEY = 'rl.challengeMatch';
@@ -37,23 +37,24 @@ export function markChallengePassed(
   }
 }
 
-/** The room does not say it is a challenge: the tab remembers the match it created as one. */
-export function markChallengeMatch(
-  storage: Pick<Storage, 'setItem'>,
-  matchId: string,
-  id: ChallengeId,
-): void {
-  try {
-    storage.setItem(MATCH_KEY, JSON.stringify({ matchId, id }));
-  } catch {
-    // Storage blocked: the goal line stays away; the match itself plays on.
-  }
+/**
+ * The room does not say it is a challenge: the browser remembers the match it created as one. In the tab, so that two
+ * tabs do not mix, and on the device, for a return from a new tab or after the app was closed.
+ */
+export function markChallengeMatch(matchId: string, id: ChallengeId): void {
+  for (const storage of [tabStorage(), deviceStorage()])
+    try {
+      storage.setItem(MATCH_KEY, JSON.stringify({ matchId, id }));
+    } catch {
+      // Storage blocked: the goal line stays away; the match itself plays on.
+    }
 }
 
-export function challengeOfMatch(
-  storage: Pick<Storage, 'getItem'>,
-  matchId: string,
-): ChallengeId | null {
+export function challengeOfMatch(matchId: string): ChallengeId | null {
+  return markedIn(tabStorage(), matchId) ?? markedIn(deviceStorage(), matchId);
+}
+
+function markedIn(storage: Pick<Storage, 'getItem'>, matchId: string): ChallengeId | null {
   try {
     const v = JSON.parse(storage.getItem(MATCH_KEY) ?? 'null') as {
       matchId?: unknown;

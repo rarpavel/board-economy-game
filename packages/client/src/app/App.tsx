@@ -565,6 +565,8 @@ export function App({
    * Opens a room. `resume` says how to come back to it after a 426: the match runs on a server of another build
    * (network audit r3 H1), so its copy of the client takes the tab with the seat stored, or the code in the query.
    */
+  /** «До списку» of a challenge: the hub opens with their list. */
+  const [atChallenges, setAtChallenges] = useState(false);
   const enter = useCallback(
     async (connect: () => Promise<RoomConnection>, resume?: Resume): Promise<void> => {
       setView({ kind: 'home', notice: null, busy: true });
@@ -579,6 +581,7 @@ export function App({
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.
       setLastSolo(null);
       setSelfStart(false);
+      setAtChallenges(false);
       early.current = [];
       skinWait.current = null;
       inRoom.current = false;
@@ -700,15 +703,16 @@ export function App({
     setView({ kind: 'home', notice: null, busy: false });
     void c?.leave();
   }, [outbox]);
-  /** «До списку» of a challenge: the hub opens with their list. */
-  const [atChallenges, setAtChallenges] = useState(false);
   /** A challenge is over: its room closes at once (З950), and the table stays on screen under the outcome. */
   const endChallenge = useCallback((): void => {
     const c = conn.current;
     conn.current = null;
     inRoom.current = false;
     generation.current += 1;
-    setView((v) => (v.kind === 'room' ? { ...v, dropped: false, ended: true } : v));
+    saveSeat(tabStorage(), null);
+    setView((v) =>
+      v.kind === 'room' ? { ...v, dropped: false, restoring: false, ended: true } : v,
+    );
     void c?.leave();
   }, []);
   /**
@@ -1219,7 +1223,6 @@ export function App({
   /** «Випробування» (spec §25 З950): the room lays the table and starts itself on join. */
   const startChallenge = (id: ChallengeId): void => {
     pendingSolo.current = null;
-    setAtChallenges(false);
     void enter(() =>
       withGuest(ENDPOINT, TOKENS, (token) =>
         RoomConnection.createChallenge(ENDPOINT, id, tabStorage(), stable, token),
@@ -1360,7 +1363,7 @@ export function App({
   }
 
   const { session, dropped } = view;
-  const challenge = challengeOfMatch(tabStorage(), session.matchId);
+  const challenge = challengeOfMatch(session.matchId);
   const restoring = view.restoring === true;
   // A device that knows it is offline is never told the server restarts (network audit r1 M1).
   const serverSide = view.serverSide === true && online;

@@ -44,10 +44,15 @@ describe('progress', () => {
     expect(passedChallenges()).toEqual([]);
   });
 
-  it('the tab remembers which match is a challenge', () => {
-    markChallengeMatch(sessionStorage, 'm1', 'duel');
-    expect(challengeOfMatch(sessionStorage, 'm1')).toBe('duel');
-    expect(challengeOfMatch(sessionStorage, 'm2')).toBeNull();
+  it('remembers which match is a challenge, for each tab and for a new one', () => {
+    markChallengeMatch('m1', 'duel');
+    expect(challengeOfMatch('m1')).toBe('duel');
+    expect(challengeOfMatch('m2')).toBeNull();
+    // Another tab starts its own; this one keeps the first.
+    localStorage.setItem('rl.challengeMatch', '{"matchId":"m2","id":"debt"}');
+    expect(challengeOfMatch('m1')).toBe('duel');
+    sessionStorage.clear();
+    expect(challengeOfMatch('m2')).toBe('debt');
   });
 });
 

@@ -121,6 +121,7 @@ import type { LedgerStore } from './ledger/store.ts';
 import {
   CLIENT_IP_HEADER,
   isLoopback,
+  CHALLENGE_LIMIT,
   LIMITS,
   TokenBucket,
   type RateLimitStore,
@@ -444,14 +445,19 @@ async function wardrobeOf(userId: string): Promise<Appearance | null> {
   }
 }
 
-/** #70: room creation per user (5 per 10 min); a storage error lets it through (logged). */
-async function createLimit(store: RateLimitStore, userId: string): Promise<void> {
+/** #70: room creation per user (5 per 10 min, challenges apart); a storage error lets it through (logged). */
+async function createLimit(
+  store: RateLimitStore,
+  userId: string,
+  challenge: boolean,
+): Promise<void> {
+  const limit = challenge ? CHALLENGE_LIMIT : LIMITS.createUser;
   let r: Awaited<ReturnType<RateLimitStore['hit']>>;
   try {
     r = await store.hit(
-      `create:user:${userId}`,
-      LIMITS.createUser.windowMs,
-      LIMITS.createUser.max,
+      `${challenge ? 'createChallenge' : 'create'}:user:${userId}`,
+      limit.windowMs,
+      limit.max,
       Date.now(),
     );
   } catch (e) {
@@ -823,7 +829,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       const ip = context?.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';
       const create = parseCreate(options);
       if (MatchRoom.limits !== null && !isLoopback(ip) && create !== null) {
-        await createLimit(MatchRoom.limits, user.id);
+        await createLimit(MatchRoom.limits, user.id, create.challenge !== null);
       }
       if (create?.preset === 'firstGame') {
         // #95 decision 1, D176: one per account, used up here at once (the preset starts on join), so parallel
@@ -4672,8 +4678,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.wake = null;
     const match = this.match;
     const timers = this.timers;
-    if (match === null || timers === null) {
-      // Network audit r1 L2: a waiting room is not saved. `serverMoving` first tells its members that a restart, not
+    if (match === null || timers === null || this.challenge !== null) {
+      // Network audit r1 L2: a waiting room is not saved, nor is a challenge (З950). `serverMoving` first tells its members that a restart, not
       // the 30-min expiry, closes it (an older client still reads the expiry code as before).
       this.notifyAll({ kind: 'serverMoving' });
       await this.disconnect(ROOM_EXPIRED_CLOSE_CODE);

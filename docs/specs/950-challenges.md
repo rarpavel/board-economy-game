@@ -19,7 +19,8 @@ A player alone gets something shorter than a match: a prepared table, one goal, 
   statistics, awards, XP, league or past match. The routing row of the waiting room ends as `abandon`.
 - The client reads the goal from the public state it already has. Once the goal is reached or missed it leaves, and the
   room closes at once.
-- The tab remembers the match is a challenge (`rl.challengeMatch`), so the goal survives a reload.
+- The tab and the device remember the match is a challenge (`rl.challengeMatch`), so the goal survives a reload and a
+  return from a new tab; a return on another device shows an ordinary match without results.
 
 ## Difficulty
 

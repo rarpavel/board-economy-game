@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { matchMaker, type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
-import { PROTOCOL_VERSION, ServerMessage } from '@rollisle/protocol';
+import { PROTOCOL_VERSION, ROOM_EXPIRED_CLOSE_CODE, ServerMessage } from '@rollisle/protocol';
 import { CHALLENGES, type Challenge } from '@rollisle/protocol/challenges';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuth } from './auth/auth.ts';
@@ -12,7 +12,17 @@ import { createGameServer, MATCH_ROOM } from './server.ts';
 
 const PORT = 21_000 + (process.pid % 1000);
 const ENDPOINT = `http://127.0.0.1:${PORT}`;
-const TYPES = ['joined', 'lobby', 'welcome', 'state', 'timers', 'events', 'rejected', 'rematch'];
+const TYPES = [
+  'joined',
+  'lobby',
+  'welcome',
+  'state',
+  'timers',
+  'events',
+  'rejected',
+  'rematch',
+  'notice',
+];
 
 let server: Server;
 
@@ -157,6 +167,15 @@ describe('challenge room (З950)', () => {
       code: 400,
     });
   });
+});
+
+it('a restart closes it as it closes a waiting room: there is nothing to come back to', async () => {
+  const { room, inbox } = await open({ challenge: 'group' });
+  await first(inbox, 'state');
+  const closed = new Promise<number>((r) => room.onLeave.once((code: number) => r(code)));
+  await (matchMaker.getLocalRoomById(room.roomId) as MatchRoom | undefined)?.prepareShutdown();
+  expect(await closed).toBe(ROOM_EXPIRED_CLOSE_CODE);
+  expect(inbox.some((m) => m.type === 'notice' && m.notice.kind === 'serverMoving')).toBe(true);
 });
 
 it('the match maker keeps no challenge room behind', async () => {
