@@ -14,8 +14,12 @@ x-server: &server
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
   mem_limit: 1g
-  cpus: 1
-  cpu_shares: 512 # half the weight of the other services on this machine
+  # `cpus` is only a ceiling. Who gets the processor when it is short is decided by cpu_shares: half the weight of the
+  # other services on this machine. The game is one Node process and stays near one core, but its helper threads
+  # (garbage collection) run beside it: at a ceiling of exactly one it was throttled and its pauses at 100 matches were
+  # longer, in both runs that compared the two (docs/ops/release-capacity.md, З882).
+  cpus: 2
+  cpu_shares: 512
   pids_limit: 200
   stop_grace_period: 20s
   # Logins, email codes, Sentry: written by `rollisle-deploy env` from the deploy workflow next to this file
@@ -120,7 +124,7 @@ services:
     security_opt: ['no-new-privileges:true']
     shm_size: 128m
     mem_limit: 512m
-    cpus: 0.5
+    cpus: 1 # half a core was what the game ran out of first (docs/ops/release-capacity.md, З882)
     cpu_shares: 512
     pids_limit: 200
     stop_grace_period: 30s
