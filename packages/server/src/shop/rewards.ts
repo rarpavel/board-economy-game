@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { eq } from 'drizzle-orm';
 import { entitlements, userProgress } from '../db/schema.ts';
+import { activeOf, itemRows, type ItemRow } from './entitlements.ts';
 import { progressOf, type ProgressView } from '../meta/levels.ts';
 
 /** Inserts the level rewards of levels 2…`level` that the user lacks; returns how many were new. */
@@ -34,11 +35,26 @@ export async function grantLevelRewards(
  * grant was lost, get their rewards the next time they look at their items or appearance.
  */
 export async function healLevelRewards(db: Db, userId: string): Promise<void> {
-  const [p] = await db
-    .select({ level: userProgress.level })
-    .from(userProgress)
-    .where(eq(userProgress.userId, userId));
-  if (p !== undefined && p.level > 1) await grantLevelRewards(db, userId, p.level);
+  await healedItemRows(db, userId);
+}
+
+/**
+ * `healLevelRewards`, answering with the user's grants. З870: the insert runs only when a reward is missing: almost
+ * never, while «Скіни» and the hub ask for the items on every visit.
+ */
+export async function healedItemRows(db: Db, userId: string): Promise<ItemRow[]> {
+  const [progress, rows] = await Promise.all([
+    db
+      .select({ level: userProgress.level })
+      .from(userProgress)
+      .where(eq(userProgress.userId, userId)),
+    itemRows(db, userId),
+  ]);
+  const level = progress[0]?.level ?? 1;
+  const owned = new Set(activeOf(rows));
+  if (levelRewardsBetween(1, level).every((i) => owned.has(i.id))) return rows;
+  await grantLevelRewards(db, userId, level);
+  return itemRows(db, userId);
 }
 
 /** The level view of «Профіль» (`GET /api/profile/progress`): a user without a progress row is at level 1. */

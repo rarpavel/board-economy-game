@@ -425,6 +425,8 @@ export const uk = {
   'ui.settings.push.failed': 'Не вдалося увімкнути. Спробуй ще раз',
   'ui.settings.push.app':
     'У застосунку сповіщень поки немає. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни їх там у Налаштуваннях',
+  'ui.settings.push.appTurn':
+    'Застосунок сповіщає лише про твій хід, коли вікно згорнуте. Щоб знати, що друг кличе грати, увійди тим самим входом у браузері на play.rollisle.com і ввімкни сповіщення там у Налаштуваннях',
   'ui.push.friendInvite': '{nick} кличе грати',
   'ui.push.friendInviteNoNick': 'Друг кличе грати',
   'ui.push.rematch': '{nick} кличе в реванш',
@@ -1414,6 +1416,11 @@ export const uk = {
   'ui.story.got': 'Найбільша рента для тебе: {cell}, {amount}. Платить {nick}',
   'ui.story.bankrupt': 'Твоє банкрутство',
   'ui.story.surrender': 'Ти здаєшся',
+  'ui.news.title': 'Що нового',
+  'ui.news.ok': 'Зрозуміло',
+  'ui.news.fields': 'Нові поля: чарівний острів, космос і парове місто',
+  'ui.news.music': 'У грі є музика, своя для кожного поля',
+  'ui.news.story': 'Твоя статистика в Профілі, історія партії на підсумках',
 } as const;
 
 export type MessageKey = keyof typeof uk;

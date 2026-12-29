@@ -2,17 +2,19 @@
  * «Твій хід» while the match tab is hidden (issue 120 decision 6, UX v2 §4.4): a local notice through the service
  * worker, not a server push and not counted in the daily limit. Only with notifications granted and the «Твій хід»
  * switch on; gone once the tab is back or the turn has passed. iPhone Safari has no worker push outside the installed
- * app, so there it never shows (D168, UX v2.1).
+ * app, so there it never shows (D168, UX v2.1). The desktop shell shows it without the worker (appNotice.ts).
  */
 import { useEffect, useRef } from 'react';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { PushApi } from '../net/push.ts';
+import { appNotices, closeAppNotice, showAppNotice } from './appNotice.ts';
 import { NOTICE_TITLE } from './notice.ts';
 import { pushSupported } from './worker.ts';
 
 const TAG = 'yourTurn';
 
-const granted = (): boolean => pushSupported() && Notification.permission === 'granted';
+const granted = (): boolean =>
+  appNotices() || (pushSupported() && Notification.permission === 'granted');
 
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   try {
@@ -33,12 +35,14 @@ function inTurn(step: () => Promise<void>): void {
 }
 
 async function closeNotice(): Promise<void> {
+  if (appNotices()) return closeAppNotice();
   const reg = await registration();
   if (reg === null) return;
   for (const n of await reg.getNotifications({ tag: TAG }).catch(() => [])) n.close();
 }
 
 async function showNotice(text: string): Promise<void> {
+  if (appNotices()) return showAppNotice(text, TAG);
   const reg = await registration();
   await reg
     ?.showNotification(NOTICE_TITLE, {

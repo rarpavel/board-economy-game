@@ -3,6 +3,7 @@
  * that moves a match forward is guarded by the optimistic lock of D81: `last_seq` must be where the writer thinks
  * it is and `owner_machine` must still be this machine.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { MatchState } from '@rollisle/engine';
 import type { JournalEntry } from '../match.ts';
@@ -188,9 +189,27 @@ export async function abandonWaiting(
     );
 }
 
+/** JSON of a match's config, by identity: the engine never changes it and every state of the match shares it. */
+const configJson = new WeakMap<object, string>();
+
+/** The state as JSON text, integers checked (D1). The config is half of it and is written out once per match. */
+function stateJson(state: MatchState): string {
+  const { config, ...rest } = state;
+  let c = configJson.get(config);
+  if (c === undefined) {
+    assertIntegerJson(config);
+    c = JSON.stringify(config);
+    configJson.set(config, c);
+  }
+  assertIntegerJson(rest);
+  return `{"config":${c},${JSON.stringify(rest).slice(1)}`;
+}
+
 /**
- * Appends consecutive journal entries and upserts the snapshot taken after the last of them, in one transaction
- * (#63). `expectedSeq` is `last_seq` before the write; zero updated rows = another machine owns or moved the match.
+ * Appends consecutive journal entries and upserts the snapshot taken after the last of them, atomically (#63): one
+ * statement, so one round trip and one copy of the state per write (this runs after every action of every match,
+ * #127). `expectedSeq` is `last_seq` before the write; zero updated rows = another machine owns or moved the match,
+ * and then nothing is written.
  */
 export async function appendActions(
   db: Db,
@@ -208,45 +227,78 @@ export async function appendActions(
   });
   if (snapshot.seq !== last.seq)
     throw new Error('appendActions: snapshot is not at the last entry');
-  assertIntegerJson(snapshot.state);
   assertIntegerJson(snapshot.room);
-  return db.transaction(async (tx) => {
-    const moved = await tx
-      .update(matches)
-      .set({ lastSeq: last.seq })
-      .where(
-        and(
-          eq(matches.id, matchId),
-          eq(matches.lastSeq, expectedSeq),
-          eq(matches.ownerMachine, machineId),
-          inArray(matches.status, LIVE),
-        ),
-      )
-      .returning({ id: matches.id });
-    if (moved.length !== 1) return { ok: false, reason: 'conflict' } as const;
-    await tx.insert(journal).values(
-      entries.map((e) => ({
-        matchId,
-        seq: e.seq,
-        actor: e.actor === 'system' ? null : e.actor,
-        clientActionId: e.clientActionId ?? null,
-        action: e.action,
-      })),
+  const state = stateJson(snapshot.state);
+  const room = JSON.stringify(snapshot.room);
+  const rows = JSON.stringify(
+    entries.map((e) => ({
+      seq: e.seq,
+      actor: e.actor === 'system' ? null : e.actor,
+      client_action_id: e.clientActionId ?? null,
+      action: e.action,
+    })),
+  );
+  const r = await db.execute(sql`
+    with moved as (
+      update ${matches} set last_seq = ${last.seq}
+      where ${and(
+        eq(matches.id, matchId),
+        eq(matches.lastSeq, expectedSeq),
+        eq(matches.ownerMachine, machineId),
+        inArray(matches.status, LIVE),
+      )}
+      returning ${matches.id} as id
+    ), written as (
+      insert into ${journal} (match_id, seq, actor, client_action_id, action)
+      select moved.id, e.seq, e.actor, e.client_action_id, e.action
+      from moved, jsonb_to_recordset(${rows}::jsonb)
+        as e(seq integer, actor smallint, client_action_id uuid, action jsonb)
+    )
+    insert into ${snapshots} (match_id, seq, state, room)
+    select moved.id, ${snapshot.seq}, ${state}::jsonb, ${room}::jsonb
+    from moved
+    on conflict (match_id) do update
+      set seq = excluded.seq, state = excluded.state, room = excluded.room, written_at = now()
+    returning match_id`);
+  return r.rows.length === 1 ? { ok: true } : { ok: false, reason: 'conflict' };
+}
+
+/**
+ * After a write whose answer was lost (a client-side timeout, a dropped connection) the statement may still have
+ * landed. Returns the last seq of `entries` that is stored, `expectedSeq` when none is, or null when the match moved
+ * some other way: another owner, not live, or a stored row that is not ours.
+ */
+export async function writtenUpTo(
+  db: Db,
+  matchId: string,
+  machineId: string,
+  expectedSeq: number,
+  entries: readonly JournalEntry[],
+): Promise<number | null> {
+  const [m] = await db
+    .select({ lastSeq: matches.lastSeq })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.id, matchId),
+        eq(matches.ownerMachine, machineId),
+        inArray(matches.status, LIVE),
+      ),
     );
-    await tx
-      .insert(snapshots)
-      .values({ matchId, seq: snapshot.seq, state: snapshot.state, room: snapshot.room })
-      .onConflictDoUpdate({
-        target: snapshots.matchId,
-        set: {
-          seq: snapshot.seq,
-          state: snapshot.state,
-          room: snapshot.room,
-          writtenAt: sql`now()`,
-        },
-      });
-    return { ok: true } as const;
-  });
+  if (m === undefined || m.lastSeq < expectedSeq || m.lastSeq > expectedSeq + entries.length)
+    return null;
+  const rows = await db
+    .select({
+      seq: journal.seq,
+      actor: journal.actor,
+      clientActionId: journal.clientActionId,
+      action: journal.action,
+    })
+    .from(journal)
+    .where(and(eq(journal.matchId, matchId), gt(journal.seq, expectedSeq)))
+    .orderBy(asc(journal.seq));
+  const ours: unknown = JSON.parse(JSON.stringify(entries.slice(0, m.lastSeq - expectedSeq)));
+  return isDeepStrictEqual(rows.map(toJournalEntry), ours) ? m.lastSeq : null;
 }
 
 /** Everything #64 needs to rebuild a match: its row, seats, the whole journal in seq order and the snapshot. */

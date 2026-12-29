@@ -57,13 +57,13 @@ import {
 } from './fake-billing.ts';
 import { applyBillingEvent, checkoutOf, startCheckout } from './purchases.ts';
 import { CHECKOUTS, type CheckoutRegistry } from './checkout-registry.ts';
-import { healLevelRewards, progressView } from './rewards.ts';
+import { healedItemRows, healLevelRewards, progressView } from './rewards.ts';
 import type { Catalogue } from './catalogue.ts';
 import {
   issueTrial,
-  ownedItems,
+  activeOf,
   owns,
-  refundedItems,
+  refundedOf,
   takeShowcaseOffer,
   want,
   wantedItems,
@@ -361,15 +361,12 @@ export async function handleShop(
       return checkout === null ? send(res, 404) : send(res, 200, checkout);
     }
     if (db === null) return send(res, 503);
+    if (path === '/api/items' && method === 'GET') {
+      const [rows, wanted] = await Promise.all([healedItemRows(db, me), wantedItems(db, me)]);
+      return send(res, 200, { owned: activeOf(rows), wanted, refunded: refundedOf(rows, now) });
+    }
     if ((path === '/api/items' || path === APPEARANCE_PATH) && method !== 'POST')
       await healLevelRewards(db, me);
-    if (path === '/api/items' && method === 'GET') {
-      return send(res, 200, {
-        owned: await ownedItems(db, me),
-        wanted: await wantedItems(db, me),
-        refunded: await refundedItems(db, me, now),
-      });
-    }
     const item = /^\/api\/items\/([^/]+)\/(want|trial)$/.exec(path);
     if (item !== null && method === 'POST') {
       const id = ItemId.safeParse(item[1]);

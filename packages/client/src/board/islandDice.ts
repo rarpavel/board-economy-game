@@ -14,6 +14,7 @@ import { BASE_DICE, type DiceLook } from './looks.ts';
 import type { Point } from './path.ts';
 import { diePiece } from './pieceArt.ts';
 import type { Pieces } from './pieces.ts';
+import { releaseText } from './releaseText.ts';
 import { DIE_PX, SUM_FONT_PX } from './sizes.ts';
 
 const DIE = DIE_PX;
@@ -119,6 +120,11 @@ export class IslandDice {
       drop: DIE,
     };
     for (const s of this.shadows) s.visible = false;
+  }
+
+  /** The board is going away (see `releaseText`). */
+  release(): void {
+    releaseText(this.sumText);
   }
 
   /** A new roll: where it lands (world px), the faces, the sum's line, the material and whether it is a double. */
