@@ -9,7 +9,7 @@ import type { FlashBenchResult } from '../bench/flash.ts';
 import { CHANGES_LIMIT } from '../bench/flashMeter.ts';
 
 const SKINS = ['ua', 'island', 'fantasy', 'space', 'steam'] as const;
-const LIVING = ['fantasy', 'space'] as const;
+const LIVING = ['fantasy', 'space', 'steam'] as const;
 
 const RUNS = [
   ...SKINS.map((skin) => ({ skin, scene: 'scene=play' })),

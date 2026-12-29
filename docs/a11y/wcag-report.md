@@ -62,13 +62,13 @@ Measured on 29.12 at 60 frames a second, camera still, players with vector, oak,
 
 | What | Board width, CSS px | Most changes a second |
 | --- | --- | --- |
-| A still board for a minute with its skin's own life («Мерехтливий острів»: dragon; «Далека колонія»: meteors, landing lights, ship; the others have none) | 360, 1560 | 0 |
+| A still board for a minute with its skin's own life («Мерехтливий острів»: dragon; «Далека колонія»: meteors, landing lights, ship; «Мідна гавань»: steam, the clock, airship; the others have none) | 360, 1560 | 0 |
 | Every event of a match with no pause between them, and the finale | 360 to 1816 | 5 |
 | The same with «Швидкі» and the ×2 catch-up | 1560 | 6 |
 | The same on a 4K monitor without scaling | 3096 | 6 |
 | The same with «Менше руху» («Україна», «Далека колонія») | 1560 | 1 |
 
-All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows, «Швидкі» on «Україна» only.
+All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань». Saturated red never passed 1 change. The nightly job repeats the 1560 px rows, «Швидкі» on «Україна» only.
 
 Found and fixed (З771, З772):
 
