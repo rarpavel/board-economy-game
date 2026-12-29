@@ -815,6 +815,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'invite.og.skin.island': 'Rollisle Island',
   'invite.og.skin.fantasy': 'Glimmer Isle',
   'invite.og.skin.space': 'Far Colony',
+  'invite.og.skin.steam': 'Copper Haven',
   'invite.og.skin.ua': 'Ukraine',
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
@@ -1265,6 +1266,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.dock.label': 'Turn actions',
   'ui.panel.tabs': 'Turn panel',
   'ui.panel.turn': 'Turn',
+  // texts-v1 §4.315 Others' turn in the side panel
+  'ui.panel.next': 'Next: {names}',
+  'ui.panel.nextThenYou': 'Next: {names}, then you',
+  'ui.panel.nextIsYou': 'You are next',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Bot {n}',
   'ui.player.holdings': '{n, plural, one {# property} other {# properties}}',
@@ -1373,6 +1378,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.history.bots': 'with bots',
   'ui.profile.history.people': 'players: {n}',
   'ui.profile.history.xpZeroBot': '+0 XP: a bot played most turns',
+  'ui.profile.match.seats': 'Standings',
+  'ui.profile.match.failed': 'The match did not open. Check your connection and try again',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',

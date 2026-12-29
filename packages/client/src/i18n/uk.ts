@@ -706,6 +706,7 @@ export const uk = {
   'invite.og.skin.island': 'Острів Rollisle',
   'invite.og.skin.fantasy': 'Мерехтливий острів',
   'invite.og.skin.space': 'Далека колонія',
+  'invite.og.skin.steam': 'Мідна гавань',
   'invite.og.skin.ua': 'Україна',
   'ui.room.createNew': 'Створити нову',
   'ui.room.codeInvalid': 'Код невірний',
@@ -1273,6 +1274,10 @@ export const uk = {
   'ui.dock.label': 'Дії ходу',
   'ui.panel.tabs': 'Панель ходу',
   'ui.panel.turn': 'Хід',
+  // texts-v1 §4.315 Чужий хід у бічній панелі
+  'ui.panel.next': 'Далі: {names}',
+  'ui.panel.nextThenYou': 'Далі: {names}, потім ти',
+  'ui.panel.nextIsYou': 'Далі твій хід',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Бот {n}',
   'ui.player.holdings':
@@ -1384,6 +1389,8 @@ export const uk = {
   'ui.profile.history.bots': 'з ботами',
   'ui.profile.history.people': 'людей: {n}',
   'ui.profile.history.xpZeroBot': '+0 XP: здебільшого грав бот',
+  'ui.profile.match.seats': 'Місця',
+  'ui.profile.match.failed': "Партія не відкрилася. Перевір зв'язок і спробуй ще раз",
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',

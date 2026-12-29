@@ -80,7 +80,7 @@ for (const size of [
       const ask = host.getByTestId('start-away');
       await expect(ask).toBeVisible();
       await expect(ask).toContainText("Не на зв'язку:");
-      await expect(ask).toContainText('за них гратиме бот');
+      await expect(ask).toContainText('за неї гратиме бот');
       const box = await ask.boundingBox();
       expect(box !== null && box.x >= 0 && box.x + box.width <= size.width).toBe(true);
       await host.getByTestId('start-away-cancel').click();

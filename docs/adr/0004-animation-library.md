@@ -36,3 +36,9 @@ Motion needs: overlapping phases inside one move (D4 H1), a global speed for "no
 - **What moves:** only transforms and alpha of objects drawn once: two layers of ripples, owners' flag cloths, the active token's breathing, smoke puffs and a gull from a small pool (12 puffs, 4 in low power). No Graphics is redrawn per frame, and the island's cached texture is never touched. There is no randomness: phases come from cell indices and fixed sequences.
 - **Off by default:** `BoardView.setLife(true)` comes from the match (`useBoardEvents`). The diorama bench keeps its check that an idle board requests no frames. The life bench (`bench/life.html`) measures the slow clock's frames per second, the CPU time of one frame and the draw calls.
 - **Still to do:** a measurement on a real phone. Headless numbers do not show battery.
+
+## Amendment 28.12.2026: a skin's own life (spec §25 З610)
+
+- The slow clock also steps the attached skin's own module (`board/skinLife/<id>.ts`), loaded with a dynamic import the first time it may run. The same limits hold: transforms and alpha of objects drawn once, no timers, no randomness. One addition: `Warp` moves the 154 corners of one textured grid per frame, to bend a picture of the pack (a breathing dragon) without new art.
+- It does not run in «Економія» or after the board's own step down, where the island's shared life goes on at 15 fps.
+- `e2e-bench/skin-life.e2e.ts` guards its frame rate, CPU time and draw calls.
