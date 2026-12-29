@@ -710,6 +710,112 @@
     .cash {
     zoom: min(1, calc(1.15 / var(--text-scale, 1)));
   }
+  /* З1002: from 150 % the card that hands the device on and an open trade draft get that room too. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(
+      .card-slot > .pass-card,
+      .card-slot > .trade-panel > .trade-draft:not([data-queued])
+    )
+    .players {
+    flex-wrap: nowrap;
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(
+      .card-slot > .pass-card,
+      .card-slot > .trade-panel > .trade-draft:not([data-queued])
+    )
+    .players
+    > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(
+      .card-slot > .pass-card,
+      .card-slot > .trade-panel > .trade-draft:not([data-queued])
+    )
+    .players
+    .cash {
+    zoom: min(1, calc(1.15 / var(--text-scale, 1)));
+  }
+  /* That one row of four or five chips is wider than the place beside «☰» and covered it. There «☰» goes up, at its
+     44 px, to the end of the clock's row or of the place's, and the chips take the width. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
+      .debt-sheet,
+      :has(
+        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
+      )
+    )
+    > .match-hud
+    > .match-menu-open {
+    order: 2;
+    width: var(--control-sm);
+    height: var(--control-sm);
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
+      .debt-sheet,
+      :has(
+        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
+      )
+    )
+    > .match-hud
+    > .match-area--clock {
+    max-width: calc(100% - var(--control-sm) - var(--space-2));
+  }
+  html[data-text-large]
+    .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
+      .debt-sheet,
+      :has(
+        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
+      )
+    )
+    > .match-hud
+    > .match-area--players {
+    flex-basis: 100%;
+  }
+  /* З1003: five chips in one row take 336 px, so on a phone up to 411 px wide the last lay over «☰» and took its taps.
+     Below 150 % text the chips share the place beside it: the cash goes without its coin, no larger than at 100 %. */
+  @media (max-width: 411.98px) {
+    html:not([data-text-large])
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .players:has(> :nth-child(5)) {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    html:not([data-text-grown])
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .players:has(> :nth-child(5))
+      > li {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    html:not([data-text-large])
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .players:has(> :nth-child(5))
+      .rl2-coin {
+      display: none;
+    }
+    html:not([data-text-large])
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .players:has(> :nth-child(5))
+      .cash {
+      zoom: min(1, calc(1 / var(--text-scale, 1)));
+    }
+  }
+  @media (max-width: 411.98px) and (max-height: 700px) {
+    html[data-text-grown]:not([data-text-large])
+      .screen.match.frame:not(.tablet, .phoneLandscape)
+      .players:has(> :nth-child(5))
+      > li {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
   /* З127: with large text a card that asks to act (an auction, a choice, an offer to this player) takes the room the
      event's second line held on a phone up to 700 px high; the screen reader still reads the event whole. */
   @media (max-height: 700px) {
@@ -795,6 +901,7 @@
     .screen.match.frame
     .match-area--panel:has(
       > .card-slot .auction-card:not([data-queued]),
+      > .card-slot .pass-card,
       > .card-slot .event-card.choice:not([data-queued]),
       > .card-slot .trade-card.incoming:not([data-queued]),
       > .card-slot .trade-draft:not([data-queued])

@@ -393,6 +393,41 @@
   .table-person small {
     grid-column: 2;
   }
+  /* From 150 % text a name has a line of its own with the cash beside it, or two people read «Алек…» and «Окса…». */
+  html[data-text-large] .screen.match.frame .table-people {
+    grid-template-columns: minmax(0, 1fr);
+    zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+  }
+  html[data-text-large] .screen.match.frame .table-people > .table-person {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 0;
+  }
+  html[data-text-large] .screen.match.frame .table-people > .table-person > :first-child {
+    display: none;
+  }
+  html[data-text-large] .screen.match.frame .table-people > .table-person small {
+    grid-column: 2;
+  }
+  /* On a phone the sums and the names come first there: under «how» the names were below the fold. */
+  html[data-text-large] .screen.match.frame:not(.tablet) .table-bids > .hint {
+    order: 1;
+  }
+  html[data-text-large] .screen.match.frame:not(.tablet) .table-sums {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* The same text: whose turn it is and «Це я» stay on a small phone together, and a draft of
+     a trade keeps room for what is traded. */
+  html[data-text-large]
+    .screen.match.frame:not(.tablet)
+    :is(.pass-card, .trade-draft > .rl2-card)
+    > .rib {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
+  /* «×» of the draft stays a 44 px target under that zoom. */
+  html[data-text-large] .screen.match.frame:not(.tablet) .trade-draft > .rl2-card > .rib > .close {
+    min-width: calc(var(--control-sm) * max(1, var(--text-scale, 1) / 1.25));
+    min-height: calc(var(--control-sm) * max(1, var(--text-scale, 1) / 1.25));
+  }
   .pass-card .pass-who {
     display: flex;
     align-items: center;
@@ -1215,8 +1250,9 @@
   html[data-text-large] .screen.match.frame.phoneLandscape .basket-group li > .stepper {
     order: -1;
   }
-  /* «Чиє майно» with four players ran 75 px past a sheet held sideways and slid the whole sheet sideways. */
-  html[data-text-large] .screen.match.frame .match-sheet.framed .rl-seg {
+  /* «Чиє майно» with four players ran 75 px past a sheet held sideways and slid the whole sheet sideways; so did «Обмін з»
+     with three long names on a phone (З1002). */
+  .screen.match.frame :is(.match-sheet.framed, .trade-draft) .rl-seg {
     flex-wrap: wrap;
   }
   html[data-text-large] .screen.match.frame .match-sheet.framed .rl-sheettabs,
