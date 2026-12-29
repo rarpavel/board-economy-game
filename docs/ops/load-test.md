@@ -15,7 +15,7 @@ From GitHub, without an admin machine: the workflow **Load test** («Run workflo
 From an admin machine:
 ```bash
 pnpm install
-deploy/loadtest/run.sh <ssh host> <VPS address> release                    # the whole release run, about 3 h 40 min
+deploy/loadtest/run.sh <ssh host> <VPS address> release                    # the whole release run, about 3 h 10 min
 deploy/loadtest/run.sh <ssh host> <VPS address> steps --max 200 --keep-going  # capacity steps only, 10 min each
 deploy/loadtest/run.sh <ssh host> --down                                   # remove what an interrupted run left
 ```

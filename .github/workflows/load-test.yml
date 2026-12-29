@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       plan:
-        description: release = quota check, 2 h soak, spike, deploy, restart; steps = capacity steps only; trial = the 25-match step; down = remove what a broken run left
+        description: release = capacity steps, 2 h soak, spike, deploy, restart; steps = capacity steps only; trial = the 25-match step; down = remove what a broken run left
         type: choice
         options: [release, steps, trial, down]
         default: release
