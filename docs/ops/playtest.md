@@ -134,6 +134,8 @@ sudo MAX_WAIT_SEC=0 rollisle-deploy apply
 ```
 
 ## GitHub settings
+After an update the job opens `PLAYTEST_WEB_ORIGIN` (`https://play.rollisle.com`): the page must be the game and `/api/config` must say `shopEnabled: false`; both lines stay in the job's log and summary (release checklist rows 12 and 13).
+
 Secret `PLAYTEST_DEPLOY_KEY`; variables `PLAYTEST_HOST` (`<ip>.sslip.io`), `PLAYTEST_SSH_PORT`, `PLAYTEST_KNOWN_HOSTS` (the server's host key line, `[<host>]:<port> ssh-ed25519 …`).
 
 ## First setup
