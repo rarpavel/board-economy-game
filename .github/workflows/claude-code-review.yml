@@ -23,7 +23,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: echo "draft=$(gh api "repos/$REPO/pulls/$PR" --jq .draft)" >> "$GITHUB_OUTPUT"
+        # A failed call must fail the gate (visible, re-runnable), not leave an empty value that skips the review.
+        run: |
+          d=$(gh api "repos/$REPO/pulls/$PR" --jq .draft)
+          [ "$d" = true ] || [ "$d" = false ] || { echo "::error::draft state: '$d'"; exit 1; }
+          echo "draft=$d" >> "$GITHUB_OUTPUT"
   review:
     # Job name is the check name that auto-merge.yml waits for.
     name: AI review
