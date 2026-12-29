@@ -39,7 +39,7 @@ export const PendingRematchBody = z.strictObject({
         userId: Id,
         finishedMatches: z.int().min(0).nullable(),
         botLevel: z
-          .enum(['easy', 'intermediate', 'medium'] as const satisfies readonly BotLevel[])
+          .enum(['easy', 'intermediate', 'medium', 'expert'] as const satisfies readonly BotLevel[])
           .nullable(),
         deviceHash: z.string().max(200).nullable().optional(),
       }),

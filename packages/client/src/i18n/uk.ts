@@ -128,11 +128,13 @@ export const uk = {
   'ui.hub.botLevel.easy': 'Боти: легкі',
   'ui.hub.botLevel.intermediate': 'Боти: проміжні',
   'ui.hub.botLevel.medium': 'Боти: середні',
+  'ui.hub.botLevel.expert': 'Боти: складні',
   'ui.settings.botLevel': 'Рівень ботів',
   'ui.settings.botLevel.auto': 'Авто: під твою гру',
   'ui.settings.botLevel.easy': 'Легкий',
   'ui.settings.botLevel.intermediate': 'Проміжний',
   'ui.settings.botLevel.medium': 'Середній',
+  'ui.settings.botLevel.expert': 'Складний',
   'ui.settings.showOnline': 'Показувати, що я в мережі',
   'ui.break.text': 'Ти граєш уже 1,5 години. Час на перерву?',
   'ui.break.ok': 'Зрозуміло',
@@ -1298,6 +1300,9 @@ export const uk = {
   'ui.panel.nextIsYou': 'Далі твій хід',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Бот {n}',
+  'ui.player.botStyle.cautious': 'Обережний: тримає запас і не ризикує',
+  'ui.player.botStyle.trader': 'Торговець: часто пропонує обміни',
+  'ui.player.botStyle.builder': 'Забудовник: усе вкладає в будівлі',
   'ui.player.holdings':
     "{n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}",
   'ui.dock.property': 'Майно',

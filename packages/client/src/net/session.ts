@@ -3,6 +3,7 @@
  * so every transition is unit-tested.
  */
 import type { ServerMessage } from '@rollisle/protocol';
+import type { BotLevel } from './botLevel.ts';
 import type { Seat } from '../match/trade.ts';
 import { noteClosed, settleClosed, type ClosedOffers } from '../match/tradeRepeat.ts';
 import {
@@ -99,7 +100,9 @@ export interface RoomSession {
   /** Scenario audit r4 g5 H-1 (D438): the alias the others see this 13–17 player by (`selfAlias`); null = none. */
   readonly selfAlias: string | null;
   /** Issue 97 decision 5: the level of this room's bots (`lobbyBotLevel`); null until the room says. */
-  readonly lobbyBotLevel: Msg<'lobbyBotLevel'>['level'] | null;
+  readonly lobbyBotLevel: BotLevel | null;
+  /** Spec §25 З901: the characters of the expert bots, from the room's `botStyles`. */
+  readonly botStyles: Msg<'botStyles'>['seats'];
   /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
   readonly appearance: Msg<'appearance'>['seats'];
 }
@@ -151,6 +154,7 @@ export function emptySession(matchId: string): RoomSession {
     lobbyNicks: [],
     selfAlias: null,
     lobbyBotLevel: null,
+    botStyles: [],
     appearance: [],
   };
 }
@@ -323,6 +327,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, selfAlias: msg.nick };
     case 'lobbyBotLevel':
       return { ...s, lobbyBotLevel: msg.level };
+    case 'lobbyBotExpert':
+      return { ...s, lobbyBotLevel: 'expert' };
+    case 'botStyles':
+      return { ...s, botStyles: msg.seats };
     case 'appearance':
       return { ...s, appearance: msg.seats };
   }

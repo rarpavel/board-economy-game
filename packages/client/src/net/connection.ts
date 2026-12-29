@@ -76,6 +76,8 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   lobbyNicks: true,
   selfAlias: true,
   lobbyBotLevel: true,
+  lobbyBotExpert: true,
+  botStyles: true,
   appearance: true,
   accepted: true,
   rejected: true,

@@ -1,6 +1,6 @@
 /**
  * Player profile API (#97): the bot level of the player's solo matches. `GET /api/profile/bot-level` answers
- * `{ level, lock, effective }`; `PUT` with `{ lock: 'easy' | 'intermediate' | 'medium' | null }` locks the level in
+ * `{ level, lock, effective }`; `PUT` with `{ lock: 'easy' | 'intermediate' | 'medium' | 'expert' | null }` locks the level in
  * Settings or returns it to «авто за результатом» (UX v2 §4.4). The bearer session token of #69 identifies the
  * player. The ladder keeps moving `level` while a lock holds, so unlocking returns to the earned level.
  */
@@ -36,6 +36,21 @@ export function botLevelView(user: Readonly<Record<string, unknown>>): BotLevelV
   const level = Level.safeParse(user['botLevel']).data ?? 'easy';
   const lock = Level.safeParse(user['botLevelLock']).data ?? null;
   return { level, lock, effective: effectiveBotLevel(level, lock) };
+}
+
+/**
+ * The answer on the wire. A client from before the expert level (spec §25 З900) reads three levels only and hides the
+ * setting on any other, so it gets `medium` in the known fields; the real values go beside them in `full`.
+ */
+export function botLevelAnswer(v: BotLevelView): BotLevelView & { readonly full?: BotLevelView } {
+  if (v.level !== 'expert' && v.lock !== 'expert') return v;
+  const known = (l: BotLevel): BotLevel => (l === 'expert' ? 'medium' : l);
+  return {
+    level: known(v.level),
+    lock: v.lock === null ? null : known(v.lock),
+    effective: known(v.effective),
+    full: v,
+  };
 }
 
 export function send(res: ServerResponse, status: number, body?: unknown): void {
@@ -91,7 +106,7 @@ export async function handleBotLevel(
     const session = await auth.api.getSession({ headers });
     if (session === null) return send(res, 401);
     if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
-    if (req.method === 'GET') return send(res, 200, botLevelView(session.user));
+    if (req.method === 'GET') return send(res, 200, botLevelAnswer(botLevelView(session.user)));
     const raw = await readBody(req);
     if (raw === null) return send(res, 413);
     let json: unknown;
@@ -106,7 +121,7 @@ export async function handleBotLevel(
     const user = await ctx.internalAdapter.updateUser(session.user.id, {
       botLevelLock: body.data.lock,
     });
-    return send(res, 200, botLevelView(user));
+    return send(res, 200, botLevelAnswer(botLevelView(user)));
   } catch (e) {
     console.error('profile request failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);

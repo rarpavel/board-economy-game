@@ -311,7 +311,8 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .players .holdings-count {
+  .players .holdings-count,
+  .players .bot-style {
     font: var(--text-caption-soft);
     color: var(--ink-muted);
   }

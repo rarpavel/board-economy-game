@@ -22,6 +22,7 @@ import {
 import { FrameRing, WornTitle } from '../profile/Worn.tsx';
 import { initialsOf } from './League.tsx';
 import { RoomQr } from './RoomQr.tsx';
+import type { BotLevel } from '../net/botLevel.ts';
 import { seatRows } from '../net/session.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { Banner, Button, ContextButton } from '../ui/index.ts';
@@ -58,7 +59,7 @@ export interface WaitingRoomProps {
   /** Issue 112 decision 5: what each member wears, by lobby slot (frame ring, title under the name). */
   readonly appearance?: ReadonlyMap<number, Appearance>;
   /** Issue 97 decision 5: the room's bot level, read-only in the settings; null until the room says. */
-  readonly botLevel?: 'easy' | 'intermediate' | 'medium' | null;
+  readonly botLevel?: BotLevel | null;
   /** Round-3 audit u4 M3: the members' nicks by lobby slot (`lobbyNicks`; a 13–17 player's alias, or null for themself, D191, D431). */
   readonly nicks?: readonly { readonly slot: number; readonly nick: string | null }[];
   /** Round-3 audit u4 M2: the viewer's own nick for their own row, which the room may name to nobody (D191). */
@@ -195,7 +196,7 @@ function SettingsPanel({
   settings: RoomSettingsInput;
   editable: boolean;
   onSettings: (patch: Partial<RoomSettingsInput>) => void;
-  botLevel: 'easy' | 'intermediate' | 'medium' | null;
+  botLevel: BotLevel | null;
 }) {
   const { t } = useI18n();
   const real = realMin(settings);
