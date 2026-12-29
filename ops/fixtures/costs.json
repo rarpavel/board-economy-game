@@ -1,0 +1,9 @@
+{
+  "currency": "EUR",
+  "monthlyBudget": 10,
+  "fixed": [
+    { "name": "VPS", "monthly": 8 },
+    { "name": "Domain", "monthly": 1.2 }
+  ],
+  "backupStorage": { "freeGb": 10, "perGbMonth": 0.0185 }
+}

@@ -1,5 +1,7 @@
 # 73 · Cost controls and budget alerts (D80)
 
+> 29.12.2026 (З891): the game runs on one VPS, not on Fly. The daily check counts what is really paid for (`ops/costs.json`); the decisions below stay for a return to Fly.
+
 Issue #73 (stage B). Spec status: agent-ready, 17.12.2026; the live part needs Pasha's accounts and the monthly budget from #71. **(прийнято за дорученням Pasha)** = decision taken by Claude on Pasha's delegation.
 
 ## Goal

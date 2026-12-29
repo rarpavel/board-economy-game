@@ -122,6 +122,7 @@ jobs:
       - run: |
           pnpm --filter @rollisle/server cost-check --mode daily
           pnpm --filter @rollisle/server cost-check --mode hourly
+          COSTS_FILE="$PWD/ops/fixtures/costs.json" pnpm --filter @rollisle/server cost-paid --backup-bytes 10500000000
         env:
           DRY_RUN: '1'
           FIXTURE: ${{ github.workspace }}/ops/fixtures
