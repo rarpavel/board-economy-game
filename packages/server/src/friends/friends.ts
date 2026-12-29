@@ -646,9 +646,35 @@ export async function report(
   return true;
 }
 
-/** Decision 6: writes `last_seen_at` at most every 5 minutes. */
+/** When this process last wrote a user's `last_seen_at`, per database; ms by user id. */
+const touched = new WeakMap<Db, Map<string, number>>();
+/** Past this many users the times are forgotten; the next touch of each asks the database again. */
+const TOUCHED_MAX = 10_000;
+
+/**
+ * Decision 6: writes `last_seen_at` at most every `TOUCH_EVERY_MS`. З870: the stored time is never older than the one
+ * remembered here, so within that window the update would change nothing and is not sent (the inbox asks every 10 s).
+ */
 export async function touch(db: Db, userId: string, now: Date): Promise<void> {
-  await db
+  let seen = touched.get(db);
+  if (seen === undefined) touched.set(db, (seen = new Map()));
+  const at = now.getTime();
+  const last = seen.get(userId);
+  if (last !== undefined && last >= at - TOUCH_EVERY_MS) return;
+  if (seen.size >= TOUCHED_MAX) seen.clear();
+  // Before the write: the hub's requests come together, and the second one would only wait for the first one's lock.
+  seen.set(userId, at);
+  let wrote = false;
+  try {
+    wrote = await writeLastSeen(db, userId, now);
+  } finally {
+    // Nothing written (another process wrote lately, or an error): the stored time is not the one remembered.
+    if (!wrote) seen.delete(userId);
+  }
+}
+
+async function writeLastSeen(db: Db, userId: string, now: Date): Promise<boolean> {
+  const rows = await db
     .update(users)
     .set({ lastSeenAt: now })
     .where(
@@ -659,7 +685,9 @@ export async function touch(db: Db, userId: string, now: Date): Promise<void> {
           lt(users.lastSeenAt, new Date(now.getTime() - TOUCH_EVERY_MS)),
         ),
       ),
-    );
+    )
+    .returning({ id: users.id });
+  return rows.length > 0;
 }
 
 export type FriendStatus =
