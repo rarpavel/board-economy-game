@@ -66,6 +66,12 @@ export interface RoomTiming {
    */
   readonly slowStepMs?: number;
   readonly slowReserveMs?: number;
+  /**
+   * Spec §25 З1000: several people play on one device («Без таймерів» with more than one person). Nothing runs out on a
+   * person: an auction waits while one of them can still bid, an offer to one of them does not expire. The match clock
+   * counts their decisions as with timers, at most 12 s a turn, or a match of people alone would never end by time.
+   */
+  readonly together?: boolean;
 }
 
 /** Time per turn of the seat whose turn it is (D221, D219, D253). */
@@ -257,6 +263,8 @@ export class RoomTimers {
   private silent = false;
   /** #68 «Пауза в соло»: the match stands, nothing is charged. */
   private standing = false;
+  /** З1000: the turn that `holdAutoEnd` keeps open. */
+  private autoEndHeld: number | null = null;
   private noActionsAt: { seq: number; value: boolean } | null = null;
   /** #99 D65: per friend seat, the own turns counted so far (turn ids); doubled while fewer than 2 or one of them. */
   private readonly friendTurns = new Map<SeatId, number[]>();
@@ -752,10 +760,12 @@ export class RoomTimers {
     for (const [id, left] of trades) {
       const o = s.trades[id];
       const debtorOffer = top?.kind === 'debt' && o !== undefined && o.from === top.debtor;
+      if (this.together && o !== undefined && this.people.has(o.to)) continue;
       if (top === undefined || debtorOffer) trades.set(id, left - dt);
     }
     if (s.status !== 'playing') return;
     if (top?.kind === 'auction') {
+      if (this.personMayBid(s)) return;
       if (top.reason !== 'liquidation') this.clock += dt;
       return;
     }
@@ -767,7 +777,12 @@ export class RoomTimers {
     // Animation part of the interval counts fully; the rest is decision time, capped per turn.
     const animPart = Math.max(0, Math.min(dt, this.animUntil - (now - dt)));
     this.clock += animPart;
-    if (this.timing?.noTimers === true && waitingFor.every((p) => this.people.has(p.seat))) return;
+    if (
+      this.timing?.noTimers === true &&
+      !this.together &&
+      waitingFor.every((p) => this.people.has(p.seat))
+    )
+      return;
     const turnId = s.turn?.turnId ?? -1;
     if (this.turnCharge.turnId !== turnId) this.turnCharge = { turnId, ms: 0 };
     const cap = DECISION_CAP_SEC * 1000;
@@ -861,7 +876,12 @@ export class RoomTimers {
           ? 'jailDecision'
           : 'turnStep';
     // D114: nothing to do after the roll → the turn ends 2 s after the animation (not while the turn is out of time).
-    if (this.timing !== null && this.turnZapas?.budgetLeft !== 0 && this.noActions(s)) {
+    if (
+      this.timing !== null &&
+      this.turnZapas?.budgetLeft !== 0 &&
+      this.autoEndHeld !== t.turnId &&
+      this.noActions(s)
+    ) {
       return { key: `${key}:auto`, scope, seat: t.seat, ms: AUTO_END_MS, auto: true };
     }
     if (noTimers) return null;
@@ -882,7 +902,7 @@ export class RoomTimers {
     for (const k of [...this.pausedAuctions.keys()]) {
       if (Number(k.split(':')[0]) > s.interrupts.length) this.pausedAuctions.delete(k);
     }
-    if (s.status !== 'playing' || top?.kind !== 'auction' || key === null) {
+    if (s.status !== 'playing' || top?.kind !== 'auction' || key === null || this.personMayBid(s)) {
       this.auction = null;
       return;
     }
@@ -1025,8 +1045,29 @@ export class RoomTimers {
    * pick nobody makes on (D144, D196); a friend called into the match ends the solo, and the timer comes back.
    */
   private personPicks(s: MatchState): boolean {
-    if (this.people.size !== 1) return false;
+    if (this.people.size !== 1 && !this.together) return false;
     return pendingDecisions(s).some((p) => this.people.has(p.seat));
+  }
+
+  /**
+   * З1000: this turn does not end by itself (D114): its player offered a trade to another person on the device, who
+   * takes their time with it, and the player may offer again after the answer.
+   */
+  holdAutoEnd(turnId: number): void {
+    this.autoEndHeld = turnId;
+  }
+
+  /** З1000: several people on one device. */
+  private get together(): boolean {
+    return this.timing?.together === true;
+  }
+
+  /** З1000: a person on the shared device can still bid in the top auction, so it waits for them. */
+  private personMayBid(s: MatchState): boolean {
+    return (
+      this.together &&
+      pendingDecisions(s).some((p) => p.decision.kind === 'auction' && this.people.has(p.seat))
+    );
   }
 
   /** D44, D259: a seat that did not pick gets one of its two offers at random. */
