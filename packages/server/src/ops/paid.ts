@@ -7,8 +7,14 @@ export interface Costs {
   readonly currency: string;
   /** Whole month, currency units; null = not set yet by Pasha (#71). */
   readonly monthlyBudget: number | null;
-  /** Prices per month; null = not known yet. */
-  readonly fixed: readonly { readonly name: string; readonly monthly: number | null }[];
+  /** What may be spent above the agreed things; 0 = nothing. Takes the place of `monthlyBudget`. */
+  readonly extraBudget?: number;
+  /** Prices per month; null = not known yet. An agreed thing needs no price and never alerts. */
+  readonly fixed: readonly {
+    readonly name: string;
+    readonly monthly?: number | null;
+    readonly agreed?: boolean;
+  }[];
   readonly backupStorage: { readonly freeGb: number; readonly perGbMonth: number };
 }
 
@@ -19,10 +25,12 @@ export function parseCosts(json: unknown): Costs {
   if (
     typeof c.currency !== 'string' ||
     !(c.monthlyBudget === null || (isAmount(c.monthlyBudget) && c.monthlyBudget > 0)) ||
+    !(c.extraBudget === undefined || isAmount(c.extraBudget)) ||
     !Array.isArray(c.fixed) ||
     !c.fixed.every(
       (f: Partial<Costs['fixed'][number]>) =>
-        typeof f.name === 'string' && (f.monthly === null || isAmount(f.monthly)),
+        typeof f.name === 'string' &&
+        (f.agreed === true || f.monthly === null || isAmount(f.monthly)),
     ) ||
     !isAmount(c.backupStorage?.freeGb) ||
     c.backupStorage.freeGb === 0 ||
@@ -46,7 +54,7 @@ export interface PaidReport {
   readonly meters: readonly Meter[];
   /** What is not watched yet, and why. */
   readonly missing: readonly string[];
-  /** Known prices added up; a lower bound while a price is missing. */
+  /** Known prices added up, without the agreed things; a lower bound while a price is missing. */
   readonly total: number;
 }
 
@@ -57,28 +65,34 @@ export function paidReport(costs: Costs, backupBytes: number): PaidReport {
   const { freeGb, perGbMonth } = costs.backupStorage;
   // R2 bills in USD and rounds up to whole GB; counted 1:1, a dollar being worth less than a euro.
   const storage = Math.ceil(Math.max(0, gb - freeGb)) * perGbMonth;
-  const total = costs.fixed.reduce((sum, f) => sum + (f.monthly ?? 0), storage);
+  const counted = costs.fixed.filter((f) => f.agreed !== true);
+  const total = counted.reduce((sum, f) => sum + (f.monthly ?? 0), storage);
   const meters: Meter[] = [
     { key: 'backup-storage', title: 'Backup storage', used: gb, limit: freeGb, unit: 'GB (free)' },
   ];
-  if (costs.monthlyBudget !== null)
+  const limit = costs.extraBudget ?? costs.monthlyBudget;
+  if (limit !== null)
     meters.unshift({
       key: 'total',
-      title: 'Monthly costs',
+      title: costs.extraBudget === undefined ? 'Monthly costs' : 'Extra monthly costs',
       used: total,
-      limit: costs.monthlyBudget,
+      limit,
       unit: costs.currency,
     });
-  const missing = costs.fixed
+  const missing = counted
     .filter((f) => f.monthly === null)
     .map((f) => `the price of «${f.name}» is not known, it is not in the total`);
-  if (costs.monthlyBudget === null)
+  if (limit === null)
     missing.unshift('the monthly budget is not set, so no alert on the total can fire');
   return { meters, missing, total };
 }
 
 // The rounding takes away the float dust: 8.8 of 11 is 80%, not 79.99….
-export const share = (m: Meter): number => Math.floor(Math.round((m.used * 1e6) / m.limit) / 1e4);
+export const share = (m: Meter): number => {
+  // Nothing may be spent: anything at all is the whole budget.
+  if (m.limit === 0) return m.used > 0 ? 100 : 0;
+  return Math.floor(Math.round((m.used * 1e6) / m.limit) / 1e4);
+};
 
 export const reachedLevels = (m: Meter): number[] => LEVELS.filter((l) => share(m) >= l);
 
@@ -117,7 +131,7 @@ export function markdown(r: PaidReport, currency: string): string {
   return [
     '# What the game costs',
     '',
-    `Known costs: ${r.total.toFixed(2)} ${currency} a month.`,
+    `Known costs without the agreed ones: ${r.total.toFixed(2)} ${currency} a month.`,
     '',
     '| Watched | Now | Limit | Share |',
     '| --- | --- | --- | --- |',
