@@ -86,13 +86,42 @@ const byId = (id: string): string => `document.querySelector('[data-testid="${id
 const button = (name: string): string =>
   `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '${name}' && b.offsetParent)`;
 
-/** A real touch by the driver on what the script finds, until `then` holds: a tip of Safari can swallow the first. */
+type Element = Readonly<Record<string, string>>;
+/** The ways to press, the closest to a finger first; Safari's driver does not make every one work in a simulator. */
+const WAYS: Readonly<Record<string, (el: Element) => Promise<unknown>>> = {
+  'a touch of the driver': (el) =>
+    wd('POST', `${session}/actions`, {
+      actions: [
+        {
+          type: 'pointer',
+          id: 'finger',
+          parameters: { pointerType: 'touch' },
+          actions: [
+            { type: 'pointerMove', duration: 0, origin: el, x: 0, y: 0 },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pause', duration: 80 },
+            { type: 'pointerUp', button: 0 },
+          ],
+        },
+      ],
+    }),
+  'a click of the driver': (el) => wd('POST', `${session}/element/${el[ELEMENT] ?? ''}/click`, {}),
+  'a click made in the page': (el) => run('arguments[0].click()', el),
+};
+let way = '';
+const press = (el: Element): Promise<unknown> | undefined => WAYS[way]?.(el);
+
+/** Presses what the script finds until `then` holds; the first press of the run also finds out which way works. */
 async function touch(script: string, then: string, what: string): Promise<void> {
-  for (let i = 0; i < 4; i++) {
-    const el = await until<Record<string, string>>(`return ${script}`, what);
-    await wd('POST', `${session}/element/${el[ELEMENT] ?? ''}/click`, {});
-    if (await until<boolean>(`return !!(${then})`, what, 8_000).catch(() => false)) return;
-    shot('touched-again');
+  for (const name of way === '' ? Object.keys(WAYS) : [way, way]) {
+    const el = await until<Element>(`return ${script}`, what);
+    await WAYS[name]?.(el).catch((e: unknown) => console.log(`${name}: ${String(e)}`));
+    if (await until<boolean>(`return !!(${then})`, what, 8_000).catch(() => false)) {
+      if (way === '') console.log(`the buttons are pressed by ${name}`);
+      way = name;
+      return;
+    }
+    shot(`no-answer-to-${name.replaceAll(' ', '-')}`);
   }
   throw new Error(`FAILED: ${what}`);
 }
@@ -116,10 +145,9 @@ const NEXT_MOVE = `
     first('button', /^Завершити хід$/) || null;`;
 
 async function moveOnPhone(): Promise<void> {
-  const el = await run<Record<string, string> | null>(NEXT_MOVE);
+  const el = await run<Element | null>(NEXT_MOVE);
   // The board may have moved on between the look and the touch.
-  if (el)
-    await wd('POST', `${session}/element/${el[ELEMENT] ?? ''}/click`, {}).catch(() => undefined);
+  if (el) await press(el)?.catch(() => undefined);
 }
 
 const SEAT = `return JSON.parse(sessionStorage.getItem('rollisle.seat') || '{}').matchId || null`;

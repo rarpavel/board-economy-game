@@ -39,6 +39,11 @@ jobs:
           xcrun simctl bootstatus "$device"
           for _ in $(seq 90); do curl -sf -o /dev/null http://localhost:4173 && break; sleep 2; done
           curl -sf -o /dev/null http://localhost:4173 || { tail -30 packages/client/test-results/iphone/stand.log; exit 1; }
+          # Safari's first-run tip lies over the page and takes the touches: it is shown here and gone with Safari.
+          xcrun simctl openurl "$device" http://localhost:4173
+          sleep 15
+          xcrun simctl io "$device" screenshot packages/client/test-results/iphone/first-run.png
+          xcrun simctl terminate "$device" com.apple.mobilesafari
           sudo safaridriver --enable
           # Outside a WebDriver session too, Safari lets itself be driven only when this is on.
           xcrun simctl spawn "$device" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool true
