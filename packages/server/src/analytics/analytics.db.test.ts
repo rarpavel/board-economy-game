@@ -132,7 +132,8 @@ describe('analytics (#100 part 1)', () => {
 
     expect((await post(u, '/api/profile/analytics-consent', { consent: false })).status).toBe(204);
     expect((await post(u, '/api/events', { events: [event(T0.getTime())] })).status).toBe(403);
-    expect(await eventsOf(pid)).toHaveLength(3);
+    // З823: what was collected before goes too.
+    expect(await eventsOf(pid)).toEqual([]);
   });
 
   it('a bad event refuses the whole batch; no session is 401; server events are not accepted from clients', async () => {

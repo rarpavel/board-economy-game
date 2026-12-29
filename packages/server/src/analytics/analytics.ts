@@ -106,16 +106,20 @@ function consentHolds(
   return u.minorUntil === null || (!isMinor(u, now) && u.consent >= u.minorUntil);
 }
 
-/** Consent and time zone of a user; null when the user did not agree, is 13–17 or does not exist. */
-async function consenting(db: Db, userId: string, now: Date): Promise<{ timeZone: string } | null> {
-  const [u] = await db
+/**
+ * Consent and time zone of a user; null when the user did not agree, is 13–17 or does not exist. The row stays locked
+ * until the events are written, so a withdrawal at the same moment waits and then erases them too (З823).
+ */
+async function consenting(tx: Tx, userId: string, now: Date): Promise<{ timeZone: string } | null> {
+  const [u] = await tx
     .select({
       consent: users.analyticsConsentAt,
       minorUntil: users.minorUntil,
       timeZone: users.timeZone,
     })
     .from(users)
-    .where(eq(users.id, userId));
+    .where(eq(users.id, userId))
+    .for('share');
   return u === undefined || !consentHolds(u, now) ? null : { timeZone: u.timeZone };
 }
 
@@ -141,14 +145,16 @@ export class PgAnalytics implements Analytics {
     at: Date = this.now(),
   ): Promise<void> {
     try {
-      const u = await consenting(this.db, userId, this.now());
-      if (u === null) return;
-      await this.db.insert(analyticsEvents).values({
-        ts: at,
-        name,
-        userPid: this.pid(userId),
-        accountWeek: weekKey(at, u.timeZone),
-        props,
+      await this.db.transaction(async (tx) => {
+        const u = await consenting(tx, userId, this.now());
+        if (u === null) return;
+        await tx.insert(analyticsEvents).values({
+          ts: at,
+          name,
+          userPid: this.pid(userId),
+          accountWeek: weekKey(at, u.timeZone),
+          props,
+        });
       });
     } catch (e) {
       console.error('analytics event failed', name, (e as Error).message);
@@ -161,29 +167,39 @@ export class PgAnalytics implements Analytics {
    */
   async ingest(userId: string, events: readonly ClientEvent[]): Promise<boolean> {
     const now = this.now();
-    const u = await consenting(this.db, userId, now);
-    if (u === null) return false;
     const pid = this.pid(userId);
-    // Older than the device buffer can hold: dropped, so a backdated event cannot skew D1/D7.
-    const fresh = events.filter((e) => e.ts >= now.getTime() - MAX_EVENT_AGE_MS);
-    if (fresh.length === 0) return true;
-    await this.db.insert(analyticsEvents).values(
-      fresh.map((e) => {
-        const ts = new Date(Math.min(e.ts, now.getTime()));
-        return {
-          ts,
-          name: e.name,
-          userPid: pid,
-          sessionId: e.session_id,
-          platform: e.platform,
-          appVersion: e.app_version,
-          locale: e.locale,
-          accountWeek: weekKey(ts, u.timeZone),
-          props: e.props,
-        };
-      }),
-    );
-    return true;
+    return this.db.transaction(async (tx) => {
+      const u = await consenting(tx, userId, now);
+      if (u === null) return false;
+      // Older than the device buffer can hold: dropped, so a backdated event cannot skew D1/D7.
+      const fresh = events.filter((e) => e.ts >= now.getTime() - MAX_EVENT_AGE_MS);
+      if (fresh.length === 0) return true;
+      await tx.insert(analyticsEvents).values(
+        fresh.map((e) => {
+          const ts = new Date(Math.min(e.ts, now.getTime()));
+          return {
+            ts,
+            name: e.name,
+            userPid: pid,
+            sessionId: e.session_id,
+            platform: e.platform,
+            appVersion: e.app_version,
+            locale: e.locale,
+            accountWeek: weekKey(ts, u.timeZone),
+            props: e.props,
+          };
+        }),
+      );
+      return true;
+    });
+  }
+
+  /** З823: consent off erases this player's events in the same step; those of other players and the counters stay. */
+  async withdraw(userId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.update(users).set({ analyticsConsentAt: null }).where(eq(users.id, userId));
+      await tx.delete(analyticsEvents).where(eq(analyticsEvents.userPid, this.pid(userId)));
+    });
   }
 }
 
@@ -203,7 +219,7 @@ export async function countOne(
     });
 }
 
-/** Consent on or off (decision 4): off stops new events at once. */
+/** Consent on or off (decision 4): off stops new events at once; `PgAnalytics.withdraw` also erases the old ones. */
 export async function setConsent(db: Db, userId: string, consent: boolean, now: Date) {
   await db
     .update(users)

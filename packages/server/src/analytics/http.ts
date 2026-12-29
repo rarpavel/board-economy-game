@@ -2,8 +2,9 @@
  * Analytics API (#100 decisions 3–4):
  * - `POST /api/events` `{ events: [...] }` (bearer session, the user agreed) → 204; 400 for any bad event (the whole
  *   batch), 403 `{ error: 'noConsent' }` without consent. 60 batches per user per hour.
- * - `GET|PUT /api/profile/analytics-consent` `{ consent }` (bearer session): read or set the consent. A 13–17 player
- *   (D765) reads `{ consent: false, allowed: false }`, and turning it on answers 403 `{ error: 'minor' }`.
+ * - `GET|PUT /api/profile/analytics-consent` `{ consent }` (bearer session): read or set the consent; off also erases
+ *   the player's events (З823). A 13–17 player (D765) reads `{ consent: false, allowed: false }`, and turning it on
+ *   answers 403 `{ error: 'minor' }`.
  * - `POST /api/counters/{age-gate-blocked|consent-granted|consent-declined|consent-later}` `{ platform }` (no session,
  *   no ids) → 204: anonymous day counters, 20 per IP per hour.
  * With no ANALYTICS_PID_KEY the events are accepted and dropped (204), so clients clear their buffers.
@@ -115,7 +116,8 @@ export async function handleAnalytics(
       const body = await json(req, ConsentBody, 256);
       if (body === null) return send(res, 400, { error: 'invalid' });
       if (body.consent && isMinor(user, now)) return send(res, 403, { error: 'minor' });
-      await setConsent(deps.db, user.id, body.consent, now);
+      if (!body.consent && deps.analytics !== null) await deps.analytics.withdraw(user.id);
+      else await setConsent(deps.db, user.id, body.consent, now);
       return send(res, 204);
     }
     if (path === EVENTS_PATH && method === 'POST') {
