@@ -347,6 +347,29 @@ jobs:
       # The same error context in the log, readable without downloading the artifact.
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
+  # TEMPORARY, removed before review: what drawing costs on several runners (#341).
+  bench-probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 18
+        env:
+          PW_INSTALL_SEC: 240
+      - run: lscpu | head -40; pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts zz-probe diorama.e2e life.e2e
+        env:
+          CI: 'true'
   e2e-matrix:
     # The action cards at every size and text scale but the pull request's own (cards-matrix*.e2e.ts, `@matrix`): 28 tests,
     # each a match of two to round 6, 2-5 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
