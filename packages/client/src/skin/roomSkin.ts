@@ -39,6 +39,9 @@ export function packUrl(skin: string, packs: Readonly<Record<string, string>> = 
   return Object.hasOwn(packs, skin) ? (packs[skin] ?? DEV_SKIN_URL) : DEV_SKIN_URL;
 }
 
+/** Every pack this client can ask for: what a build that carries its packs needs (scripts/app-bundle.ts, З922). */
+export const packUrls = (): readonly string[] => [...new Set(Object.values(PACKS))];
+
 /** Whether this client can draw the skin, so «Скіни → Поле» may offer it. */
 export function drawable(skin: string, packs: Readonly<Record<string, string>> = PACKS): boolean {
   return Object.hasOwn(packs, skin);
