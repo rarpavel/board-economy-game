@@ -1377,6 +1377,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.history.bots': 'with bots',
   'ui.profile.history.people': 'players: {n}',
   'ui.profile.history.xpZeroBot': '+0 XP: a bot played most turns',
+  'ui.profile.match.seats': 'Standings',
+  'ui.profile.match.failed': 'The match did not open. Check your connection and try again',
   'ui.profile.xp': '{xp} / {next} XP to level {level}',
   'ui.profile.titleLine': 'Title: {title}',
   'ui.skins.new': 'New',

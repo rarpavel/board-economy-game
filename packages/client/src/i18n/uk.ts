@@ -1388,6 +1388,8 @@ export const uk = {
   'ui.profile.history.bots': 'з ботами',
   'ui.profile.history.people': 'людей: {n}',
   'ui.profile.history.xpZeroBot': '+0 XP: здебільшого грав бот',
+  'ui.profile.match.seats': 'Місця',
+  'ui.profile.match.failed': "Партія не відкрилася. Перевір зв'язок і спробуй ще раз",
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
