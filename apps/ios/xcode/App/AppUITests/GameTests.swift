@@ -95,6 +95,8 @@ final class GameTests: XCTestCase {
 
     private func firstSteps() {
         press("Українська", within: slow)
+        // A busy Mac draws the button before the page listens to it.
+        for _ in 0..<5 where !text("Місяць").waitForExistence(timeout: 10) { press("Українська") }
         shot("1-age")
         choose("Місяць", "березень")
         choose("Рік", "2000")
@@ -125,11 +127,15 @@ final class GameTests: XCTestCase {
     /// The Mac switches the phone's theme: apps-ios.yml watches this file. `XCUIDevice.appearance` is ignored on the
     /// simulator's first boot, and once asked it keeps `simctl` from switching too.
     private func phone(dark: Bool) {
+        let theme = dark ? "dark" : "light"
         do {
-            try (dark ? "dark" : "light")
-                .write(toFile: "/tmp/rollisle-appearance", atomically: true, encoding: .utf8)
-        } catch { XCTFail("the Mac does not hear: \(error)") }
-        sleep(10)
+            try theme.write(toFile: "/tmp/rollisle-appearance", atomically: true, encoding: .utf8)
+        } catch { return XCTFail("the Mac does not hear: \(error)") }
+        for _ in 0..<90 {
+            if (try? String(contentsOfFile: "/tmp/rollisle-appearance-now", encoding: .utf8)) == theme { return }
+            sleep(1)
+        }
+        XCTFail("the Mac did not switch the phone")
     }
 
     private func expect(dark: Bool, _ what: String) {

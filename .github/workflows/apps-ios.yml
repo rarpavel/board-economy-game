@@ -67,6 +67,11 @@ jobs:
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device"
+          # The first switch on a new simulator can take long, so it is made here.
+          for theme in dark light; do
+            xcrun simctl ui "$device" appearance $theme; sleep 10
+            xcrun simctl io "$device" screenshot shots/home-$theme.png
+          done
           xcodebuild build-for-testing -project apps/ios/xcode/App/App.xcodeproj -scheme App \
             -destination "id=$device" -derivedDataPath build 2>&1 | tee shots/build.log | tail -60 ||
             { echo "::error::$(grep -E 'error:' shots/build.log | sort -u | head -c 3000 | tr '\n' ' ')"; exit 1; }
@@ -84,6 +89,7 @@ jobs:
                 xcrun simctl ui "$DEVICE" appearance "$want"
                 sleep 5
                 xcrun simctl io "$DEVICE" screenshot "shots/phone-$(date +%H%M%S)-$want.png"
+                printf %s "$want" > /tmp/rollisle-appearance-now
               fi
             done
           ) > shots/appearance.log 2>&1 &
