@@ -48,6 +48,11 @@
   html[data-text-large] .stepper {
     flex-wrap: wrap;
   }
+  /* Spec §25 З773: the chosen value of a list wraps, not «Усі, хто знає м…». */
+  html[data-text-large] .rl-select-value {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
   /* Scenario audit r3 group 7 M-8: a long label («Годинник партії») and its − value + no longer fit one row on a
      360 px phone from 180 %, and «+» went past the screen; the stepper takes the next row instead. */
   html[data-text-large] .rl-numstep-row {
