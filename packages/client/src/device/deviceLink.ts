@@ -10,18 +10,57 @@ import {
   type ClientIntent,
   type RoomSkinId,
 } from '@rollisle/protocol';
-import { DeviceTable, savedMatch, type DeviceHost, type DeviceSetup } from '@rollisle/table/device';
+import {
+  DeviceTable,
+  savedMatch,
+  type DeviceHost,
+  type DeviceSetup,
+  type TableAsk,
+} from '@rollisle/table/device';
 import { deviceRng } from '@rollisle/table/device-rng';
 import { deviceStorage } from '../app/storage.ts';
 import { markChallengeMatch } from '../challenges/progress.ts';
 import type { MatchLink, RoomHandlers } from '../net/connection.ts';
 import { DEVICE_MATCH_KEY, dropDeviceMatch } from './deviceMatch.ts';
 
-export type { DeviceSetup };
+export type { DeviceSetup, TableAsk };
+
+type SeatId = DeviceTable['people'][number];
+
+/** З1000: the people round one device, and what the table asks of them. The names never leave the device. */
+export interface DeviceRound {
+  readonly matchId: string;
+  readonly people: readonly { readonly seat: SeatId; readonly name: string }[];
+  /** For `useSyncExternalStore`. */
+  readonly ask: () => TableAsk | null;
+  readonly onAsk: (fn: () => void) => () => void;
+  /** The person asked for has the device. */
+  readonly take: (seat: SeatId) => void;
+  readonly bid: (seat: SeatId, amount: number, expectedHigh: number | null) => void;
+  /** Nobody round the table bids more. */
+  readonly noMoreBids: () => void;
+  /** Who has passed, for the «Аукціоніст» among the people (§16); null for anyone else. */
+  readonly passedFor: (seat: SeatId) => readonly SeatId[] | null;
+}
+
+/** The newest ask, for the screen to follow. */
+class AskStore {
+  private ask: TableAsk | null = null;
+  private readonly listeners = new Set<() => void>();
+  readonly get = (): TableAsk | null => this.ask;
+  readonly set = (ask: TableAsk | null): void => {
+    this.ask = ask;
+    for (const fn of this.listeners) fn();
+  };
+  readonly on = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+}
 
 type Send = DeviceHost['send'];
 
-function hostOf(send: Send): DeviceHost {
+function hostOf(send: Send, asks: AskStore): DeviceHost {
   let own: string | undefined;
   return {
     rng: deviceRng,
@@ -32,6 +71,7 @@ function hostOf(send: Send): DeviceHost {
     },
     newId: () => crypto.randomUUID(),
     send,
+    ask: asks.set,
     save: (match) => {
       if (match === null) return dropDeviceMatch(own);
       own = match.matchId;
@@ -48,10 +88,26 @@ class DeviceLink implements MatchLink {
   private readonly table: DeviceTable;
   /** How the match was set, for «Нова гра» after it. */
   readonly setup: DeviceSetup;
+  /** З1000: several people on this device; null = one person. */
+  readonly round: DeviceRound | null;
 
-  constructor(table: DeviceTable, setup: DeviceSetup) {
+  constructor(table: DeviceTable, setup: DeviceSetup, asks: AskStore) {
     this.table = table;
     this.setup = setup;
+    this.round =
+      setup.kind === 'together'
+        ? {
+            matchId: table.matchId,
+            people: table.people.map((seat, i) => ({ seat, name: setup.names[i] ?? '' })),
+            ask: asks.get,
+            onAsk: asks.on,
+            take: (seat) => table.takeDevice(seat),
+            bid: (seat, amount, expectedHigh) =>
+              void this.sendAction(seat, { type: 'BID', amount, expectedHigh }),
+            noMoreBids: () => table.noMoreBids(),
+            passedFor: (seat) => table.passedFor(seat),
+          }
+        : null;
   }
 
   get matchId(): string {
@@ -98,20 +154,21 @@ function markChallenge(matchId: string, setup: DeviceSetup): void {
 export function openDeviceMatch(
   what: { readonly setup: DeviceSetup; readonly skin: RoomSkinId } | 'saved',
   handlers: Pick<RoomHandlers, 'onMessage'>,
-): MatchLink & { readonly setup: DeviceSetup } {
+): MatchLink & { readonly setup: DeviceSetup; readonly round: DeviceRound | null } {
   // Through the schema, like a room's: the screen gets its own copy of a checked message.
-  const host = hostOf((msg) => handlers.onMessage(ServerMessage.parse(msg)));
+  const asks = new AskStore();
+  const host = hostOf((msg) => handlers.onMessage(ServerMessage.parse(msg)), asks);
   if (what !== 'saved') {
     const table = DeviceTable.start(host, what.setup, what.skin);
     markChallenge(table.matchId, what.setup);
-    return new DeviceLink(table, what.setup);
+    return new DeviceLink(table, what.setup, asks);
   }
   try {
     const saved = savedMatch(JSON.parse(deviceStorage().getItem(DEVICE_MATCH_KEY) ?? 'null'));
     if (saved === null) throw new Error('no saved match to go on with');
     const table = DeviceTable.resume(host, saved);
     markChallenge(table.matchId, saved.setup);
-    return new DeviceLink(table, saved.setup);
+    return new DeviceLink(table, saved.setup, asks);
   } catch (e) {
     // It would fail the same way every time.
     dropDeviceMatch();

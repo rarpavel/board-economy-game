@@ -329,6 +329,81 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
+  /* Spec §25 З1000: the auction of everyone round one device, and the card that hands the device on. */
+  .table-bids {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .table-sums,
+  .table-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .table-sums > .table-sum[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--card);
+  }
+  .table-people {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-2);
+  }
+  /* Five names take two rows, not three: the card stays whole on a phone. */
+  .table-people:has(> :nth-child(5)),
+  .phoneLandscape .table-people:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .table-people:has(> :nth-child(5)) > .table-person,
+  .phoneLandscape .table-people:has(> :nth-child(3)) > .table-person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table-people:has(> :nth-child(5)) > .table-person > :first-child,
+  .phoneLandscape .table-people:has(> :nth-child(3)) > .table-person > :first-child {
+    display: none;
+  }
+  .table-people:has(> :nth-child(5)) > .table-person small,
+  .phoneLandscape .table-people:has(> :nth-child(3)) > .table-person small {
+    grid-column: 1;
+  }
+  .dock-bids > .rl-cta[data-testid='table-no-more'] {
+    width: 100%;
+  }
+  .table-people > .table-person {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+    min-height: var(--control-md);
+    padding: var(--space-2);
+    justify-content: stretch;
+    row-gap: 2px;
+    text-align: left;
+  }
+  .table-person .nick {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+  .table-person > :first-child {
+    grid-row: span 2;
+  }
+  .table-person small {
+    grid-column: 2;
+  }
+  .pass-card .pass-who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .pass-card .pass-why {
+    margin: 0;
+  }
+  .pass-card .card-actions > .rl-cta {
+    flex: 1;
+  }
   /* Z1 (#92 part c): decision cards and the turn's button stay over the bottom of the board, never scrolled away. */
   .auction-card,
   .action-bar,

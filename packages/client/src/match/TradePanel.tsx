@@ -64,6 +64,8 @@ export interface TradePanelProps {
    * rejected at once and not shown (the sender sees an ordinary rejection).
    */
   readonly blockedSeat?: (seat: number) => boolean;
+  /** З1000: a match on the device has no list of players from a room; who of the seats is a person. */
+  readonly personAt?: (seat: number) => boolean;
   /**
    * Clarity audit r3 M2: an offer was sent; `maxed` when its cash was already the most the rules (or the purse) allow,
    * so a refusal must not advise offering more.
@@ -100,6 +102,7 @@ export function TradePanel({
   skin = null,
   beside = null,
   blockedSeat,
+  personAt,
   onOffer,
   onDraft,
   tab,
@@ -194,7 +197,7 @@ export function TradePanel({
   const others = playing ? state.seats.filter((s) => s.seat !== me && s.status === 'active') : [];
   // Backlog A14 (З467): «Обмін» opens on a person, not on the bot that happens to sit first.
   const isPerson = (seat: number): boolean =>
-    session.players.some((p) => p.seat === seat) &&
+    (personAt?.(seat) ?? session.players.some((p) => p.seat === seat)) &&
     session.leftSeats?.seats.some((x) => x === seat) !== true &&
     blockedSeat?.(seat) !== true;
   const first = others.find((s) => isPerson(s.seat)) ?? others[0];
