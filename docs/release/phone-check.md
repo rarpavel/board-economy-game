@@ -28,5 +28,13 @@ Good to know:
 
 Not covered: a 40-minute match without a crash and its memory (row 5), and the screen readers ([plan-manual-check.md](../a11y/plan-manual-check.md)).
 
+## What a virtual phone checks instead
+`.github/workflows/phones.yml` («Virtual phones», Tuesdays and on demand) plays the browser game in Chrome on an Android 16 emulator with Google Play, against a server on the same machine: `packages/client/e2e-phone/android.ts`. Its pictures are `phones.zip` in the draft release «Trial apps».
+- `push`: a friend's call to a room (browser in the background, then closed), a rematch and «Твій хід» come as notices of the system through Google's push service; a touch opens the right place.
+- `install`: «Додати Rollisle на екран», the icon, the game without the address bar, a notice that opens it. On a page at `localhost` Chrome makes a shortcut and not an app of its own, so that difference stays for a real phone.
+- `match`: a friend's link, a whole match, the screen stays on, 30 s and 2 min away and back.
+
+It is not a real phone: smoothness, memory, a maker's battery saver and an iPhone are not covered. Row 4 of the checklist still needs the phones.
+
 ## In the code
 `packages/client/phone-check/`, built after the client into `dist/phone-check/` by `pnpm --filter @rollisle/client build` (`vite.phone-check.config.ts`). The board's sequence is the one of the bench (`bench/runDiorama.ts`). On the dev server: `/phone-check/index.html`, `?seconds=N` for a short run.

@@ -60,7 +60,8 @@ export function preparePhone(): void {
   sh(`echo '_ --disable-fre --no-first-run' > /data/local/tmp/chrome-command-line`);
   sh(`am set-debug-app --persistent ${CHROME}`);
   adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
-  // Quiet hours (22:00–09:00) drop a push, so it is the middle of the day where this phone is, whenever the test runs.
+  // Quiet hours (22:00–09:00) drop a push, so it is the middle of the day where this phone is. The server takes Kyiv's
+  // time until the game tells it the phone's, so run it in Kyiv's daytime too.
   sh(`cmd alarm set-timezone ${middayZone(new Date())}`);
   sh('settings put system screen_off_timeout 600000');
   sh('svc power stayon false');
