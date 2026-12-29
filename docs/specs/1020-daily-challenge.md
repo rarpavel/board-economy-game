@@ -20,8 +20,11 @@ A reason to come today, even with no friends online: one short challenge a date,
   (a bot forgets its plans for the current turn then, as in any match on the device). Only
   this source has `at`; for the server's and the device's own randomness the calls do nothing.
 - The match runs on the device (З980), saved as version 3, so an older build does not offer to go on with it, and with the
-  draw it plays, so a build with another calendar does not either.
+  draw it plays, so a build with another calendar does not go on with it: the card still offers it (the hub does not
+  load the tables), the first tap drops it, the next one starts afresh.
 - The device keeps one value, `rl.dailyPassed`: the last day passed and the best round.
+- A list left open past midnight turns to the new day before it starts anything. «Ще раз» after a try that ended past
+  midnight repeats the same date: the dialog names it.
 
 ## The calendar
 

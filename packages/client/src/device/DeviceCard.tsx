@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { challengeName } from '../challenges/name.ts';
 import { useOnline } from '../net/online.ts';
 import { fieldOnDevice } from '../offline/field.ts';
 import { skinName } from '../og/og.ts';
@@ -24,7 +25,7 @@ export function DeviceCard({
   readonly busy: boolean;
   readonly onContinue: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [saved] = useState(() => savedDeviceMatch());
   if (saved === null)
     return offline ? (
@@ -45,7 +46,7 @@ export function DeviceCard({
           ? t('ui.together.saved', { names: saved.names.join(', '), round: saved.round })
           : saved.challenge === null
             ? t('ui.device.saved', { round: saved.round })
-            : t('ui.device.savedChallenge', { name: t(`ui.challenge.${saved.challenge}.name`) })}
+            : t('ui.device.savedChallenge', { name: challengeName(t, locale, saved.challenge) })}
       </p>
       <div className="card-actions">
         <Button variant="primary" disabled={busy} onClick={onContinue}>

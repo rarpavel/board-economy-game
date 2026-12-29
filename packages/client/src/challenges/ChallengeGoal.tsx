@@ -4,16 +4,15 @@
  * the bot simulator measured the difficulty with.
  */
 import { useEffect, useState } from 'react';
-import type { ChallengeId } from '@rollisle/protocol';
 import {
   bestGroup,
   CHALLENGES,
-  challengeById,
   challengeStatus,
   levelsOf,
   mortgagedOf,
-  type Challenge,
+  type ChallengeTable,
 } from '@rollisle/protocol/challenges';
+import { dayOf, isDay } from '@rollisle/protocol/day';
 import type { Config, State } from '../board/model.ts';
 import type { Translate } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -21,24 +20,27 @@ import { placeOf } from '../match/MatchSheet.tsx';
 import { capitalOf } from '../match/results.ts';
 import { Button, ContextButton } from '../ui/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
-import { markChallengePassed } from './progress.ts';
+import { goalText, tableOf } from './daily.ts';
+import { challengeName } from './name.ts';
+import { markChallengePassed, markDailyPassed, type ChallengeKey } from './progress.ts';
+import { ShareDay } from './ShareDay.tsx';
 import './challenges.css';
 
 type Seat = State['seats'][number]['seat'];
 
 /** What MatchScreen needs to play a match as a challenge. */
 export interface ChallengeRun {
-  readonly id: ChallengeId;
+  readonly id: ChallengeKey;
   /** Passed or failed: the room is no longer needed. */
   readonly onEnd: () => void;
-  readonly onStart: (id: ChallengeId) => void;
+  readonly onStart: (id: ChallengeKey) => void;
   readonly onList: () => void;
 }
 
 /** «Рівні: 3 з 7»: how far the goal is, from the table the board has played. */
 export function goalLine(
   t: Translate,
-  c: Challenge,
+  c: ChallengeTable,
   state: State,
   config: Config,
   me: Seat,
@@ -93,10 +95,10 @@ export function ChallengeGoal({
   readonly settled: boolean;
   readonly onLeave: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [asked, setAsked] = useState(false);
   const [end, setEnd] = useState<End | null>(null);
-  const c = challengeById(run.id);
+  const c = tableOf(run.id);
   const status = challengeStatus(
     c,
     state,
@@ -110,15 +112,17 @@ export function ChallengeGoal({
   if (end === null && settled && status !== 'open')
     setEnd({ won: status === 'won', out, line, round });
   const won = end?.won;
+  const endRound = end?.round ?? 0;
   const { id, onEnd } = run;
   useEffect(() => {
     if (won === undefined) return;
-    if (won) markChallengePassed(id);
+    if (won && isDay(id)) markDailyPassed(id, endRound);
+    else if (won && !isDay(id)) markChallengePassed(id);
     onEnd();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per end; onEnd is a new function on every render
   }, [won, id]);
-  const next = CHALLENGES[CHALLENGES.findIndex((x) => x.id === c.id) + 1];
-  const name = t(`ui.challenge.${c.id}.name`);
+  const next = isDay(id) ? undefined : CHALLENGES[CHALLENGES.findIndex((x) => x.id === id) + 1];
+  const name = challengeName(t, locale, id);
   const roundLine = t('ui.challenge.round', { n: round, total: c.rounds });
   return (
     <>
@@ -135,7 +139,7 @@ export function ChallengeGoal({
         open={asked && end === null}
         onClose={() => setAsked(false)}
         title={name}
-        description={t(`ui.challenge.${c.id}.goal`)}
+        description={goalText(t, id)}
         closeLabel={t('ui.common.close')}
         testId="challenge-about"
       >
@@ -171,9 +175,7 @@ export function ChallengeGoal({
               <ContextButton
                 data-autofocus=""
                 data-testid="challenge-main"
-                onClick={() =>
-                  run.onStart(end?.won === true && next !== undefined ? next.id : c.id)
-                }
+                onClick={() => run.onStart(end?.won === true && next !== undefined ? next.id : id)}
               >
                 {t(end?.won === true ? 'ui.challenge.next' : 'ui.challenge.again')}
               </ContextButton>
@@ -182,6 +184,10 @@ export function ChallengeGoal({
         }
       >
         {end !== null && !end.won && !end.out && <p className="meta">{end.line}</p>}
+        {end !== null && isDay(id) && dayOf(new Date()) === id && (
+          <p className="meta">{t('ui.daily.tomorrow')}</p>
+        )}
+        {end?.won === true && isDay(id) && <ShareDay day={id} round={end.round} total={c.rounds} />}
       </Modal>
     </>
   );

@@ -4,7 +4,9 @@
  */
 import { ENGINE_VERSION } from '@rollisle/engine';
 import { ChallengeId } from '@rollisle/protocol';
+import { isDay } from '@rollisle/protocol/day';
 import { deviceStorage } from '../app/storage.ts';
+import type { ChallengeKey } from '../challenges/progress.ts';
 
 export const DEVICE_MATCH_KEY = 'rl.deviceMatch';
 
@@ -12,7 +14,7 @@ export const isDeviceMatch = (matchId: string): boolean => matchId.startsWith('d
 
 /** What the card «Продовжити» shows of an unfinished match. */
 export interface SavedDeviceMatch {
-  readonly challenge: ChallengeId | null;
+  readonly challenge: ChallengeKey | null;
   readonly round: number;
   /** З1000: the names of the people round this device; absent for a match of one. */
   readonly names?: readonly string[];
@@ -27,13 +29,20 @@ export function savedDeviceMatch(
       readonly v?: unknown;
       readonly engine?: unknown;
       readonly matchId?: unknown;
-      readonly setup?: { readonly id?: unknown; readonly names?: unknown };
+      readonly setup?: { readonly id?: unknown; readonly day?: unknown; readonly names?: unknown };
       readonly state?: { readonly round?: unknown; readonly status?: unknown };
     } | null;
     const round = s?.state?.round;
-    if ((s?.v !== 1 && s?.v !== 2) || s.engine !== ENGINE_VERSION || typeof s.matchId !== 'string')
+    if (
+      (s?.v !== 1 && s?.v !== 2 && s?.v !== 3) ||
+      s.engine !== ENGINE_VERSION ||
+      typeof s.matchId !== 'string'
+    )
       return null;
     if (typeof round !== 'number' || s.state?.status === 'finished') return null;
+    // З1020: 3 = the challenge of a day.
+    const day = s.setup?.day;
+    if (s.v === 3) return isDay(day) ? { challenge: day, round } : null;
     const id = ChallengeId.safeParse(s.setup?.id);
     const names = s.setup?.names;
     return {

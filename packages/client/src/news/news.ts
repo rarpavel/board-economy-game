@@ -19,9 +19,9 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: 'daily-2912', text: 'ui.news.daily', icon: 'flag', to: 'challenges' },
   { id: 'offline-2912', text: 'ui.news.offline', icon: 'dice', to: 'play' },
   { id: 'boards-2912', text: 'ui.news.boards', icon: 'palette', to: 'skins' },
-  { id: 'challenges-2912', text: 'ui.news.challenges', icon: 'flag', to: 'challenges' },
 ];
 
 export const NEWS_SEEN_KEY = 'rl.newsSeen';

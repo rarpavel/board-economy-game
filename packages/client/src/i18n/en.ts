@@ -1538,6 +1538,27 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.challenge.lostOut': '“{name}”: you went bankrupt, the game is over',
   'ui.challenge.next': 'Next one',
   'ui.challenge.list': 'To the list',
+  // docs/product/texts/z1020-daily-challenge.md §4.490–§4.491
+  'ui.daily.title': 'Challenge of the day',
+  'ui.daily.name': 'Challenge of the day, {date}',
+  'ui.daily.note':
+    'Today everyone gets the same table, dice and cards. A new challenge every midnight, as many tries as you like',
+  'ui.daily.passed': 'Passed, round {n} of {total}',
+  'ui.daily.goal.group': 'Complete a set within {rounds} rounds: buy or trade',
+  'ui.daily.goal.levels':
+    'A full set is already yours. Have {n} levels across your properties within {rounds} rounds',
+  'ui.daily.goal.debtFree':
+    'Four of your properties are mortgaged. Within {rounds} rounds, redeem them all and hold at least {cash} in cash',
+  'ui.daily.goal.lead':
+    'Your rivals own more. When round {rounds} ends, your net worth must be the highest',
+  'ui.daily.goal.lastStanding':
+    'One rival: your buildings against their cash. Bankrupt them within {rounds} rounds',
+  'ui.daily.waits': "Today's challenge is waiting for you",
+  'ui.daily.done': "Today's challenge is passed, a new one comes tomorrow",
+  'ui.news.daily': 'Challenge of the day: a new one daily, the same for everyone',
+  'ui.daily.tomorrow': 'There will be a new challenge tomorrow',
+  'ui.daily.shareText':
+    'Rollisle, challenge of the day, {date}: passed, round {n} of {total}. Try it too: {link}',
   'ui.challenge.leaveInfo': 'This challenge will end. You can start it again any time',
   'ui.news.challenges': 'Challenges: short games against bots with one goal',
   // texts z970 §4.445 Поради після партії

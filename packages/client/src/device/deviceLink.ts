@@ -145,6 +145,11 @@ class DeviceLink implements MatchLink {
   sendRematch(): void {}
 }
 
+function markChallenge(matchId: string, setup: DeviceSetup): void {
+  if (setup.kind === 'challenge') markChallengeMatch(matchId, setup.id);
+  if (setup.kind === 'daily') markChallengeMatch(matchId, setup.day);
+}
+
 /** Starts a new match on the device (the saved one gives way), or goes on with the saved one. */
 export function openDeviceMatch(
   what: { readonly setup: DeviceSetup; readonly skin: RoomSkinId } | 'saved',
@@ -155,14 +160,14 @@ export function openDeviceMatch(
   const host = hostOf((msg) => handlers.onMessage(ServerMessage.parse(msg)), asks);
   if (what !== 'saved') {
     const table = DeviceTable.start(host, what.setup, what.skin);
-    if (what.setup.kind === 'challenge') markChallengeMatch(table.matchId, what.setup.id);
+    markChallenge(table.matchId, what.setup);
     return new DeviceLink(table, what.setup, asks);
   }
   try {
     const saved = savedMatch(JSON.parse(deviceStorage().getItem(DEVICE_MATCH_KEY) ?? 'null'));
     if (saved === null) throw new Error('no saved match to go on with');
     const table = DeviceTable.resume(host, saved);
-    if (saved.setup.kind === 'challenge') markChallengeMatch(table.matchId, saved.setup.id);
+    markChallenge(table.matchId, saved.setup);
     return new DeviceLink(table, saved.setup, asks);
   } catch (e) {
     // It would fail the same way every time.
