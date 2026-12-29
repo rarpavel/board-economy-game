@@ -70,8 +70,8 @@ describe('statistics off (З823)', () => {
 
     expect(await eventsOf(leaves)).toEqual([]);
     // З825: the invited player's event stays and only stops naming the inviter who turned statistics off.
-    const [staying, [friend]] = before.others;
-    expect(await others()).toEqual([staying, [{ ...friend, props: { invite_id: 'i1' } }]]);
+    const [staying, friends] = before.others;
+    expect(await others()).toEqual([staying, [{ ...friends?.[0], props: { invite_id: 'i1' } }]]);
     expect(await counters()).toEqual(before.counters);
     expect(await total()).toBe(before.total - 2);
     expect(await consentOf(h.db, leaves, NOW)).toBe(false);

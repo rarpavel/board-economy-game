@@ -105,6 +105,32 @@ describe('statistics off or 13–17 leaves no old events (З825)', () => {
     expect(await other.named()).toEqual([true]);
   });
 
+  it('what a guest with statistics off still had does not move to an account with statistics on', async () => {
+    const guest = await withEvents({ isAnonymous: true, analyticsConsentAt: null });
+    const account = await withEvents({ isAnonymous: false });
+    expect(await mergeGuestInto(h.db, guest.id, account.id)).toBe('merged');
+    expect(await eventsOf(guest.id)).toEqual([]);
+    expect(await eventsOf(account.id)).toHaveLength(1);
+  });
+
+  it('two players who invited each other turn it off at the same moment', async () => {
+    for (let i = 0; i < 20; i++) {
+      const pair = [
+        await user({ analyticsConsentAt: NOW }),
+        await user({ analyticsConsentAt: NOW }),
+      ] as const;
+      const name = (who: string, by: string) =>
+        analytics.track(who, 'invite_first_roll', {
+          invite_id: 'i1',
+          inviter_pid: analytics.pid(by),
+        });
+      await name(pair[0], pair[1]);
+      await name(pair[1], pair[0]);
+      await Promise.all(pair.map((id) => analytics.withdraw(id)));
+      for (const id of pair) expect(await eventsOf(id)).toEqual([]);
+    }
+  });
+
   it('support corrects 13–17 to an adult: statistics go off until the player agrees again', async () => {
     const p = await withEvents({ isAnonymous: false, minorUntil: TEEN });
     const other = await withEvents({});

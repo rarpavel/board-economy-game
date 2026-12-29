@@ -48,6 +48,13 @@ export async function deleteEventsOf(
 ): Promise<void> {
   if (key === null || userIds.length === 0) return;
   const pids = userIds.map((id) => userPid(id, key));
+  // One order for everybody: two players who invited each other can be erased at the same moment without a deadlock.
+  await tx
+    .select({ id: analyticsEvents.id })
+    .from(analyticsEvents)
+    .where(or(inArray(analyticsEvents.userPid, pids), invitedBy(pids)))
+    .orderBy(analyticsEvents.id)
+    .for('update');
   await tx.delete(analyticsEvents).where(inArray(analyticsEvents.userPid, pids));
   await tx
     .update(analyticsEvents)
@@ -70,7 +77,10 @@ export async function moveEvents(
   const from = userPid(fromId, key);
   const to = userPid(toId, key);
   if (!(await consentOf(tx, toId, now))) return deleteEventsOf(tx, [fromId], key);
-  await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
+  // З825: what a guest with statistics off still had does not wake up under the account's consent.
+  if (await consentOf(tx, fromId, now))
+    await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
+  else await tx.delete(analyticsEvents).where(eq(analyticsEvents.userPid, from));
   // The invitees per host metric joins on it (metrics.ts).
   await tx
     .update(analyticsEvents)
@@ -297,7 +307,8 @@ export async function clearLeftBehind(
   for (const id of ids)
     await db.transaction(async (tx) => {
       await tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('update');
-      if (!(await consentOf(tx, id, now))) await deleteEventsOf(tx, [id], key);
+      // The time now, not of the batch: a consent given on the 18th birthday while it runs counts.
+      if (!(await consentOf(tx, id, new Date()))) await deleteEventsOf(tx, [id], key);
     });
   return ids.length;
 }
