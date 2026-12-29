@@ -40,7 +40,7 @@ import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
-import { closeOnBack, useBackCloses } from '../ui/overlay/backCloses.ts';
+import { closeOnBack } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -195,9 +195,6 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const [challenges, setChallenges] = useState(atChallenges);
-  // З940: the system «back» closes these sheets, as it closes the hub's screens, and not the game.
-  useBackCloses(() => setPlaySheet(false), playSheet);
-  useBackCloses(() => setChallenges(false), challenges);
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
@@ -343,7 +340,8 @@ export function Home({
   // screen. A screen other than «Грати» adds one history entry (at most one: a screen closed on screen leaves it for
   // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
   // next screen (and StrictMode's double effects).
-  const away = settings || tab !== 'play';
+  // З940: the «Грати» sheet and the challenge list count as such a screen.
+  const away = settings || tab !== 'play' || playSheet || challenges;
   useEffect(() => {
     if (!away) return;
     if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
@@ -354,6 +352,8 @@ export function Home({
       if (closeOnBack()) return;
       setSettings(false);
       setLinked(null);
+      setPlaySheet(false);
+      setChallenges(false);
       setTab('play');
     };
     window.addEventListener('popstate', onPop);
@@ -926,9 +926,9 @@ export function Home({
             )}
 
             {hubPlay}
-            {!wide && consent}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
+            {!wide && consent}
             {/* З720: last on the page, so «Грати» stays where it was. */}
             <NewsCard
               newcomer={newcomer}

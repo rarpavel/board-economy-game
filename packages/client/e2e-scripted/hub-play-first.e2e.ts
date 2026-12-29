@@ -46,6 +46,15 @@ test('«back» closes the sheets one after another and stays in the game', async
     await page.goBack();
     await expect(page.getByTestId('challenge-sheet')).toBeHidden();
     await expect(page.getByTestId('hub-play')).toBeVisible();
+
+    // A sheet closed on screen leaves its entry for the next one: no «back» that does nothing for each opening.
+    const entries = await page.evaluate(() => history.length);
+    for (let i = 0; i < 3; i++) {
+      await page.getByTestId('hub-play').click();
+      await page.getByTestId('play-sheet').getByRole('button', { name: 'Закрити' }).click();
+      await expect(page.getByTestId('play-sheet')).toBeHidden();
+    }
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   } finally {
     await context.close();
   }
