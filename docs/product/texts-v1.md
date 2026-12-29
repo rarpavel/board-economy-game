@@ -2545,7 +2545,7 @@ Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налашту
 | `ui.results.share` | Поділитися | Share |
 | `ui.results.shareA11y` | Поділитися картинкою з результатом | Share a picture of your result |
 | `ui.results.shareText` | Моя партія в Rollisle: {result}. Спробуй і ти: {link} | My Rollisle match: {result}. Try it too: {link} |
-| `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
+| `ui.results.shareField` | Поле «{skin}» | Board: {skin} |
 | `ui.results.sharePlayers` | Гравців | Players |
 | `ui.results.shareClock` | Час партії | Match time |
 | `ui.results.shareSaved` | Картинка готова: надішли її друзям | Your picture is ready: send it to your friends |
@@ -2676,8 +2676,8 @@ Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налашту
 | --- | --- | --- |
 | `ui.news.title` | Що нового | What's new |
 | `ui.news.ok` | Зрозуміло | Got it |
-| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New fields: a magic isle, space and a steam town |
-| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each field |
+| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New boards: a magic isle, space and a steam town |
+| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each board |
 | `ui.news.story` | Твоя статистика в Профілі, історія партії на підсумках | Your stats in Profile, the story of a match on its results |
 ### 4.330 Вибір поля ✎ v1.12
 

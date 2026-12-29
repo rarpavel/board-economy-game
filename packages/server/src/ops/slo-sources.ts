@@ -6,12 +6,16 @@
  */
 import type { UptimeBucket, Week, WeekInput } from './slo.ts';
 
-export interface SourceConfig {
+export interface SentryConfig {
+  readonly sentryOrg: string;
+  readonly sentryToken: string;
+  readonly fetch?: typeof fetch;
+}
+
+export interface SourceConfig extends SentryConfig {
   readonly flyOrg: string;
   readonly flyApp: string;
   readonly flyToken: string;
-  readonly sentryOrg: string;
-  readonly sentryToken: string;
   /** Uptime monitor (detector) id of `GET /healthz`. */
   readonly uptimeMonitorId: string;
   /** Client project slug; null until the client part of #74 ships (crash row = no data). */
@@ -20,7 +24,6 @@ export interface SourceConfig {
   readonly crashQuery: string;
   /** Planned drain deploys (#72). */
   readonly planned: readonly { readonly from: number; readonly to: number }[];
-  readonly fetch?: typeof fetch;
 }
 
 interface PromVector {
@@ -102,8 +105,45 @@ export function parseUptimeStats(
   return out;
 }
 
+/** The outside view of a week: Sentry's uptime monitor, one bucket a minute. */
+export async function readUptime(
+  c: SentryConfig,
+  monitorId: string,
+  week: Week,
+): Promise<UptimeBucket[]> {
+  const u = new URL(
+    `https://sentry.io/api/0/organizations/${encodeURIComponent(c.sentryOrg)}/uptime-stats/`,
+  );
+  u.searchParams.set('uptimeDetectorId', monitorId);
+  u.searchParams.set('since', String(Math.floor(week.start / 1000)));
+  u.searchParams.set('until', String(Math.floor(week.end / 1000)));
+  u.searchParams.set('resolution', '1m');
+  const body = await getJson(c.fetch ?? fetch, u.toString(), `Bearer ${c.sentryToken}`);
+  return parseUptimeStats(body, monitorId, 60_000);
+}
+
+/** React error-boundary events of the client project in a week. */
+export async function readCrashes(
+  c: SentryConfig,
+  clientProject: string,
+  crashQuery: string,
+  week: Week,
+): Promise<number> {
+  const u = new URL(
+    `https://sentry.io/api/0/organizations/${encodeURIComponent(c.sentryOrg)}/events/`,
+  );
+  u.searchParams.set('field', 'count()');
+  u.searchParams.set('dataset', 'errors');
+  u.searchParams.set('query', `project:${clientProject} ${crashQuery}`);
+  u.searchParams.set('start', new Date(week.start).toISOString());
+  u.searchParams.set('end', new Date(week.end).toISOString());
+  const body = (await getJson(c.fetch ?? fetch, u.toString(), `Bearer ${c.sentryToken}`)) as {
+    data?: { 'count()'?: number }[];
+  };
+  return body.data?.[0]?.['count()'] ?? 0;
+}
+
 export async function readWeek(c: SourceConfig, week: Week): Promise<WeekInput> {
-  const f = c.fetch ?? fetch;
   const app = `app="${c.flyApp.replace(/["\\]/g, '')}"`;
   const span = `${Math.round((week.end - week.start) / 1000)}s`;
 
@@ -133,34 +173,9 @@ export async function readWeek(c: SourceConfig, week: Week): Promise<WeekInput> 
   );
   const p95Series = (series[0]?.values ?? []).map(([, v]) => num(v));
 
-  const uptimeUrl = new URL(
-    `https://sentry.io/api/0/organizations/${encodeURIComponent(c.sentryOrg)}/uptime-stats/`,
-  );
-  uptimeUrl.searchParams.set('uptimeDetectorId', c.uptimeMonitorId);
-  uptimeUrl.searchParams.set('since', String(Math.floor(week.start / 1000)));
-  uptimeUrl.searchParams.set('until', String(Math.floor(week.end / 1000)));
-  uptimeUrl.searchParams.set('resolution', '1m');
-  const uptime = parseUptimeStats(
-    await getJson(f, uptimeUrl.toString(), `Bearer ${c.sentryToken}`),
-    c.uptimeMonitorId,
-    60_000,
-  );
-
-  let clientCrashes: number | null = null;
-  if (c.clientProject !== null) {
-    const u = new URL(
-      `https://sentry.io/api/0/organizations/${encodeURIComponent(c.sentryOrg)}/events/`,
-    );
-    u.searchParams.set('field', 'count()');
-    u.searchParams.set('dataset', 'errors');
-    u.searchParams.set('query', `project:${c.clientProject} ${c.crashQuery}`);
-    u.searchParams.set('start', new Date(week.start).toISOString());
-    u.searchParams.set('end', new Date(week.end).toISOString());
-    const body = (await getJson(f, u.toString(), `Bearer ${c.sentryToken}`)) as {
-      data?: { 'count()'?: number }[];
-    };
-    clientCrashes = body.data?.[0]?.['count()'] ?? 0;
-  }
+  const uptime = await readUptime(c, c.uptimeMonitorId, week);
+  const clientCrashes =
+    c.clientProject === null ? null : await readCrashes(c, c.clientProject, c.crashQuery, week);
 
   return {
     week,

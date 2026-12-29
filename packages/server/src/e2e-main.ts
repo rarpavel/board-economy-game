@@ -24,6 +24,8 @@ await import('./main.ts');
  */
 interface Hooked {
   readonly roomId: string;
+  /** The room's settings; `RoomTimers` reads the same object when it arms the debt timer. */
+  readonly setup: { settings: { debtTimerSec: number } } | undefined;
   readonly match: {
     state: {
       readonly round: number;
@@ -52,6 +54,9 @@ interface E2eState {
   turn: unknown;
   deck: { drawPile: string[]; discard: string[] };
 }
+
+/** The debt timer of a match the hook set up, s (the product's is 60). */
+const E2E_DEBT_SEC = 180;
 
 function debtScenario(matchId: string): string {
   const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
@@ -89,6 +94,11 @@ function debtScenario(matchId: string): string {
     if (seat.seat === 0) Object.assign(seat, { cash: 60, position: 4, jail: null });
   }
   match.current = s;
+  // A client test walks the open debt through many screen states (offer-terms-in-view: 4 sizes × 5 text scales); on
+  // a slow runner that took ~72 s and the 60 s debt timer gave the seat to a bot under the test. The layout under
+  // test does not depend on the timer's length, so this match alone gets 180 s (the same m:ss width); the product
+  // default (deal.ts) is not touched.
+  if (room.setup !== undefined) room.setup.settings.debtTimerSec = E2E_DEBT_SEC;
   const dice = [4, 5];
   const rng = MatchRoom.rng;
   match.rng = {
