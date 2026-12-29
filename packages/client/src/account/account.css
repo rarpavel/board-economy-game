@@ -25,6 +25,8 @@
   }
   .rl-account p {
     margin: 0;
+    /* Spec §25 З773: a long email wraps instead of widening the page. */
+    overflow-wrap: anywhere;
   }
   .rl-account h3 {
     margin: 0;

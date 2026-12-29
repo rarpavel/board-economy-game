@@ -10,6 +10,8 @@
   /* Code card: espresso, the code in honey display type. */
   .wr-code {
     display: grid;
+    /* Spec §25 З773: a friend's long nick does not widen the card past the screen. */
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: var(--space-2);
     padding: var(--space-4) var(--space-4) var(--space-6);
@@ -228,6 +230,7 @@
   }
   .wr-friends ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     margin: 0;
     padding: 0;
@@ -255,6 +258,15 @@
   }
   .wr-friend-status:empty {
     margin-inline-end: calc(-1 * var(--space-3));
+  }
+  /* З773: with large text the nick takes a line of its own, whole; the button goes under it. */
+  html[data-text-large] .wr-friends li {
+    flex-wrap: wrap;
+  }
+  html[data-text-large] .wr-friend-nick {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .wr-friend-sent {
     color: var(--on-espresso);
@@ -433,6 +445,10 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
       align-items: center;
       gap: var(--space-2);
+    }
+    /* З773: with large text the label stands over its field, not under it. */
+    html[data-text-large] .waiting-room .wr-setting > .rl-select-field {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   /* Scenario audit r2 group 1 H-1: on a phone the nick takes the first line whole; «…» and «Вигнати» go together to a

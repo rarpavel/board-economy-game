@@ -4,10 +4,12 @@
  * `DATABASE_URL=<restored db> node packages/server/scripts/verify-restore.ts`
  * VERIFY_ALLOW_MIGRATIONS=1: newer migrations may apply (`rollisle-deploy restore` puts an older dump under the
  * running version); the dump must still carry its own migration history.
+ * DUMP_TAKEN_AT=<ISO time>: with it the age of the last retention run is judged (a warning, never a failure).
  */
 import { sql } from 'drizzle-orm';
 import { connect, databaseUrl, type Db } from '../src/db/client.ts';
 import { migrateDb } from '../src/db/migrate.ts';
+import { readRetentionState, retentionEvidence } from '../src/ops/retention-evidence.ts';
 import { verifyRestore } from '../src/ops/verify-restore.ts';
 
 async function appliedMigrations(db: Db): Promise<number> {
@@ -37,6 +39,18 @@ try {
       `${report.users} users, ${report.replayed} replays compared, migrations ${before}`,
   );
   for (const p of problems) console.error(`problem: ${p}`);
+  // After the check and never part of its result: `rollisle-deploy restore` stops on a failure of this script.
+  try {
+    const taken = new Date(process.env['DUMP_TAKEN_AT'] ?? '');
+    const evidence = retentionEvidence(
+      await readRetentionState(h.db),
+      Number.isNaN(taken.getTime()) ? null : taken,
+    );
+    console.log(evidence.line);
+    for (const w of evidence.warnings) console.log(`warning: ${w}`);
+  } catch {
+    console.log('warning: retention_state could not be read');
+  }
   process.exitCode = problems.length === 0 ? 0 : 1;
 } finally {
   await h.close();

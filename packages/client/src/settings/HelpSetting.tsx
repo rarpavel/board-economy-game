@@ -7,6 +7,7 @@ import { OPERATOR_EMAIL } from '../legal/links.ts';
 import { Section } from './Section.tsx';
 import { ReportProblem } from './ReportProblem.tsx';
 import { SettingName } from './SettingRow.tsx';
+import { WrongAge } from './WrongAge.tsx';
 
 export function HelpSetting() {
   const { t } = useI18n();
@@ -20,6 +21,7 @@ export function HelpSetting() {
       <p className="rl-set-row rl-set-note" data-testid="help-note">
         {t('ui.help.note')}
       </p>
+      <WrongAge />
     </Section>
   );
 }

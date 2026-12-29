@@ -34,6 +34,13 @@
     flex: none;
     padding-inline: var(--space-3);
   }
+  /* Spec §25 З773: with large text «Змінити» goes under the field's name, which broke at every second letter. */
+  html[data-text-large] .field-row {
+    flex-wrap: wrap;
+  }
+  html[data-text-large] .field-row-text {
+    flex-basis: min(calc(100% - 72px - var(--space-3)), 14rem);
+  }
 
   .field-grid {
     display: grid;
