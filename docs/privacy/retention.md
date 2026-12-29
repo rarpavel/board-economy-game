@@ -30,7 +30,7 @@ How long Rollisle keeps each kind of personal data and what deletes it. Input fo
 | When an account last undid its deletion (`users.deletion_undone_at`, З830), so that a restored backup does not delete it | while the account exists; 368 days on the list outside the database | deleted with the account | delete registry |
 | Backups (#75)                                                               | daily 35 days, monthly 12 months                                                                 | R2 lifecycle                                                                          | —                                                 |
 
-**Backups.** Deleted data can live on in encrypted backups for up to 12 months (monthly dumps). If a backup is restored, the deletions made after it are repeated before the game starts (З830, docs/ops/backups.md). The privacy policy must say so; question for the lawyer whether this needs a separate statement.
+**Backups.** Deleted data can live on in encrypted backups for up to 12 months (monthly dumps). If a backup is restored, the deletions made after it are repeated before the game starts (З830, docs/ops/backups.md). Only deleted accounts are repeated: statistics a player turned off after the backup come back with it (З823). The privacy policy must say so; question for the lawyer whether this needs a separate statement.
 
 **Dispute replays.** A dispute replay with the stored engine version (D82) needs the journal, so it is possible only within 30 days after the match. After that the profile history shows «лише підсумок» (#116) and support can answer from `match_results` only. Support runbook: ask for the match within 30 days.
 
