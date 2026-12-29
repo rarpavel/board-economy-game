@@ -27,8 +27,9 @@ for (const file of walk(dist)) {
 // Tech-lead audit r1 L1: 5 MB is the player's limit (D190), but at about 1 MB it cannot catch a regression (a whole
 // library pulled into the client would pass). This ceiling is about 1.5× the client on 23.12 (980 kB); raise it on
 // purpose, with the reason in the PR, when the client grows for a feature. 28.12: 1.6 MB, the clay pictures of pawns,
-// dice, corners and the fair (93 kB, src/board/pieces).
-const CLIENT_CEILING = 1_600_000;
+// dice, corners and the fair (93 kB, src/board/pieces). 29.12: 1.7 MB, the hub pictures of the sixth field (86 kB,
+// З960); a player loads only their own field's still. Before a seventh field the stills move into the skin packs.
+const CLIENT_CEILING = 1_700_000;
 console.log(`client: ${clientBytes} of ${CLIENT_CEILING} bytes transferred`);
 let failed = clientBytes > CLIENT_CEILING;
 if (failed)

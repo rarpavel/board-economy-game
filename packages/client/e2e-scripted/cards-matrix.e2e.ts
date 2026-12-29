@@ -92,7 +92,8 @@ for (const size of SIZES) {
     `${label}: every action card keeps its title and buttons in view, with and without the event line`,
     { tag: size.gate ? [] : ['@matrix'] },
     async ({ browser }) => {
-      test.setTimeout(360_000);
+      // Rounds 1 to 6 take about 2.5 minutes here and over 6 on the slowest GitHub runners (issue 341).
+      test.setTimeout(720_000);
       const contexts: BrowserContext[] = [];
       try {
         const host = await player(browser, size, contexts);

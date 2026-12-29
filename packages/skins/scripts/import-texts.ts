@@ -1,6 +1,6 @@
 /**
  * Writes a skin's texts from the product docs into a pack's manifest (issue 84 decision 2, issue 117 decision 1):
- * `node scripts/import-texts.ts [ua|island|space|steam] <version>` (the skin defaults to `ua`); `--check` only lists the differences
+ * `node scripts/import-texts.ts [ua|island|space|steam|reef] <version>` (the skin defaults to `ua`); `--check` only lists the differences
  * and exits 1 when there are any. A published version must not change (the publish step refuses it), so a docs rename
  * is imported into a new version.
  */
@@ -21,6 +21,7 @@ import { readTexts } from '../../../scripts/texts-doc.mjs';
 const SKIN_DOCS: Readonly<Record<string, string>> = {
   space: 'space-skin.md',
   steam: 'steam-skin.md',
+  reef: 'reef-skin.md',
 };
 
 const args = process.argv.slice(2);
@@ -30,7 +31,9 @@ const named = ['ua', 'island', ...Object.keys(SKIN_DOCS)].includes(positional[0]
 const skin = (named ? positional.shift() : undefined) ?? 'ua';
 const version = positional[0];
 if (version === undefined) {
-  console.error('usage: node scripts/import-texts.ts [ua|island|space|steam] <version> [--check]');
+  console.error(
+    'usage: node scripts/import-texts.ts [ua|island|space|steam|reef] <version> [--check]',
+  );
   process.exit(1);
 }
 const root = join(import.meta.dirname, '..', '..', '..');

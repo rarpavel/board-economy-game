@@ -302,13 +302,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a fifth per shard,
-    # plus the bench on shard 1. On 22.12 one runner was cancelled at 15 min on test 155 (issue 341).
+    # The whole suite (chromium, scripted with baselines, the @release smoke on four more engines), a fifth per shard.
+    # On 22.12 one runner was cancelled at 15 min on test 155 (issue 341).
     # Tech-lead audit r1: by 23.12 one runner took 32 of these 35 minutes for 221 tests, and timing tests failed under
     # the load of two workers, four servers and the browsers. Shards split the suite evenly by count; on a public
     # repository standard runners cost no minutes. By 28.12 it was 440 tests and the second of three shards, with most
     # of the 2–4 min @matrix sizes, was cancelled at 35 min on test 127 of 146: five shards now.
-    # 45 min: the bench on shard 1 also measures flashes, about 7 min in an agent's container (issue 108).
+    # 45 min: the slowest runners take 30 for a shard (29.12). The benches have a job of their own, `bench`.
     strategy:
       fail-fast: false
       matrix:
@@ -331,12 +331,6 @@ jobs:
       - run: pnpm --filter @rollisle/client exec playwright test --trace off --grep-invert 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/5
         env:
           CI: 'true'
-      # #79: diorama bench with CPU ×4, a regression guard against the committed baseline (not the device verdict).
-      # Also after a failed e2e: from 25 to 28.12 the nightly skipped it every night (issue 108).
-      - if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: pnpm --filter @rollisle/client bench
-        env:
-          CI: 'true'
       # A failed run keeps Playwright's error context (page snapshot, call log) to find rare e2e failures.
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -347,17 +341,40 @@ jobs:
       # The same error context in the log, readable without downloading the artifact.
       - if: failure()
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
+  bench:
+    # #79: the board's benches with CPU ×4, a regression guard against the committed baselines (not the device verdict).
+    # A job of its own: it takes 20 min and more on a slow runner, on top of the 30 of an e2e shard (issue 341), and a
+    # failed e2e must not skip it, as it did every night from 25 to 28.12 (issue 108).
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/playwright-install.sh chromium
+        timeout-minutes: 12
+      - run: pnpm --filter @rollisle/client bench
+        env:
+          CI: 'true'
+      - if: failure()
+        run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   e2e-matrix:
     # The action cards at every size and text scale but the pull request's own (cards-matrix*.e2e.ts, `@matrix`): 28 tests,
-    # each a match of two to round 6, 2-5 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
-    # on one shard, which was cancelled at 45 min on 29.12 (issue 341). Seven to a shard, two at a time.
+    # each a match of two to round 6, 2-7 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
+    # on one shard, which was cancelled at 45 min on 29.12 (issue 341). Five to a shard, two at a time.
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -369,7 +386,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
         timeout-minutes: 12
-      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/4
+      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/6
         env:
           CI: 'true'
           E2E_SCRIPTED_ONLY: '1'
@@ -388,7 +405,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -524,7 +541,7 @@ jobs:
     # (deploy/playtest/rollisle-alert, Sentry tag `ops`), since nobody watches scheduled runs.
     # Tech-lead audit r3: e2e-scripted too (L2), and a job that hit its timeout, which ends `cancelled` (M1).
     needs:
-      [check, db, recovery, e2e-scripted, e2e, e2e-matrix, e2e-db, playtest-images, golden, audit]
+      [check, db, recovery, e2e-scripted, e2e, e2e-matrix, bench, e2e-db, playtest-images, golden, audit]
     if: (failure() || contains(needs.*.result, 'cancelled')) && !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

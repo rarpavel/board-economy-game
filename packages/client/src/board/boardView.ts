@@ -72,6 +72,7 @@ import {
   cssHex,
   drawPlaque,
   drawCliff,
+  drawDeep,
   drawSky,
   drawEdgeVignette,
   drawWater,
@@ -2667,7 +2668,9 @@ export class BoardView {
     this.app.renderer.background.color = tones.deep;
     this.setWater(tones.deep);
     const sky = env?.surround === 'sky';
+    const deep = env?.surround === 'deep';
     if (sky) drawSky(g, geo, width, height, tones, colorNumber('card'));
+    else if (deep) drawDeep(g, geo, width, height, tones, colorNumber('card'));
     else drawWater(g, geo, width, height, tones);
     this.life.setWater(
       geo.shoal[0] ?? geo.shadow,
@@ -2675,14 +2678,15 @@ export class BoardView {
       height,
       u,
       {
-        ripple: sky ? colorNumber('card') : tones.ripple,
+        ripple: sky || deep ? colorNumber('card') : tones.ripple,
         foam: colorNumber('card'),
         smoke: colorNumber('card'),
-        gull: colorNumber(sky ? 'card' : 'ink'),
+        gull: colorNumber(sky || deep ? 'card' : 'ink'),
       },
       [geo.shore, geo.cliff],
       geo.shoal[geo.shoal.length - 1] ?? [],
       sky,
+      deep,
     );
     this.life.setScreen(this.cssPerWorldAtOverview());
     const face = mix(cliff, colorNumber('ink'), 0.8);

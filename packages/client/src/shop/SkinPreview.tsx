@@ -15,6 +15,10 @@ import {
 } from '@rollisle/skins/packs/fantasy/1.0.0/manifest.json';
 import { environment, groups } from '@rollisle/skins/packs/island/1.2.1/manifest.json';
 import {
+  environment as reefEnvironment,
+  groups as reefGroups,
+} from '@rollisle/skins/packs/reef/1.0.0/manifest.json';
+import {
   environment as spaceEnvironment,
   groups as spaceGroups,
 } from '@rollisle/skins/packs/space/1.0.0/manifest.json';
@@ -60,6 +64,7 @@ const OWN_BOARDS: Readonly<Record<string, FieldColors>> = {
   'skin.fantasy': packColors(fantasyEnvironment, fantasyGroups),
   'skin.space': packColors(spaceEnvironment, spaceGroups),
   'skin.steam': packColors(steamEnvironment, steamGroups),
+  'skin.reef': packColors(reefEnvironment, reefGroups),
 };
 
 function packColors(

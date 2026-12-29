@@ -250,11 +250,11 @@
     height: 34%;
     background: color-mix(in srgb, var(--graphite) 9%, transparent);
   }
-  /* Nothing to cast a shadow on between the stars. */
+  /* Nothing to cast a shadow on between the stars, nor in the deep (HubStage `drift`). */
   .hub-stage.sky .hub-drift::before {
     content: none;
   }
-  /* A ship has a nose and a flame: it hovers in place, so it never flies backwards. */
+  /* A ship has a nose and a flame, a submarine a nose and a screw: it hovers in place, so it never flies backwards. */
   .hub-stage.sky .hub-drift.boat {
     animation-name: hub-hover;
     animation-duration: 6s;

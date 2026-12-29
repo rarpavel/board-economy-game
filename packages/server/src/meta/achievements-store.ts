@@ -145,6 +145,30 @@ export async function achievementsOf(db: Exec, userId: string): Promise<Achievem
   });
 }
 
+/** Ids a client of before З960 knows: it shows every id it is sent and breaks its profile on one without a text. */
+const FIRST_FIELDS: ReadonlySet<string> = new Set([
+  'F01',
+  'F02',
+  'F03',
+  'F04',
+  'F05',
+  'F91',
+  'F92',
+]);
+
+/**
+ * The answer of `GET /api/profile/achievements`. `more` holds the ids added since (З960): older clients do not read it,
+ * later ones leave out an id they have no text for. A field added later needs nothing here.
+ */
+export async function achievementsAnswer(
+  db: Exec,
+  userId: string,
+): Promise<{ achievements: AchievementView[]; more: AchievementView[] }> {
+  const all = await achievementsOf(db, userId);
+  const first = (a: AchievementView): boolean => !a.id.startsWith('F') || FIRST_FIELDS.has(a.id);
+  return { achievements: all.filter(first), more: all.filter((a) => !first(a)) };
+}
+
 /**
  * After a merge (#109 registry): set-type counters follow their (merged) keys and S05 the merged friends; an
  * achievement whose counter reached the target unlocks and grants its reward.

@@ -10,6 +10,7 @@ const SCORES: Readonly<Record<string, () => Promise<{ readonly default: Score }>
   'skin.fantasy': () => import('./fantasy.ts'),
   'skin.space': () => import('./space.ts'),
   'skin.steam': () => import('./steam.ts'),
+  'skin.reef': () => import('./reef.ts'),
 };
 const FALLBACK = 'skin.island';
 

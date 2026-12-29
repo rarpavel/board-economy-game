@@ -68,7 +68,7 @@ Measured on 29.12 at 60 frames a second, camera still, players with vector, oak,
 | The same on a 4K monitor without scaling | 3096 | 6 |
 | The same with «Менше руху» («Україна», «Далека колонія») | 1560 | 1 |
 
-All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань». Saturated red never passed 1 change. The nightly job repeats the 1560 px rows, «Швидкі» on «Україна» only.
+All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань». Saturated red never passed 1 change. «Ліхтарний риф» (submarine, bubbles, shell) was measured at 1560 px only: 0 on a still board, 4 for every event of a match. The nightly job repeats the 1560 px rows, «Швидкі» on «Україна» only.
 
 Found and fixed (З771, З772):
 
