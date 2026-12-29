@@ -228,6 +228,16 @@ export class Match {
   }
 
   /**
+   * Spec §25 З980: a match on the device goes on from its saved state alone. Its journal starts here, so such a match
+   * is never replayed or stored by the server.
+   */
+  static resume(state: MatchState, rng: Rng): Match {
+    const m = new Match(rng, null);
+    m.current = state;
+    return m;
+  }
+
+  /**
    * Spec §25 З950: a table laid before the first move. The role offers are settled first (each seat takes its first
    * card; `lay` names the roles of the prepared table), then the state is replaced outside the journal, so a match
    * prepared this way is never stored or restored. The events so far are dropped: nobody has seen the start.

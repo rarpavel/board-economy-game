@@ -20,7 +20,10 @@ import {
   type RoomEnd,
   type RoomHandlers,
   type StoredSeat,
+  type MatchLink,
 } from '../net/connection.ts';
+import type { DeviceSetup } from '../device/deviceLink.ts';
+import { dropDeviceMatch, isDeviceMatch } from '../device/deviceMatch.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
 import { pauseWaitsFor } from '../match/presence.ts';
 import { inviteLineOf, type InvitedFriend, type InviteLine } from './inviteLine.ts';
@@ -81,7 +84,7 @@ import {
   RESULTS_WINDOW_MS,
   type ResultsReturn,
 } from '../net/rematchFind.ts';
-import { importOrReloadOnce, reloadPage } from './retryImport.ts';
+import { importOrReloadOnce, reloadPage, retryImport } from './retryImport.ts';
 import { watchSession } from './sessionCheck.ts';
 import { siteOrigin } from './siteOrigin.ts';
 import { deviceStorage, keepInTabOverReload, tabStorage } from './storage.ts';
@@ -251,7 +254,7 @@ export function App({
   }, [reloadFor]);
   /** #93 rematch: the new room to follow, set by `rematchRoom`. */
   const [rematchTo, setRematchTo] = useState<string | null>(null);
-  const conn = useRef<RoomConnection | null>(null);
+  const conn = useRef<MatchLink | null>(null);
   /** Messages that arrive before the connection resolves (Colyseus sends `joined` during the join). */
   const early = useRef<ServerMessage[]>([]);
   const inRoom = useRef(false);
@@ -262,6 +265,8 @@ export function App({
     readonly seats: number;
     readonly options: SoloOptions;
   } | null>(null);
+  /** Spec §25 З980: how the match on this device was set, for «Нова гра» after it; null = any other room. */
+  const [lastDevice, setLastDevice] = useState<DeviceSetup | null>(null);
   /** `lastSolo` for effects that must not re-run when it changes (the rematch join). */
   const soloShape = useRef(lastSolo);
   useEffect(() => {
@@ -568,7 +573,7 @@ export function App({
   /** «До списку» of a challenge: the hub opens with their list. */
   const [atChallenges, setAtChallenges] = useState(false);
   const enter = useCallback(
-    async (connect: () => Promise<RoomConnection>, resume?: Resume): Promise<void> => {
+    async (connect: () => Promise<MatchLink>, resume?: Resume): Promise<void> => {
       setView({ kind: 'home', notice: null, busy: true });
       // З600: the match screen's code, already in the cache, is read in while the room answers. A failure here is
       // the lazy screen's to handle.
@@ -580,6 +585,7 @@ export function App({
       resend.current = null;
       // Any new room forgets the solo shape; a solo start sets it again right after calling this.
       setLastSolo(null);
+      setLastDevice(null);
       setSelfStart(false);
       setAtChallenges(false);
       early.current = [];
@@ -710,6 +716,8 @@ export function App({
     inRoom.current = false;
     generation.current += 1;
     saveSeat(tabStorage(), null);
+    // Decided: on the device there is nothing to go on with either (З980).
+    if (c !== null && isDeviceMatch(c.matchId)) dropDeviceMatch(c.matchId);
     setView((v) =>
       v.kind === 'room' ? { ...v, dropped: false, restoring: false, ended: true } : v,
     );
@@ -1230,6 +1238,23 @@ export function App({
     );
     setSelfStart(true);
   };
+  /**
+   * Spec §25 З980: a match with bots or a challenge on this device, without the server; `'saved'` goes on with the
+   * unfinished one. The code that runs it is loaded here.
+   */
+  const startDevice = (what: DeviceSetup | 'saved'): void => {
+    pendingSolo.current = null;
+    void enter(async () => {
+      const { openDeviceMatch } = await retryImport(() => import('../device/deviceLink.ts'));
+      const link = openDeviceMatch(
+        what === 'saved' ? what : { setup: what, skin: roomSkinPref() },
+        stable,
+      );
+      setLastDevice(link.setup);
+      return link;
+    });
+    setSelfStart(true);
+  };
   /** A solo match of the first game's shape without the preset (4 seats, 20 min, no timers). */
   const firstGameShape = (token: string | null): Promise<RoomConnection> => {
     pendingSolo.current = { noTimers: true, calmPace: false };
@@ -1364,6 +1389,7 @@ export function App({
 
   const { session, dropped } = view;
   const challenge = challengeOfMatch(session.matchId);
+  const device = isDeviceMatch(session.matchId);
   const restoring = view.restoring === true;
   // A device that knows it is offline is never told the server restarts (network audit r1 M1).
   const serverSide = view.serverSide === true && online;
@@ -1549,6 +1575,7 @@ export function App({
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
             onWatch={(allowed) => conn.current?.tapHost({ type: 'watch', allowed })}
+            device={device}
             {...(challenge === null
               ? {}
               : {
@@ -1557,7 +1584,8 @@ export function App({
                     onEnd: endChallenge,
                     onStart: (id: ChallengeId) => {
                       leaveRoom();
-                      startChallenge(id);
+                      if (device) startDevice({ kind: 'challenge', id });
+                      else startChallenge(id);
                     },
                     onList: () => {
                       setAtChallenges(true);
@@ -1565,7 +1593,9 @@ export function App({
                     },
                   },
                 })}
-            {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
+            {...(view.ended === true || device
+              ? {}
+              : { onRematch: () => conn.current?.sendRematch() })}
             rematchOpenUntil={
               sawPlaying.current === session.matchId ? resultsOpenUntil.current : null
             }
@@ -1576,6 +1606,14 @@ export function App({
                   onPlayAgain: () => {
                     leaveRoom();
                     startSolo(lastSolo.seats, lastSolo.options);
+                  },
+                }
+              : {})}
+            {...(device && lastDevice !== null
+              ? {
+                  onPlayAgain: () => {
+                    leaveRoom();
+                    startDevice(lastDevice);
                   },
                 }
               : {})}

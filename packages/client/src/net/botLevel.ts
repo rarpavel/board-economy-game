@@ -3,6 +3,7 @@
  * `GET /api/profile/bot-level` → `{ level, lock, effective }`; `PUT` `{ lock: level | null }` locks a level in Settings
  * or returns to «Авто за результатом». The ladder (`level`) moves on the server only; the client never sets it.
  */
+import { deviceStorage } from '../app/storage.ts';
 import type { TokenStore } from './token-store.ts';
 
 /** The server's levels in ladder order (`@rollisle/bots` BOT_LEVELS; the client does not import bots). */
@@ -16,7 +17,15 @@ export interface BotLevelView {
   readonly effective: BotLevel;
 }
 
+/** Spec §25 З980: the level last heard from the server, for a match on the device without it. */
+const LAST_LEVEL_KEY = 'rl.botLevel';
+
 const isLevel = (v: unknown): v is BotLevel => BOT_LEVELS.some((l) => l === v);
+
+export function lastBotLevel(storage: Pick<Storage, 'getItem'> = deviceStorage()): BotLevel {
+  const v = storage.getItem(LAST_LEVEL_KEY);
+  return isLevel(v) ? v : 'easy';
+}
 
 export function parseBotLevel(body: unknown): BotLevelView | null {
   const known = (body ?? {}) as Record<string, unknown>;
@@ -45,7 +54,9 @@ async function call(
       ...(lock === undefined ? {} : { body: JSON.stringify({ lock }) }),
     });
     if (!res.ok) return null;
-    return parseBotLevel(await res.json().catch(() => null));
+    const view = parseBotLevel(await res.json().catch(() => null));
+    if (view !== null) deviceStorage().setItem(LAST_LEVEL_KEY, view.effective);
+    return view;
   } catch {
     return null;
   }

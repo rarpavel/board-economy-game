@@ -110,6 +110,25 @@ export default tseslint.config(
     },
   },
   {
+    // З980: a match on the device runs the room's own table; only the file loaded when one starts takes it.
+    files: ['packages/client/src/device/deviceLink.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...importRestrictions('client', ['table']),
+            GSAP_ONLY_IN_MOTION,
+            {
+              regex: '^@rollisle/table/(?!device(-rng)?$)',
+              message: 'The client takes only @rollisle/table/device and device-rng.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // AGENTS.md MUST: engine is pure — no I/O, clock, timers or randomness.
     files: ['packages/engine/**/*.ts'],
     // Test tooling (vitest config, setup files) runs in Node, not in the engine.
