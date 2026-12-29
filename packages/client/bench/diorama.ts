@@ -35,6 +35,8 @@ export interface BenchResult {
 
 const params = new URLSearchParams(location.search);
 const seconds = Number(params.get('seconds') ?? '60');
+/** A frame longer than this, ms, counts in `over50`; the guard stretches it on a machine slower than the dev container. */
+const longMs = Number(params.get('long') ?? '50');
 /**
  * Re-audit r2 island 4 M4: the scene a player gets, not only the 600 × 390 slice. `?scene=phone`: a phone held
  * upright, the canvas 600 × 1300 at resolution 1.3 (1.32 MP, as the match frame); `?scene=wide`: 600 × 390 at 3.07
@@ -187,7 +189,7 @@ const done = new Promise<BenchResult>((resolve) => {
       fps: Math.round((frameTimes.length / total) * 1000 * 10) / 10,
       p95: Math.round(percentile(frameTimes, 0.95) * 10) / 10,
       max: Math.round(Math.max(...frameTimes) * 10) / 10,
-      over50: frameTimes.filter((f) => f > 50).length,
+      over50: frameTimes.filter((f) => f > longMs).length,
       lowPower,
       resolution: app.renderer.resolution,
       drawsPerFrame:
