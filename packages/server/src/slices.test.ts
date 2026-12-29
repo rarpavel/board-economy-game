@@ -23,10 +23,29 @@ it('gives what one go gives, with the event loop free between slices', async () 
   expect(ticks).toBeGreaterThanOrEqual(5);
 });
 
-it('an error of a later slice rejects', async () => {
+it('several at once take turns: their slices do not add up', async () => {
+  let longest = 0;
+  let last = performance.now();
+  let watching = true;
+  const watch = (): void => {
+    const now = performance.now();
+    longest = Math.max(longest, now - last);
+    last = now;
+    if (watching) setImmediate(watch);
+  };
+  setImmediate(watch);
+  const all = await Promise.all(Array.from({ length: 20 }, () => runInSlices(sum(10, 2))));
+  watching = false;
+  expect(all).toEqual(Array.from({ length: 20 }, () => 55));
+  // Together 20 first slices would hold the loop for 100 ms; the margin is for a busy CI machine.
+  expect(longest).toBeLessThan(60);
+});
+
+it('an error rejects its own run and lets the next one go', async () => {
   function* broken(): Generator<void, number> {
     yield* sum(5, 2);
     throw new Error('late');
   }
   await expect(runInSlices(broken())).rejects.toThrow('late');
+  expect(await runInSlices(sum(3, 0))).toBe(6);
 });

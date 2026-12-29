@@ -80,8 +80,8 @@ function draftOf(state: MatchState): DraftState {
 }
 
 /**
- * What `JSON.parse(JSON.stringify(value))` gives for a state (plain objects, arrays, integers, strings, booleans,
- * null), about three times faster: it runs on every action, also on the ones only tried out (#127).
+ * What `JSON.parse(JSON.stringify(value))` gives for a state, and only for one (plain objects, arrays without
+ * undefined, integers, strings, booleans, null), about three times faster: it runs on every action, also on the ones only tried out (#127).
  */
 export function copyJson(value: unknown): unknown {
   // JSON has no negative zero.

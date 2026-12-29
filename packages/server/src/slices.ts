@@ -14,13 +14,22 @@ export function runAll<T>(steps: Generator<void, T>): T {
   }
 }
 
-export async function runInSlices<T>(steps: Generator<void, T>): Promise<T> {
-  let until = performance.now() + SLICE_MS;
+/** The computations wait for each other: slices of several matches that end together would add up in one turn. */
+let queue: Promise<unknown> = Promise.resolve();
+
+export function runInSlices<T>(steps: Generator<void, T>): Promise<T> {
+  const run = queue.then(() => slices(steps));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function slices<T>(steps: Generator<void, T>): Promise<T> {
   for (;;) {
-    const r = steps.next();
-    if (r.done === true) return r.value;
-    if (performance.now() < until) continue;
     await new Promise<void>((next) => setImmediate(next));
-    until = performance.now() + SLICE_MS;
+    const until = performance.now() + SLICE_MS;
+    do {
+      const r = steps.next();
+      if (r.done === true) return r.value;
+    } while (performance.now() < until);
   }
 }
