@@ -4,6 +4,7 @@
  * the card away brings the whole board back.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { watchBotTurnZoom } from './botTurnZoom.ts';
 import { openPlay } from './hub.ts';
 
 interface Hooks {
@@ -83,26 +84,15 @@ test('a picked cell keeps its zoom through the bot turn while its card is open',
     (window as unknown as { __rollisleBoard: Hooks }).__rollisleBoard.cellOnPage(12),
   );
   if (p === null) throw new Error('no cell 12');
+  // Counted from the moment the camera has come to the cell.
+  const botTurnZoom = await watchBotTurnZoom(page, me);
   await page.touchscreen.tap(p.x, p.y);
   const card = page.getByTestId('cell-card');
   await expect(card).toBeVisible();
   await expect.poll(() => zoom(page)).toBeGreaterThan(1.1);
 
   // The bot plays its turn; the camera stays on the pick while the card is open.
-  let lowest = Infinity;
-  let samples = 0;
-  await expect
-    .poll(
-      async () => {
-        const z = await zoom(page);
-        if (!(await botsTurn())) return true;
-        lowest = Math.min(lowest, z);
-        samples++;
-        return false;
-      },
-      { timeout: 90_000, intervals: [100] },
-    )
-    .toBe(true);
+  const { lowest, samples } = await botTurnZoom();
   expect(samples).toBeGreaterThan(10);
   expect(lowest).toBeGreaterThan(1.1);
   await expect(card).toBeVisible();
