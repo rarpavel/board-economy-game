@@ -16,8 +16,9 @@ try() { # try <what> <command…>
     echo "playwright $what: try $n failed (exit $rc$([ "$rc" -eq 124 ] && echo ', timed out'))" >&2
     [ "$n" -eq 2 ] && return 1
     # `timeout` cannot signal apt-get, which runs as root: it goes on and holds the dpkg lock, so the retry would
-    # fail at once (PR 955). Let it finish, up to 2 min.
-    for _ in $(seq 24); do
+    # fail at once (PR 955). Let it finish, up to twice the budget: on 29.12 a slow mirror was still sending packages
+    # after 2 min, and the retry met the lock.
+    for _ in $(seq $((budget * 2 / 5))); do
       pgrep -x apt-get > /dev/null || break
       sleep 5
     done
