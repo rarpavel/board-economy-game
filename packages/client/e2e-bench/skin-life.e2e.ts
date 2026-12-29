@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 
-const SKINS = ['fantasy', 'space', 'steam'] as const;
+const SKINS = ['fantasy', 'space', 'steam', 'reef'] as const;
 const SECONDS = 6;
 
 interface Result {

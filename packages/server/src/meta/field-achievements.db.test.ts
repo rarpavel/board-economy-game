@@ -24,7 +24,14 @@ import { runNextMetaJob } from './worker.ts';
 const T0 = new Date('2027-03-01T12:00:00Z');
 const T1 = new Date('2027-03-02T12:00:00Z');
 const MACHINE = 'm-field';
-const BOARDS = ['skin.ua', 'skin.island', 'skin.fantasy', 'skin.space', 'skin.steam'] as const;
+const BOARDS = [
+  'skin.ua',
+  'skin.island',
+  'skin.fantasy',
+  'skin.space',
+  'skin.steam',
+  'skin.reef',
+] as const;
 let h: DbHandle;
 
 beforeAll(async () => {
@@ -153,8 +160,8 @@ describe('syncFieldAchievements (З910)', () => {
       unlockedAt: T0.toISOString(),
     });
     expect(await row(a, 'F04')).toEqual({ id: 'F04', count: 0, target: 1, unlockedAt: null });
-    expect(await row(a, 'F91')).toMatchObject({ count: 1, target: 5 });
-    expect(await row(a, 'F92')).toMatchObject({ count: 0, target: 5, left: [...BOARDS] });
+    expect(await row(a, 'F91')).toMatchObject({ count: 1, target: 6 });
+    expect(await row(a, 'F92')).toMatchObject({ count: 0, target: 6, left: [...BOARDS] });
   });
 
   it('D1170: locked «all boards» name the missing ones in catalogue order; a repeated board counts once', async () => {
@@ -166,20 +173,20 @@ describe('syncFieldAchievements (З910)', () => {
     expect(await row(a, 'F91')).toEqual({
       id: 'F91',
       count: 2,
-      target: 5,
+      target: 6,
       unlockedAt: null,
-      left: ['skin.ua', 'skin.fantasy', 'skin.space'],
+      left: ['skin.ua', 'skin.fantasy', 'skin.space', 'skin.reef'],
     });
     expect(await row(a, 'F92')).toMatchObject({
       count: 1,
-      left: ['skin.ua', 'skin.island', 'skin.fantasy', 'skin.space'],
+      left: ['skin.ua', 'skin.island', 'skin.fantasy', 'skin.space', 'skin.reef'],
     });
   });
 
-  it('every board won opens all 7 with one reward each; a second or parallel call adds nothing', async () => {
+  it('every board won opens all 8 with one reward each; a second or parallel call adds nothing', async () => {
     const a = await user();
     for (const b of BOARDS) await past(a, b, { won: true });
-    const all = ['F01', 'F02', 'F03', 'F04', 'F05', 'F91', 'F92'];
+    const all = ['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F91', 'F92'];
     const [x, y] = await Promise.all([
       syncFieldAchievements(h.db, a, T0),
       syncFieldAchievements(h.db, a, T0),
@@ -189,8 +196,8 @@ describe('syncFieldAchievements (З910)', () => {
     expect(await rewards(a)).toEqual(rewardIds(...all));
     expect(await row(a, 'F91')).toEqual({
       id: 'F91',
-      count: 5,
-      target: 5,
+      count: 6,
+      target: 6,
       unlockedAt: T0.toISOString(),
     });
     expect(await row(a, 'F92')).not.toHaveProperty('left');
@@ -205,7 +212,7 @@ describe('syncFieldAchievements (З910)', () => {
       .values({ userId: a, achId: 'F91', count: 4, unlockedAt: T0 });
     expect(await syncFieldAchievements(h.db, a, T1)).not.toContain('F91');
     const view = await row(a, 'F91');
-    expect(view).toMatchObject({ target: 5, unlockedAt: T0.toISOString() });
+    expect(view).toMatchObject({ target: 6, unlockedAt: T0.toISOString() });
     expect(view).not.toHaveProperty('left');
   });
 
@@ -217,7 +224,9 @@ describe('syncFieldAchievements (З910)', () => {
     await syncFieldAchievements(h.db, account, T0);
     expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
     expect(await syncFieldAchievements(h.db, account, T1)).toEqual(['F91']);
-    expect(await rewards(account)).toEqual(rewardIds('F01', 'F02', 'F03', 'F04', 'F05', 'F91'));
+    expect(await rewards(account)).toEqual(
+      rewardIds('F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F91'),
+    );
     expect(await row(account, 'F92')).toMatchObject({ count: 3, left: BOARDS.slice(3) });
   });
 });
@@ -238,7 +247,7 @@ describe('where it runs (D1171)', () => {
 
   it('the meta job opens everything owed, but the results name only what this match gave', async () => {
     const [a, b] = [await user(), await user()];
-    for (const s of BOARDS.slice(0, 4)) await past(a, s);
+    for (const s of BOARDS) if (s !== 'skin.steam') await past(a, s);
     const id = await played(a, b, 'skin.steam', 45 * 60_000);
     const results = await h.db.select().from(matchResults).where(eq(matchResults.matchId, id));
     const named = (userId: string): string[] =>
@@ -250,7 +259,7 @@ describe('where it runs (D1171)', () => {
         .sort();
     expect(named(a)).toEqual(['F05', 'F91']);
     expect(named(b)).toEqual(['F05']);
-    expect(await open(a)).toEqual(['F01', 'F02', 'F03', 'F04', 'F05', 'F91']);
+    expect(await open(a)).toEqual(['F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F91']);
     // Never in `unlocked`: a room and a client from before З910 read that and have no text for them.
     const told = await leaguePointsOfMatch(h.db, id);
     expect(told?.find((r) => r.seat === 0)?.fields).toEqual(['F05', 'F91']);
@@ -263,7 +272,7 @@ describe('where it runs (D1171)', () => {
     expect(await open(c)).toEqual([]);
   });
 
-  it('GET /api/profile/achievements shows past matches at once: 37 rows, the boards last', async () => {
+  it('GET /api/profile/achievements shows past matches at once: 38 rows, the boards last', async () => {
     const a = await user();
     await past(a, 'skin.fantasy');
     const req = Object.assign(Readable.from([]), {
@@ -292,13 +301,14 @@ describe('where it runs (D1171)', () => {
     );
     expect(answer.status).toBe(200);
     const list = (JSON.parse(answer.body) as { achievements: AchievementView[] }).achievements;
-    expect(list).toHaveLength(37);
+    expect(list).toHaveLength(38);
     expect(list.slice(30).map((v) => v.id)).toEqual([
       'F01',
       'F02',
       'F03',
       'F04',
       'F05',
+      'F06',
       'F91',
       'F92',
     ]);

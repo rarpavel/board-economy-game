@@ -19,9 +19,9 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: 'reef-2912', text: 'ui.news.reef', icon: 'palette', to: 'skins' },
   { id: 'challenges-2912', text: 'ui.news.challenges', icon: 'flag', to: 'challenges' },
   { id: 'theme-2912', text: 'ui.news.theme', icon: 'bulb', to: 'settings' },
-  { id: 'fields-2812', text: 'ui.news.fields', icon: 'palette', to: 'skins' },
 ];
 
 export const NEWS_SEEN_KEY = 'rl.newsSeen';

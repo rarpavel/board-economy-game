@@ -37,6 +37,17 @@ const RIPPLE_DRIFT_CSS = 14;
 const RIPPLE_WIDTH_CSS = 2;
 const RIPPLE_LENGTH_CSS = 24;
 
+/** Bubbles in the deep (spec §25 З960): two layers rising 40 CSS px in 9 and 7 s, out of sight as they start again. */
+const BUBBLE_PERIOD_MS: readonly [number, number] = [9000, 7000];
+const BUBBLE_RISE_CSS = 40;
+const BUBBLE_ALPHA = 0.55;
+/** One small cluster: offset and radius of each bubble, for a ripple's 16 px of length. */
+const BUBBLES: readonly (readonly [number, number, number])[] = [
+  [4, 0, 2.6],
+  [9, -5, 1.7],
+  [5, -9, 1.2],
+];
+
 /** Re-audit r2 H18: foam along the cliff's foot breathes alpha 0.3 → 0.7 → 0.3 every 3 s, 3 CSS px wide. */
 const FOAM_PERIOD_MS = 3000;
 const FOAM_ALPHA_MIN = 0.3;
@@ -84,6 +95,16 @@ export function rippleAt(
     dx: dir * drift * Math.sin(w),
     alpha: RIPPLE_ALPHA_MIN + (RIPPLE_ALPHA_MAX - RIPPLE_ALPHA_MIN) * a,
   };
+}
+
+/** Offset and alpha of bubble layer `layer` at time `t` ms, rising `rise` px in its period. */
+export function bubblesAt(
+  t: number,
+  layer: 0 | 1,
+  rise: number,
+): { readonly dy: number; readonly alpha: number } {
+  const k = (t / BUBBLE_PERIOD_MS[layer] + layer * 0.5) % 1;
+  return { dy: rise * (0.5 - k), alpha: BUBBLE_ALPHA * Math.sin(Math.PI * k) };
 }
 
 /** Sway of the flag on cell `cell` at time `t` ms: a shear and a slight fold towards the pole. */
@@ -218,6 +239,8 @@ export class LifeLayer {
     readonly unit: number;
     /** The island floats in a starry sky: twinkling stars for ripples, no foam, a comet for the gull. */
     readonly sky: boolean;
+    /** The island lies on the sea bed: bubbles for ripples, no foam, a fish for the gull. */
+    readonly deep: boolean;
   } | null = null;
   /** CSS px per canvas px at the overview (`setScreen`); 0 = unknown, canvas sizes only. */
   private css = 0;
@@ -282,14 +305,16 @@ export class LifeLayer {
     shore: readonly (readonly Point[])[] = [],
     foam: readonly Point[] = [],
     sky = false,
+    deep = false,
   ): void {
     this.width = width;
     this.height = height;
     this.colors = colors;
-    this.shape = { land, shore, foam, unit, sky };
+    this.shape = { land, shore, foam, unit, sky, deep };
     this.drawWater();
     this.gull.clear().scale.set(1);
     if (sky) this.drawComet(unit, colors.gull);
+    else if (deep) this.drawFish(unit, colors.gull);
     else this.drawGull(unit, colors.gull);
     this.apply(false);
   }
@@ -304,6 +329,15 @@ export class LifeLayer {
         .poly([-length * unit, -length * 0.32 * unit, 0, -half * unit, 0, half * unit], true)
         .fill({ color, alpha });
     this.gull.circle(0, 0, 2 * unit).fill({ color });
+  }
+
+  /** A small fish swimming to the right; `stepGull` turns it for the way back. */
+  private drawFish(unit: number, color: number): void {
+    this.gull
+      .poly([-4 * unit, 0, -8.5 * unit, -3 * unit, -7.5 * unit, 0, -8.5 * unit, 3 * unit], true)
+      .fill({ color, alpha: 0.8 })
+      .ellipse(0, 0, 5.5 * unit, 2.6 * unit)
+      .fill({ color, alpha: 0.8 });
   }
 
   private drawGull(unit: number, color: number): void {
@@ -334,7 +368,8 @@ export class LifeLayer {
     const margin = 16 * unit;
     const stroke = onScreen(RIPPLE_WIDTH_CSS, this.css, Math.max(1, 0.8 * unit));
     const length = onScreen(RIPPLE_LENGTH_CSS, this.css, 16 * unit);
-    this.drift = shape.sky ? 0 : onScreen(RIPPLE_DRIFT_CSS, this.css, RIPPLE_DRIFT_PX);
+    const calm = shape.sky || shape.deep;
+    this.drift = calm ? 0 : onScreen(RIPPLE_DRIFT_CSS, this.css, RIPPLE_DRIFT_PX);
     this.ripples.forEach((layer, k) => {
       for (const c of layer.removeChildren()) c.destroy();
       const g = new Graphics();
@@ -352,6 +387,14 @@ export class LifeLayer {
           g.star(p.x, p.y, 4, 4.5 * s, 1.2 * s).fill({ color: colors.ripple });
           continue;
         }
+        if (shape.deep) {
+          for (const [dx, dy, r] of BUBBLES)
+            g.circle(p.x + dx * s, p.y + dy * s, r * s).stroke({
+              width: stroke * 0.8,
+              color: colors.ripple,
+            });
+          continue;
+        }
         g.moveTo(p.x, p.y)
           .quadraticCurveTo(p.x + 4 * s, p.y - 3 * s, p.x + 8 * s, p.y)
           .quadraticCurveTo(p.x + 12 * s, p.y + 3 * s, p.x + 16 * s, p.y)
@@ -360,7 +403,7 @@ export class LifeLayer {
       layer.addChild(g);
     });
     this.foam.clear();
-    if (shape.sky) return;
+    if (calm) return;
     const width = onScreen(FOAM_WIDTH_CSS, this.css, 1.2 * unit);
     for (const run of visibleRuns(shape.foam, shape.shore)) {
       this.foam.poly(
@@ -417,7 +460,7 @@ export class LifeLayer {
     this.gull.visible = false;
     this.gullFlight = -1;
     this.ripples.forEach((r) => {
-      r.x = 0;
+      r.position.set(0);
       r.alpha = RIPPLE_ALPHA_MIN;
     });
     this.foam.alpha = FOAM_ALPHA_MIN;
@@ -432,7 +475,15 @@ export class LifeLayer {
   }
 
   private apply(still: boolean): void {
+    const rise = onScreen(BUBBLE_RISE_CSS, this.css, 20 * (this.shape?.unit ?? 1));
     this.ripples.forEach((r, k) => {
+      if (this.shape?.deep === true) {
+        const { dy, alpha } = bubblesAt(this.t, k as 0 | 1, rise);
+        r.y = dy;
+        r.alpha = alpha;
+        return;
+      }
+      r.y = 0;
       const { dx, alpha } = rippleAt(this.t, k as 0 | 1, this.drift);
       r.x = dx;
       r.alpha = alpha;
@@ -514,7 +565,7 @@ export class LifeLayer {
     const x = -off + (this.width + 2 * off) * (ltr ? k : 1 - k);
     const y = this.height * (0.08 + 0.04 * (this.gulls % 3)) + 6 * Math.sin(k * TAU);
     this.gull.position.set(x, y);
-    if (this.shape?.sky === true) {
+    if (this.shape?.sky === true || this.shape?.deep === true) {
       this.gull.scale.x = ltr ? 1 : -1;
       return;
     }

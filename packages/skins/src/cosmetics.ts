@@ -127,6 +127,7 @@ export const FIELD_ACHIEVEMENTS: readonly { readonly id: string; readonly skin: 
   { id: 'F03', skin: 'skin.fantasy' },
   { id: 'F04', skin: 'skin.space' },
   { id: 'F05', skin: 'skin.steam' },
+  { id: 'F06', skin: 'skin.reef' },
 ];
 /** Every field of the list played, and won. */
 export const ALL_FIELDS_PLAYED = 'F91';
@@ -139,6 +140,7 @@ export const FIELD_REWARDS: readonly CosmeticItem[] = [
   item('title', 'magic-lantern', 'Чарівний ліхтар', 'Magic Lantern', ach('F03')),
   item('title', 'comet-tail', 'Хвіст комети', 'Comet Tail', ach('F04')),
   item('title', 'copper-whistle', 'Мідний свисток', 'Copper Whistle', ach('F05')),
+  item('title', 'pearl-glow', 'Перлинне сяйво', 'Pearl Glow', ach('F06')),
   item('frame', 'sails', 'Вітрила', 'Sails', ach(ALL_FIELDS_PLAYED)),
   item('frame', 'wind-rose', 'Роза вітрів', 'Wind Rose', ach(ALL_FIELDS_WON)),
 ];
@@ -163,6 +165,7 @@ export const BASE_ITEMS: readonly CosmeticItem[] = [
   item('skin', 'fantasy', null, null, base),
   item('skin', 'space', null, null, base),
   item('skin', 'steam', null, null, base),
+  item('skin', 'reef', null, null, base),
 ];
 
 export const COSMETICS: readonly CosmeticItem[] = [

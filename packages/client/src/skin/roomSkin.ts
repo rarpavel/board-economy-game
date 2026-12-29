@@ -21,6 +21,7 @@ const PACKS: Readonly<Record<string, string>> = {
   'skin.fantasy': '/skins/fantasy/1.0.0/',
   'skin.space': '/skins/space/1.0.0/',
   'skin.steam': '/skins/steam/1.0.0/',
+  'skin.reef': '/skins/reef/1.0.0/',
 };
 
 /** Fields that hang in a starry sky (`environment.surround` in their pack), known before the pack has loaded. */
