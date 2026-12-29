@@ -6,6 +6,8 @@ on:
     paths:
       - 'apps/ios/**'
       - 'packages/client/scripts/app-bundle.ts'
+      - 'packages/client/src/ui/forms/**' # a list that ignored taps on iPhone passed every other check
+      - 'packages/client/src/settings/theme.ts'
       - '.github/workflows/apps-ios.yml'
   schedule:
     - cron: '20 5 * * 1' # the client moves on without touching apps/ios
