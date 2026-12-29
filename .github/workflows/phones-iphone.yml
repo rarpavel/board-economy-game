@@ -4,7 +4,7 @@ name: Virtual iPhone
 on:
   push:
     branches: [claude/project-thread-23mvn8]
-    paths: ['packages/client/e2e-phone/iphone.ts', '.github/workflows/phones-iphone.yml']
+    paths: ['packages/client/e2e-phone/iphone.ts', 'packages/client/e2e-phone/stand.ts', '.github/workflows/phones-iphone.yml']
 concurrency:
   group: phones-iphone-${{ github.ref }}
   cancel-in-progress: true

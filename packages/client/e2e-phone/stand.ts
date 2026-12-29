@@ -17,6 +17,7 @@ import { API, SITE } from './addresses.ts';
 
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'dist', 'phone-stand');
+process.chdir(root); // the build reads its packages' licences from here
 
 if (!process.argv.includes('--built')) {
   const keys = throwawayKeys();
