@@ -2,6 +2,7 @@
  * The field of a match on the device (spec §25 З980): the player's own, or, without a network, one whose pack is in the
  * device's copy of the game, so the board is not left without its pictures.
  */
+import { bundledSite } from '../app/siteOrigin.ts';
 import { packBase } from '../skin/hubArt.ts';
 import { drawRandomField, freeFields, randomFieldOn } from '../skin/roomSkin.ts';
 import { COPY_PREFIX } from './serve.ts';
@@ -13,11 +14,10 @@ async function fieldsHere(
   copies: Pick<CacheStorage, 'keys' | 'open'> | undefined,
   base: (skin: string) => string | null,
 ): Promise<readonly string[]> {
-  if (onLine || copies === undefined) return fields;
+  // The iPhone app has every pack inside it and keeps no copy (З982).
+  if (onLine || copies === undefined || bundledSite() !== null) return fields;
   try {
     const names = (await copies.keys()).filter((n) => n.startsWith(COPY_PREFIX));
-    // No copy of the game: the iPhone app has every pack inside it (З922).
-    if (names.length === 0) return fields;
     const caches = await Promise.all(names.map((n) => copies.open(n)));
     const here = await Promise.all(
       fields.map(async (skin) => {
