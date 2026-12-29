@@ -19,7 +19,7 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
-  { id: 'reef-2912', text: 'ui.news.reef', icon: 'palette', to: 'skins' },
+  { id: 'boards-2912', text: 'ui.news.boards', icon: 'palette', to: 'skins' },
   { id: 'challenges-2912', text: 'ui.news.challenges', icon: 'flag', to: 'challenges' },
   { id: 'theme-2912', text: 'ui.news.theme', icon: 'bulb', to: 'settings' },
 ];

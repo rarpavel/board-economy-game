@@ -2678,7 +2678,6 @@ Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налашту
 | --- | --- | --- |
 | `ui.news.title` | Що нового | What's new |
 | `ui.news.ok` | Зрозуміло | Got it |
-| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New boards: a magic isle, space and a steam town |
 | `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each board |
 
 ### 4.330 Вибір поля ✎ v1.12

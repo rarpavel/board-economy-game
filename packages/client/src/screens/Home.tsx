@@ -40,7 +40,7 @@ import { realMin } from './roomSettings.ts';
 import { loadBotLevel, type BotLevel } from '../net/botLevel.ts';
 import { Badge, Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { Stepper, Switch } from '../ui/forms/index.ts';
-import { closeOnBack } from '../ui/overlay/backCloses.ts';
+import { closeOnBack, useBackCloses } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 import { Settings } from './Settings.tsx';
 import { HubRail, HubTabBar, SettingsButton, type HubTab } from './HubNav.tsx';
@@ -195,6 +195,9 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const [challenges, setChallenges] = useState(atChallenges);
+  // З940: the system «back» closes these sheets, as it closes the hub's screens, and not the game.
+  useBackCloses(() => setPlaySheet(false), playSheet);
+  useBackCloses(() => setChallenges(false), challenges);
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
@@ -760,6 +763,8 @@ export function Home({
   );
   const landscape = layout === 'phoneLandscape';
   const quiet = (fork && onFirstGame !== undefined) || sub !== null || notice !== null;
+  /** З940: on a phone it stands after «Грати» and its tiles: at 360 px it pushed them all under the bar. */
+  const consent = <ConsentCard hidden={quiet} />;
   const cards = (
     <>
       <DeletionBanner />
@@ -776,7 +781,7 @@ export function Home({
       {/* Menus clarity audit r1 M12: not behind an open hub screen (a desktop panel) and not beside a room error, where
           readers took the question for part of the error. */}
       <LegalUpdated hidden={quiet} />
-      <ConsentCard hidden={quiet} />
+      {wide && consent}
       {/* З800: from the second match on, and not while a match waits for the player. */}
       <InstallCard hidden={quiet || returnShown || newcomer !== false} />
     </>
@@ -921,6 +926,7 @@ export function Home({
             )}
 
             {hubPlay}
+            {!wide && consent}
             {/* A phone on its side has room for «Грати» or for these cards, not both: «Грати» first (H12). */}
             {landscape && cards}
             {/* З720: last on the page, so «Грати» stays where it was. */}
