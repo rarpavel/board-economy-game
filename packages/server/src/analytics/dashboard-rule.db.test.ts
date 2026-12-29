@@ -88,10 +88,16 @@ describe('the 8-week rule on the dashboard (issue 130, D187)', () => {
     for (const w of at) expect((await panel(eight(w)))[0]?.['verdict']).toBe('продовжуємо');
   });
 
-  it('gives no verdict before 8 weeks of finished matches or without a cohort', async () => {
+  it('gives no verdict before 8 weeks since the first match or without a cohort', async () => {
     const low: Week = { cohort: 100, back: 0, solo: 100, people: 0 };
     expect((await panel(eight(low).slice(1)))[0]?.['verdict']).toBe('ще замало даних');
     expect((await panel(eight({ ...low, cohort: 0 })))[0]?.['verdict']).toBe('ще замало даних');
     expect((await panel(eight(low)))[0]?.['verdict']).toBe('СТОП нових фіч');
+  });
+
+  it('a week without matches in the middle does not hide a stop', async () => {
+    const weeks = eight({ cohort: 100, back: 0, solo: 100, people: 0 });
+    weeks[3] = { cohort: 0, back: 0, solo: 0, people: 0 };
+    expect((await panel(weeks))[0]?.['verdict']).toBe('СТОП нових фіч');
   });
 });
