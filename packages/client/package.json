@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.phone-check.config.ts",
     "build:app": "node scripts/app-bundle.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",

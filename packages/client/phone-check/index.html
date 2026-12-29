@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Rollisle · перевірка телефону</title>
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Перевірка телефону</h1>
+      <p>
+        Близько хвилини поле рухатиметься саме. Тримай телефон вертикально, не торкайся екрана й не
+        переходь в інші програми.
+      </p>
+      <label>
+        Модель телефону
+        <input id="model" autocomplete="off" placeholder="iPhone 13" maxlength="60" />
+      </label>
+      <button id="start" type="button">Почати перевірку</button>
+      <p id="status" role="status" data-testid="status"></p>
+      <div id="board" aria-hidden="true"></div>
+      <section id="after" hidden>
+        <h2>Результат</h2>
+        <button id="notify" type="button" hidden>Перевірити сповіщення</button>
+        <button id="copy" type="button">Скопіювати результат</button>
+        <pre id="report" data-testid="report"></pre>
+        <p>
+          Сторінка нікуди нічого не надсилає. Надішли скопійований текст сам у чат, де отримав це
+          посилання.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
