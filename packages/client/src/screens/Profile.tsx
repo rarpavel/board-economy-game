@@ -312,8 +312,8 @@ function WardrobeLook({ tab, id }: { readonly tab: AppearanceTab; readonly id: s
         <span
           className="wardrobe-die"
           style={{
-            background: `var(--${look.face}, var(--card))`,
-            color: `var(--${look.pip}, var(--ink))`,
+            background: `var(--${look.face}, var(--cream-hi))`,
+            color: `var(--${look.pip}, var(--graphite))`,
           }}
         >
           <i />

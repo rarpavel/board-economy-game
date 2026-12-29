@@ -67,7 +67,7 @@
     background: var(--grad-honey);
     box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
     /* Round 3 (u5 L2): --honey-ink on the honey gradient was 3.0–4.3:1; the dark ink reads at 7:1 and more. */
-    color: var(--ink);
+    color: var(--graphite);
     font: 800 0.8125rem/1.3 var(--font-ui);
   }
   .results-heading {
@@ -150,7 +150,7 @@
     min-height: 8rem;
     background: var(--grad-honey);
     /* Round-5 audit ui-5 L7: the winner's money reads at 7:1 on honey, not 3.6:1 in honey ink. */
-    color: var(--ink);
+    color: var(--graphite);
     border-color: var(--honey-soft);
   }
   .results-pod .step .num {
@@ -386,10 +386,10 @@
     background:
       linear-gradient(to right, var(--card) 30%, transparent) left / 2.5rem 100% no-repeat local,
       linear-gradient(to left, var(--card) 30%, transparent) right / 2.5rem 100% no-repeat local,
-      linear-gradient(to right, color-mix(in srgb, var(--ink) 28%, transparent), transparent) left /
-        1.25rem 100% no-repeat scroll,
-      linear-gradient(to left, color-mix(in srgb, var(--ink) 28%, transparent), transparent) right /
-        1.25rem 100% no-repeat scroll,
+      linear-gradient(to right, color-mix(in srgb, var(--graphite) 28%, transparent), transparent)
+        left / 1.25rem 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--graphite) 28%, transparent), transparent)
+        right / 1.25rem 100% no-repeat scroll,
       var(--card);
   }
   .results-table caption {

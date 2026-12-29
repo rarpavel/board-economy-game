@@ -350,7 +350,7 @@
     width: 2.5rem;
     height: 4px;
     border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--ink) 18%, transparent);
+    background: color-mix(in srgb, var(--graphite) 18%, transparent);
     overflow: hidden;
   }
   .screen.match .clock-bar > span {
@@ -835,7 +835,7 @@
     padding: var(--space-2) 14px 14px;
     border-radius: 0 0 var(--r-lg) var(--r-lg);
     background: var(--surface-0);
-    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+    box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--graphite) 35%, transparent);
   }
   /* UI re-audit r6 architect M2: at 360×640 the sticky foot took 43 % of the draft and the picked holdings had no room.
      On a short screen the range line («Можна дати від … до …» with «Поставити …») already says what to change, so the

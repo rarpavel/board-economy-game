@@ -24,6 +24,7 @@ import { NotificationsSetting } from '../settings/NotificationsSetting.tsx';
 import { OnlineStatusSetting } from '../settings/OnlineStatusSetting.tsx';
 import { ScreenReaderSetting } from '../settings/ScreenReaderSetting.tsx';
 import { LeftHandSetting } from '../settings/LeftHandSetting.tsx';
+import { ThemeSetting } from '../settings/ThemeSetting.tsx';
 import { TextScaleSetting } from '../settings/TextScaleSetting.tsx';
 import { ShortcutsSetting } from '../settings/ShortcutsSetting.tsx';
 import { SettingRow } from '../settings/SettingRow.tsx';
@@ -82,6 +83,7 @@ export function Settings({ onBack }: { readonly onBack: () => void }) {
         <OnlineStatusSetting />
       </Section>
       <Section title={t('ui.settings.section.a11y')}>
+        <ThemeSetting />
         <TextScaleSetting />
         <LeftHandSetting />
         <ScreenReaderSetting />

@@ -55,7 +55,7 @@
   }
   .frame-ring[data-frame='frame.scaffolding'] {
     box-shadow: none;
-    outline: 3px dashed var(--infra);
+    outline: 3px dashed var(--infra-ink);
   }
   .frame-ring[data-frame='frame.saleroom'] {
     box-shadow: none;
