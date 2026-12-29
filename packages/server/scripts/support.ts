@@ -44,7 +44,7 @@ const AGE_REFUSED = {
 const h = connect(databaseUrl(), 1);
 /** The id for the ops log: a code is gone once it is used. */
 const playerOf = async (who: string): Promise<string> => (await findUsers(h.db, who))[0]?.id ?? who;
-/** D766: without the pid key the player's events can be neither copied nor deleted (`teen` erases them, З824), and nobody would notice. */
+/** D766: without the pid key the player's events can be neither copied nor deleted (`teen` and `adult` erase them, З825), and nobody would notice. */
 const eventsOutOfReach = async (): Promise<boolean> =>
   pidKeyFromEnv() === null &&
   (await h.db.select({ id: analyticsEvents.id }).from(analyticsEvents).limit(1)).length > 0;
@@ -52,6 +52,7 @@ try {
   if (
     (command === 'export' ||
       command === 'teen' ||
+      command === 'adult' ||
       (command === 'delete' && flags.includes('--now'))) &&
     (await eventsOutOfReach())
   ) {

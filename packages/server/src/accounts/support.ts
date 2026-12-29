@@ -36,7 +36,7 @@ import {
   users,
 } from '../db/schema.ts';
 import { DELETION_GRACE_MS } from './account-http.ts';
-import { eraseOwnEvents, pidKeyFromEnv, userPid } from '../analytics/analytics.ts';
+import { deleteEventsOf, pidKeyFromEnv, userPid } from '../analytics/analytics.ts';
 import { ageCodeOf, dropAgeCodes, userOfAgeCode } from './age-code.ts';
 import { deleteUsersIn, type Tx } from './delete.ts';
 import { isMinor } from './minor.ts';
@@ -430,6 +430,7 @@ export async function correctToAdult(
       .update(users)
       .set({ minorUntil: null, analyticsConsentAt: null, updatedAt: now })
       .where(eq(users.id, u.id));
+    await deleteEventsOf(tx, [u.id]);
     await tx.insert(moderationLog).values({
       at: now,
       actor,
@@ -485,7 +486,7 @@ export async function correctToTeen(
       .set({ minorUntil, showOnline: false, analyticsConsentAt: null, updatedAt: now })
       .where(eq(users.id, u.id));
     // З824: nothing is collected from 13–17, so what the «adult» sent goes too.
-    await eraseOwnEvents(tx, u.id);
+    await deleteEventsOf(tx, [u.id]);
     await dropAgeCodes(tx, [u.id]);
     return 'corrected';
   });

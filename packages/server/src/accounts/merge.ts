@@ -6,7 +6,7 @@
  * #112–#114, entitlements #119).
  */
 import { eq, inArray, sql } from 'drizzle-orm';
-import { moveEvents } from '../analytics/analytics.ts';
+import { consentOf, deleteEventsOf, moveEvents } from '../analytics/analytics.ts';
 import type { Db } from '../db/client.ts';
 import {
   blocks,
@@ -324,6 +324,13 @@ export const MERGE_STEPS: readonly MergeStep[] = [
           updatedAt: new Date(),
         })
         .where(eq(users.id, to.id));
+    },
+  },
+  {
+    // З825: after the stricter age above: an account that is now 13–17 (or has statistics off) keeps no events.
+    name: 'statisticsOff',
+    run: async (tx, _from, to) => {
+      if (!(await consentOf(tx, to.id, new Date()))) await deleteEventsOf(tx, [to.id]);
     },
   },
 ];
