@@ -72,6 +72,7 @@ import { InstallCard } from '../push/InstallCard.tsx';
 import { DeviceCard, DeviceNote } from '../device/DeviceCard.tsx';
 import { savedDeviceMatch } from '../device/deviceMatch.ts';
 import type { DeviceSetup } from '../device/deviceLink.ts';
+import { TogetherCard, TogetherSheet } from '../device/TogetherCard.tsx';
 import { useOnline } from '../net/online.ts';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
@@ -216,6 +217,8 @@ export function Home({
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
   const [challenges, setChallenges] = useState(atChallenges);
+  /** Spec §25 З1000: who plays round this device. */
+  const [together, setTogether] = useState(false);
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
@@ -360,7 +363,7 @@ export function Home({
   // the next one), and «back» returns to «Грати». No programmatic `history.back()`: it is async and would race the
   // next screen (and StrictMode's double effects).
   // З940: the «Грати» sheet and the challenge list count as such a screen.
-  const away = settings || tab !== 'play' || playSheet || challenges;
+  const away = settings || tab !== 'play' || playSheet || challenges || together;
   useEffect(() => {
     if (!away) return;
     if ((history.state as { rlHubScreen?: boolean } | null)?.rlHubScreen !== true)
@@ -373,6 +376,7 @@ export function Home({
       setLinked(null);
       setPlaySheet(false);
       setChallenges(false);
+      setTogether(false);
       setTab('play');
     };
     window.addEventListener('popstate', onPop);
@@ -667,6 +671,14 @@ export function Home({
           )
         )}
       </section>
+      {onDevice !== undefined && (
+        <TogetherCard
+          onOpen={() => {
+            setPlaySheet(false);
+            setTogether(true);
+          }}
+        />
+      )}
       {onChallenge !== undefined && (
         <ChallengeCard
           onOpen={() => {
@@ -883,6 +895,20 @@ export function Home({
             setChallenges(false);
             if (cut && (deviceOnly || challengeHere)) onDevice?.({ kind: 'challenge', id });
             else onChallenge(id);
+          }}
+        />
+      )}
+      {onDevice !== undefined && (
+        <TogetherSheet
+          open={together}
+          busy={busy}
+          onClose={() => setTogether(false)}
+          onStart={(setup) => {
+            closeFork();
+            setFieldJoin(false);
+            // Back on the hub, which shows a failed start.
+            setTogether(false);
+            onDevice(setup);
           }}
         />
       )}

@@ -31,7 +31,8 @@ export interface WarmFiles {
 
 const ROOM_ENTRY = /\/@colyseus\/sdk\//;
 const MATCH_ENTRY = /\/src\/screens\/MatchScreen\.tsx$/;
-const OFFLINE_ENTRY = /\/src\/(device\/deviceLink\.ts|challenges\/ChallengeList\.tsx)$/;
+const OFFLINE_ENTRY =
+  /\/src\/(device\/(deviceLink\.ts|TogetherForm\.tsx)|challenges\/ChallengeList\.tsx)$/;
 const ENGLISH_ENTRY = /\/src\/i18n\/en\.ts$/;
 /** What Pixi loads by itself for the renderer the board asks for (WebGL); its other renderers stay on the server. */
 const PIXI_LAZY = /\/pixi\.js\/.*\/(browserAll|WebGLRenderer)\.m?js$/;
