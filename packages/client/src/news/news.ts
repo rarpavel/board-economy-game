@@ -1,6 +1,6 @@
 /**
  * What the hub's «Що нового» card can say (D67, spec §25 З720): newest first, only what the released game already has.
- * To add a line: one entry on top here, its text in texts-v1 §4.320 and both catalogues. The card shows the newest
+ * To add a line: one entry on top here, its text in docs/product/texts/ and both catalogues. The card shows the newest
  * three the player has not answered; an entry that is no longer news is simply deleted.
  */
 import { deviceStorage } from '../app/storage.ts';
@@ -19,9 +19,9 @@ export interface NewsItem {
 }
 
 export const NEWS: readonly NewsItem[] = [
+  { id: 'theme-2912', text: 'ui.news.theme', icon: 'bulb', to: 'settings' },
   { id: 'fields-2812', text: 'ui.news.fields', icon: 'palette', to: 'skins' },
   { id: 'music-2812', text: 'ui.news.music', icon: 'music', to: 'settings' },
-  { id: 'story-2812', text: 'ui.news.story', icon: 'cup', to: 'profile' },
 ];
 
 export const NEWS_SEEN_KEY = 'rl.newsSeen';

@@ -1,19 +1,21 @@
 /**
- * «Досягнення · 12 з 30» of the profile (UX v2 §4.3 item 4, issue 116 decision 4): the three groups, each achievement
+ * «Досягнення · 12 з 30» of the profile (UX v2 §4.3 item 4, issue 116 decision 4): the groups, each achievement
  * with its condition, the reward and either the unlock date or the progress. Open and locked differ in text and icon,
  * not only in opacity. UI redesign S9 (mockup «Профіль»): a panel, each achievement with a medal (honey star when
- * open, grey lock while locked). Round 2: each group folds (`<details>`) to its name and «n з m».
+ * open, grey lock while locked). З910: a fourth group for the fields, and which fields «every field» still needs. Round 2: each group folds (`<details>`) to its name and «n з m».
  */
 import { achievementReward } from '@rollisle/skins';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { AchievementView } from '../net/achievements.ts';
+import { skinName } from '../og/og.ts';
 import { Icon } from '../ui/index.ts';
 
 const GROUPS = [
   ['G', 'game'],
   ['S', 'social'],
   ['C', 'collection'],
+  ['F', 'field'],
 ] as const;
 
 export function Achievements({ list }: { readonly list: readonly AchievementView[] }) {
@@ -61,6 +63,13 @@ export function Achievements({ list }: { readonly list: readonly AchievementView
                       <span className="meta">{t(`meta.ach.${a.id}.desc` as MessageKey)}</span>
                       {reward !== null && (
                         <span className="meta">{t('ui.ach.reward', { name: reward })}</span>
+                      )}
+                      {!isOpen && a.count > 0 && a.left !== undefined && a.left.length > 0 && (
+                        <span className="meta">
+                          {t('ui.ach.fieldsLeft', {
+                            names: a.left.map((skin) => skinName(t, skin)).join(', '),
+                          })}
+                        </span>
                       )}
                       <span className="meta ach-state">
                         {a.unlockedAt !== null

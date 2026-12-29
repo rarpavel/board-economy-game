@@ -43,6 +43,7 @@ import {
   type RewardsLoader,
 } from './rewards.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
+import { uk } from '../i18n/uk.ts';
 import { WinScene } from './WinScene.tsx';
 import { ShareResult, type ShareResultProps } from './ShareResult.tsx';
 import type { GoalsView } from '../net/goals.ts';
@@ -105,6 +106,8 @@ export interface ResultsProps {
   readonly leagueSkip?: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave, from the room (XP, a new level, achievements); null until it says. */
   readonly matchRewards?: MatchRewardsMsg | null;
+  /** З910: the field achievements it unlocked, from their own room message. */
+  readonly fieldRewards?: readonly string[];
   /** Retention audit r3 M1 (З269): the room says the match gave no XP because a bot played over half of the turns. */
   readonly xpZero?: 'byBot' | null;
   /** Retention audit H4: puts a level reward on from the results (tests pass a fake). */
@@ -236,6 +239,7 @@ export function Results({
   leagueSkip = null,
   xpZero = null,
   matchRewards = null,
+  fieldRewards = [],
   wear,
   roleGain = null,
   appearance,
@@ -338,6 +342,10 @@ export function Results({
   /** 0 = not known (no progress read and no new level from the room). */
   const level = Math.max(rewards?.progress.level ?? 0, matchRewards?.level ?? 0);
   const gained = matchRewards?.xp ?? rewards?.gained ?? 0;
+  // An id this client has no text for (a newer server's) is left out.
+  const unlocked = [...(matchRewards?.unlocked ?? []), ...fieldRewards].filter(
+    (id) => `meta.ach.${id}.name` in uk,
+  );
   const levelUp = matchRewards !== null && matchRewards.level !== null;
   /** null while the answer is pending (the clock line waits for it, so it never swaps for the bots line). */
   const [botsCut, setBotsCut] = useState<boolean | null>(null);
@@ -508,24 +516,21 @@ export function Results({
                 {...(wear === undefined ? {} : { wear })}
               />
             )}
-            {matchRewards !== null && matchRewards.unlocked.length > 0 && (
+            {matchRewards !== null && unlocked.length > 0 && (
               <p className="results-xp-row" data-testid="results-achievements">
                 <Icon name="crown" size={18} />
                 <span className="what">
                   {t('ui.results.achievements', {
-                    names: matchRewards.unlocked
-                      .map((id) => t(`meta.ach.${id}.name` as MessageKey))
-                      .join(', '),
+                    names: unlocked.map((id) => t(`meta.ach.${id}.name` as MessageKey)).join(', '),
                   })}
                 </span>
               </p>
             )}
-            {matchRewards !== null &&
-              (matchRewards.level !== null || matchRewards.unlocked.length > 0) && (
-                <p className="meta" data-testid="results-rewards-where">
-                  {t('ui.results.rewardsWhere')}
-                </p>
-              )}
+            {matchRewards !== null && (matchRewards.level !== null || unlocked.length > 0) && (
+              <p className="meta" data-testid="results-rewards-where">
+                {t('ui.results.rewardsWhere')}
+              </p>
+            )}
             {/* Retention audit r2 M3 (З263): XP grows with the match clock up to 40 min (D243); a shorter match says so,
                 instead of a smaller number alone. «Перша гра» and a newcomer's own learning-pace match get the full XP.
                 Retention audit r3 M3 (З267): under the new level and its reward, so on 360×640 the line never pushes

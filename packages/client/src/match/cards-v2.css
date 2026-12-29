@@ -902,7 +902,7 @@
     border: 3px solid var(--clay);
     border-radius: var(--r-sm);
     background: color-mix(in srgb, var(--card) 85%, transparent);
-    color: var(--clay);
+    color: var(--clay-ink);
     font: 800 1.125rem/1.2 var(--font-display);
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1271,7 +1271,7 @@
     from,
     98% {
       /* The trade draft's shade over its foot (match-frame.css). */
-      box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+      box-shadow: 0 -10px 12px -10px color-mix(in srgb, var(--graphite) 35%, transparent);
     }
     to {
       box-shadow: none;

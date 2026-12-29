@@ -101,7 +101,7 @@
     height: 26px;
     border-radius: var(--r-pill);
     background: var(--honey);
-    color: var(--ink);
+    color: var(--graphite);
   }
   /* A phone on its side: three in a row, so all six are on the screen. */
   @media (orientation: landscape) and (max-height: 479.98px) {

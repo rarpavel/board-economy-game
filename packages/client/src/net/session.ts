@@ -84,6 +84,8 @@ export interface RoomSession {
   readonly leagueSkip: LeagueSkipWhy | null;
   /** g6 G3-H1: what the match gave this seat (XP, a new level, achievements); null until the room says. */
   readonly matchRewards: MatchRewardsMsg | null;
+  /** З910: the field achievements the match unlocked (`fieldRewards`). */
+  readonly fieldRewards: readonly string[];
   /** Retention audit r3 M1 (З269): why the finished match gave this seat no XP; null = it gave some, or not known. */
   readonly xpZero: Extract<ServerMessage, { type: 'xpZero' }>['why'] | null;
   /** D9: the money this seat's role gave it in the finished match («Роль: +N»); null = nothing (yet). */
@@ -143,6 +145,7 @@ export function emptySession(matchId: string): RoomSession {
     leaguePoints: null,
     leagueSkip: null,
     matchRewards: null,
+    fieldRewards: [],
     xpZero: null,
     roleGain: null,
     slowSeats: [],
@@ -305,6 +308,8 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, leaguePoints: msg.points, leagueSkip: null };
     case 'matchRewards':
       return { ...s, matchRewards: msg, xpZero: null };
+    case 'fieldRewards':
+      return { ...s, fieldRewards: msg.unlocked };
     case 'xpZero':
       return { ...s, xpZero: msg.why };
     case 'leagueSkip':

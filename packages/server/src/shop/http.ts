@@ -13,7 +13,7 @@
  *   items: { [itemId]: tier }, waiverRequired }` (waiver by the `/geo` country; unknown = true)
  * - `POST /api/billing/{provider}/webhook` → the provider's signed events (no session; bad signature 400)
  * - `GET /dev/fake-checkout/{sessionId}`, `POST …/{pay|fail|cancel|refund|return}` → the fake provider's page (BILLING_FAKE)
- * - `GET /api/profile/achievements` → all 30 with progress and unlock date (#113 decision 7)
+ * - `GET /api/profile/achievements` → all 30 and the fields (З910) with progress and unlock date (#113 decision 7)
  * - `GET /api/profile/progress` → level, stars and XP into the level (UI redesign S9; `next` null at level 30)
  * - `GET /api/profile/last-result` → `{ result }`, the latest finished match of 30 days (retention audit H3, r2 M4)
  * - `GET /api/profile/matches` → `{ matches }`, the last 5 finished matches for «Профіль» (retention audit r2 M5)
@@ -35,6 +35,7 @@ import { minorPolicy } from '../accounts/minor.ts';
 import { readBody, readRawBody, send } from '../profile.ts';
 import { APPEARANCE_SLOTS } from '@rollisle/skins';
 import { achievementsOf } from '../meta/achievements-store.ts';
+import { syncFieldAchievements } from '../meta/field-achievements.ts';
 import { historyOf } from '../meta/history.ts';
 import { storyOf } from '../meta/story.ts';
 import { pastMatchOf } from '../meta/past-match.ts';
@@ -436,6 +437,8 @@ export async function handleShop(
       return send(res, 200, await progressView(db, me));
     }
     if (path === ACHIEVEMENTS_PATH && method === 'GET') {
+      // З910: matches played before the field achievements existed count too, from the first look at the profile.
+      await syncFieldAchievements(db, me, now);
       return send(res, 200, { achievements: await achievementsOf(db, me) });
     }
     if (path === APPEARANCE_PATH && method === 'GET') {

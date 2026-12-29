@@ -17,8 +17,6 @@
     --nav-honey: var(--honey);
     --nav-honey-lip: var(--honey-lip);
     --nav-honey-rim: var(--honey-soft);
-    --nav-cream-hi: var(--cream-hi);
-    --nav-cream: var(--cream);
     --nav-cream-lip: var(--cream-lip);
     --nav-dur: var(--dur-fast);
     box-sizing: border-box;
@@ -127,9 +125,9 @@
     position: relative;
     transition: transform var(--nav-dur) var(--ease-out);
   }
-  /* Ink, not white, on the honey tile: white on honey is under 4.5:1 (the mockup's white label). */
+  /* Graphite, not white, on the honey tile: white on honey is under 4.5:1 (the mockup's white label). */
   .rl-tabbar-item[aria-current='page'] {
-    color: var(--ink);
+    color: var(--graphite);
   }
   /* The current destination rises on a honey tile above the bar. */
   .rl-tabbar-item[aria-current='page']::before {
@@ -217,7 +215,7 @@
   }
   .rl-sidenav-item[aria-current='page'] {
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
-    color: var(--ink);
+    color: var(--graphite);
     box-shadow: 0 var(--lip-md) 0 var(--nav-honey-lip);
   }
   .rl-sidenav-item:active:not(:disabled) {
@@ -263,9 +261,9 @@
     padding: 0;
     border: 2px solid var(--card);
     border-radius: var(--r-sm);
-    background: linear-gradient(var(--nav-cream-hi), var(--nav-cream));
+    background: var(--grad-cream);
     box-shadow: 0 var(--lip-md) 0 var(--nav-cream-lip);
-    color: var(--nav-hud);
+    color: var(--espresso-ink);
     transition: transform var(--dur-tap) var(--ease-out);
   }
   .rl-topbar-back:active {
@@ -326,7 +324,7 @@
   }
   .rl-tabs .rl-tabs-tab[aria-selected='true'] {
     background: linear-gradient(var(--nav-honey-hi), var(--nav-honey));
-    color: var(--ink);
+    color: var(--graphite);
     box-shadow: 0 var(--lip-sm) 0 var(--nav-honey-lip);
   }
   .rl-tabs-tab:hover:not(:disabled, [aria-selected='true']) {
