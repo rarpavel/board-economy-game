@@ -25,11 +25,15 @@ How long Rollisle keeps each kind of personal data and what deletes it. Input fo
 | IP address and browser of a session (`sessions.ip_address`, `user_agent`) | 30 days after the sign-in (З821) | emptied; the session stays | rule `sessionDevices` |
 | Month of the 18th birthday (`users.minor_until`) | until it has passed (З821); with a statistics consent given before 18, until the player answers again (D765) | emptied | rule `pastMinorUntil` |
 | Sign-in tokens from a provider (only Google is on in production), browser of a push subscription | not stored (З821) | older values emptied | rules `googleTokens`, `pushUserAgents` |
+| Id of a deleted player and the time (`deleted_users`, З830), so that a restored backup does not bring them back | 368 days after the deletion: until the last monthly backup with the player is gone; encrypted copies of the list up to 35 days more | deleted | rule `oldDeletedUsers`; R2 lifecycle |
+| When an account last undid its deletion (`users.deletion_undone_at`, З830), so that a restored backup does not delete it | while the account exists; 368 days on the list outside the database | deleted with the account | delete registry |
 | Backups (#75)                                                               | daily 35 days, monthly 12 months                                                                 | R2 lifecycle                                                                          | —                                                 |
 
-**Backups.** Deleted data can live on in encrypted backups for up to 12 months (monthly dumps). The privacy policy must say so; question for the lawyer whether this needs a separate statement.
+**Backups.** Deleted data can live on in encrypted backups for up to 12 months (monthly dumps). If a backup is restored, the deletions made after it are repeated before the game starts (З830, docs/ops/backups.md). The privacy policy must say so; question for the lawyer whether this needs a separate statement.
 
 **Dispute replays.** A dispute replay with the stored engine version (D82) needs the journal, so it is possible only within 30 days after the match. After that the profile history shows «лише підсумок» (#116) and support can answer from `match_results` only. Support runbook: ask for the match within 30 days.
+
+**The player's own replay (З790).** A player who sat in a match can watch it by turns while the journal row above lives: the server rebuilds it from the journal on request, for that player's seat only, and stores nothing. The term is checked by `finished_at`, so a journal kept longer (a «blocked» match) is not shown after 30 days either.
 
 **Summary first.** A finished match keeps its journal past 30 days until its summary exists (`match_results` written, the #111 meta job done). Such matches are counted as «blocked» in the run log and the dry run, and the run sends the Sentry ops event `retention.blocked`; a meta job that failed needs an operator.
 

@@ -496,6 +496,22 @@ export const skinTrialTokens = pgTable(
   (t) => [index('skin_trial_tokens_user').on(t.userId)],
 );
 
+/**
+ * З830: who was deleted, so that a restored backup does not bring them back. Only the id (nobody's any more, so no
+ * key to `users`) and the time; the VPS keeps the list outside the database (view `deletion_list`, migration 0039;
+ * deploy/playtest/rollisle-backup). The nightly dump leaves these rows out. Rows go after DELETED_USER_KEEP_MS.
+ */
+export const deletedUsers = pgTable(
+  'deleted_users',
+  {
+    id: text('id').primaryKey(),
+    at: at('at').notNull(),
+    /** A guest that went into an account (#109): it joins the list only once that account is deleted too. */
+    mergedInto: text('merged_into'),
+  },
+  (t) => [index('deleted_users_at').on(t.at)],
+);
+
 export const INVITE_KINDS = ['link', 'code', 'call_friend', 'rematch', 'friend'] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
 

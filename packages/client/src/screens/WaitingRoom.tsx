@@ -6,6 +6,7 @@
  * redesign's modal. Bots take the places still open only at the start (§12 «боти заповнюють вільні місця»): until
  * then an open place says so, so a fresh room does not look full of bots.
  */
+import { copyText } from '../app/copyText.ts';
 import { RuleCards } from '../onboarding/RuleCards.tsx';
 import { skinName } from '../og/og.ts';
 import { DEFAULT_ROOM_SKIN } from '../skin/roomSkin.ts';
@@ -398,12 +399,8 @@ export function WaitingRoom({
     return () => clearTimeout(id);
   }, [copied]);
   const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard?.writeText(link);
-      setCopied(true);
-    } catch {
-      // Not allowed: the link stays on screen as the code.
-    }
+    // Not allowed: the link stays on screen as the code.
+    if (await copyText(link)) setCopied(true);
   };
   const share = async (): Promise<void> => {
     if (typeof navigator.share === 'function') {

@@ -47,6 +47,7 @@ export const RETENTION_RULES = [
   'pushUserAgents',
   'googleTokens',
   'pastMinorUntil',
+  'oldDeletedUsers',
 ] as const;
 export type RetentionRuleName = (typeof RETENTION_RULES)[number];
 
@@ -252,6 +253,16 @@ const pastMinorUntil = (now: Date, limit: number | null): SQL =>
   sql`select id from users where ${minorPast(now)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
+/**
+ * З830: the id of a deleted player is needed only while a backup from before the deletion exists. The oldest is a
+ * monthly dump: 365 days in R2, 368 at most (scripts/backup.sh).
+ */
+export const DELETED_USER_KEEP_MS = 368 * DAY_MS;
+
+const oldDeletedUsers = (now: Date, limit: number | null): SQL =>
+  sql`select id from deleted_users where at < ${before(now, DELETED_USER_KEEP_MS)}
+    ${limit === null ? sql`` : sql`limit ${limit}`}`;
+
 /** #109: accounts whose «Видалити акаунт» undo window has passed. */
 const deletedAccounts = (now: Date, limit: number | null): SQL =>
   sql`select id from users where deletion_at is not null and deletion_at <= ${now}
@@ -309,6 +320,7 @@ export const RULES: readonly RetentionRule[] = [
         return deleteUsersIn(
           tx,
           r.rows.map((row) => row.id),
+          'expired',
         );
       }),
   },
@@ -324,6 +336,7 @@ export const RULES: readonly RetentionRule[] = [
         return deleteUsersIn(
           tx,
           r.rows.map((row) => row.id),
+          'expired',
         );
       }),
   },
@@ -458,5 +471,11 @@ export const RULES: readonly RetentionRule[] = [
         sql`update users set minor_until = null
           where id in (${pastMinorUntil(now, limit)}) and ${minorPast(now)}`,
       ),
+  },
+  {
+    name: 'oldDeletedUsers',
+    count: (db, now) => countOf(db, oldDeletedUsers(now, null)),
+    deleteBatch: (db, now, limit) =>
+      deleted(db, sql`delete from deleted_users where id in (${oldDeletedUsers(now, limit)})`),
   },
 ];

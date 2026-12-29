@@ -360,7 +360,7 @@ export async function mergeGuestInto(
     if (to.isAnonymous) return 'notAccount';
     if (to.deletionAt !== null) return 'deleting';
     for (const step of MERGE_STEPS) await step.run(tx, fromId, to);
-    await deleteUsersIn(tx, [fromId]);
+    await deleteUsersIn(tx, [fromId], { mergedInto: toId });
     return 'merged';
   });
 }
