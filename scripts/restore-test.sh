@@ -62,13 +62,16 @@ fi
 
 age --decrypt --identity "$AGE_IDENTITY_FILE" --output "$work/db.dump" "$work/db.dump.age"
 pg_restore --no-owner --no-privileges --exit-on-error --dbname="$RESTORE_DATABASE_URL" "$work/db.dump"
+# The name carries the time of the dump (rollisle-20261228T142554Z): how long before it the retention last ran.
+taken=$(printf '%s\n' "$key" | sed -nE 's#.*-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump\.age$#\1-\2-\3T\4:\5:\6Z#p')
 # A migration merged after the dump was taken applies here as it would on the VPS; the dump must still carry its own
 # migration history.
 status=0
-report=$(DATABASE_URL="$RESTORE_DATABASE_URL" VERIFY_ALLOW_MIGRATIONS=1 node packages/server/scripts/verify-restore.ts) || status=$?
+report=$(DUMP_TAKEN_AT="$taken" DATABASE_URL="$RESTORE_DATABASE_URL" VERIFY_ALLOW_MIGRATIONS=1 node packages/server/scripts/verify-restore.ts) || status=$?
 printf '%s\n' "$report"
 [ "$status" -eq 0 ] || exit "$status"
 # Rows alone do not prove the journals replay: say so when no finished match of the current engine was in the dump.
 if grep -q ' 0 replays compared' <<< "$report"; then
   echo "::warning::restore test: no match of the current engine version was replayed; the journals were not checked this time"
 fi
+sed -n 's/^warning: /::warning::restore test: /p' <<< "$report"

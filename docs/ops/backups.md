@@ -19,6 +19,7 @@ kinds `ops.backup` and `ops.restore-test`; docs/ops/README.md, «Alerts») and a
 issue labelled `ops:alert` as a log: «Daily backup failed» or «Weekly restore test failed». Until the setup below is done, both scheduled jobs run the dry round trip; once
 `ops/backup-recipient.txt` is committed, a missing secret fails the job (and alerts) instead.
 
+The restore test also prints, from the restored copy, when the retention run (#122) last ended and which of its rules failed; an old run or a failed rule is a warning on the run (release checklist row 10).
 The restore test replays only finished matches of the current `ENGINE_VERSION` (an older engine's journal need not
 replay on the new rules, D164); with no such match it reports 0 replays and still checks tables and migrations.
 

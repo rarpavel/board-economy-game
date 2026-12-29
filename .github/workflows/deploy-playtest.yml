@@ -235,10 +235,35 @@ jobs:
             exit 1
           fi
       - name: Check the site
+        # Release checklist rows 12 and 13 (docs/release/checklist.md): the address players open serves the game, and
+        # the live server sells nothing. A short network failure is retried; when nothing at all answers this runner,
+        # not even GitHub, the check is skipped with a warning, because the server itself is already updated.
         if: steps.fresh.outputs.skip != 'true'
+        env:
+          SITE: ${{ vars.PLAYTEST_WEB_ORIGIN || format('https://{0}', vars.PLAYTEST_HOST) }}
         run: |
-          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors -o /dev/null "https://$HOST/"
-          echo "https://$HOST/ answers" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          read_live() { # read_live <path>: the body, with 10 retries (at least a minute, at most 5)
+            curl -fsS --connect-timeout 10 --max-time 20 --retry 10 --retry-delay 6 --retry-all-errors "$SITE$1"
+          }
+          unreachable() {
+            if curl -sS --connect-timeout 10 --max-time 20 --retry 2 -o /dev/null https://github.com/; then
+              echo "::error::$SITE$1 does not answer as it should"
+              exit 1
+            fi
+            echo "::warning::this runner has no network: $SITE$1 was not checked"
+            exit 0
+          }
+          page=$(read_live /) || unreachable /
+          # The page of the game, not any page that answers 200 (index.html of packages/client).
+          grep -q '<div id="root">' <<< "$page" || { echo "::error::$SITE/ answers, but not with the game"; exit 1; }
+          say "$SITE/ serves the game"
+          config=$(read_live /api/config) || unreachable /api/config
+          # `.shopEnabled // …` would read false as missing. Only this one field is printed.
+          shop=$(jq -r 'if (.shopEnabled | type) == "boolean" then .shopEnabled else "missing" end' <<< "$config") || shop=unreadable
+          say "$SITE/api/config: shopEnabled=$shop"
+          [ "$shop" = false ] || { echo "::error::shopEnabled is $shop, expected false until #129 is done"; exit 1; }
   alert:
     # Runs are started by a bot (auto-merge.yml), so GitHub's own failure mail reaches nobody: a failed build or
     # deploy goes to the ops channel (deploy/playtest/rollisle-alert, Sentry tag `ops`).
