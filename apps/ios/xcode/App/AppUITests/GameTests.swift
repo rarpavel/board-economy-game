@@ -106,7 +106,7 @@ final class GameTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        press("Продовжити", until: text("Раунд"), within: slow)
+        press("Продовжити", until: button("Обмін"), within: slow)
         shot("9-offline-again")
         done("goes on after a restart")
 
@@ -115,14 +115,15 @@ final class GameTests: XCTestCase {
             app.terminate()
             app.launch()
             openPlay(until: "Обрати випробування", within: slow)
-            press("Обрати випробування", until: text("Випробування дня"))
-            let start = controls.matching(NSPredicate(format: "label == %@", "Почати")).element(boundBy: index)
+            let starts = controls.matching(NSPredicate(format: "label == %@", "Почати"))
+            press("Обрати випробування", until: starts.firstMatch)
+            let start = starts.element(boundBy: index)
             see(start)
             shot("9-offline-challenges")
             for _ in 0..<8 where !start.isHittable { app.swipeUp(velocity: .slow) }
             start.tap()
-            see(text("Мета"), within: slow)
-            see(text("Раунд 1"))
+            // Only the goal's card in the match counts the rounds so.
+            see(text("Раунд 1 з"), within: slow)
             shot("9-offline-challenge-\(name)")
             done("challenge: \(name)")
         }
@@ -154,9 +155,12 @@ final class GameTests: XCTestCase {
     }
 
     private func pickRole() {
+        // The players' chips name the roles already picked.
+        let chip = " AND NOT (label BEGINSWITH 'Ти' OR label BEGINSWITH 'Гравець')"
         let roles = ["Будівельник", "Переговник", "Аукціоніст", "Логіст", "Фінансист", "Мандрівник"]
         let card = app.buttons.matching(
-            NSPredicate(format: roles.map { "label CONTAINS '\($0)'" }.joined(separator: " OR "))).firstMatch
+            NSPredicate(format: "(" + roles.map { "label CONTAINS '\($0)'" }.joined(separator: " OR ") + ")" + chip)
+        ).firstMatch
         see(card)
         card.tap()
     }
@@ -164,7 +168,6 @@ final class GameTests: XCTestCase {
     /// The ways to play, scrolled to the button that is looked for.
     private func openPlay(until name: String, within seconds: TimeInterval = 30) {
         see(button("Грати"), within: seconds)
-        if button("Не зараз").waitForExistence(timeout: 5) { button("Не зараз").tap() }
         // The hub's big button and its tab both begin with this name; the tab only stays on the hub.
         for play in controls.matching(NSPredicate(format: "label BEGINSWITH %@", "Грати")).allElementsBoundByIndex {
             play.tap()
