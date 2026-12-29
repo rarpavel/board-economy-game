@@ -123,6 +123,13 @@
     font: 800 0.875rem/1.2 var(--font-ui);
     color: var(--ink-inverse);
   }
+  /* З1092: why this capital stands below a smaller one. */
+  .results-pod .left {
+    max-width: 100%;
+    font: var(--text-caption-soft);
+    color: var(--ink-inverse);
+    text-align: center;
+  }
   .results-pod.me .nick {
     padding: 1px 8px;
     border-radius: var(--r-pill);
