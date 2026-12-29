@@ -30,6 +30,13 @@ export interface Slowness {
 export const benchSeconds = (seconds: number, slow: Slowness): number =>
   Math.ceil(seconds * slow.draw);
 
+/**
+ * The diorama's «frame over 50 ms» on this machine. Frames end on display ticks and 50 ms is three of them, so the
+ * stretched bound is a whole number of ticks too, the nearest one (plus 1 ms for the clock): 62 ms would count every
+ * frame of four ticks as long.
+ */
+export const longFrameMs = (slow: Slowness): number => Math.round(3 * slow.draw) * (1000 / 60) + 1;
+
 const slowness = (ms: number, reference: number): number =>
   Math.min(CEILING, Math.max(1, ms / reference));
 

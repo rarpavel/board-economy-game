@@ -7,7 +7,7 @@
  * both. Draw calls per frame and texture memory do not depend on the runner's GPU: they get the same 20% margin.
  */
 import { expect, test } from '@playwright/test';
-import { benchSeconds, machineSlowness } from './machine.ts';
+import { benchSeconds, longFrameMs, machineSlowness } from './machine.ts';
 
 interface Baseline {
   readonly p95: number;
@@ -66,7 +66,7 @@ for (const dpr of [1, 2] as const) {
       });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await page.goto(`/bench/diorama.html?seconds=${seconds}&long=${50 * slow}`);
+      await page.goto(`/bench/diorama.html?seconds=${seconds}&long=${longFrameMs(machine)}`);
       const out = page.getByTestId('bench-result');
       await expect(out).toHaveAttribute('data-done', 'true', {
         timeout: (seconds + 60) * 1000,
