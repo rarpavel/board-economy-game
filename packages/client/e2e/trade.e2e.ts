@@ -26,7 +26,10 @@ test('draft a trade: one holding a side, the 67% rule, then send', async ({ brow
     .catch(() => undefined);
 
   const buy = page.getByRole('button', { name: /^Купити за / });
-  const turnButton = page.getByRole('button', { name: /^(Кинути|Кинути ще|Завершити хід)$/ });
+  // «Карантин» on the way: without its roll each of the three attempts waits out the turn's whole clock.
+  const turnButton = page.getByRole('button', {
+    name: /^(Кинути|Кинути ще|Кинути на дубль|Завершити хід)$/,
+  });
   const pass = page.getByTestId('auction').getByRole('button', { name: 'Пас' });
   const draft = page.getByTestId('trade-draft');
   const giveSide = draft.getByRole('group', { name: 'Даєш' });
