@@ -114,6 +114,12 @@ export const REJOIN_LIMIT = { windowMs: 10 * MIN, max: 600 } as const;
 /** «Покликати друга» joins (joinById with an invite) per IP: a friend opens one link, a few tries at most. */
 export const INVITE_JOIN_LIMIT = { windowMs: 10 * MIN, max: 20 } as const;
 
+/**
+ * Challenges (spec §25 З950) per user and per IP: «Ще раз» after a quick failure must not run out, nor use up the
+ * rooms with friends.
+ */
+export const CHALLENGE_LIMIT = { windowMs: 10 * MIN, max: 30 } as const;
+
 /** Open WebSockets per IP on one process at a time. */
 export const MAX_SOCKETS_PER_IP = 20;
 

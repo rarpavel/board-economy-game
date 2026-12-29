@@ -27,6 +27,7 @@ The report gives wins by seat, by bot (index 1.00 = fair share) and by role, rou
 ```sh
 pnpm --filter @rollisle/bots calibrate --gate                # 1 600 matches per cell, ≈ 10 min, writes docs/specs/98-bot-calibration-report.md
 pnpm --filter @rollisle/bots calibrate --gate --matches 200  # quick look, printed only
+pnpm --filter @rollisle/bots challenges 300                  # difficulty of the challenges (docs/specs/950-challenges.md)
 ```
 
 Cells: E1 newcomer stand-in vs 3 easy in the «Перша гра» room timing (target 35–45%), I1 «after the first game» stand-in (`POST_FIRST_GAME`) vs 3 intermediate, 40 min (25–30%), I2 the same as a duel (report only), M1 medium vs the exploiter (≥40%), T2–T5 expert bots vs one medium, P4/K4/G4 stand-ins vs 3 expert (spec §25 З900). CI does not run it; `config.test.ts` checks that the committed report names the frozen parameters.

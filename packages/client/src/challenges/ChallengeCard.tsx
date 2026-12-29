@@ -1,0 +1,66 @@
+/** «Випробування» among the ways to play on the hub (spec §25 З950): what it is, how many are passed, and the list. */
+import { lazy, Suspense } from 'react';
+import type { ChallengeId } from '@rollisle/protocol';
+import { importOrReloadOnce, reloadPage } from '../app/retryImport.ts';
+import { keepInTabOverReload, tabStorage } from '../app/storage.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { Button } from '../ui/index.ts';
+import { SheetOverlay } from '../ui/overlay/index.ts';
+import { CHALLENGE_COUNT, passedChallenges } from './progress.ts';
+
+const importList = () => import('./ChallengeList.tsx');
+const ChallengeList = lazy(async () => ({
+  default: (await importOrReloadOnce(importList, tabStorage(), keepInTabOverReload, reloadPage))
+    .ChallengeList,
+}));
+
+export function ChallengeCard({ onOpen }: { readonly onOpen: () => void }) {
+  const { t } = useI18n();
+  const n = passedChallenges().length;
+  return (
+    <section
+      aria-labelledby="challenges-h"
+      className="rl-card play-option"
+      data-testid="play-challenges"
+    >
+      <h2 id="challenges-h">{t('ui.challenge.title')}</h2>
+      <p className="meta">{t('ui.challenge.desc')}</p>
+      {n > 0 && (
+        <p className="meta" data-testid="challenges-passed">
+          {t('ui.challenge.progress', { n, total: CHALLENGE_COUNT })}
+        </p>
+      )}
+      <Button variant="primary" data-testid="challenges-open" onClick={onOpen}>
+        {t('ui.challenge.open')}
+      </Button>
+    </section>
+  );
+}
+
+export function ChallengeSheet({
+  open,
+  busy,
+  onClose,
+  onStart,
+}: {
+  readonly open: boolean;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+  readonly onStart: (id: ChallengeId) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title={t('ui.challenge.title')}
+      closeLabel={t('ui.common.close')}
+      size="tall"
+      testId="challenge-sheet"
+    >
+      <Suspense fallback={null}>
+        <ChallengeList passed={passedChallenges()} busy={busy} onStart={onStart} />
+      </Suspense>
+    </SheetOverlay>
+  );
+}

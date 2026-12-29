@@ -6,6 +6,8 @@
  */
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -22,6 +24,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type EventProps,
+  type ChallengeId,
 } from '@rollisle/protocol';
 import type { MessageKey } from '../i18n/i18n.ts';
 import type { RoomEnd } from '../net/connection.ts';
@@ -52,9 +55,10 @@ import { useWeekStart } from '../profile/useWeekStart.ts';
 import { LeagueSummary } from './LeagueSummary.tsx';
 import { AwayResult } from './AwayResult.tsx';
 import { HubProgress } from './HubProgress.tsx';
-import { deviceStorage } from '../app/storage.ts';
+import { deviceStorage, keepInTabOverReload, tabStorage } from '../app/storage.ts';
 import { Fork, forkPending, forkSeen } from '../onboarding/Fork.tsx';
-import { CheckoutReturn, checkoutFromUrl } from '../shop/CheckoutReturn.tsx';
+import { importOrReloadOnce, reloadPage } from '../app/retryImport.ts';
+import { checkoutFromUrl } from '../shop/checkoutUrl.ts';
 import { GuestBanner } from '../account/GuestBanner.tsx';
 import { DeletionBanner } from '../account/DeletionBanner.tsx';
 import { ModerationNotice } from '../account/ModerationNotice.tsx';
@@ -65,8 +69,8 @@ import { analytics } from '../analytics/instance.ts';
 import { FieldPicker } from '../skin/FieldPicker.tsx';
 import { pickField, useRandomField, useRoomSkinPref } from '../skin/roomSkin.ts';
 import { InstallCard } from '../push/InstallCard.tsx';
+import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
-import { Skins } from './Skins.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
 import {
   DEFAULT_BOTS,
@@ -116,6 +120,18 @@ export const NOTICE: Record<RoomEnd, MessageKey> = {
   network: 'ui.hub.noConnection',
 };
 
+/** The shop's screens are not in the first load (scripts/budget.ts): most visits never open them. */
+const importSkins = () => import('./Skins.tsx');
+const Skins = lazy(async () => ({
+  default: (await importOrReloadOnce(importSkins, tabStorage(), keepInTabOverReload, reloadPage))
+    .Skins,
+}));
+const importCheckout = () => import('../shop/CheckoutReturn.tsx');
+const CheckoutReturn = lazy(async () => ({
+  default: (await importOrReloadOnce(importCheckout, tabStorage(), keepInTabOverReload, reloadPage))
+    .CheckoutReturn,
+}));
+
 export interface HomeProps {
   readonly notice: RoomEnd | null;
   readonly busy: boolean;
@@ -130,6 +146,10 @@ export interface HomeProps {
   readonly onGather?: (seats: number, friends: Company['friends']) => void;
   /** «Проти ботів»: a room of `seats` with this player alone, started at once with these options. */
   readonly onSolo?: (seats: number, options: SoloOptions) => void;
+  /** «Випробування» (spec §25 З950). */
+  readonly onChallenge?: (id: ChallengeId) => void;
+  /** Open the list of challenges at once: the player comes back from one. */
+  readonly atChallenges?: boolean;
   /** #95: «Зіграти першу гру» of the solo fork. */
   readonly onFirstGame?: () => void;
   /** «Скіни» → «Спробувати з ботами» (D76): a solo match with bots on the trial skin. */
@@ -147,6 +167,8 @@ export function Home({
   onCreate,
   onJoin,
   onSolo,
+  onChallenge,
+  atChallenges = false,
   onFirstGame,
   onInviteFriend,
   onGather,
@@ -172,6 +194,7 @@ export function Home({
   const friendsMode = useRef<HTMLElement>(null);
   /** The «Грати» sheet of a phone (UI redesign S1). */
   const [playSheet, setPlaySheet] = useState(false);
+  const [challenges, setChallenges] = useState(atChallenges);
   const valid = normaliseCode(code);
   /** Scenario audit r2 group 1 M-1: characters no room code has (0, O, 1, I…) say so, not a stale refusal. */
   const badChars = [
@@ -353,10 +376,12 @@ export function Home({
             }}
           />
         )}
-        <CheckoutReturn
-          checkoutId={checkout}
-          onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
-        />
+        <Suspense fallback={null}>
+          <CheckoutReturn
+            checkoutId={checkout}
+            onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
+          />
+        </Suspense>
         {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
       </div>
     );
@@ -599,6 +624,14 @@ export function Home({
           )
         )}
       </section>
+      {onChallenge !== undefined && (
+        <ChallengeCard
+          onOpen={() => {
+            setPlaySheet(false);
+            setChallenges(true);
+          }}
+        />
+      )}
       <p className="note">{t('ui.hub.quickLater')}</p>
     </>
   );
@@ -776,6 +809,20 @@ export function Home({
           {sub.el}
         </HubPanel>
       )}
+      {onChallenge !== undefined && (
+        <ChallengeSheet
+          open={challenges}
+          busy={busy}
+          onClose={() => setChallenges(false)}
+          onStart={(id) => {
+            closeFork();
+            setFieldJoin(false);
+            // Back on the hub, which shows a failed start.
+            setChallenges(false);
+            onChallenge(id);
+          }}
+        />
+      )}
       <div className={rail ? 'hub-shell hub-shell-rail' : 'hub-shell'}>
         {sub !== null && (
           <div
@@ -794,7 +841,7 @@ export function Home({
           />
         )}
         {page ? (
-          sub.el
+          <Suspense fallback={null}>{sub.el}</Suspense>
         ) : (
           <main
             className={`${
@@ -880,7 +927,11 @@ export function Home({
             <NewsCard
               newcomer={newcomer}
               hidden={(fork && onFirstGame !== undefined) || notice !== null || returnShown}
-              onOpen={(to) => (to === 'settings' ? setSettings(true) : select(to))}
+              onOpen={(to) => {
+                if (to === 'settings') setSettings(true);
+                else if (to === 'challenges') setChallenges(true);
+                else select(to);
+              }}
             />
           </main>
         )}

@@ -288,6 +288,20 @@ function lastShortScenario(matchId: string): string {
   return 'ok';
 }
 
+/**
+ * Spec §25 З950: a challenge whose rounds are over. POST /e2e/late with a match id moves the match to round 60, past
+ * the last round of any challenge. Changed in place, as the debt above.
+ */
+function lateScenario(matchId: string): string {
+  const room = ([...MatchRoom.live] as unknown as Hooked[]).find((r) => r.roomId === matchId);
+  const match = room?.match ?? null;
+  if (room === undefined || match === null) return `no match ${matchId}`;
+  if (match.state.status !== 'playing') return 'not playing';
+  match.current = { ...structuredClone(match.current), round: 60 };
+  room.afterChange([]);
+  return 'ok';
+}
+
 const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/debt': debtScenario,
   '/e2e/jail': jailScenario,
@@ -296,6 +310,7 @@ const HOOKS: Record<string, (matchId: string) => string> = {
   '/e2e/long-name': longNameScenario,
   '/e2e/build': buildScenario,
   '/e2e/last-short': lastShortScenario,
+  '/e2e/late': lateScenario,
 };
 
 const hookPort = Number(process.env['PORT'] || 2567) + 1000;
