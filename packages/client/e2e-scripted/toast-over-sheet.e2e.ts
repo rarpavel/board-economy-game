@@ -49,7 +49,7 @@ test('360×640: a toast leaves the top of an open sheet, draft and menu free', a
     });
     await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', SETTLED);
     const stackTop = (): Promise<number> =>
-      page.evaluate(() => document.querySelector('.rl-toasts')!.getBoundingClientRect().top);
+      page.evaluate(() => document.querySelector('.rl-toasts')?.getBoundingClientRect().top ?? -1);
     const underHud = await stackTop();
 
     await page.getByRole('button', { name: 'Майно', exact: true }).click();
@@ -58,12 +58,22 @@ test('360×640: a toast leaves the top of an open sheet, draft and menu free', a
     expect(await overlap(page, '.match-sheet.framed > .rl-sheet')).toBeLessThanOrEqual(0);
     // The open tab and what is under it do not touch.
     const gap = await page.evaluate(() => {
-      const tab = document.querySelector('.match-sheet.framed [role="tab"]')!;
-      const first = document.querySelector('.match-sheet.framed .manage-panel > *')!;
+      const tab = document.querySelector('.match-sheet.framed [role="tab"]');
+      const first = document.querySelector('.match-sheet.framed .manage-panel > *');
+      if (tab === null || first === null) throw new Error('no tabs or «Моє майно»');
       return first.getBoundingClientRect().top - tab.getBoundingClientRect().bottom;
     });
     expect(gap).toBeGreaterThanOrEqual(6);
-    await page.screenshot({ path: test.info().outputPath('sheet.png') });
+    // A connection banner keeps the screen's top: the toast does not cover it.
+    const beside = await page.evaluate(() => {
+      const banner = document.createElement('p');
+      banner.className = 'banner';
+      document.querySelector('.screen.match.frame')?.before(banner);
+      const top = document.querySelector('.rl-toasts')?.getBoundingClientRect().top ?? -1;
+      banner.remove();
+      return top;
+    });
+    expect(beside).toBe(underHud);
 
     await page.getByRole('button', { name: 'Обмін', exact: true }).click();
     await expect(page.getByTestId('trade-draft')).toBeVisible();

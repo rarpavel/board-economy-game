@@ -920,7 +920,9 @@
   }
   .screen.match.frame .match-sheet.framed .rl-sheettabs {
     margin-right: var(--control);
-    /* The open tab's lip and «Будувати» under it stood edge to edge (spec §25 З637). */
+  }
+  /* The open tab's lip and «Будувати» under it stood edge to edge (spec §25 З637). */
+  .screen.match.frame:not(.phoneLandscape, .tablet) .match-sheet.framed .rl-sheettabs {
     margin-bottom: var(--space-2);
   }
   /* UI re-audit r7 H1: own debt steps aside for a trade. The sheet keeps one row, what is short and the timer, with
@@ -1139,8 +1141,9 @@
     overflow: hidden;
   }
   /* Spec §25 З637: an open sheet, trade draft or menu starts where the toasts do, so they lay over its tabs, title and
-     «×». While one is open on a phone held upright, the newest toast alone stands at the screen's top, over the HUD. */
-  body:has(
+     «×». While one is open on a phone held upright, the newest toast alone stands at the screen's top, over the HUD.
+     A connection banner already stands there: then the toast stays under the HUD. */
+  body:not(:has(.banner:not(.still-there) ~ .screen.match.frame)):has(
       .screen.match.frame:not(.phoneLandscape, .tablet)
         :is(
           .match-sheet.framed:not([hidden], [data-debt-aside]),
@@ -1148,7 +1151,10 @@
         )
     )
     .rl-toasts,
-  body:has(.screen.match.frame:not(.phoneLandscape, .tablet)):has(.rl-sheetov) .rl-toasts {
+  body:not(:has(.banner:not(.still-there) ~ .screen.match.frame)):has(
+      .screen.match.frame:not(.phoneLandscape, .tablet)
+    ):has(.rl-sheetov)
+    .rl-toasts {
     --rl-toast-top: max(var(--space-2), env(safe-area-inset-top));
     --rl-zoom-col: calc(-1 * var(--space-2));
   }
