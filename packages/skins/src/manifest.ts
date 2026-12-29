@@ -182,7 +182,7 @@ export const SkinManifest = z
     /**
      * З963: the field outside a match. `still`: the built-up board on open water (1440×920), for the hub, «Скіни» and the
      * picture of a result; `thumb`: its 400×250 cut for the field picker; `drift`: what floats around it where boats and
-     * clouds do not belong. The client asks for these files by name (HUB_ART), before any manifest.
+     * clouds do not belong. The client asks for these files by name (client/src/skin/hubArt.ts), before any manifest.
      */
     hub: z
       .strictObject({

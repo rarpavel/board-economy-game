@@ -13,7 +13,7 @@ import { hubArt } from './hubArt.ts';
 import { drawable, freeFields, type FieldChoice } from './roomSkin.ts';
 import './fieldPicker.css';
 
-/** The small picture of a field; null for one without its own (a field from the shop, a newer server's). */
+/** The small picture of a field; null for one this client has no pack for (a newer server's). */
 export function fieldThumb(skin: string): string | null {
   return drawable(skin) ? hubArt(skin, 'thumb') : null;
 }
