@@ -23,7 +23,7 @@ Screens under axe (0 violations):
 - Menus at 360×640 in Ukrainian, 844×390 in English, 1440×900 in both: language, age, nick; hub, friends, league, skins, profile, settings, «Як грати», the ways to play, waiting room.
 - Match at 360×640 in Ukrainian, 844×390 in English, 1440×900 in Ukrainian: role pick, before the roll, holdings, journal (phones), build basket, trade draft, buy card, auction, debt, match menu, surrender question, results.
 
-This is fewer combinations than the 120 of [spec 108](../specs/108-wcag-gate.md): each layout runs in one language, and the desktop menus in two. The check lives in the existing job `e2e-scripted`, not in a separate `e2e:a11y` job as the spec planned, because the CI queue is already long. Not under axe: the purchase flow, linking an account, an incoming trade, event cards with a choice, quarantine, spectating, the away and rematch screens, and any text size other than 100 %.
+This is fewer combinations than the 120 of [spec 108](../specs/108-wcag-gate.md): each layout runs in one language, and the desktop menus in two. The check lives in the existing job `e2e-scripted`, not in a separate `e2e:a11y` job as the spec planned, because the CI queue is already long. Not under axe: the purchase flow, linking an account, an incoming trade, event cards with a choice, quarantine, spectating, the details of a past match, the away and rematch screens, and any text size other than 100 %.
 
 What axe cannot say: it reads the DOM, so the board's canvas is outside it (hidden from assistive technology, the «План» layer speaks for it). It left the contrast of about 600 text spots undecided, most of them over gradients; the token tests check both ends of the gradients that carry text, not every spot.
 
@@ -68,7 +68,7 @@ Measured on 29.12 at 60 frames a second, camera still, players with vector, oak,
 | The same on a 4K monitor without scaling | 3096 | 6 |
 | The same with «Менше руху» («Україна», «Далека колонія») | 1560 | 1 |
 
-All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (measured from its branch before its merge and before the meter also read the last 12 px at the right and bottom edges, which changed no figure of the other four; its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows of the four skins in main, «Швидкі» on «Україна» only.
+All rows but the last hold for «Україна», «Острів», «Мерехтливий острів», «Далека колонія» and «Мідна гавань» (its still board at 1560 px only). Saturated red never passed 1 change. The nightly job repeats the 1560 px rows, «Швидкі» on «Україна» only.
 
 Found and fixed (З771, З772):
 

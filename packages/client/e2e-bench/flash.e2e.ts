@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import type { FlashBenchResult } from '../bench/flash.ts';
 import { CHANGES_LIMIT } from '../bench/flashMeter.ts';
 
-const SKINS = ['ua', 'island', 'fantasy', 'space'] as const;
+const SKINS = ['ua', 'island', 'fantasy', 'space', 'steam'] as const;
 const LIVING = ['fantasy', 'space'] as const;
 
 const RUNS = [
