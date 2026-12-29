@@ -272,7 +272,7 @@ describe('where it runs (D1171)', () => {
     expect(await open(c)).toEqual([]);
   });
 
-  it('GET /api/profile/achievements shows past matches at once: 38 rows, the boards last', async () => {
+  it('GET /api/profile/achievements shows past matches at once: 37 rows, the boards last, later ones apart', async () => {
     const a = await user();
     await past(a, 'skin.fantasy');
     const req = Object.assign(Readable.from([]), {
@@ -300,15 +300,19 @@ describe('where it runs (D1171)', () => {
       res as unknown as ServerResponse,
     );
     expect(answer.status).toBe(200);
-    const list = (JSON.parse(answer.body) as { achievements: AchievementView[] }).achievements;
-    expect(list).toHaveLength(38);
+    const { achievements: list, more } = JSON.parse(answer.body) as Record<
+      'achievements' | 'more',
+      AchievementView[]
+    >;
+    expect(list).toHaveLength(37);
+    // З960: a client of before the sixth board has no text for its achievement, so it comes apart.
+    expect(more.map((v) => v.id)).toEqual(['F06']);
     expect(list.slice(30).map((v) => v.id)).toEqual([
       'F01',
       'F02',
       'F03',
       'F04',
       'F05',
-      'F06',
       'F91',
       'F92',
     ]);
