@@ -288,6 +288,13 @@
       "when": 1798511627204,
       "tag": "0040_hub_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798532083054,
+      "tag": "0041_expert_bots",
+      "breakpoints": true
     }
   ]
 }

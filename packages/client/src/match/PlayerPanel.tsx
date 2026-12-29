@@ -28,6 +28,10 @@ import type { MoneyFeed } from './moneyFeed.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import { thinks } from './turnCue.ts';
 
+/** The expert bot's character (spec §25 З901), as the room's `botStyles` names it. */
+type BotStyle = RoomSession['botStyles'][number]['style'];
+const NO_STYLES: ReadonlyMap<number, BotStyle> = new Map();
+
 /** A stable empty default, so the live «Запас» hook does not recompute every render. */
 const NO_ZAPAS: ReadonlyMap<number, number> = new Map();
 
@@ -55,6 +59,7 @@ export function PlayerPanel({
   skin = null,
   onTrade,
   holdings,
+  botStyles = NO_STYLES,
 }: {
   state: State;
   you: number | null;
@@ -102,6 +107,8 @@ export function PlayerPanel({
   onTrade?: (seat: number) => void;
   /** Round-2 audit (u2 L6): how many properties each seat owns, for the player card of another seat. */
   holdings?: ReadonlyMap<number, number>;
+  /** Spec §25 З901: the character of each expert bot. */
+  botStyles?: ReadonlyMap<number, BotStyle>;
 }) {
   const zapas = useZapasLive(zapasPool, zapasRun);
   const { t, locale } = useI18n();
@@ -221,6 +228,12 @@ export function PlayerPanel({
         const menuItems = (
           <>
             {menu === s.seat && <WornTitle id={worn?.title} />}
+            {menu === s.seat && p?.control === 'bot' && botStyles.has(s.seat) && (
+              // Spec §25 З901: how this expert bot plays.
+              <span className="bot-style" data-testid="bot-style">
+                {t(`ui.player.botStyle.${botStyles.get(s.seat) as BotStyle}`)}
+              </span>
+            )}
             {menu === s.seat && s.seat !== you && holdings !== undefined && (
               // Round-2 audit (u2 L6, u4 M5): what the player owns, and a trade with them.
               <span className="holdings-count" data-testid="player-holdings">

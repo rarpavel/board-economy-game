@@ -2,7 +2,7 @@
  * The L04 «Запропонувати» button (#96 decision 4, D245): a person is offered the nominal; a bot the least its own
  * rules accept (cash, else object for object); nothing when the bot accepts neither.
  */
-import { cashQuote, swapQuote, type BotLevel, type Table } from '@rollisle/bots';
+import { cashQuote, swapQuote, type BotLevel, type BotStyle, type Table } from '@rollisle/bots';
 import { project, type CellIndex, type MatchState, type SeatId } from '@rollisle/engine';
 import type { OfferButton } from '@rollisle/protocol';
 
@@ -12,7 +12,11 @@ export function offerButton(
   buyer: SeatId,
   target: SeatId,
   cell: CellIndex,
-  bot: { readonly level: BotLevel; readonly table: Table } | null,
+  bot: {
+    readonly level: BotLevel;
+    readonly style?: BotStyle | undefined;
+    readonly table: Table;
+  } | null,
 ): OfferButton | null {
   if (bot === null) {
     const amount = nominal(state, cell);
@@ -25,6 +29,7 @@ export function offerButton(
     config: state.config,
     bot: target,
     level: bot.level,
+    ...(bot.style === undefined ? {} : { style: bot.style }),
     table: bot.table,
   };
   const amount = cashQuote(q, buyer, cell);

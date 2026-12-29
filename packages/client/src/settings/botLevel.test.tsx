@@ -71,7 +71,7 @@ describe('Settings → «Рівень ботів»', () => {
     await flush();
   };
 
-  it('offers «Авто за результатом» and the three levels, and saves a lock', async () => {
+  it('offers «Авто за результатом» and the four levels, and saves a lock', async () => {
     let lock: string | null = null;
     const f = vi.fn<typeof fetch>(async (_url, init) => {
       if (init?.method === 'PUT') lock = (JSON.parse(String(init.body)) as { lock: string }).lock;
@@ -86,6 +86,7 @@ describe('Settings → «Рівень ботів»', () => {
       'Легкий',
       'Проміжний',
       'Середній',
+      'Складний',
     ]);
     expect(chosen()).toBe('Авто: під твою гру');
     await act(async () => {

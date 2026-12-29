@@ -5,10 +5,11 @@
  * docs/specs/98-bot-calibration-report.md; `config.test.ts` checks the report names these exact numbers.
  */
 import type { EasyParams } from './easy.ts';
+import type { ExpertParams } from './expert.ts';
 import type { MediumParams } from './medium.ts';
-import type { BotLevel } from './types.ts';
+import type { BotLevel, BotStyle } from './types.ts';
 
-export const BOTS_CONFIG_VERSION = '1.7.0';
+export const BOTS_CONFIG_VERSION = '1.8.0';
 
 const MEDIUM: MediumParams = Object.freeze({
   buyReserve: 100,
@@ -33,12 +34,37 @@ const MEDIUM: MediumParams = Object.freeze({
   cardReserve: 300,
 });
 
+const EXPERT: ExpertParams = Object.freeze({
+  buyReserve: 0,
+  buildReserve: 80,
+  riskBp: 6000,
+  bidReserve: 0,
+  redeemReserve: 250,
+  tradeReserve: 50,
+  pairBp: 4000,
+  bidCapBp: 10000,
+  ownGroupBp: 5000,
+  blockBp: 2500,
+  bidNoiseBp: 500,
+  piecePriceBp: 14500,
+  secondPieceBp: 0,
+  swaps: true,
+  rivalGainBp: 10000,
+  tradeMargin: 40,
+  personPauseRounds: 2,
+  leverage: true,
+  jailPayUntilRound: 12,
+  cardReserve: 200,
+});
+
 export interface BotsConfig {
   readonly version: string;
   readonly easy: EasyParams;
   /** Spec §12: as medium, but no trade offers to humans first, reserve 200, never above the nominal. */
   readonly intermediate: MediumParams;
   readonly medium: MediumParams;
+  /** Spec §25 З900, З901: the expert bot, one set of numbers per character. */
+  readonly expert: Readonly<Record<BotStyle, ExpertParams>>;
 }
 
 export const BOTS_CONFIG: BotsConfig = Object.freeze({
@@ -74,6 +100,43 @@ export const BOTS_CONFIG: BotsConfig = Object.freeze({
     jailPayUntilRound: 30,
   }),
   medium: MEDIUM,
+  expert: Object.freeze({
+    // Keeps cash for the dearest rent, borrows nothing, trades only when the gain is plain.
+    cautious: Object.freeze({
+      ...EXPERT,
+      buyReserve: 100,
+      buildReserve: 200,
+      riskBp: 10000,
+      redeemReserve: 200,
+      ownGroupBp: 3500,
+      rivalGainBp: 13000,
+      tradeMargin: 90,
+      personPauseRounds: 4,
+      leverage: false,
+      jailPayUntilRound: 8,
+      cardReserve: 400,
+    }),
+    // Offers most, asks for second pieces too, and is content with a small gain.
+    trader: Object.freeze({
+      ...EXPERT,
+      secondPieceBp: 12500,
+      rivalGainBp: 9000,
+      tradeMargin: 15,
+      personPauseRounds: 1,
+    }),
+    // Puts every coin into levels: small reserve, dear bids for groups, pledges the rest.
+    builder: Object.freeze({
+      ...EXPERT,
+      buildReserve: 40,
+      riskBp: 3500,
+      ownGroupBp: 8000,
+      personPauseRounds: 3,
+      jailPayUntilRound: 20,
+    }),
+  }),
 });
 
-export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
+/** Characters of the expert bot, in the order the room deals them from (`dealStyles`). */
+export const BOT_STYLES: readonly BotStyle[] = ['cautious', 'trader', 'builder'];
+
+export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium', 'expert'];
