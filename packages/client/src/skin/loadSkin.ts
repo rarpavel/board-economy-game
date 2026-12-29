@@ -96,15 +96,22 @@ export async function fetchRetrying(
   return fetch(url);
 }
 
-/** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
-export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
-  preferPageDecodeOnWebKit();
+/** The pack's verified manifest alone; null as `loadSkin`. */
+export async function loadManifest(
+  opts: Pick<LoadSkinOptions, 'baseUrl' | 'publicKey' | 'allowDraft'>,
+): Promise<SkinManifest | null> {
   const res = await fetchRetrying(`${opts.baseUrl}manifest.json`);
   if (!res.ok) return null;
   const manifest = await verifiedManifest(await res.text(), opts.publicKey);
-  if (manifest === null || (manifest.draft && !opts.allowDraft)) return null;
-  const output = manifest.output;
-  if (output === undefined) return null;
+  return manifest === null || (manifest.draft && !opts.allowDraft) ? null : manifest;
+}
+
+/** null when the pack is missing, does not verify, or is a draft where drafts are not allowed. */
+export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null> {
+  preferPageDecodeOnWebKit();
+  const manifest = await loadManifest(opts);
+  const output = manifest?.output;
+  if (manifest === null || output === undefined) return null;
 
   /** Verified bytes of an output file. */
   const fetchFile = async (path: string): Promise<ArrayBuffer> => {
@@ -170,27 +177,33 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
 
   /**
    * One frame of an atlas sheet as its own image (S3: the building preview on the buy and auction cards). The pack's
-   * atlases are neither rotated nor trimmed (packages/skins builder/atlas.ts), so a frame is a plain rectangle.
+   * atlases are neither rotated nor trimmed (packages/skins builder/atlas.ts), so a frame is a plain rectangle. The
+   * sheet is kept packed (some 200 KB) and only the frame is cut from it: decoded whole it held 14–20 MB all match (З710).
    */
-  const sheets = new Map<string, Promise<{ image: ImageBitmap; data: SpritesheetData }>>();
+  const sheets = new Map<string, Promise<{ packed: Blob; data: SpritesheetData }>>();
   const sheetFrame = async (file: string, sheet: string, id: string): Promise<Blob | null> => {
     let s = sheets.get(sheet);
     if (s === undefined) {
-      s = Promise.all([fetchFile(file), fetchFile(sheet)]).then(async ([img, json]) => ({
-        image: await createImageBitmap(new Blob([img], { type: 'image/webp' })),
+      s = Promise.all([fetchFile(file), fetchFile(sheet)]).then(([img, json]) => ({
+        packed: new Blob([img], { type: 'image/webp' }),
         data: JSON.parse(new TextDecoder().decode(json)) as SpritesheetData,
       }));
       sheets.set(sheet, s);
     }
-    const { image, data } = await s;
+    const { packed, data } = await s;
     const rect = data.frames[id]?.frame;
     if (rect === undefined) return null;
+    const image = await createImageBitmap(packed, rect.x, rect.y, rect.w, rect.h);
     const canvas = document.createElement('canvas');
     canvas.width = rect.w;
     canvas.height = rect.h;
     const ctx = canvas.getContext('2d');
-    if (ctx === null) return null;
-    ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    if (ctx === null) {
+      image.close();
+      return null;
+    }
+    ctx.drawImage(image, 0, 0);
+    image.close();
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp'));
   };
   const imageUrls = new Map<string, Promise<string | null>>();
@@ -247,11 +260,6 @@ export async function loadSkin(opts: LoadSkinOptions): Promise<LoadedSkin | null
     unload: () => {
       textures.clear();
       disposed = true;
-      for (const s of sheets.values())
-        void s.then(
-          ({ image }) => image.close(),
-          () => undefined,
-        );
       sheets.clear();
       imageUrls.clear();
       for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);

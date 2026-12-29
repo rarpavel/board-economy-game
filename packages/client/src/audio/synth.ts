@@ -230,17 +230,23 @@ function sea(sampleRate: number): Float32Array<ArrayBuffer> {
   const raw = new Float32Array(len + fade);
   const rnd = noise(0x5ea);
   let brown = 0;
+  let swell = 0;
+  // The swell takes seconds, so once a millisecond is enough: its sines on every sample were most of a 130 ms freeze at
+  // the start of a match on a weak phone (З710).
+  const hold = Math.max(1, Math.floor(sampleRate / 1000));
   for (let i = 0; i < raw.length; i++) {
     brown = (brown + 0.02 * rnd()) / 1.02;
-    const t = i / sampleRate;
-    const swell =
-      0.35 + 0.4 * Math.sin((Math.PI * t) / 6) ** 2 + 0.25 * Math.sin((Math.PI * t) / 4) ** 2;
+    if (i % hold === 0) {
+      const t = i / sampleRate;
+      swell =
+        0.35 + 0.4 * Math.sin((Math.PI * t) / 6) ** 2 + 0.25 * Math.sin((Math.PI * t) / 4) ** 2;
+    }
     raw[i] = brown * 3.2 * swell;
   }
-  const out = new Float32Array(len);
-  for (let i = 0; i < len; i++) {
-    const k = i < fade ? i / fade : 1;
-    out[i] = (raw[i] ?? 0) * k + (i < fade ? (raw[len + i] ?? 0) * (1 - k) : 0);
+  const out = raw.slice(0, len);
+  for (let i = 0; i < fade; i++) {
+    const k = i / fade;
+    out[i] = (raw[i] ?? 0) * k + (raw[len + i] ?? 0) * (1 - k);
   }
   return out;
 }

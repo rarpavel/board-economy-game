@@ -32,22 +32,23 @@ for (const { width, height, scale, gate } of CASES) {
         .first()
         .click(SETTLED);
       await page.getByRole('tab', { name: 'Обмін' }).click();
-      const partners = page.getByRole('group', { name: 'З ким' }).getByRole('button');
-      if ((await partners.count()) > 0) await partners.first().click();
       await expect(page.locator('.screen.match.side-grid')).toBeVisible();
       const draft = page.getByTestId('trade-draft');
       await expect(
         draft.getByRole('group', { name: 'Даєш' }).locator('[data-cell]').first(),
       ).toBeVisible(SETTLED);
-      const m = await draft.evaluate((d) => {
-        const foot = d.querySelector('.rl2-card > .body > .foot')?.getBoundingClientRect();
-        const send = d.querySelector('.trade-send')?.getBoundingClientRect();
-        const panel = d.closest('.panel-body')?.getBoundingClientRect();
-        return { foot: foot?.height ?? 0, send: send?.height ?? 0, panel: panel?.height ?? 0 };
-      });
-      expect(m.foot, 'the foot is there').toBeGreaterThan(0);
-      expect(m.foot, `foot of a ${Math.round(m.panel)} px panel`).toBeLessThan(m.panel * 0.33);
-      expect(m.send, '«Надіслати» height').toBeGreaterThanOrEqual(43.5);
+      // З701: the tab opens the draft at once, while the buy card may still leave the action bar under the panel.
+      await expect(async () => {
+        const m = await draft.evaluate((d) => {
+          const foot = d.querySelector('.rl2-card > .body > .foot')?.getBoundingClientRect();
+          const send = d.querySelector('.trade-send')?.getBoundingClientRect();
+          const panel = d.closest('.panel-body')?.getBoundingClientRect();
+          return { foot: foot?.height ?? 0, send: send?.height ?? 0, panel: panel?.height ?? 0 };
+        });
+        expect(m.foot, 'the foot is there').toBeGreaterThan(0);
+        expect(m.foot, `foot of a ${Math.round(m.panel)} px panel`).toBeLessThan(m.panel * 0.33);
+        expect(m.send, '«Надіслати» height').toBeGreaterThanOrEqual(43.5);
+      }).toPass(SETTLED);
     } finally {
       await context.close();
     }

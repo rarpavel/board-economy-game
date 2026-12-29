@@ -2,7 +2,7 @@
  * Settings → «Сповіщення» (issue 120 decision 8, UX v2 §4.4): three switches (Твій хід, Друзі, Тижневий підсумок)
  * and «Вимкнути все» once this browser is subscribed; otherwise «Увімкнути сповіщення». Where push cannot come it says
  * what to do instead (spec §25 З562): the install steps on iPhone outside the installed app, a browser for the app
- * shells. Hidden when the browser has no push at all, this browser has no guest yet, or the server has push off (no VAPID key). This is also where a minor and
+ * shells, where the desktop one still has the «Твій хід» switch (З680). Hidden when the browser has no push at all, this browser has no guest yet, or the server has push off (no VAPID key). This is also where a minor and
  * anyone who said «Не зараз» turn push on (decisions 3, 7); a minor has no weekly switch, as that push never comes
  * to 13–17 (spec 121 decision 6).
  */
@@ -13,6 +13,7 @@ import { isNativeApp } from '../app/nativeApp.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { AccountApi } from '../net/account.ts';
 import { PushApi, pushKey, type PushPrefSwitch, type PushPrefs } from '../net/push.ts';
+import { appNotices } from '../push/appNotice.ts';
 import { isInAppBrowser } from '../onboarding/webview.ts';
 import { isStandalone, needsInstall } from '../push/ask.ts';
 import {
@@ -28,8 +29,8 @@ import { SettingSwitch } from './SettingRow.tsx';
 
 type View =
   | { readonly kind: 'hidden' }
-  /** The app shells (ADR 0010): push comes only to a browser. */
-  | { readonly kind: 'app' }
+  /** The app shells (ADR 0010): push comes only to a browser. `turn` = the switch of a shell that shows «Твій хід». */
+  | { readonly kind: 'app'; readonly turn: boolean | null }
   /** iPhone outside the installed app (D168): the 2 steps. */
   | { readonly kind: 'install'; readonly guest: boolean }
   | { readonly kind: 'off'; readonly note: 'blocked' | 'failed' | null }
@@ -79,7 +80,7 @@ export function NotificationsSetting() {
         instead === null
           ? await refresh(a, key)
           : instead === 'app'
-            ? { kind: 'app' }
+            ? { kind: 'app', turn: appNotices() ? ((await a.prefs())?.yourTurn ?? null) : null }
             : {
                 kind: 'install',
                 guest: (await new AccountApi(ENDPOINT, TOKENS).isGuest()) === true,
@@ -122,7 +123,8 @@ export function NotificationsSetting() {
     if (busy) return;
     setBusy(true);
     const prefs = await api.api.setPref(name, on);
-    if (prefs !== null) setView({ kind: 'on', prefs });
+    if (prefs !== null)
+      setView(view.kind === 'app' ? { kind: 'app', turn: prefs.yourTurn } : { kind: 'on', prefs });
     setBusy(false);
   };
 
@@ -150,9 +152,21 @@ export function NotificationsSetting() {
             </div>
           </>
         ) : view.kind === 'app' ? (
-          <p className="rl-set-row rl-set-note" data-testid="push-app">
-            {t('ui.settings.push.app')}
-          </p>
+          <>
+            {view.turn !== null && (
+              <SettingSwitch
+                icon={SWITCH_ICONS.yourTurn}
+                label={t('ui.settings.push.yourTurn')}
+                inputTestId="push-yourTurn"
+                checked={view.turn}
+                disabled={busy}
+                onChange={(on) => void flip('yourTurn', on)}
+              />
+            )}
+            <p className="rl-set-row rl-set-note" data-testid="push-app">
+              {t(appNotices() ? 'ui.settings.push.appTurn' : 'ui.settings.push.app')}
+            </p>
+          </>
         ) : view.kind === 'install' ? (
           <div className="rl-set-note" data-testid="push-install">
             <p className="rl-set-row">

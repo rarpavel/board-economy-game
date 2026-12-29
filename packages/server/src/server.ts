@@ -51,6 +51,9 @@ import {
   PROGRESS_PATH,
   LAST_RESULT_PATH,
   HISTORY_PATH,
+  STORY_PATH,
+  PAST_MATCH_PATH,
+  STATS_PATH,
   GOALS_PATH,
   GOALS_REPLACE_PATH,
   LEAGUE_PATH,
@@ -71,6 +74,7 @@ import type { WebBillingProvider } from './shop/billing.ts';
 import { catalogueOf, SHOP_ITEMS, type ShopItem } from './shop/catalogue.ts';
 import { roomSkins } from './shop/room-skins.ts';
 import { peopleOf } from './room-people.ts';
+import { handleMatchReplay, MATCH_REPLAY_PATH } from './meta/match-replay.ts';
 import { appearanceOf } from './shop/appearance.ts';
 import { FakeBillingProvider } from './shop/fake-billing.ts';
 import {
@@ -388,6 +392,10 @@ function mountAuth(
       app.all(new RegExp(`^${ACCOUNT_EXPORT_PATH}$`), (req, res) => {
         void handleAccountExport(auth, db, limits, req, res);
       });
+      // З790: a past match by turns, for those who sat in it.
+      app.all(MATCH_REPLAY_PATH, (req, res) => {
+        void handleMatchReplay(auth, db, limits, req, res);
+      });
       // #120: a push goes in the background; the policy may drop it, a failure is only logged.
       const push = pushTransport === null ? undefined : pushSender(db, pushTransport);
       const friends = (req: IncomingMessage, res: ServerResponse): void => {
@@ -465,11 +473,13 @@ function mountAuth(
     };
     app.all(
       new RegExp(
-        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${HISTORY_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
+        `^(?:${CONFIG_PATH}|${SHOWCASE_OFFER_PATH}|${PURCHASES_PATH}|${APPEARANCE_PATH}|${ACHIEVEMENTS_PATH}|${PROGRESS_PATH}|${LAST_RESULT_PATH}|${HISTORY_PATH}|${STATS_PATH}|${GOALS_PATH}|${GOALS_REPLACE_PATH}|${LEAGUE_PATH}|${LEAGUE_SUMMARY_PATH}|${LEAGUE_SEEN_PATH})$`,
       ),
       shop,
     );
     app.all(ITEMS_PATH, shop);
+    app.all(STORY_PATH, shop);
+    app.all(PAST_MATCH_PATH, shop);
     // e2e (#237): the last email code of an address, so a test signs in with an account. Twice guarded: the store
     // exists only with DEV_EMAIL_CODES=1 outside production, and every request checks NODE_ENV again.
     app.all(new RegExp(`^${DEV_EMAIL_CODE_PATH}$`), (req, res) => {

@@ -8,6 +8,7 @@ import { OldBrowserBanner } from './app/OldBrowserBanner.tsx';
 import { startClientSentry } from './app/sentry.ts';
 import { I18nProvider } from './i18n/I18nProvider.tsx';
 import { resolveLocale, useLocaleChoice } from './i18n/localeSettings.ts';
+import { listenInstall } from './push/install.ts';
 import { PushWorker } from './push/PushWorker.tsx';
 import { ENDPOINT, TOKENS } from './app/endpoint.ts';
 import { deviceStorage, tabStorage } from './app/storage.ts';
@@ -46,6 +47,9 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     () => import('./app/sentry-sdk.ts'),
   );
 }
+
+// З800: the browser may offer the install before the first render.
+listenInstall();
 
 // The saved scale before the first paint, so a reload does not jump from 100 %.
 applyTextScale(textScale(), document.documentElement);
