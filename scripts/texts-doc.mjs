@@ -16,7 +16,7 @@ export function textsFiles() {
 }
 
 /** Keys of the `| \`key\` | …` rows of one file. */
-const keysOf = (text) => new Set([...text.matchAll(/^\| `([a-z][\w.]*)`/gm)].map((m) => m[1]));
+const keysOf = (text) => [...text.matchAll(/^\| `([a-z][\w.]*)`/gm)].map((m) => m[1] ?? '');
 
 /**
  * All the files joined, each on its own lines. A file in texts/ starts with a `## ` section heading, so a check that
@@ -32,9 +32,11 @@ export function readTexts() {
       if (rel !== 'docs/product/texts-v1.md') {
         if (!text.startsWith('## '))
           throw new Error(`${rel} must start with a "## " section heading`);
-        const twice = [...keys].filter((k) => seen.has(k));
+        const twice = keys.filter((k, i) => seen.has(k) || keys.indexOf(k) !== i);
         if (twice.length > 0)
-          throw new Error(`${rel} repeats keys of an earlier file: ${twice.join(', ')}`);
+          throw new Error(
+            `${rel} repeats keys (of an earlier file or its own): ${twice.join(', ')}`,
+          );
       }
       for (const k of keys) seen.add(k);
       return text.endsWith('\n') ? text : `${text}\n`;
