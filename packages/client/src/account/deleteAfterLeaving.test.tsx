@@ -54,6 +54,10 @@ describe('«Видалити акаунт» while a match goes on', () => {
     expect(q('delete-after-match')?.textContent).toBe(
       'Якщо ти вже не в партії, видалити акаунт можна буде, щойно вона закінчиться',
     );
+    // One live region that was there before the refusal: both lines are read aloud.
+    expect(q('delete-after-match')?.closest('[role="status"]')).toBe(
+      q('delete-line')?.closest('[role="status"]'),
+    );
   });
 
   it('says nothing of a match when the server did not answer', async () => {

@@ -714,7 +714,7 @@
      hint of the first games, whose first line went under the players. */
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > :is(.pass-card, .hint-card),
+      .card-slot > :is(.pass-card, .hint-card):not([data-queued]),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players {
@@ -722,7 +722,7 @@
   }
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > :is(.pass-card, .hint-card),
+      .card-slot > :is(.pass-card, .hint-card):not([data-queued]),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players
@@ -732,7 +732,7 @@
   }
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > :is(.pass-card, .hint-card),
+      .card-slot > :is(.pass-card, .hint-card):not([data-queued]),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players
@@ -1396,6 +1396,8 @@
     html[data-text-large] .match-menu-exit > button {
       padding-inline: var(--space-2);
       zoom: min(1, calc(1.5 / var(--text-scale, 1)));
+      /* The zoom takes the height too; what is tapped stays 44 px. */
+      min-height: calc(var(--control-sm) * max(1, calc(var(--text-scale, 1) / 1.5)));
     }
     html[data-text-large] .match-menu-exit > button > .rl-icon {
       display: none;

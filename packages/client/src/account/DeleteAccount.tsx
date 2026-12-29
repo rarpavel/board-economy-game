@@ -101,15 +101,15 @@ export function DeleteAccount({ api, guest, onCancel, done }: DeleteAccountProps
         onChange={setAgreed}
         label={t(guest ? 'ui.account.deleteAgreeGuest' : 'ui.account.deleteAgree')}
       />
-      <p role="status" data-testid="delete-line">
-        {line === null ? '' : t(line)}
-      </p>
-      {/* З1091: a player who left for good keeps the seat (a bot plays it) and has nothing more to leave. */}
-      {line === 'ui.account.deleteInMatch' && (
-        <p role="status" className="meta" data-testid="delete-after-match">
-          {t('ui.account.deleteAfterMatch')}
-        </p>
-      )}
+      <div role="status">
+        <p data-testid="delete-line">{line === null ? '' : t(line)}</p>
+        {/* З1091: a player who left for good keeps the seat (a bot plays it) and has nothing more to leave. */}
+        {line === 'ui.account.deleteInMatch' && (
+          <p className="meta" data-testid="delete-after-match">
+            {t('ui.account.deleteAfterMatch')}
+          </p>
+        )}
+      </div>
       <ContextButton
         critical
         busy={busy}

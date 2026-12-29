@@ -105,6 +105,12 @@ test('EN 360×640 at 200 %: hub icons, hint, timer ring and the menu’s way out
       { message: 'the hint between the HUD and the dock, the dock on the screen' },
     )
     .toBe(true);
+  // Behind a decision card the hint waits unseen: the chips keep their rows, clear of «☰».
+  const wrap = (): Promise<string> =>
+    page.locator('.players').evaluate((e) => getComputedStyle(e).flexWrap);
+  expect(await wrap()).toBe('nowrap');
+  await hint.evaluate((e) => e.setAttribute('data-queued', ''));
+  expect(await wrap()).toBe('wrap');
   for (const digits of await page.getByTestId('ring-test').locator('.sec').all()) {
     const { left, right } = await boxOf(digits);
     expect(right - left, 'the digits inside the 36 px ring').toBeLessThanOrEqual(36);
@@ -118,6 +124,8 @@ test('EN 360×640 at 200 %: hub icons, hint, timer ring and the menu’s way out
   const exits = page.locator('.match-menu-exit > button');
   await expect(exits.first()).toBeVisible();
   for (const button of await exits.all()) {
+    const { top, bottom } = await boxOf(button);
+    expect(bottom - top, 'a finger-sized button').toBeGreaterThanOrEqual(43.9);
     const lines = await button.evaluate((b) => {
       const range = document.createRange();
       range.selectNodeContents(b.lastChild ?? b);
