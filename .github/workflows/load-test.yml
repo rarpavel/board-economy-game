@@ -1,7 +1,7 @@
 name: Load test
 # The release load test of #127 against the VPS (docs/ops/load-test.md): this runner is the generator, the VPS
 # starts a throwaway copy of the game stack next to the live one (rollisle-loadtest, reached with the deploy key)
-# and removes it at the end. About 3 h 40 min for the whole release run.
+# and removes it at the end. About 3 h 10 min for the whole release run.
 # Start: "Run workflow", or the label `run-load-test` on an issue (people and agents with triage access; the
 # report comes back as a comment there). The label `run-load-test-trial` starts the 25-match step alone (about
 # 10 min): the check that the stack starts on the VPS, before a night is given to the whole run. Agree the time first: nobody should be playing, the run takes CPU from
