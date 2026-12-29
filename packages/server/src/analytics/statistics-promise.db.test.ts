@@ -82,12 +82,19 @@ describe('a guest who agreed signs in to an account', () => {
     const other = await user({ isAnonymous: true, analyticsConsentAt: NOW });
     const account = await user({ isAnonymous: false, ...over });
     for (const id of [guest, other]) await analytics.track(id, 'level_up', { level: 2 });
+    const friend = await user({ analyticsConsentAt: NOW });
+    const invite = { invite_id: 'i1', inviter_pid: analytics.pid(guest) };
+    await analytics.track(friend, 'invite_first_roll', invite);
     const [before, others] = [await total(), await eventsOf(other)];
     expect(await mergeGuestInto(h.db, guest, account)).toBe('merged');
     expect(await eventsOf(guest)).toEqual([]);
     expect(await eventsOf(account)).toHaveLength(moved);
     expect(await eventsOf(other)).toEqual(others);
     expect(await total()).toBe(before - 1 + moved);
+    // The friend's own event stays; it names the account only if the account agreed.
+    expect((await eventsOf(friend)).map((e) => e.props)).toEqual([
+      moved === 1 ? { ...invite, inviter_pid: analytics.pid(account) } : { invite_id: 'i1' },
+    ]);
   });
 });
 

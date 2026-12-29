@@ -128,7 +128,8 @@ describe('events and their player (D766)', () => {
 describe('the inviter in the events of invited players (D766)', () => {
   it('moves to the account with the guest and goes when the account is deleted', async () => {
     const guest = await user({ isAnonymous: true });
-    const account = await user({ isAnonymous: false });
+    // З824: only an account that agreed is named.
+    const account = await user({ isAnonymous: false, analyticsConsentAt: NOW });
     const friend = await user({ analyticsConsentAt: NOW });
     const invite = { invite_id: 'i1', inviter_pid: userPid(guest, KEY) };
     await analytics.track(friend, 'invite_first_roll', invite);

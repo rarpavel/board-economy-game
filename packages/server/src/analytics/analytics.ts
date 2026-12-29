@@ -82,9 +82,10 @@ export async function moveEvents(
   if (key === null) return;
   const from = userPid(fromId, key);
   const to = userPid(toId, key);
-  if (await consentOf(tx, toId, now))
-    await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
-  else await eraseOwnEvents(tx, fromId, key);
+  // The guest's pid in the events of the players it invited goes with the guest (deleteEventsOf), so the account that
+  // did not agree is not named there either.
+  if (!(await consentOf(tx, toId, now))) return eraseOwnEvents(tx, fromId, key);
+  await tx.update(analyticsEvents).set({ userPid: to }).where(eq(analyticsEvents.userPid, from));
   // The invitees per host metric joins on it (metrics.ts).
   await tx
     .update(analyticsEvents)
