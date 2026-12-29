@@ -1537,6 +1537,16 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.challenge.leaveInfo': 'This challenge will end. You can start it again any time',
   'ui.news.challenges': 'Challenges: short games against bots with one goal',
   // texts z970 §4.445 Поради після партії
+  'ui.device.leaveInfo': 'The match stays on this device; go on with it from the home screen',
+  'ui.device.noRewards': 'A match without internet: no XP, rewards, league or statistics',
+  'ui.device.offer': 'No internet. You can play against bots on this device',
+  'ui.device.before':
+    'The match runs on this device, without the server. It gives no XP, rewards, league or statistics.',
+  'ui.device.replaces': 'The unfinished match on this device will be gone.',
+  'ui.device.start': 'Play on this device',
+  'ui.device.saved': 'Unfinished match on this device, round {round}',
+  'ui.device.savedChallenge': 'Unfinished challenge on this device: “{name}”',
+  'ui.device.continue': 'Continue',
   'ui.advice.title': 'Advice after the match',
   'ui.advice.open': 'Show advice',
   'ui.advice.busy': 'Going through the match…',

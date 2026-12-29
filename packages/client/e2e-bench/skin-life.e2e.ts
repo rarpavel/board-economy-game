@@ -4,6 +4,7 @@
  * which do not even load its file. Add a skin's id to SKINS when it gets its own life.
  */
 import { expect, test } from '@playwright/test';
+import { benchSeconds, machineSlowness } from './machine.ts';
 
 const SKINS = ['fantasy', 'space', 'steam', 'reef'] as const;
 const SECONDS = 6;
@@ -31,23 +32,25 @@ async function run(
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(`/bench/life.html?seconds=${seconds}&${query}`, { waitUntil: 'load' });
   const out = page.getByTestId('bench-result');
-  await expect(out).toHaveAttribute('data-done', 'true', { timeout: 60_000 });
+  await expect(out).toHaveAttribute('data-done', 'true', { timeout: (seconds + 60) * 1000 });
   const r = JSON.parse((await out.textContent()) ?? '{}') as Result;
   console.log(`skin life ${query}: ${JSON.stringify(r)}`);
   return { r, modules };
 }
 
 for (const skin of SKINS) {
-  test(`${skin} lives its own life, cheaply, at DPR 2 with CPU ×4`, async ({ page }) => {
+  test(`${skin} lives its own life, cheaply, at DPR 2 with CPU ×4`, async ({ page, browser }) => {
+    // Issue 341: a machine slower than the dev container gets the time limits stretched by as much.
+    const slow = await machineSlowness(browser, 2);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const { r, modules } = await run(page, `skin=skin.${skin}`, SECONDS);
+    const { r, modules } = await run(page, `skin=skin.${skin}`, benchSeconds(SECONDS, slow));
     expect(r.skinLife).toBe(true);
     expect(modules).toEqual([skin]);
-    expect(r.lifeFps).toBeGreaterThan(18);
+    expect(r.lifeFps).toBeGreaterThan(18 / slow.draw);
     expect(r.lifeFps).toBeLessThanOrEqual(31);
     // Runs in the dev container (28.12.2026): p95 3.8–6.6 ms, 6.6–8.5 draw calls (the island alone 2.5–3.4 and 6.6).
-    expect(r.frameP95).toBeLessThanOrEqual(10);
+    expect(r.frameP95).toBeLessThanOrEqual(10 * slow.cpu);
     expect(r.drawsPerFrame).toBeLessThanOrEqual(16);
   });
 

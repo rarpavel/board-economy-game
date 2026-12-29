@@ -7,7 +7,7 @@ import bareButtons from './packages/client/bare-buttons.json' with { type: 'json
 
 /**
  * Allowed workspace imports per package (docs/architecture.md, AGENTS.md Layout).
- * engine ← protocol ← {bots, server, client}; skins ← {server, client}.
+ * engine ← protocol ← {bots, server, client}; bots ← table ← server; skins ← {server, client}.
  * @type {Record<string, string[]>}
  */
 const ALLOWED_IMPORTS = {
@@ -15,7 +15,8 @@ const ALLOWED_IMPORTS = {
   skins: [],
   protocol: ['engine'],
   bots: ['engine', 'protocol'],
-  server: ['engine', 'protocol', 'bots', 'skins'],
+  table: ['engine', 'protocol', 'bots'],
+  server: ['engine', 'protocol', 'bots', 'table', 'skins'],
   client: ['engine', 'protocol', 'skins'],
 };
 const PACKAGES = Object.keys(ALLOWED_IMPORTS);
@@ -109,6 +110,25 @@ export default tseslint.config(
     },
   },
   {
+    // З980: a match on the device runs the room's own table; only the file loaded when one starts takes it.
+    files: ['packages/client/src/device/deviceLink.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...importRestrictions('client', ['table']),
+            GSAP_ONLY_IN_MOTION,
+            {
+              regex: '^@rollisle/table/(?!device(-rng)?$)',
+              message: 'The client takes only @rollisle/table/device and device-rng.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // AGENTS.md MUST: engine is pure — no I/O, clock, timers or randomness.
     files: ['packages/engine/**/*.ts'],
     // Test tooling (vitest config, setup files) runs in Node, not in the engine.
@@ -146,6 +166,33 @@ export default tseslint.config(
         ].map((name) => ({
           name,
           message: `engine must not use ${name} (AGENTS.md: no clock, timers, I/O or randomness).`,
+        })),
+      ],
+    },
+  },
+  {
+    // З980: the table runs on the server and in the browser, so nothing of Node in it.
+    files: ['packages/table/src/**/*.ts'],
+    ignores: ['packages/table/src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...importRestrictions('table'),
+            {
+              regex: '^(?!\\.{1,2}/)(?!@rollisle/)',
+              message:
+                'packages/table also runs in the browser: only its own files and @rollisle/* (З980).',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...['Buffer', 'process', 'setImmediate'].map((name) => ({
+          name,
+          message: `packages/table also runs in the browser, which has no ${name} (З980).`,
         })),
       ],
     },

@@ -71,6 +71,9 @@ importers:
       '@rollisle/skins':
         specifier: workspace:*
         version: link:../skins
+      '@rollisle/table':
+        specifier: workspace:*
+        version: link:../table
       '@sentry/browser':
         specifier: 11.28.0
         version: 11.28.0
@@ -153,6 +156,9 @@ importers:
       '@rollisle/skins':
         specifier: workspace:*
         version: link:../skins
+      '@rollisle/table':
+        specifier: workspace:*
+        version: link:../table
       '@sentry/node':
         specifier: 11.28.0
         version: 11.28.0
@@ -197,6 +203,18 @@ importers:
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@22.20.8)
+
+  packages/table:
+    dependencies:
+      '@rollisle/bots':
+        specifier: workspace:*
+        version: link:../bots
+      '@rollisle/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@rollisle/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
 packages:
 

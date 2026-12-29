@@ -1,7 +1,7 @@
 /**
  * «Повідомити про проблему» (spec §25 З670, D930): one tap opens a letter to support with the version, the device and
  * the match already in it. A browser does not tell whether a mail app opened, so the same tap also shows the text to
- * copy and the address. In Settings, the match menu and on the crash screen.
+ * copy and the address. In Settings, the match menu, on the results and on the crash screen.
  */
 import { useState } from 'react';
 import { tabStorage } from '../app/storage.ts';

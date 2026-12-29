@@ -7,6 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright-core';
+import { forgetCopy } from './forget-copy.mjs';
 import { check, until } from './play.mjs';
 
 const SITE = process.env.DESKTOP_SITE ?? 'https://play.rollisle.com';
@@ -51,6 +52,7 @@ check(first === '#fbf6ee', 'the first start is light');
 await choose(page, 'dark');
 await until(async () => (await color()) === '#1f1915', 'the window goes dark with the game');
 await app.context().setOffline(true);
+await forgetCopy(page);
 await page.reload().catch(() => undefined);
 await page.locator('#again').waitFor();
 await page.waitForTimeout(1000);

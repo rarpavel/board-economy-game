@@ -21,6 +21,7 @@
     "e2e:smoke": "playwright test -c playwright.smoke.config.ts",
     "e2e:restart": "playwright test -c playwright.restart.config.ts",
     "e2e:db": "playwright test -c playwright.db.config.ts",
+    "e2e:offline": "playwright test -c playwright.offline.config.ts",
     "e2e:kit": "playwright test -c playwright.kit.config.ts",
     "budget": "vite build && node scripts/budget.ts",
     "bench": "playwright test -c playwright.bench.config.ts"
@@ -43,6 +44,7 @@
     "@rollisle/engine": "workspace:*",
     "@rollisle/protocol": "workspace:*",
     "@rollisle/skins": "workspace:*",
+    "@rollisle/table": "workspace:*",
     "@sentry/browser": "11.28.0",
     "gsap": "3.15.1",
     "intl-messageformat": "12.2.1",

@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from 'playwright-core';
+import { forgetCopy } from './forget-copy.mjs';
 import { check, until } from './play.mjs';
 
 const PKG = 'com.ralevio.rollisle';
@@ -86,8 +87,9 @@ try {
   phone(false);
   await until(async () => (await look(page)) === 'light', 'and light again');
   phone(true);
-  await start('system-on-dark-phone', 'dark');
+  page = await start('system-on-dark-phone', 'dark');
 
+  await forgetCopy(page);
   sh(`am force-stop ${PKG}`);
   sh('svc wifi disable; svc data disable');
   await settle(4000);
