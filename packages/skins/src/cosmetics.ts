@@ -23,7 +23,7 @@ const Name = z.strictObject({ uk: z.string().min(1), en: z.string().min(1) });
 
 export const CosmeticSource = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('level'), level: z.int().min(2).max(30) }),
-  z.strictObject({ kind: z.literal('achievement'), id: z.string().regex(/^[GSC]\d{2}$/) }),
+  z.strictObject({ kind: z.literal('achievement'), id: z.string().regex(/^[GSCF]\d{2}$/) }),
   z.strictObject({ kind: z.literal('shop') }),
   /** Owned by everyone without a row. */
   z.strictObject({ kind: z.literal('base') }),
@@ -117,9 +117,37 @@ export const ACHIEVEMENT_REWARDS: readonly CosmeticItem[] = [
   item('frame', 'island-map', 'Мапа острова', 'Island Map', ach('C07')),
 ];
 
+/**
+ * Spec §25 З910: an achievement for a match played to the end on each free field (`BASE_ITEMS` skins, in order). A new
+ * free field adds its row here, its title below and its texts (`meta.ach.<id>.*`); a test fails without them.
+ */
+export const FIELD_ACHIEVEMENTS: readonly { readonly id: string; readonly skin: string }[] = [
+  { id: 'F01', skin: 'skin.ua' },
+  { id: 'F02', skin: 'skin.island' },
+  { id: 'F03', skin: 'skin.fantasy' },
+  { id: 'F04', skin: 'skin.space' },
+  { id: 'F05', skin: 'skin.steam' },
+];
+/** Every field of the list played, and won. */
+export const ALL_FIELDS_PLAYED = 'F91';
+export const ALL_FIELDS_WON = 'F92';
+
+/** З910: their rewards (docs/product/texts/z910-field-achievements.md). */
+export const FIELD_REWARDS: readonly CosmeticItem[] = [
+  item('title', 'sunflowers', 'Соняхи', 'Sunflowers', ach('F01')),
+  item('title', 'sea-breeze', 'Морський бриз', 'Sea Breeze', ach('F02')),
+  item('title', 'magic-lantern', 'Чарівний ліхтар', 'Magic Lantern', ach('F03')),
+  item('title', 'comet-tail', 'Хвіст комети', 'Comet Tail', ach('F04')),
+  item('title', 'copper-whistle', 'Мідний свисток', 'Copper Whistle', ach('F05')),
+  item('frame', 'sails', 'Вітрила', 'Sails', ach(ALL_FIELDS_PLAYED)),
+  item('frame', 'wind-rose', 'Роза вітрів', 'Wind Rose', ach(ALL_FIELDS_WON)),
+];
+
 /** The reward item of an achievement id. */
 export function achievementReward(id: string): CosmeticItem | undefined {
-  return ACHIEVEMENT_REWARDS.find((i) => i.source.kind === 'achievement' && i.source.id === id);
+  return [...ACHIEVEMENT_REWARDS, ...FIELD_REWARDS].find(
+    (i) => i.source.kind === 'achievement' && i.source.id === id,
+  );
 }
 
 /**
@@ -141,6 +169,7 @@ export const COSMETICS: readonly CosmeticItem[] = [
   ...BASE_ITEMS,
   ...LEVEL_REWARDS,
   ...ACHIEVEMENT_REWARDS,
+  ...FIELD_REWARDS,
 ];
 
 /** Items granted for reaching levels in `(from, to]`. */

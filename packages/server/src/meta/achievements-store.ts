@@ -8,6 +8,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { entitlements, friendships, userAchievementSets, userAchievements } from '../db/schema.ts';
 import { ACHIEVEMENTS, type AchievementStep } from './achievements.ts';
+import { fieldCounts, fieldsPlayed } from './field-history.ts';
 
 type Exec = Pick<Db, 'insert' | 'update' | 'select' | 'execute'>;
 
@@ -39,7 +40,7 @@ async function unlock(db: Exec, userId: string, achId: string, now: Date): Promi
 }
 
 /** Sets the counter to `count` (never lower) and unlocks at the target; true when it unlocked now. */
-async function setCount(
+export async function setCount(
   db: Exec,
   userId: string,
   achId: string,
@@ -123,19 +124,23 @@ export interface AchievementView {
   readonly count: number;
   readonly target: number;
   readonly unlockedAt: string | null;
+  /** З910: the fields still missing (skin ids), for the locked «every field» ones. */
+  readonly left?: readonly string[];
 }
 
-/** Decision 7: all 30 with progress and unlock date (not hidden). */
+/** Decision 7: all 30 and the fields (З910) with progress and unlock date (not hidden). */
 export async function achievementsOf(db: Exec, userId: string): Promise<AchievementView[]> {
   const rows = await db.select().from(userAchievements).where(eq(userAchievements.userId, userId));
   const byId = new Map(rows.map((r) => [r.achId, r]));
-  return ACHIEVEMENTS.map((a) => {
+  const fields = fieldCounts(await fieldsPlayed(db, userId));
+  return [...ACHIEVEMENTS, ...fields].map((a) => {
     const r = byId.get(a.id);
     return {
       id: a.id,
       count: Math.min(r?.count ?? 0, a.target),
       target: a.target,
       unlockedAt: r?.unlockedAt?.toISOString() ?? null,
+      ...('left' in a && r?.unlockedAt == null ? { left: a.left } : {}),
     };
   });
 }

@@ -31,6 +31,7 @@ import {
 } from '../db/schema.ts';
 import { achievementSteps } from './achievements.ts';
 import { applyAchievementSteps } from './achievements-store.ts';
+import { syncFieldAchievements } from './field-achievements.ts';
 import { factSteps, type SeatFacts } from './facts.ts';
 import { applyGoals } from './goals-store.ts';
 import { leaguePoints } from './league.ts';
@@ -414,6 +415,7 @@ async function runJob(tx: Tx, matchId: string, context: MetaJobContext): Promise
         }),
         m.finishedAt,
       );
+      unlocked.push(...(await syncFieldAchievements(tx, me, m.finishedAt, matchId)));
     }
     // Scenario audit g6 G3-H1: what the match gave, for the results screen (the room reads it with the league).
     const gained = r.xp + goals.xp;

@@ -81,4 +81,12 @@
     box-shadow: none;
     outline: 3px dashed var(--group-e);
   }
+  .frame-ring[data-frame='frame.sails'] {
+    box-shadow: none;
+    outline: 3px solid var(--group-e);
+  }
+  .frame-ring[data-frame='frame.wind-rose'] {
+    box-shadow: none;
+    outline: 4px double var(--group-f);
+  }
 }
