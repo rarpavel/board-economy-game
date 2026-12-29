@@ -16,6 +16,7 @@ import { APP_ORIGIN, createAuth, OTP_EXPIRES_SEC } from './auth/auth.ts';
 import { loginEmailFromEnv } from './auth/login-email.ts';
 import { authSecretsFromEnv } from './auth/secrets.ts';
 import { capacityFromEnv } from './capacity.ts';
+import { rolePickFloor } from './deal.ts';
 import { watchGateFromEnv } from './watch.ts';
 import { devEmailCodesFromEnv, loginsOf, socialLoginsFromEnv } from './auth/logins.ts';
 import { billingFakeFromEnv, shopEnabledFromEnv } from './shop/billing.ts';
@@ -86,6 +87,17 @@ if (scale !== 1) {
   const t0 = Date.now();
   MatchRoom.now = () => t0 + Math.floor((Date.now() - t0) / scale);
   MatchRoom.timeScale = scale;
+}
+// Issue 341: the client's e2e servers give more time to pick a role; never in production.
+const rolePickMin = Number(process.env['ROLE_PICK_MIN_SEC'] ?? '0');
+if (rolePickMin !== 0) {
+  if (
+    process.env['NODE_ENV'] === 'production' ||
+    !(Number.isInteger(rolePickMin) && rolePickMin > 0)
+  ) {
+    throw new Error('ROLE_PICK_MIN_SEC is a test knob: whole seconds, not in production');
+  }
+  rolePickFloor.sec = rolePickMin;
 }
 MatchRoom.capacity = capacityFromEnv(process.env);
 const env = (name: string): string | null => {

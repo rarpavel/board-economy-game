@@ -54,6 +54,13 @@ export const LEARNING = {
   rolePickSec: 20,
 } as const;
 
+/**
+ * Test knob (ROLE_PICK_MIN_SEC, main.ts): the role pick lasts at least this long, s. The client's e2e tests pick a role
+ * on software-drawn pages: on a slow CI runner the board alone takes most of the 10 s (nightly of 29.12, issue 341).
+ * 0 in production: the pick keeps its D122 time.
+ */
+export const rolePickFloor = { sec: 0 };
+
 /** D122 first auction: at least 20 s (D61; the player's match history is not known yet, so every match). */
 export const FIRST_AUCTION_SEC = 20;
 
@@ -93,7 +100,7 @@ export function matchSetup(seats: number, host: HostSettings = {}): MatchSetup {
     auctionSec: pick(base.auctionSec, LEARNING.auctionSec),
     // D122/D61 «перший аукціон ≥ 20 с» wins over the learning 15 s: a newcomer's first auction is the slowest one.
     firstAuctionSec: pick(FIRST_AUCTION_SEC, LEARNING.auctionSec),
-    rolePickSec: pick(base.rolePickSec, LEARNING.rolePickSec),
+    rolePickSec: Math.max(pick(base.rolePickSec, LEARNING.rolePickSec), rolePickFloor.sec),
     tradeTtlSec: pick(base.tradeTtlSec, LEARNING.tradeTtlSec),
     debtTimerSec: pick(base.debtTimerSec, LEARNING.debtSec),
   };

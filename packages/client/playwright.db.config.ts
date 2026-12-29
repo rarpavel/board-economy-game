@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { LEGAL_VERSION } from './src/legal/links.ts';
 import { LEGAL_SEEN_KEY } from './src/legal/seen.ts';
+import { ROLE_PICK_MIN_SEC } from './playwright.config.ts';
 
 /**
  * e2e against a game server with Postgres (DATABASE_URL) and the development stand-ins: the fake billing provider
@@ -43,6 +44,7 @@ export default defineConfig({
       command: 'pnpm --filter @rollisle/server start',
       env: {
         PORT: String(DB_SERVER_PORT),
+        ROLE_PICK_MIN_SEC,
         BILLING_FAKE: '1',
         DEV_EMAIL_CODES: '1',
         DEV_PROGRESS: '1',

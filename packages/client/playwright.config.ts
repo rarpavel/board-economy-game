@@ -12,6 +12,11 @@ const WEB_PORT = 5183;
 /** A second pair for tests that need known dice: the server's e2e entry point with scripted randomness. */
 const SCRIPTED_SERVER_PORT = 2578;
 const SCRIPTED_WEB_PORT = 5184;
+/**
+ * The role pick of the servers that play on real dice, s (the product's is 10): a slow CI runner draws the board through
+ * most of the 10 s, and the room gave a role before the click landed (nightly of 29.12, six tests, issue 341).
+ */
+export const ROLE_PICK_MIN_SEC = '30';
 /** The UI kit's pinned text rendering (playwright.kit.config.ts), so pixel baselines made in an agent's container hold on CI. */
 const FONTCONFIG_FILE = fileURLToPath(new URL('./e2e/fonts/fonts.conf', import.meta.url));
 
@@ -19,7 +24,7 @@ const FONTCONFIG_FILE = fileURLToPath(new URL('./e2e/fonts/fonts.conf', import.m
 const SERVERS = [
   {
     command: 'pnpm --filter @rollisle/server start',
-    env: { PORT: String(SERVER_PORT) },
+    env: { PORT: String(SERVER_PORT), ROLE_PICK_MIN_SEC },
     port: SERVER_PORT,
     reuseExistingServer: false,
   },
@@ -54,7 +59,10 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   // The UI kit's baselines run on their own config, with a fixed font rendering (playwright.kit.config.ts).
   testIgnore: '**/ui-kit*.e2e.ts',
-  timeout: 30_000,
+  // The bound on a whole test. A GitHub runner draws the board about 2.5 times slower than a desktop, and a test with
+  // three browsers in one room took over 30 s there with every step in time (nightly of 29.12). Each check keeps its own
+  // bound below; this one only stops a test that hangs.
+  timeout: process.env['CI'] ? 90_000 : 30_000,
   // Round 2 C1: decisions show once the board has played the roll, up to the hold cap (3.8 s) plus the card's fade,
   // and a CI runner draws the board slowly, so 5 s from a click is too tight for the next card.
   expect: { timeout: 10_000 },

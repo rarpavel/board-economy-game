@@ -24,7 +24,9 @@ async function relay(page: Page): Promise<{ mute(): void }> {
     });
     ws.onClose(() => {
       live.delete(ws);
-      // A black hole carries no close to the server either: its own ping ends the old socket.
+      // A black hole carries no close to the server either. On a real one the server's ping ends the old socket in under
+      // 10 s; here Playwright's own socket keeps answering it, so the server holds the old one for its full 15 s wait and
+      // the client then comes back by seat: the longest way back.
       if (!muted.has(ws)) void server.close();
     });
     server.onClose((code, reason) => {
@@ -46,7 +48,7 @@ async function relay(page: Page): Promise<{ mute(): void }> {
 }
 
 test('a silent socket is noticed and the player comes back', async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const host = await (await browser.newContext()).newPage();
   const guest = await (await browser.newContext()).newPage();
   try {
@@ -71,7 +73,7 @@ test('a silent socket is noticed and the player comes back', async ({ browser })
     const guestRow = host.locator(`[data-testid=player][data-seat="${seat}"]`);
     await expect(guestRow).toHaveAttribute('data-connected', 'true', { timeout: 40_000 });
     await expect(match).toHaveAttribute('data-seat', seat);
-    await expect(guest.getByText("Відновлюємо зв'язок…")).toHaveCount(0, { timeout: 20_000 });
+    await expect(guest.getByText("Відновлюємо зв'язок…")).toHaveCount(0, { timeout: 45_000 });
   } finally {
     await host.context().close();
     await guest.context().close();

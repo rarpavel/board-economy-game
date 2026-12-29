@@ -5,6 +5,7 @@
  * card away and takes the camera back to the whole board.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
 import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
@@ -53,6 +54,8 @@ async function startMatch(page: Page): Promise<void> {
   await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', {
     timeout: 20_000,
   });
+  // The island still moves up for «Кинути»: a cell read before that is not where the tap lands.
+  await cameraAtRest(page);
 }
 
 test('phone: a tapped cell comes up above its card in the slot; the card takes its own taps', async ({
