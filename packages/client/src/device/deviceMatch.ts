@@ -1,0 +1,57 @@
+/**
+ * The match on this device (spec §25 З980): what the hub and the match screen need to know without loading the code
+ * that runs it (`deviceLink.ts`). The match is kept only here; nothing of it goes to the server (D1243).
+ */
+import { ENGINE_VERSION } from '@rollisle/engine';
+import { ChallengeId } from '@rollisle/protocol';
+import { deviceStorage } from '../app/storage.ts';
+
+export const DEVICE_MATCH_KEY = 'rl.deviceMatch';
+
+export const isDeviceMatch = (matchId: string): boolean => matchId.startsWith('device-');
+
+/** What the card «Продовжити» shows of an unfinished match. */
+export interface SavedDeviceMatch {
+  readonly challenge: ChallengeId | null;
+  readonly round: number;
+}
+
+/** The unfinished match of this device, or null. One of other rules cannot go on, so it is not offered. */
+export function savedDeviceMatch(
+  storage: Pick<Storage, 'getItem'> = deviceStorage(),
+): SavedDeviceMatch | null {
+  try {
+    const s = JSON.parse(storage.getItem(DEVICE_MATCH_KEY) ?? 'null') as {
+      readonly v?: unknown;
+      readonly engine?: unknown;
+      readonly matchId?: unknown;
+      readonly setup?: { readonly id?: unknown };
+      readonly state?: { readonly round?: unknown; readonly status?: unknown };
+    } | null;
+    const round = s?.state?.round;
+    if (s?.v !== 1 || s.engine !== ENGINE_VERSION || typeof s.matchId !== 'string') return null;
+    if (typeof round !== 'number' || s.state?.status === 'finished') return null;
+    const id = ChallengeId.safeParse(s.setup?.id);
+    return { challenge: id.success ? id.data : null, round };
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets the saved match; with `matchId` only that one, so a match over in one tab leaves another tab's alone. */
+export function dropDeviceMatch(
+  matchId?: string,
+  storage: Pick<Storage, 'getItem' | 'removeItem'> = deviceStorage(),
+): void {
+  if (matchId !== undefined) {
+    try {
+      const saved = JSON.parse(storage.getItem(DEVICE_MATCH_KEY) ?? 'null') as {
+        readonly matchId?: unknown;
+      } | null;
+      if (saved !== null && saved.matchId !== matchId) return;
+    } catch {
+      // Unreadable: nobody can go on with it.
+    }
+  }
+  storage.removeItem(DEVICE_MATCH_KEY);
+}

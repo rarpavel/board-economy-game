@@ -52,6 +52,8 @@ export interface MatchMenuProps {
   readonly round?: number | undefined;
   /** Spec §25 З950: leaving ends the challenge; «Здатися» would be the same thing twice. */
   readonly challenge?: boolean;
+  /** Spec §25 З980: the match runs on this device; leaving keeps it here to go on with later. */
+  readonly device?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -83,6 +85,7 @@ export function MatchMenu({
   soloPause,
   round,
   challenge = false,
+  device = false,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -264,7 +267,9 @@ export function MatchMenu({
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         description={
-          challenge ? (
+          device && ask === 'leave' && playing ? (
+            t('ui.device.leaveInfo')
+          ) : challenge ? (
             t('ui.challenge.leaveInfo')
           ) : ask === 'leave' ? (
             out || !playing ? (
@@ -285,7 +290,7 @@ export function MatchMenu({
         cancelLabel={t('ui.match.cancel')}
         onConfirm={confirm}
         onCancel={() => setAsk('none')}
-        danger={!(ask === 'leave' && out)}
+        danger={!(ask === 'leave' && (out || device))}
         testId="match-confirm"
       />
     </>

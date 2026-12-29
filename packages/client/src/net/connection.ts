@@ -313,7 +313,20 @@ export function socketLive(room: {
   return room.connection?.isOpen === true && !room.reconnection.isReconnecting;
 }
 
-export class RoomConnection {
+/** What the app does with a match, wherever it runs: in a room (`RoomConnection`) or on this device (З980). */
+export interface MatchLink {
+  readonly matchId: string;
+  shortenReconnect(): void;
+  sendAction(seatId: number, action: ClientIntent, clientActionId?: string): string;
+  sendHost(cmd: HostCommand): void;
+  tapHost(cmd: HostCommand): boolean;
+  sendSeat(cmd: SeatCommand): void;
+  sendReact(id: ReactionId): void;
+  sendRematch(): void;
+  leave(): Promise<void>;
+}
+
+export class RoomConnection implements MatchLink {
   /** Set by `leave()`: the close that follows is ours and is not reported. */
   private leaving = false;
 

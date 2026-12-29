@@ -1537,6 +1537,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.challenge.leaveInfo': 'This challenge will end. You can start it again any time',
   'ui.news.challenges': 'Challenges: short games against bots with one goal',
   // texts z970 §4.445 Поради після партії
+  'ui.device.leaveInfo': 'The match stays on this device; go on with it from the home screen',
+  'ui.device.noRewards': 'A match without internet: no XP, rewards, league or statistics',
   'ui.advice.title': 'Advice after the match',
   'ui.advice.open': 'Show advice',
   'ui.advice.busy': 'Going through the match…',

@@ -12,7 +12,8 @@ Yes. What a match needs besides Colyseus already sat in modules with an injected
 server keeps files of the same names that re-export them. The only new logic is a thin orchestrator for one person and
 bots (`device.ts`, about 250 lines): the server's `match-room.ts` stays untouched, because it is tied to seats, rejoins,
 storage and substitutes, none of which a match on the device has. So the rules, timers, bots and what a seat may see
-have one copy; the order in which they are called exists twice, and a test plays the same script through both.
+have one copy. The order in which they are called exists twice; `device.test.ts` plays whole matches and
+lays every challenge through the device's copy.
 
 ## Decisions
 
@@ -20,11 +21,15 @@ have one copy; the order in which they are called exists twice, and a test plays
   protocol does not change.
 - **No reward (D1240).** A match without the server gives no XP, rewards, league or statistics: it could be faked. The
   player reads that before the start.
-- **No timers (D1241).** One person at the table; the match waits, and stands still while the tab is hidden.
+- **No timers (D1241).** One person at the table; decisions wait, an auction closes on its own
+  as in a room without timers, and the match stands still while the tab is hidden or the device sleeps.
 - **Randomness (D1242).** `crypto.getRandomValues` with rejection sampling, never `Math.random`. The rule «only
   crypto.randomInt on the server» holds for every match the server counts.
-- **Saved on the device only (D1243).** State, timers and how the table was set, after every change. Dropped when the
-  match ends, the player leaves, or `ENGINE_VERSION` differs. Nothing goes to the server.
+- **Saved on the device only (D1243).** State, timers and how the table was set, after every change. Leaving
+  keeps it, so the player can go on. Dropped when the match ends, a challenge is decided, another device match starts, or
+  `ENGINE_VERSION` differs. Nothing goes to the server. Two tabs
+  that go on with the same match both save it, and the last change stays; a match over in one tab leaves another match
+  alone.
 - **Where it shows (D1244).** Only when the browser is offline, the server did not answer or has no room, or an
   unfinished device match exists.
 - **Opening without a network (D1245).** The service worker asks the network first, always. The copy is used only when

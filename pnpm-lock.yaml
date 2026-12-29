@@ -71,6 +71,9 @@ importers:
       '@rollisle/skins':
         specifier: workspace:*
         version: link:../skins
+      '@rollisle/table':
+        specifier: workspace:*
+        version: link:../table
       '@sentry/browser':
         specifier: 11.28.0
         version: 11.28.0

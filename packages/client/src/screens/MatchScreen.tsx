@@ -141,7 +141,7 @@ import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { botsCutOf, markJoined, markResultSeen } from '../net/lastResult.ts';
 import { ChallengeGoal, type ChallengeRun } from '../challenges/ChallengeGoal.tsx';
-import { useGoalsBefore } from '../match/rewards.ts';
+import { useGoalsBefore, type RewardsLoader } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
   readonly session: RoomSession;
@@ -172,10 +172,14 @@ export interface MatchScreenProps {
   readonly ownNick?: string | null;
   /** Spec §25 З950: the match is a challenge; its goal and end replace the place, the results and the rematch. */
   readonly challenge?: ChallengeRun;
+  /** Spec §25 З980: the match runs on this device; the server knows nothing of it, so nothing is asked or told. */
+  readonly device?: boolean;
 }
 
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
+/** З980: a match on the device gives nothing, so nothing is asked of the server. */
+const noRewards: RewardsLoader = () => Promise.resolve({ progress: null, goals: null });
 
 export function MatchScreen({
   session,
@@ -194,6 +198,7 @@ export function MatchScreen({
   onPlayAgain,
   ownNick,
   challenge,
+  device = false,
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
@@ -241,7 +246,7 @@ export function MatchScreen({
   );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(tabStorage(), session.matchId);
-  useHintAnalytics(session, firstGame, challenge !== undefined);
+  useHintAnalytics(session, firstGame, challenge !== undefined || device);
   const why = useWhy(session, feed, firstGame);
   /** Round 2 (u3 M2 / u5 H5): the match's news in the kit's stack, up to three at once, each entering. */
   const { toasts, push: pushToast, dismiss: dismissToast } = useToastQueue();
@@ -353,15 +358,16 @@ export function MatchScreen({
     session.matchId,
     state?.status === 'playing' &&
       (session.welcome?.seat ?? null) !== null &&
-      challenge === undefined,
+      challenge === undefined &&
+      !device,
   );
   const isChallenge = challenge !== undefined;
   useEffect(() => {
-    // A challenge has no result on the server to tell about later (З950).
-    if (session.matchId === '' || isChallenge) return;
+    // A challenge (З950) or a match on the device (З980) has no result on the server to tell about later.
+    if (session.matchId === '' || isChallenge || device) return;
     if (resultsShown) markResultSeen(session.matchId);
     else markJoined(session.matchId);
-  }, [session.matchId, resultsShown, isChallenge]);
+  }, [session.matchId, resultsShown, isChallenge, device]);
   // Retention audit r3 L7 (З443): a match with no other person may have had its XP cut as the day's 4th bots-only one.
   const botsOnly = (session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1;
   const matchId = session.matchId;
@@ -1188,6 +1194,7 @@ export function MatchScreen({
   const together =
     state !== null &&
     !isChallenge &&
+    !device &&
     rematchTogetherOpen(
       state,
       presenceBySeat(session.presence),
@@ -1196,7 +1203,7 @@ export function MatchScreen({
       session.timers?.clockMs ?? 0,
     );
   const callable =
-    hudState === null || isChallenge
+    hudState === null || isChallenge || device
       ? new Set<number>()
       : callableSeats(
           hudState,
@@ -1634,7 +1641,7 @@ export function MatchScreen({
   // Plan «Аналітика гравців» (texts-v1 §10 `game_leave`): where players drop a running match, by surrender or exit.
   const trackLeave = (kind: 'surrender' | 'leave'): void => {
     // Only a seat still in play: a spectator, or a seat that surrendered and now exits, does not count twice.
-    if (state?.status !== 'playing' || !stillPlaying || isChallenge) return;
+    if (state?.status !== 'playing' || !stillPlaying || isChallenge || device) return;
     analytics().track('game_leave', { match_id: session.matchId, kind, round: state.round });
   };
   const leaveMatch = (): void => {
@@ -1674,6 +1681,7 @@ export function MatchScreen({
       watching={session.watching}
       {...(onWatch === undefined ? {} : { onWatch })}
       challenge={isChallenge}
+      device={device}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
@@ -1889,6 +1897,11 @@ export function MatchScreen({
             aside={
               <>
                 {rest.card && <BreakCard onOk={rest.ackCard} />}
+                {device && (
+                  <p className="meta" data-testid="device-no-rewards">
+                    {t('ui.device.noRewards')}
+                  </p>
+                )}
                 <PushAsk withFriend={people.withFriend} />
               </>
             }
@@ -1899,7 +1912,8 @@ export function MatchScreen({
             xpZero={session.xpZero}
             roleGain={session.roleGain}
             appearance={appearanceMap(session.appearance, 'seat')}
-            {...(matchId !== '' && session.welcome?.seat != null
+            {...(device ? { loadRewards: noRewards } : {})}
+            {...(matchId !== '' && !device && session.welcome?.seat != null
               ? {
                   story: (
                     <MatchStory

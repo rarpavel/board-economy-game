@@ -1,0 +1,508 @@
+/**
+ * A match on the player's own device (spec §25 З980): one person and bots, no server. It runs the same match, timers,
+ * bots and projections as the server's room and speaks the room's messages (protocol 8), so the screens do not know the
+ * difference. Only the order of calls lives here, as in the room's `fireDue` / `afterChange` / `takeAction`; what a
+ * room needs for several people, rejoins, storage and rewards has no place in it.
+ *
+ * «Без таймерів» always (D1241): decisions wait for the person, an auction still closes on its own as in a room, and the
+ * match stands while the tab is hidden or the device sleeps. The match is kept by
+ * `save` after every change (D1243) and `null` is saved when it is over.
+ */
+import { createBot, dealStyles, type BotLevel, type BotStyle, type Rng } from '@rollisle/bots';
+import {
+  ENGINE_VERSION,
+  type MatchState,
+  type SeatId,
+  type SystemAction,
+  type Viewer,
+} from '@rollisle/engine';
+import {
+  ActionEnvelope,
+  ClientActionId,
+  MAX_LIMIT_MIN,
+  PROTOCOL_VERSION,
+  type ChallengeId,
+  type RoomSkinId,
+  type SeatCommand,
+} from '@rollisle/protocol';
+import { challengeById, CHALLENGE_YOU, layChallenge } from '@rollisle/protocol/challenges';
+import { dealStart, matchSetup } from './deal.ts';
+import { Match } from './match.ts';
+import {
+  emergencyNotices,
+  eventMessages,
+  historyMessage,
+  keepRecent,
+  noticeMessages,
+  stateMessage,
+  timeoutNotice,
+  type EventBatch,
+  type EventsMessage,
+  type HistoryMessage,
+  type Notice,
+  type Outgoing,
+} from './outbound.ts';
+import { shuffle } from './random.ts';
+import { BOT_DELAY_MS, BOT_ROUTINE_DELAY_MS, RoomBots } from './room-bots.ts';
+import { RoomTimers, type TimersSnapshot } from './timers.ts';
+import { TradeGate } from './trade-gate.ts';
+
+/** What the person chose before the start. */
+export type DeviceSetup =
+  | {
+      readonly kind: 'solo';
+      /** The person and the bots, 2–5. */
+      readonly seats: number;
+      readonly limitMin?: number | undefined;
+      readonly level: BotLevel;
+    }
+  | { readonly kind: 'challenge'; readonly id: ChallengeId };
+
+/** An unfinished match as the device keeps it. Read back only by the same engine (`savedMatch`). */
+export interface DeviceSave {
+  readonly v: 1;
+  readonly engine: string;
+  readonly matchId: string;
+  readonly setup: DeviceSetup;
+  readonly skin: RoomSkinId;
+  readonly you: SeatId;
+  readonly state: MatchState;
+  readonly timers: TimersSnapshot;
+  /** The last events, for the journal on the screen. */
+  readonly recent: readonly EventBatch[];
+}
+
+export interface DeviceHost {
+  readonly rng: Rng;
+  readonly now: () => number;
+  /** Runs `fn` after `ms`; the returned function cancels it. */
+  readonly schedule: (fn: () => void, ms: number) => () => void;
+  readonly newId: () => string;
+  readonly send: (msg: Outgoing | EventsMessage | HistoryMessage) => void;
+  /** `null` when there is nothing to go on with. */
+  readonly save: (match: DeviceSave | null) => void;
+}
+
+/** Events kept for the journal after the page is opened again: as many as one `history` message holds. */
+const RECENT_KEPT = 64;
+/** After a refused step of the table itself (a bug) it tries again this much later instead of at once. */
+const RETRY_MS = 1000;
+/** A step this late was not a slow tab: the device slept, and the match does not count that time. */
+const SLEPT_MS = 30_000;
+/** Answers of the turn's own player that start its auto-end window at once (D267), as in the room. */
+const TURN_ANSWERS: ReadonlySet<string> = new Set([
+  'ROLL',
+  'JAIL_PAY',
+  'JAIL_USE_PASS',
+  'BUY',
+  'DECLINE_BUY',
+  'CARD_CHOOSE',
+]);
+
+/** The saved match when this build can go on with it (the rules must be the very same), else null. */
+export function savedMatch(raw: unknown): DeviceSave | null {
+  const s = raw as Partial<DeviceSave> | null | undefined;
+  return s?.v === 1 &&
+    s.engine === ENGINE_VERSION &&
+    typeof s.matchId === 'string' &&
+    s.state?.status !== undefined &&
+    s.state.status !== 'finished'
+    ? (s as DeviceSave)
+    : null;
+}
+
+export class DeviceTable {
+  readonly matchId: string;
+  private readonly host: DeviceHost;
+  private readonly setup: DeviceSetup;
+  private readonly skin: RoomSkinId;
+  private readonly you: SeatId;
+  private readonly match: Match;
+  private readonly timers: RoomTimers;
+  private readonly bots: RoomBots;
+  private readonly gate: TradeGate;
+  private readonly styles: ReadonlyMap<SeatId, BotStyle>;
+  private recent: readonly EventBatch[];
+  private cancelWake: (() => void) | null = null;
+  /** When the planned step was to run; null = nothing planned. */
+  private wakeAt: number | null = null;
+  private retryAt = 0;
+  private closed = false;
+
+  private constructor(
+    host: DeviceHost,
+    at: Omit<DeviceSave, 'v' | 'engine' | 'state' | 'timers'>,
+    match: Match,
+    timers: RoomTimers,
+  ) {
+    this.host = host;
+    this.matchId = at.matchId;
+    this.setup = at.setup;
+    this.skin = at.skin;
+    this.you = at.you;
+    this.recent = at.recent;
+    this.match = match;
+    this.timers = timers;
+    timers.setPeople([at.you]);
+    const { settings, seats } = match.state;
+    this.gate = new TradeGate(settings.tradeCooldownSec * 1000, match.state);
+    const level = at.setup.kind === 'challenge' ? challengeById(at.setup.id).bots : at.setup.level;
+    const botSeats = seats.map((x) => x.seat).filter((seat) => seat !== at.you);
+    this.styles = level === 'expert' ? dealStyles(at.matchId, botSeats) : new Map();
+    this.bots = new RoomBots(
+      new Map(botSeats.map((seat) => [seat, createBot(level, this.styles.get(seat))])),
+      [at.you],
+      BOT_DELAY_MS,
+      () => null,
+      BOT_ROUTINE_DELAY_MS,
+    );
+  }
+
+  static start(host: DeviceHost, setup: DeviceSetup, skin: RoomSkinId): DeviceTable {
+    const { rng } = host;
+    const challenge = setup.kind === 'challenge' ? challengeById(setup.id) : null;
+    const seats = setup.kind === 'challenge' ? 1 + (challenge?.rivals.length ?? 0) : setup.seats;
+    const { settings, timing, config } = matchSetup(seats, {
+      noTimers: true,
+      limitMin: setup.kind === 'challenge' ? MAX_LIMIT_MIN : setup.limitMin,
+    });
+    const people = ['human-0', ...Array.from({ length: seats - 1 }, (_, i) => `bot-${i}`)];
+    // The person of a challenge sits first (З950); elsewhere the turn order is drawn, as in a room.
+    const seatOrder = challenge === null ? shuffle(rng, people) : people;
+    const you = challenge === null ? (seatOrder.indexOf('human-0') as SeatId) : CHALLENGE_YOU;
+    const match = Match.start(
+      dealStart({ settings, timing, config }, seatOrder, rng),
+      rng,
+      null,
+      [],
+      [you],
+    );
+    if (challenge !== null) match.prepare((state) => layChallenge(state, challenge));
+    const table = new DeviceTable(
+      host,
+      { matchId: `device-${host.newId()}`, setup, skin, you, recent: [] },
+      match,
+      new RoomTimers(settings, host.now(), timing),
+    );
+    table.welcome();
+    table.afterChange(match.drainEvents());
+    return table;
+  }
+
+  /** Goes on with a match `savedMatch` gave; throws when its state is not one this build can show. */
+  static resume(host: DeviceHost, saved: DeviceSave): DeviceTable {
+    const { state } = saved;
+    const { timing } = matchSetup(state.seats.length, {
+      noTimers: true,
+      limitMin: state.settings.matchLimitMin,
+    });
+    const table = new DeviceTable(
+      host,
+      saved,
+      Match.resume(state, host.rng),
+      RoomTimers.restore(state.settings, host.now(), saved.timers, timing),
+    );
+    // Checked before anything is sent: a broken save fails here, not on the screen.
+    const now = stateMessage(state, table.viewer);
+    const history = historyMessage(saved.recent, state, table.viewer);
+    table.welcome();
+    host.send(now);
+    if (history !== null) host.send(history);
+    table.afterChange([]);
+    return table;
+  }
+
+  /** The person's action; the answer comes as `accepted` or `rejected`, like the room's. */
+  act(raw: unknown): void {
+    if (this.closed) return;
+    const id = ClientActionId.safeParse(
+      (raw as { clientActionId?: unknown } | null)?.clientActionId,
+    );
+    const reject = (code: Extract<Outgoing, { type: 'rejected' }>['code']): void =>
+      this.host.send({ type: 'rejected', clientActionId: id.success ? id.data : null, code });
+    try {
+      this.take(raw, reject);
+    } catch (e) {
+      console.error('device match: action failed', e);
+      reject('INTERNAL_ERROR');
+    }
+  }
+
+  private take(
+    raw: unknown,
+    reject: (code: Extract<Outgoing, { type: 'rejected' }>['code']) => void,
+  ): void {
+    // An action comes from a visible tab.
+    this.setHidden(false);
+    this.skipSleep();
+    this.fireDue();
+    const parsed = ActionEnvelope.safeParse(raw);
+    if (!parsed.success) return reject('INVALID_MESSAGE');
+    const { seatId, clientActionId, action } = parsed.data;
+    if (seatId !== this.you) return reject('NOT_YOUR_SEAT');
+    const before = this.match.state;
+    if (
+      !this.match.answered(seatId, clientActionId) &&
+      this.gate.refuses(before, seatId, action, this.host.now())
+    )
+      return reject('TRADE_COOLDOWN');
+    const outcome = this.match.submit(seatId, clientActionId, action);
+    if (!outcome.ok) return reject(outcome.code);
+    if (outcome.seq > before.seq) {
+      this.match.advance([this.you]);
+      const batches = this.match.drainEvents();
+      const ownAction = before.turn?.seat === seatId && TURN_ANSWERS.has(action.type);
+      this.afterChange(batches, [], batches, ownAction);
+    }
+    this.host.send({ type: 'accepted', clientActionId, seq: outcome.seq });
+  }
+
+  /** The tab's state; every other word about a seat is for a table with people or timers. */
+  seat(cmd: SeatCommand): void {
+    if (cmd.type === 'presence') this.setHidden(cmd.state === 'background');
+    else if (cmd.type === 'continue') this.setHidden(false);
+  }
+
+  /** Stops for good. What was saved stays as it is. */
+  close(): void {
+    this.closed = true;
+    this.cancelWake?.();
+    this.cancelWake = null;
+  }
+
+  private get viewer(): Viewer {
+    return { kind: 'seat', seat: this.you };
+  }
+
+  private setHidden(hidden: boolean): void {
+    const { state } = this.match;
+    if (this.closed || state.status === 'finished' || hidden === this.timers.standingStill) return;
+    const now = this.host.now();
+    this.timers.sync(state, now);
+    this.timers.stand(hidden, now);
+    if (!hidden) {
+      this.timers.sync(state, now);
+      this.bots.sync(state, now, this.timers.botsMayActAt);
+    }
+    this.host.send({
+      type: 'notice',
+      seq: state.seq,
+      notice: { kind: hidden ? 'soloPause' : 'resumed' },
+    });
+    this.keep();
+    this.sendTimers();
+    this.wakeLater();
+  }
+
+  /** The planned step came. A failure (a bug) must not stop the match: it tries again a little later. */
+  private wake(): void {
+    try {
+      this.skipSleep();
+      this.fireDue();
+    } catch (e) {
+      console.error('device match: step failed', e);
+      this.retryAt = this.host.now() + RETRY_MS;
+      this.wakeLater();
+    }
+  }
+
+  /** The device slept past the planned step: that time is a pause, not play. */
+  private skipSleep(): void {
+    const now = this.host.now();
+    if (this.closed || this.timers.standingStill) return;
+    if (this.wakeAt === null || now - this.wakeAt < SLEPT_MS) return;
+    const { state } = this.match;
+    this.timers.sync(state, this.wakeAt);
+    this.timers.stand(true, this.wakeAt);
+    this.timers.stand(false, now);
+    this.timers.sync(state, now);
+    this.bots.sync(state, now, this.timers.botsMayActAt);
+    this.wakeAt = null;
+  }
+
+  /** Every step whose moment has come: the clock's, then the bots'. */
+  private fireDue(): void {
+    if (this.closed || this.timers.standingStill || this.match.state.status === 'finished') return;
+    const { match, timers, bots, host } = this;
+    const batches: EventBatch[] = [];
+    const notices: Notice[] = [];
+    let fresh: EventBatch[] = [];
+    for (let guard = 0; guard < 100; guard++) {
+      const now = host.now();
+      timers.sync(
+        match.state,
+        now,
+        fresh.flatMap((b) => b.events),
+      );
+      bots.sync(match.state, now, timers.botsMayActAt);
+      fresh = [];
+      if (now < this.retryAt) break;
+      const before = match.state;
+      const step = this.personOut() ? NO_HUMANS : timers.due(before, now, host.rng);
+      if (step !== null) {
+        const r = match.applySystem(step);
+        if (!r.ok) {
+          console.error(`device match: ${step.type} rejected: ${r.code}`);
+          this.retryAt = now + RETRY_MS;
+          break;
+        }
+        const notice = timers.lastDueSilent ? null : timeoutNotice(before, step, match.state.seq);
+        if (notice !== null) notices.push(notice);
+      } else {
+        const move = bots.due(before, now, host.rng);
+        if (move === null) break;
+        // D231: the cooldown holds for bots too; a refused bot decides again after its delay.
+        if (this.gate.refuses(before, move.seat, move.intent, now)) continue;
+        const r = match.submit(move.seat, host.newId(), move.intent);
+        if (!r.ok) {
+          console.error(`device match: bot's ${move.intent.type} rejected: ${r.code}`);
+          continue;
+        }
+      }
+      match.advance([this.you]);
+      fresh = match.drainEvents();
+      batches.push(...fresh);
+    }
+    if (batches.length > 0) this.afterChange(batches, notices, fresh);
+    else this.wakeLater();
+  }
+
+  /** D157: the person is bankrupt or gave up, so the match ends by capital. */
+  private personOut(): boolean {
+    const { state } = this.match;
+    return (
+      state.status === 'playing' &&
+      state.seats.some((x) => x.seat === this.you && x.status !== 'active')
+    );
+  }
+
+  /** `unsynced`: the events the timers have not seen yet. */
+  private afterChange(
+    batches: readonly EventBatch[],
+    notices: readonly Notice[] = [],
+    unsynced: readonly EventBatch[] = batches,
+    ownAction = false,
+  ): void {
+    const { match, timers } = this;
+    const { state } = match;
+    const now = this.host.now();
+    this.gate.observe(
+      state,
+      batches.flatMap((b) => b.events),
+      now,
+    );
+    timers.sync(
+      state,
+      now,
+      unsynced.flatMap((b) => b.events),
+      0,
+      ownAction,
+    );
+    this.bots.sync(state, now, timers.botsMayActAt);
+    this.recent = keepRecent([...this.recent, ...batches], RECENT_KEPT);
+    this.keep();
+    this.wakeLater();
+    const { send } = this.host;
+    for (const b of batches) for (const m of eventMessages(b, state, this.viewer)) send(m);
+    send(stateMessage(state, this.viewer));
+    send(this.presence());
+    this.sendTimers();
+    for (const m of noticeMessages([...notices, ...emergencyNotices(batches)], this.viewer))
+      send(m);
+  }
+
+  private keep(): void {
+    const { state } = this.match;
+    this.host.save(
+      state.status === 'finished'
+        ? null
+        : {
+            v: 1,
+            engine: ENGINE_VERSION,
+            matchId: this.matchId,
+            setup: this.setup,
+            skin: this.skin,
+            you: this.you,
+            state,
+            timers: this.timers.snapshot(),
+            recent: this.recent,
+          },
+    );
+  }
+
+  private wakeLater(): void {
+    this.cancelWake?.();
+    this.cancelWake = null;
+    this.wakeAt = null;
+    const { state } = this.match;
+    if (this.closed || this.timers.standingStill || state.status === 'finished') return;
+    const now = this.host.now();
+    const at = Math.max(
+      this.personOut()
+        ? now
+        : Math.min(
+            this.timers.nextWake(state, now) ?? Number.POSITIVE_INFINITY,
+            this.bots.nextWake() ?? Number.POSITIVE_INFINITY,
+          ),
+      this.retryAt,
+    );
+    if (!Number.isFinite(at)) return;
+    this.wakeAt = at;
+    this.cancelWake = this.host.schedule(() => this.wake(), Math.max(0, at - now));
+  }
+
+  private welcome(): void {
+    const { send } = this.host;
+    send({
+      type: 'welcome',
+      protocolVersion: PROTOCOL_VERSION,
+      matchId: this.matchId,
+      seat: this.you,
+      config: this.match.state.config,
+    });
+    send({ type: 'roomSkin', skin: this.skin });
+    if (this.styles.size > 0)
+      send({
+        type: 'botStyles',
+        seats: [...this.styles].map(([seat, style]) => ({ seat, style })),
+      });
+    send({ type: 'seatSlots', seats: [{ seat: this.you, slot: 0 }] });
+  }
+
+  private presence(): Outgoing {
+    const { state } = this.match;
+    return {
+      type: 'presence',
+      seq: state.seq,
+      seats: state.seats.map(({ seat }) => ({
+        seat,
+        control: seat === this.you ? 'human' : 'bot',
+        connected: true,
+      })),
+    };
+  }
+
+  private sendTimers(): void {
+    const { state } = this.match;
+    const { timers } = this;
+    const now = this.host.now();
+    this.host.send({
+      type: 'timers',
+      seq: state.seq,
+      clockMs: Math.floor(timers.clockMs),
+      limitMs: state.settings.matchLimitMin * 60_000,
+      deadlines: timers.deadlines().map((d) => ({
+        scope: d.scope,
+        seat: d.seat,
+        msLeft: Math.max(0, Math.floor(d.at - now)),
+        ...(d.auto === true ? { auto: true as const } : {}),
+      })),
+      zapas: timers.zapasLeft(),
+      turnBudgetMs: timers.turnBudgetMs,
+      turnBudgetMsLeft:
+        timers.turnBudgetMsLeft === null ? null : Math.floor(timers.turnBudgetMsLeft),
+    });
+  }
+}
+
+const NO_HUMANS = { type: 'SYS_NO_HUMANS' } as const satisfies Partial<SystemAction>;
