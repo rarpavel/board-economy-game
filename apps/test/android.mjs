@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from 'playwright-core';
+import { forgetCopy } from './forget-copy.mjs';
 import { check, keptGuest, startFirstMatch, until } from './play.mjs';
 
 const PKG = 'com.ralevio.rollisle';
@@ -96,6 +97,7 @@ try {
   await settle(4000);
   shot('6-link.png');
 
+  await forgetCopy(page);
   sh(`am force-stop ${PKG}`);
   sh('svc wifi disable; svc data disable');
   await settle(4000);
