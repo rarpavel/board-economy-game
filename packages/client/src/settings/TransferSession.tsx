@@ -3,6 +3,7 @@
  * device. Shown only when this browser has a guest; the code is not kept anywhere but on screen.
  */
 import { useEffect, useRef, useState } from 'react';
+import { copyText } from '../app/copyText.ts';
 import { ENDPOINT, TOKENS } from '../app/endpoint.ts';
 import { startOver } from '../app/sessionCheck.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -73,20 +74,13 @@ export function TransferSession() {
             <span className="fr-code-value num" aria-hidden="true" data-testid="transfer-code-big">
               {result.code}
             </span>
-            {navigator.clipboard !== undefined && (
-              <Button
-                data-testid="transfer-copy"
-                onClick={() =>
-                  void navigator.clipboard.writeText(result.code).then(
-                    () => setCopied(true),
-                    () => setCopied(false),
-                  )
-                }
-              >
-                <Icon name={copied ? 'check' : 'copy'} size={18} />
-                {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
-              </Button>
-            )}
+            <Button
+              data-testid="transfer-copy"
+              onClick={() => void copyText(result.code).then(setCopied)}
+            >
+              <Icon name={copied ? 'check' : 'copy'} size={18} />
+              {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
+            </Button>
           </div>
           <p ref={codeRef} role="status" className="rl-transfer-code" data-testid="transfer-code">
             {t('ui.settings.transfer.code', {

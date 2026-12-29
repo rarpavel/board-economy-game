@@ -18,6 +18,10 @@ import {
   environment as spaceEnvironment,
   groups as spaceGroups,
 } from '@rollisle/skins/packs/space/1.0.0/manifest.json';
+import {
+  environment as steamEnvironment,
+  groups as steamGroups,
+} from '@rollisle/skins/packs/steam/1.0.0/manifest.json';
 import { diceLook } from '../board/looks.ts';
 import {
   diePiece,
@@ -55,6 +59,7 @@ const OWN_BOARDS: Readonly<Record<string, FieldColors>> = {
   'skin.island': packColors(environment, groups),
   'skin.fantasy': packColors(fantasyEnvironment, fantasyGroups),
   'skin.space': packColors(spaceEnvironment, spaceGroups),
+  'skin.steam': packColors(steamEnvironment, steamGroups),
 };
 
 function packColors(

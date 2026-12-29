@@ -25,7 +25,7 @@ sudo docker exec -it rollisle-server-a-1 node packages/server/scripts/support.ts
 
 ## Журнал дій
 
-Після кожного `delete`, `adult` і кожного рішення `moderation.ts` (призупинення, скидання ніка, закрита скарга) допиши рядок у приватний журнал «Rollisle ops log» у менеджері паролів: час UTC, команда, id гравця. Без пошти й ніка. Копія бази цих дій після свого часу не знає: після відновлення їх повторюють за журналом ([disaster-recovery.md](disaster-recovery.md), «After a recovery»).
+Після кожного `delete`, `adult` і кожного рішення `moderation.ts` (призупинення, скидання ніка, закрита скарга) допиши рядок у приватний журнал «Rollisle ops log» у менеджері паролів: час UTC, команда, id гравця. Без пошти й ніка. Копія бази цих дій після свого часу не знає: після відновлення їх повторюють за журналом, крім `delete`, який відновлення повторює саме (З830; [disaster-recovery.md](disaster-recovery.md), «After a recovery»).
 
 ## Лист «Rollisle: проблема»
 

@@ -14,6 +14,7 @@ import islandStill from './hub/still-island.webp';
 import rock from './hub/rock.webp';
 import ship from './hub/ship.webp';
 import spaceStill from './hub/still-space.webp';
+import steamStill from './hub/still-steam.webp';
 import uaStill from './hub/still-ua.webp';
 
 interface Still {
@@ -29,6 +30,7 @@ const STILLS: Readonly<Record<string, Still>> = {
   'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
   'skin.fantasy': { src: fantasyStill, water: 'var(--hub-water-fantasy)' },
   'skin.space': { src: spaceStill, water: 'var(--hub-water-space)', sky: true },
+  'skin.steam': { src: steamStill, water: 'var(--hub-water-steam)' },
 };
 
 /** The still of a field that has one (round-3 audit u1 M8: «Скіни» shows it on the field's tile); null otherwise. */

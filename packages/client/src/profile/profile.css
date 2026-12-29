@@ -129,10 +129,66 @@
     flex-direction: column;
     gap: var(--space-2);
   }
-  .profile-history li {
+  /* З750: the whole row opens the match. */
+  .profile-history .history-open {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0;
+    text-align: start;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    text-decoration: none;
+  }
+  .history-text {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+  }
+  .history-go {
+    flex: none;
+    transform: scaleX(-1);
+    color: var(--ink-muted);
+  }
+  .past-lines {
+    margin: 0;
+  }
+  .past-match {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: 10px 12px;
+    border-radius: var(--r-md);
+    background: var(--card);
+    box-shadow: var(--e1);
+  }
+  .past-seats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .past-seats li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+  .past-seats .me {
+    font-weight: 800;
+  }
+  .past-seats .nick {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .past-seats .num {
     font-variant-numeric: tabular-nums;
   }
   /* З650: «Твоя статистика», a number over its name, two in a row. */
