@@ -112,6 +112,10 @@ try {
   await page.locator('#again').click();
   await page.waitForURL(`${SITE}/**`);
   console.log('ok: «Спробувати ще» opens the game');
+  // The game installs its service worker again now. Playwright talks to a new worker at once, and an app removed in that
+  // moment breaks the pipe and ends the test.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await settle(8000);
 
   // The file people get is the release build, shrunk by R8 and closed to a debugger: see that it starts and stays up.
   adb('uninstall', PKG);
