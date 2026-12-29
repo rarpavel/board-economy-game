@@ -49,6 +49,7 @@ import { useLayoutClass } from '../layout/useLayoutClass.ts';
 import { Profile } from './Profile.tsx';
 import { Friends } from './Friends.tsx';
 import { ReturnBanner } from './ReturnBanner.tsx';
+import { HubNews } from './HubNews.tsx';
 import { InboxBanner } from './InboxBanner.tsx';
 import { CompanyTile } from './CompanyTile.tsx';
 import { useWeekStart } from '../profile/useWeekStart.ts';
@@ -77,6 +78,7 @@ import { useOnline } from '../net/online.ts';
 import { ChallengeCard, ChallengeSheet } from '../challenges/ChallengeCard.tsx';
 import { NewsCard } from '../news/NewsCard.tsx';
 import { HubStage, useHubStill } from './HubStage.tsx';
+import { usePageEdge } from '../app/pageEdge.ts';
 import {
   DEFAULT_BOTS,
   loadPlayChoice,
@@ -233,7 +235,7 @@ export function Home({
   /** The code the last field join sent: its refusal stays under the field only while the field still holds it. */
   const [sentCode, setSentCode] = useState<string | null>(null);
   const fieldNotice = fieldJoin && (sentCode === null || valid === sentCode) ? notice : null;
-  const fieldError = useRef<HTMLParagraphElement>(null);
+  const fieldError = useRef<HTMLDivElement>(null);
   // A small phone's sheet scrolls: the reason must land in view, with the field just above it.
   // Scenario audit r3 g1 M-1: the line about a character no code has, too (desktop's panel scrolls as well).
   const badCharLine = badChars.join(' ');
@@ -255,6 +257,8 @@ export function Home({
   const rail = layout === 'desktop';
   /** Friend requests waiting, from the inbox poll and «Друзі» (scenario audit g6 G2-H2). */
   const [requests, setRequests] = useState(0);
+  /** З1042: achievements opened since the last visit to «Профіль». */
+  const [freshAch, setFreshAch] = useState(0);
   /** A friend's room invite is on screen: joining it comes before gathering people anew (З730). */
   const [invited, setInvited] = useState(false);
   /** Issue 237: the provider sent the buyer back to `/shop/checkout/{id}`. */
@@ -382,6 +386,8 @@ export function Home({
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // A phone's destinations lie on the page's own background; the hub, also under a panel, shows its water.
+  usePageEdge(checkout === null && (wide || (tab === 'play' && !settings)) ? still.water : null);
   if (checkout !== null) {
     // Round-4 audit u4 M5: the purchase page is a hub page, with the bar (the rail on a desktop) marked at «Скіни».
     const leave = (next: HubTab): void => {
@@ -396,6 +402,7 @@ export function Home({
             current="skins"
             onSelect={leave}
             requests={requests}
+            achievements={freshAch}
             onSettings={() => {
               leave('play');
               setSettings(true);
@@ -408,7 +415,9 @@ export function Home({
             onDone={(to) => leave(to === 'skins' ? 'skins' : 'play')}
           />
         </Suspense>
-        {!rail && <HubTabBar current="skins" onSelect={leave} requests={requests} />}
+        {!rail && (
+          <HubTabBar current="skins" onSelect={leave} requests={requests} achievements={freshAch} />
+        )}
       </div>
     );
   }
@@ -418,7 +427,13 @@ export function Home({
     : tab === 'profile'
       ? {
           label: t('ui.profile.title'),
-          el: <Profile onBack={toPlay} focusAccount={profileFocus} />,
+          el: (
+            <Profile
+              onBack={toPlay}
+              focusAccount={profileFocus}
+              onAchievementsSeen={() => setFreshAch(0)}
+            />
+          ),
         }
       : tab === 'skins'
         ? { label: t('ui.skins.title'), el: skinsScreen() }
@@ -652,24 +667,32 @@ export function Home({
             {t('ui.hub.join')}
           </button>
         </form>
-        {badChars.length > 0 ? (
-          <p ref={fieldError} className="hub-code-error" role="alert" data-testid="code-bad-char">
-            {t('ui.room.codeBadChar', { chars: badCharLine })}
-          </p>
-        ) : (
-          fieldNotice !== null && (
-            <>
-              <p ref={fieldError} className="hub-code-error" role="alert" data-testid="notice">
-                {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
-              </p>
-              {fieldNotice === 'roomFullAsk' && (
-                <p className="hub-code-error" data-testid="notice-hint">
-                  {t('ui.room.fullAsk')}
+        <div ref={fieldError} className="hub-code-lines">
+          {badChars.length > 0 ? (
+            <p className="hub-code-error" role="alert" data-testid="code-bad-char">
+              {t('ui.room.codeBadChar', { chars: badCharLine })}
+            </p>
+          ) : (
+            fieldNotice !== null && (
+              <>
+                <p className="hub-code-error" role="alert" data-testid="notice">
+                  {t(NOTICE[fieldNotice], { email: OPERATOR_EMAIL })}
                 </p>
-              )}
-            </>
-          )
-        )}
+                {/* З1041: a friend code looks the same; nobody but the player knows which one this is. */}
+                {fieldNotice === 'codeInvalid' && (
+                  <p className="hub-code-error" role="status" data-testid="notice-friend-code">
+                    {t('ui.room.maybeFriendCode')}
+                  </p>
+                )}
+                {fieldNotice === 'roomFullAsk' && (
+                  <p className="hub-code-error" data-testid="notice-hint">
+                    {t('ui.room.fullAsk')}
+                  </p>
+                )}
+              </>
+            )
+          )}
+        </div>
       </section>
       {onDevice !== undefined && (
         <TogetherCard
@@ -822,6 +845,7 @@ export function Home({
   const cards = (
     <>
       <DeletionBanner />
+      <HubNews hidden={tab === 'skins'} onAchievements={setFreshAch} />
       <ModerationNotice />
       <GuestBanner
         covered={sub !== null && wide}
@@ -936,6 +960,7 @@ export function Home({
             onSettings={() => setSettings(true)}
             settingsOpen={settings}
             requests={requests}
+            achievements={freshAch}
           />
         )}
         {page ? (
@@ -1044,7 +1069,12 @@ export function Home({
           </main>
         )}
         {!rail && !(page && settings) && (
-          <HubTabBar current={current} onSelect={select} requests={requests} />
+          <HubTabBar
+            current={current}
+            onSelect={select}
+            requests={requests}
+            achievements={freshAch}
+          />
         )}
       </div>
     </>

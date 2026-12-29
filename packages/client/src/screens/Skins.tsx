@@ -15,7 +15,6 @@ import { COSMETICS, type CosmeticItem } from '@rollisle/skins';
 import { analytics } from '../analytics/instance.ts';
 import { ENDPOINT, TOKENS, hubToken } from '../app/endpoint.ts';
 import { isStoreApp } from '../app/nativeApp.ts';
-import { deviceStorage } from '../app/storage.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { equipItem, loadWardrobe } from '../net/appearance.ts';
@@ -41,9 +40,9 @@ import { BuyCard } from '../shop/BuyCard.tsx';
 import { itemName } from '../shop/itemName.ts';
 import { clearPending, pendingCheckout } from '../shop/pendingCheckout.ts';
 import { takeBuyCancelled, takeRetryBuy } from '../shop/retryBuy.ts';
+import { RefundNotice } from '../shop/RefundNotice.tsx';
 import { SkinPreview } from '../shop/SkinPreview.tsx';
 import {
-  boughtItem,
   SKIN_TABS,
   withOffer,
   withoutSales,
@@ -61,17 +60,6 @@ const FOR_SALE = COSMETICS.some((i) => i.price !== undefined);
 
 /** How often «Скіни» asks about a payment still in progress (g6 H2-M2). */
 const PENDING_POLL_MS = 10_000;
-
-/** Refunds the player already acknowledged on this device (scenario audit g6 H2-H1). */
-export const REFUND_SEEN_KEY = 'rl.refundSeen';
-const seenRefunds = (): string[] => {
-  try {
-    const v: unknown = JSON.parse(deviceStorage().getItem(REFUND_SEEN_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-};
 
 export interface SkinsProps {
   readonly onBack: () => void;
@@ -124,7 +112,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
   const [roomSkin, setRoomSkin] = useState(roomSkinPref);
   /** Spec §25 З740: «Випадкове» is on, so no field of the list is the chosen one. */
   const randomField = useRandomField();
-  /** g6 H2-H1: refunded purchases not yet acknowledged; the item went away because the money went back. */
+  /** g6 H2-H1: refunded purchases; the item went away because the money went back. */
   const [refunded, setRefunded] = useState<readonly string[]>([]);
   /** g6 H2-M1/M2: a payment left «обробляється» on this device. */
   const [pending, setPending] = useState(() => pendingCheckout(Date.now()));
@@ -148,8 +136,7 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
     ]);
     setApi(shop);
     setBuyAllowed(allowed);
-    const seen = seenRefunds();
-    setRefunded((wardrobe.refunded ?? []).filter((id) => !seen.includes(id)));
+    setRefunded(wardrobe.refunded ?? []);
     // A refunded field stops being the field of the player's rooms (UX v2 «Повернення коштів»).
     setRoomSkin(forgetUnowned(wardrobe.owned, undefined, undefined, packs));
     const catalogue = withOffer(COSMETICS, offer?.items ?? null);
@@ -433,38 +420,14 @@ export function Skins({ onBack, fetchFn = fetch, onTry, packs }: SkinsProps) {
       {view !== null && view !== 'loading' && (
         <div className="skins-body" {...(buying !== null ? { inert: true } : {})}>
           {cancelled && (
-            <Banner tone="hint" role="status" testId="skins-cancelled" className="skins-refunded">
+            <Banner tone="hint" role="status" testId="skins-cancelled" className="refund-notice">
               <span>{t('ui.shop.cancelledBack')}</span>
               <Button variant="text" onClick={() => setCancelled(false)}>
                 {t('ui.shop.slowOk')}
               </Button>
             </Banner>
           )}
-          {refunded.map((id) => {
-            const item = boughtItem(id);
-            return (
-              <Banner key={id} tone="warn" testId="skins-refunded" className="skins-refunded">
-                <span>
-                  {t('ui.skins.refunded', {
-                    name: item === undefined ? id : itemName(t, locale, item),
-                  })}
-                </span>
-                <Button
-                  variant="text"
-                  data-testid="skins-refunded-ok"
-                  onClick={() => {
-                    deviceStorage().setItem(
-                      REFUND_SEEN_KEY,
-                      JSON.stringify([...seenRefunds(), id]),
-                    );
-                    setRefunded((r) => r.filter((x) => x !== id));
-                  }}
-                >
-                  {t('ui.shop.slowOk')}
-                </Button>
-              </Banner>
-            );
-          })}
+          <RefundNotice refunded={refunded} testId="skins-refunded" />
           <Tabs
             label={t('ui.skins.title')}
             items={tabs}

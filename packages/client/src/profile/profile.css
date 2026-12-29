@@ -389,6 +389,11 @@
     flex: 1;
     min-width: 0;
   }
+  /* «Нове» keeps its own width under the name. */
+  .ach .rl-badge {
+    align-self: start;
+    justify-self: start;
+  }
   .ach-medal {
     flex: none;
     display: grid;
