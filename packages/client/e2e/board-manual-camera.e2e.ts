@@ -4,6 +4,7 @@
  * under «+» and «−» while zoomed in.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { watchBotTurnZoom } from './botTurnZoom.ts';
 import { openPlay } from './hub.ts';
 
 async function zoom(page: Page): Promise<number> {
@@ -39,8 +40,11 @@ test('a zoom by hand outlasts the bot turn; «Центрувати» on the phon
   const centre = page.getByTestId('zoom-centre');
   await expect(centre).toHaveCount(0);
 
-  // Own turn: roll and play it out, buying what is landed on (no auction, which would need bids). Zoomed in by hand
-  // once nothing is left but the end of the turn: «Завершити хід», or the room ending it by itself (D266).
+  // Zoomed in by hand as the bot's turn begins, by the page itself: at the end of the own turn the room may pass the turn
+  // on (D266), and on a slow runner the bot's turn was over before the test's press on «+» (issue 341).
+  const botTurnZoom = await watchBotTurnZoom(page, await match.getAttribute('data-seat'), true);
+
+  // Own turn: roll and play it out, buying what is landed on (no auction, which would need bids).
   const seqOf = async (): Promise<number> => Number(await match.getAttribute('data-seq'));
   let sent = await seqOf();
   await roll.click();
@@ -61,9 +65,6 @@ test('a zoom by hand outlasts the bot turn; «Центрувати» on the phon
       .catch(() => false);
     const name = shown ? ((await button.textContent()) ?? '') : '';
     if (!shown || name.includes('Завершити хід')) {
-      await page.getByRole('button', { name: 'Наблизити' }).click();
-      await expect.poll(() => zoom(page)).toBeGreaterThan(1.1);
-      await expect(centre).toBeVisible();
       if (shown) await button.click();
       break;
     }
@@ -73,29 +74,10 @@ test('a zoom by hand outlasts the bot turn; «Центрувати» on the phon
 
   // The bot's whole turn plays; the camera stays where the player put it. Sampled while the state gives the turn to
   // the bot: the viewer's own turn (which comes in the state before the board plays it) takes the camera back.
-  const me = await match.getAttribute('data-seat');
-  const botsTurn = (): Promise<boolean> =>
-    page.evaluate((seat) => {
-      const row = document.querySelector('[data-testid="player"][aria-current="step"]');
-      return row !== null && row.getAttribute('data-seat') !== seat;
-    }, me);
-  await expect.poll(botsTurn, { timeout: 20_000 }).toBe(true);
-  let lowest = Infinity;
-  let samples = 0;
-  await expect
-    .poll(
-      async () => {
-        const z = await zoom(page);
-        if (!(await botsTurn())) return true;
-        lowest = Math.min(lowest, z);
-        samples++;
-        return false;
-      },
-      { timeout: 90_000, intervals: [100] },
-    )
-    .toBe(true);
+  const { lowest, samples, centre: centreShown } = await botTurnZoom();
   expect(samples).toBeGreaterThan(10);
   expect(lowest).toBeGreaterThan(1.1);
+  expect(centreShown).toBe(true);
 
   // Own turn: the board has the camera again; zoom by hand once more for «Центрувати».
   await expect(roll).toBeVisible({ timeout: 30_000 });
