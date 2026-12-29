@@ -38,8 +38,9 @@ try {
     `restore check: ${report.matches} matches (${report.finished} finished), ${report.journalRows} journal rows, ` +
       `${report.users} users, ${report.replayed} replays compared, migrations ${before}`,
   );
-  // Not when tables are missing: that problem is already in the list.
-  if (report.problems.every((p) => !p.startsWith('missing tables'))) {
+  for (const p of problems) console.error(`problem: ${p}`);
+  // After the check and never part of its result: `rollisle-deploy restore` stops on a failure of this script.
+  try {
     const taken = new Date(process.env['DUMP_TAKEN_AT'] ?? '');
     const evidence = retentionEvidence(
       await readRetentionState(h.db),
@@ -47,8 +48,9 @@ try {
     );
     console.log(evidence.line);
     for (const w of evidence.warnings) console.log(`warning: ${w}`);
+  } catch {
+    console.log('warning: retention_state could not be read');
   }
-  for (const p of problems) console.error(`problem: ${p}`);
   process.exitCode = problems.length === 0 ? 0 : 1;
 } finally {
   await h.close();

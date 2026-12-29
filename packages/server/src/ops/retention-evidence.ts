@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
+import { RULES } from '../retention/rules.ts';
 import { RETENTION_CHECK_MS, RETENTION_EVERY_MS } from '../retention/runner.ts';
 
 /** The runner starts within an hour of being due; half an hour more covers the run itself and the dump. */
@@ -37,13 +38,20 @@ export async function readRetentionState(db: Db): Promise<RetentionRow[]> {
 export function retentionEvidence(
   rows: readonly RetentionRow[],
   takenAt: Date | null,
+  ruleNames: readonly string[] = RULES.map((r) => r.name),
 ): RetentionEvidence {
   const last = rows.find((r) => r.name === 'runner')?.lastRunAt ?? null;
   if (last === null) {
     const never = 'the retention runner has never finished a run';
     return { line: `retention: ${never}`, warnings: [never] };
   }
-  const rules = rows.filter((r) => r.name !== 'runner');
+  // Only today's rules: the row of a removed one stays in the table.
+  const rules = rows.filter((r) => ruleNames.includes(r.name));
+  // A run that spends its time budget skips the rules left and does not touch their rows; one day of that is normal.
+  const starved = ruleNames.filter((name) => {
+    const at = rules.find((r) => r.name === name)?.lastRunAt ?? null;
+    return at === null || last.getTime() - at.getTime() > 2 * RETENTION_FRESH_MS;
+  });
   const failing = rules.filter((r) => r.failures > 0);
   const failed = failing.map((r) => `${r.name} (${r.failures} in a row)`).join(', ');
   const ageMs = takenAt === null ? null : takenAt.getTime() - last.getTime();
@@ -54,8 +62,10 @@ export function retentionEvidence(
       `the last retention run ended ${(ageMs / 3_600_000).toFixed(1)} h before the dump`,
     );
   if (failing.length > 0) warnings.push(`retention rules failed: ${failed}`);
+  if (starved.length > 0)
+    warnings.push(`retention rules without a run in two days: ${starved.join(', ')}`);
   return {
-    line: `retention: last run ${last.toISOString()}${age}; ${rules.length} rules, failed: ${failed || 'none'}`,
+    line: `retention: last run ${last.toISOString()}${age}; ${rules.length} of ${ruleNames.length} rules ran, failed: ${failed || 'none'}`,
     warnings,
   };
 }
