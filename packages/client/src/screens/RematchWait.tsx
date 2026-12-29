@@ -60,6 +60,13 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
   useEffect(() => {
     let live = true;
     let timer: number | undefined;
+    let next: (() => void) | null = null;
+    const askNext = (): void => {
+      window.clearTimeout(timer);
+      const go = next;
+      next = null;
+      go?.();
+    };
     const ask = async (accept: boolean): Promise<void> => {
       const token = await TOKENS.get();
       if (!live) return;
@@ -84,11 +91,20 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
         done.current.onReady(s.roomId);
       } else if (s?.status === 'gone') done.current.onGone();
       // Waiting, or the network failed: ask again; an accept that did not get through is sent again.
-      else timer = window.setTimeout(() => void ask(accept && s === null), REMATCH_POLL_MS);
+      else {
+        next = () => void ask(accept && s === null);
+        timer = window.setTimeout(askNext, REMATCH_POLL_MS);
+      }
     };
     void ask(true);
+    // Told at once: the phone may stop a page in the background before its next turn to ask.
+    const onHide = (): void => {
+      if (document.visibilityState === 'hidden') askNext();
+    };
+    document.addEventListener('visibilitychange', onHide);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', onHide);
       window.clearTimeout(timer);
     };
   }, [invite, fetchFn]);
