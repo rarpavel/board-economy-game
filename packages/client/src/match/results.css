@@ -304,6 +304,11 @@
     font: var(--text-caption-soft);
     color: var(--ink-muted);
   }
+  /* З1090: «0 / 2» broke after the slash on a 390 px phone. */
+  .results-goal .num {
+    flex: none;
+    white-space: nowrap;
+  }
   .results-goal .rl-icon {
     color: var(--success);
   }

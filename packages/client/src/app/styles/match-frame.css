@@ -710,10 +710,11 @@
     .cash {
     zoom: min(1, calc(1.15 / var(--text-scale, 1)));
   }
-  /* З1002: from 150 % the card that hands the device on and an open trade draft get that room too. */
+  /* З1002: from 150 % the card that hands the device on and an open trade draft get that room too; З1090: so does a
+     hint of the first games, whose first line went under the players. */
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > .pass-card,
+      .card-slot > :is(.pass-card, .hint-card),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players {
@@ -721,7 +722,7 @@
   }
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > .pass-card,
+      .card-slot > :is(.pass-card, .hint-card),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players
@@ -731,7 +732,7 @@
   }
   html[data-text-large]
     .screen.match.frame:not(.tablet, .phoneLandscape):has(
-      .card-slot > .pass-card,
+      .card-slot > :is(.pass-card, .hint-card),
       .card-slot > .trade-panel > .trade-draft:not([data-queued])
     )
     .players
@@ -744,7 +745,8 @@
     .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
       .debt-sheet,
       :has(
-        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot
+          > :is(.auction-card, .event-card.choice, .pass-card, .hint-card):not([data-queued]),
         .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
       )
     )
@@ -758,7 +760,8 @@
     .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
       .debt-sheet,
       :has(
-        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot
+          > :is(.auction-card, .event-card.choice, .pass-card, .hint-card):not([data-queued]),
         .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
       )
     )
@@ -770,7 +773,8 @@
     .screen.match.frame:not(.tablet, .phoneLandscape):has(.players > :nth-child(4)):is(
       .debt-sheet,
       :has(
-        .card-slot > :is(.auction-card, .event-card.choice, .pass-card):not([data-queued]),
+        .card-slot
+          > :is(.auction-card, .event-card.choice, .pass-card, .hint-card):not([data-queued]),
         .card-slot > .trade-panel > :is(.trade-card.incoming, .trade-draft):not([data-queued])
       )
     )
@@ -1385,6 +1389,12 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
+  }
+  /* З1090: side by side at 200 % on a 360 px phone they broke words («Sur/ren/der»); there each takes its own row. */
+  @media (max-width: 599.98px) {
+    html[data-text-large] .match-menu-exit > button {
+      flex-basis: 100%;
+    }
   }
 
   /* M4b: a tablet held upright (mock «Tablet»): the same frame; the card slot, the hero button and the dock keep a

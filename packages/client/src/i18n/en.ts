@@ -657,6 +657,8 @@ export const en: Partial<Record<MessageKey, string>> = {
     'Changed your mind? Sign in the same way before this date and tap «Cancel deletion»',
   'ui.account.deleteReauth': 'To delete your account, confirm with a code from your email',
   'ui.account.deleteInMatch': 'Leave your room or match first',
+  'ui.account.deleteAfterMatch':
+    'If you have already left the match, you can delete the account as soon as it is over',
   'ui.account.export': 'Download my data',
   'ui.account.exportFailed': "Couldn't download. Try again later",
   'ui.account.ok': 'Got it',
