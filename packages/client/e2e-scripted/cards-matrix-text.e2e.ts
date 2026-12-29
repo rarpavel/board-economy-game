@@ -74,7 +74,7 @@ async function mark(l: Locator, key: string): Promise<void> {
 
 /**
  * Opens the host's trade draft to the friend: the dock's «Обмін» on a phone or tablet; on a desktop the «Обмін» tab,
- * whose list offers a draft to each opponent (seat 1, the friend, comes first).
+ * which opens it at once (seat 1, the friend, comes first).
  */
 async function openDraft(page: Page): Promise<boolean> {
   const dock = page.getByRole('button', { name: 'Обмін', exact: true });
@@ -85,15 +85,13 @@ async function openDraft(page: Page): Promise<boolean> {
   const tab = page.getByRole('tab', { name: 'Обмін' });
   if (!(await tab.isVisible())) return false;
   await tab.click();
-  const partners = page.getByRole('group', { name: 'З ким' }).getByRole('button');
-  if ((await partners.count()) > 0) await partners.first().click();
   return true;
 }
 
-const tap = (l: Locator): Promise<void> =>
+const tap = (l: Locator, timeout = 1000): Promise<void> =>
   l
     .first()
-    .click({ timeout: 1000 })
+    .click({ timeout })
     .catch(() => undefined);
 
 for (const size of SIZES)
@@ -176,7 +174,9 @@ for (const size of SIZES)
                 const line = checkEnd
                   ? blockedWhileShown(host, '[data-testid=auto-end]', SETTLED)
                   : null;
-                await tap(buyNow);
+                // A second is not enough for the click on a busy runner (CI 28.12, shards of 15–22 min): it was given up in
+                // silence, and the wait below for the end of a turn that never bought missed every time («nothing»).
+                await tap(buyNow, SETTLED.timeout);
                 if (p !== host) continue;
                 bought = true;
                 if (line !== null) {
@@ -217,6 +217,8 @@ for (const size of SIZES)
                 bought &&
                 !seen.offer &&
                 (await host.getByRole('button', { name: 'Кинути', exact: true }).isVisible()) &&
+                // Pressed down, it plays a roll already sent: the landing's card would take the draft's place.
+                (await host.locator('[data-sent]').count()) === 0 &&
                 (await openDraft(host))
               ) {
                 const draft = host.getByTestId('trade-draft');

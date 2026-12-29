@@ -3,7 +3,8 @@
  * every property, the first group at level 3 (smoke), five tokens and an active one, with the life layer on and the
  * board's own ticker stopped, as between turns. Prints how many frames the slow life clock draws per second, the CPU
  * time of one such frame (p95, render included), GL draw calls per frame and requestAnimationFrame calls per second.
- * `?seconds=N` (default 20), `?economy=1` for «Економія». Open `/bench/life.html` on the device under test
+ * `?seconds=N` (default 20), `?economy=1` for «Економія», `?motion=reduced` for «Менше руху», `?skin=skin.fantasy` for a
+ * room's skin with its own life (spec §25 З610). Open `/bench/life.html` on the device under test
  * (`pnpm --filter @rollisle/client dev`); `pnpm --filter @rollisle/client bench` runs it headless as a guard.
  */
 import type { WebGLRenderer } from 'pixi.js';
@@ -12,7 +13,8 @@ import { BoardView } from '../src/board/boardView.ts';
 import type { Config, State } from '../src/board/model.ts';
 import { createBoardApp } from '../src/board/pixiApp.ts';
 import { colorNumber } from '../src/design/tokens.ts';
-import { DEV_SKIN_URL, loadSkin } from '../src/skin/loadSkin.ts';
+import { loadSkin } from '../src/skin/loadSkin.ts';
+import { DEFAULT_ROOM_SKIN, packUrl } from '../src/skin/roomSkin.ts';
 
 export interface LifeBenchResult {
   readonly seconds: number;
@@ -25,11 +27,14 @@ export interface LifeBenchResult {
   /** requestAnimationFrame calls per second, every ticker included. */
   readonly rafPerSecond: number;
   readonly resolution: number;
+  /** Whether the skin's own life ran (spec §25 З610). */
+  readonly skinLife: boolean;
 }
 
 const params = new URLSearchParams(location.search);
 const seconds = Number(params.get('seconds') ?? '20');
 const economy = params.get('economy') === '1';
+const motion = params.get('motion') === 'reduced' ? 'reduced' : 'normal';
 const out = document.getElementById('result') as HTMLPreElement;
 const config = createRulesetConfig(40, 4) as unknown as Config;
 const app = await createBoardApp({ width: 600, height: 390, background: colorNumber('surface-2') });
@@ -62,7 +67,11 @@ view.render(state);
 
 const key = __SKIN_DEV_KEY__;
 if (key !== null) {
-  const skin = await loadSkin({ baseUrl: DEV_SKIN_URL, publicKey: key, allowDraft: true });
+  const skin = await loadSkin({
+    baseUrl: packUrl(params.get('skin') ?? DEFAULT_ROOM_SKIN),
+    publicKey: key,
+    allowDraft: true,
+  });
   if (skin !== null) {
     await skin.rest;
     view.attachSkin(skin.manifest, skin.texture);
@@ -71,7 +80,7 @@ if (key !== null) {
 }
 view.placeTokens(new Map([1, 2, 3, 4, 5].map((p) => [p, p * 6])));
 view.setActivePlayer(1);
-view.setMotion('normal', economy);
+view.setMotion(motion, economy);
 
 // Every life frame ends in app.render(): time it from the clock's tick (the step runs just before).
 const frameMs: number[] = [];
@@ -99,6 +108,7 @@ view.setLife(true);
 const started = performance.now();
 await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 const elapsed = (performance.now() - started) / 1000;
+const skinLife = view.powerState.skinLife;
 view.setLife(false);
 
 const sorted = [...frameMs].sort((a, b) => a - b);
@@ -116,6 +126,7 @@ const result: LifeBenchResult = {
       : Math.round((frameDraws.reduce((a, b) => a + b, 0) / frameDraws.length) * 10) / 10,
   rafPerSecond: Math.round((rafs / elapsed) * 10) / 10,
   resolution: app.renderer.resolution,
+  skinLife,
 };
 out.textContent = JSON.stringify(result, null, 2);
 out.dataset['done'] = 'true';

@@ -36,5 +36,11 @@ release; that stays.
   would be started from inside the archive and fail, and it registers and removes the sign-in address. It installs for one
   user, without administrator rights. The Mac build stays with `package.mjs`. Neither is signed with a paid certificate.
 
+## Google Play (28.12.2026, З850)
+The Google Play build is the same shell on the live site: the build type `store`, delivered as an AAB. It adds
+`RollisleStore/1` to the user agent, and the game lists nothing for sale there, because Google allows digital goods only
+through its own billing. The choice is made by the page, not by a second client, so the APK sent as a file and the browser
+stay as they are.
+
 ## Before a store
 Bundled client or not (App Store guideline 4.2), tokens in Keychain/Keystore/safeStorage (D89), native push, Play App Signing (its certificate goes into `assetlinks.json`).

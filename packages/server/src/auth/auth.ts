@@ -145,6 +145,49 @@ export function trustedOrigins(webOrigin: string | null, env = process.env['NODE
   return env === 'production' ? [] : ['http://localhost:*', 'http://127.0.0.1:*'];
 }
 
+/** The auth routes' counters drop ended windows every so many requests and hold at most this many, oldest out first. */
+const PRUNE_EVERY = 1_000;
+const MAX_WINDOWS = 100_000;
+
+/**
+ * Counters of Better Auth's own limits (100 requests in 10 s per address and route, 3 for the sign-ins). Its memory
+ * storage restarts a count only after a pause as long as the window, so a steady trickle from one address (a mobile
+ * carrier, a dorm) added up to 100 and `/get-session` answered 429. Here a window ends on time. The key holds the path
+ * as the client sent it, so ended windows go soon and the number of them is capped, as in the library's storage.
+ */
+export function fixedWindows(maxWindows = MAX_WINDOWS) {
+  const windows = new Map<string, { count: number; readonly end: number }>();
+  let hits = 0;
+  const prune = (now: number): void => {
+    for (const [key, w] of windows) if (now >= w.end) windows.delete(key);
+    for (const key of windows.keys()) {
+      if (windows.size <= maxWindows) break;
+      windows.delete(key);
+    }
+  };
+  return {
+    /** Counters held now. */
+    size: (): number => windows.size,
+    consume: (key: string, rule: { readonly window: number; readonly max: number }) => {
+      const now = Date.now();
+      let w = windows.get(key);
+      if (w === undefined || now >= w.end) {
+        // Deleted first: the map's order is then the order the windows began in.
+        windows.delete(key);
+        w = { count: 0, end: now + rule.window * 1000 };
+        windows.set(key, w);
+      }
+      w.count += 1;
+      if (++hits % PRUNE_EVERY === 0) prune(now);
+      const allowed = w.count <= rule.max;
+      return Promise.resolve({
+        allowed,
+        retryAfter: allowed ? null : Math.ceil((w.end - now) / 1000),
+      });
+    },
+  };
+}
+
 /** D88, #70: guest sign-ups of one client IP, both windows in the shared store; throws 429 past either. */
 async function guestLimit(store: RateLimitStore, ip: string): Promise<void> {
   const now = Date.now();
@@ -333,6 +376,7 @@ export function createAuth(options: AuthOptions) {
       : { advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } } }),
     rateLimit: {
       enabled: options.rateLimit ?? true,
+      customStorage: fixedWindows(),
       customRules:
         limits !== null
           ? { '/sign-in/anonymous': false }

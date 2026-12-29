@@ -689,6 +689,33 @@
   .rl-set-card .rl-set-operator > .rl-set-link {
     border-top: 0;
   }
+  /* «Повідомити про проблему» after the tap: the letter to copy where no mail app opened (З670). */
+  .rl-report {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding-block: var(--space-2) var(--space-3);
+  }
+  .rl-report p {
+    margin: 0;
+  }
+  .rl-report-status {
+    position: relative;
+  }
+  .rl-report-text {
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--space-2);
+    font: var(--text-label);
+    color: var(--ink);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-xs);
+    resize: none;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
   .rl-set-name {
     display: inline-flex;
     align-items: center;
