@@ -479,7 +479,6 @@
     flex: 1 1 10ch;
     min-width: 0;
   }
-  /* Scenario audit r1 H-5: a refused join shows right under the field, inside the sheet. */
   /* Scenario audit r2 group 6 L6: on a 360 phone «Зрозуміло» goes under the text, not past the edge. */
   .refund-notice {
     flex-wrap: wrap;
@@ -491,6 +490,7 @@
   .refund-notice > button {
     margin-inline-start: auto;
   }
+  /* Scenario audit r1 H-5: a refused join shows right under the field, inside the sheet. */
   .hub-code-lines {
     display: grid;
     gap: var(--space-1);

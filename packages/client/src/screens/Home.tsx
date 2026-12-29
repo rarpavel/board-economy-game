@@ -677,7 +677,7 @@ export function Home({
                 </p>
                 {/* З1041: a friend code looks the same; nobody but the player knows which one this is. */}
                 {fieldNotice === 'codeInvalid' && (
-                  <p className="hub-code-error" data-testid="notice-friend-code">
+                  <p className="hub-code-error" role="status" data-testid="notice-friend-code">
                     {t('ui.room.maybeFriendCode')}
                   </p>
                 )}

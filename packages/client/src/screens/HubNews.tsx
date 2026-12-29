@@ -23,15 +23,14 @@ export function HubNews({ hidden = false, onAchievements, fetchFn = fetch }: Hub
   useEffect(() => {
     let live = true;
     // A device with no session yet has nothing to be told: the guest appears with the first room.
-    void TOKENS.get().then(async (token) => {
+    void TOKENS.get().then((token) => {
       if (token === null) return;
-      const [back, list] = await Promise.all([
-        loadRefunded(ENDPOINT, token, fetchFn),
-        loadAchievements(ENDPOINT, token, fetchFn),
-      ]);
-      if (!live) return;
-      setRefunded(back);
-      if (list !== null) tell.current(newAchievements(list).length);
+      void loadRefunded(ENDPOINT, token, fetchFn).then((back) => {
+        if (live) setRefunded(back);
+      });
+      void loadAchievements(ENDPOINT, token, fetchFn).then((list) => {
+        if (live && list !== null) tell.current(newAchievements(list).length);
+      });
     });
     return () => {
       live = false;

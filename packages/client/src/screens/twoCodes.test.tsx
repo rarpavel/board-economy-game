@@ -45,4 +45,41 @@ describe('a refused friend code', () => {
     act(() => root.unmount());
     host.remove();
   });
+
+  it('not for a refused «Додати» of a recent player: no code was typed', async () => {
+    localStorage.setItem('rollisle.session', 'tok');
+    const fetchFn = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method === 'POST') return Response.json({ refused: 'notShared' }, { status: 409 });
+      if (String(url).endsWith('/recent'))
+        return Response.json({
+          players: [
+            { userId: 't1', nick: 'Макс', tag: 5, matchId: 'b7f5f0b6-0000-4000-8000-000000000001' },
+          ],
+        });
+      return Response.json({ code: 'ABCD34', tag: 5, friends: [], incoming: [] });
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <I18nProvider locale="uk">
+          <Friends onBack={() => {}} fetchFn={fetchFn} />
+        </I18nProvider>,
+      ),
+    );
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 8; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+    };
+    await flush();
+    const row = host.querySelector('[data-testid=recent-player]');
+    act(() =>
+      [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Додати')?.click(),
+    );
+    await flush();
+    expect(host.querySelector('[data-testid=friend-line]')?.textContent).toBe('Такого коду немає');
+    expect(host.querySelector('[data-testid=friend-room-code]')).toBeNull();
+    act(() => root.unmount());
+    host.remove();
+  });
 });
