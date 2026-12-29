@@ -110,6 +110,16 @@ export function journalSay(
   return say;
 }
 
+/**
+ * Spec §25 З1000: several people on one device. `own` is said to the one who holds it; the journal they all read gets
+ * the line as anyone at the table would have it (`open`), or none.
+ */
+export function tableSay(own: Say | null, open: Say | null): Say | null {
+  if (own === null) return open;
+  if (open === null) return { ...own, journal: null };
+  return { ...own, journal: open.journal === undefined ? open.text : open.journal };
+}
+
 /** Scenario audit r2 group 7 M-5: what a screen reader hears from the journal alone (purchases, levels, event cards). */
 const SPOKEN_LINES: ReadonlySet<string> = new Set([
   'PROPERTY_BOUGHT',

@@ -54,6 +54,8 @@ export interface MatchMenuProps {
   readonly challenge?: boolean;
   /** Spec §25 З980: the match runs on this device; leaving keeps it here to go on with later. */
   readonly device?: boolean;
+  /** З1000: several people on this device; it may be nobody's for a moment, and the match is still theirs to leave. */
+  readonly together?: boolean;
   readonly onSurrender: () => void;
   readonly onLeave: () => void;
   /** Island plan I-A3 (О10, D224): «Я користуюсь скрінрідером» turned on in the match asks for the ×2 timers. */
@@ -86,6 +88,7 @@ export function MatchMenu({
   round,
   challenge = false,
   device = false,
+  together = false,
   onSurrender,
   onLeave,
   onA11yTempo,
@@ -110,7 +113,7 @@ export function MatchMenu({
   // word. While they still play, one history entry of the match's own catches it and asks as «Вийти» does; «Вийти»
   // there leaves, «Скасувати» stays (the entry is put back for the next «Назад»). Once they no longer play, the entry
   // becomes the hub's own (Home's «back to Грати» entry), and a later guard takes it again instead of adding one.
-  const guard = running && playing;
+  const guard = running && (playing || together);
   useEffect(() => {
     if (!guard) return;
     const state = history.state as { rlMatchGuard?: boolean; rlMatchSpent?: boolean } | null;
@@ -267,7 +270,7 @@ export function MatchMenu({
         open={ask !== 'none'}
         title={ask === 'leave' ? t('ui.match.leave') : t('ui.match.surrender')}
         description={
-          device && ask === 'leave' && playing ? (
+          device && ask === 'leave' && (playing || together) ? (
             t('ui.device.leaveInfo')
           ) : challenge ? (
             t('ui.challenge.leaveInfo')

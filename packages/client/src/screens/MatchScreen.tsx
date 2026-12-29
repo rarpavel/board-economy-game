@@ -8,7 +8,7 @@ import { colors } from '../design/tokens.ts';
 import { appearanceMap } from '../profile/Worn.tsx';
 import { HintCard } from '../match/HintCard.tsx';
 import { useHintAnalytics } from '../match/hintAnalytics.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClientIntent } from '@rollisle/protocol';
 import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
@@ -111,6 +111,7 @@ import {
   announcement,
   announcementSeat,
   journalSay,
+  tableSay,
   lineSay,
   type Say,
 } from '../plan/announce.ts';
@@ -140,6 +141,8 @@ import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { botsCutOf, markJoined, markResultSeen } from '../net/lastResult.ts';
+import type { DeviceRound } from '../device/deviceLink.ts';
+import { PassCard } from '../match/PassCard.tsx';
 import { ChallengeGoal, type ChallengeRun } from '../challenges/ChallengeGoal.tsx';
 import { useGoalsBefore, type RewardsLoader } from '../match/rewards.ts';
 
@@ -174,8 +177,12 @@ export interface MatchScreenProps {
   readonly challenge?: ChallengeRun;
   /** Spec §25 З980: the match runs on this device; the server knows nothing of it, so nothing is asked or told. */
   readonly device?: boolean;
+  /** Spec §25 З1000: the people who pass this device round; null = the device is one player's. */
+  readonly round?: DeviceRound | null;
 }
 
+const noAsks = () => () => undefined;
+const noAsk = () => null;
 /** How long a drawn event card stays up. */
 const CARD_MS = 5000;
 /** З980: a match on the device gives nothing, so nothing is asked of the server. */
@@ -199,6 +206,7 @@ export function MatchScreen({
   ownNick,
   challenge,
   device = false,
+  round = null,
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
@@ -221,13 +229,16 @@ export function MatchScreen({
   const name = useMemo(
     () =>
       seatNamer(
-        session.players,
+        // З1000: the names given on this device; the match itself does not know them.
+        round === null
+          ? session.players
+          : round.people.map((p) => ({ seat: p.seat, nick: p.name })),
         presenceBySeat(session.presence),
         t,
         mySeat !== null && ownNick != null ? { seat: mySeat, nick: ownNick } : null,
         session.seatSlots,
       ),
-    [session.players, session.presence, t, mySeat, ownNick, session.seatSlots],
+    [session.players, round, session.presence, t, mySeat, ownNick, session.seatSlots],
   );
   // Round-3 audit u1 M5: the role's portrait from the pack on every face of a seat (auction, cards, podium).
   const seatsNow = session.state?.seats;
@@ -248,8 +259,11 @@ export function MatchScreen({
   const firstGame = isFirstGame(tabStorage(), session.matchId);
   useHintAnalytics(session, firstGame, challenge !== undefined || device);
   const why = useWhy(session, feed, firstGame);
+  const ask = useSyncExternalStore(round?.onAsk ?? noAsks, round?.ask ?? noAsk);
+  /** З1000: whose private cards are on the screen; another person gets them anew, nothing begun by the last one. */
+  const owner = round === null ? 'own' : `seat-${String(mySeat)}`;
   /** Round 2 (u3 M2 / u5 H5): the match's news in the kit's stack, up to three at once, each entering. */
-  const { toasts, push: pushToast, dismiss: dismissToast } = useToastQueue();
+  const { toasts, push: pushToast, dismiss: dismissToast, clear: clearToasts } = useToastQueue();
   const [drawn, setDrawn] = useState<DrawnCard | null>(null);
   /** Translator for queue callbacks, which live longer than one render. */
   const text = useRef({ t, locale, name });
@@ -264,6 +278,8 @@ export function MatchScreen({
   const firstState = useRef<number | null>(null);
   const sawState = useRef(false);
   seatRef.current = session.welcome?.seat ?? null;
+  /** Whom the journal calls «Ти»: nobody when several people read it (З1000). */
+  const journalMe = (): number | null => (round === null ? seatRef.current : null);
   /** Bank bonus of «Торги на площі» paid to this seat, waiting for its AUCTION_CLOSED. */
   const bonus = useRef<number | null>(null);
   const config = session.welcome?.config ?? null;
@@ -305,6 +321,8 @@ export function MatchScreen({
     },
     [log, pushToast],
   );
+  /** News of the viewer's own («Ти»). З1000: the journal is for everyone round the device, so it is only a toast then. */
+  const showOwn = round === null ? showToast : pushToast;
   // Scenario audit r2 group 4 M-2: a friend request from someone at this table is told once per person, in the match
   // (by user, so a person who takes a seat over later is still told).
   const toldIncoming = useRef<Set<string>>(new Set());
@@ -507,7 +525,7 @@ export function MatchScreen({
     const lines = historyJournal(
       batches,
       {
-        me: seatRef.current,
+        me: journalMe(),
         t: tr,
         locale: loc,
         name: nm,
@@ -524,6 +542,15 @@ export function MatchScreen({
       return all.map((l, k) => ({ ...l, id: top + all.length - k }));
     });
   };
+  /** З1000: each person round the device reads it when they have it, not only the one who had it at the deal. */
+  const tellLostRole = (): void => {
+    const seat = seatRef.current;
+    if (seat === null || dealtRoles.current === null) return;
+    const picked = myPicks.current.get(seat) ?? null;
+    myPicks.current.delete(seat);
+    const lost = lostRoleText(text.current.t, dealtRoles.current, seat, picked, text.current.name);
+    if (lost !== null) showOwn(lost);
+  };
   /** The screen's side of a played event (toasts, journal, announcements, cards); the board moves in `useBoardEvents`. */
   const onEvent = ({ seq, event: e }: PlayedEvent): void => {
     playedSeq.current = Math.max(playedSeq.current ?? 0, seq);
@@ -539,17 +566,17 @@ export function MatchScreen({
       seatRef.current,
       text.current.name,
     );
-    if (three !== null) showToast(three);
+    if (three !== null) showOwn(three);
     // Clarity audit r1 M4: the second double warns before the third.
     const twice = doublesWarning(text.current.t, doubles.current, e, seatRef.current);
     doubles.current = twice.watch;
-    if (twice.text !== null) showToast(twice.text);
+    if (twice.text !== null) showOwn(twice.text);
     // D9: a toast each time the viewer's own role earns it something.
     const earned =
       latest.current === null || config === null ? null : roleGain(e, latest.current, config);
     if (earned !== null && earned.seat === seatRef.current) {
       const { t: tr, locale: loc } = text.current;
-      showToast(
+      showOwn(
         tr('ui.role.gain', {
           'role.name': tr(`role.${earned.role}.name`),
           amount: formatAmount(loc, earned.amount),
@@ -568,22 +595,24 @@ export function MatchScreen({
     const step = timersRef.current?.deadlines.find(
       (d) => d.seat !== null && d.seat === me && d.auto !== true,
     );
-    const say = journalSay(
-      e,
-      announcement(e, {
-        me,
-        t: text.current.t,
-        locale: text.current.locale,
-        cellName: (cell) =>
-          skinCellName(skinRef.current, cell, text.current.locale) ??
-          cellName(text.current.t, cell),
-        dice: rolled.current,
-        name: text.current.name,
-        stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
-      }),
-      text.current.t,
-      me,
-    );
+    const sayFor = (viewer: number | null): Say | null =>
+      journalSay(
+        e,
+        announcement(e, {
+          me: viewer,
+          t: text.current.t,
+          locale: text.current.locale,
+          cellName: (cell) =>
+            skinCellName(skinRef.current, cell, text.current.locale) ??
+            cellName(text.current.t, cell),
+          dice: rolled.current,
+          name: text.current.name,
+          stepSec: step === undefined ? null : Math.round(step.msLeft / 1000),
+        }),
+        text.current.t,
+        viewer,
+      );
+    const say = round === null ? sayFor(me) : tableSay(sayFor(me), sayFor(null));
     if (e.type === 'MOVED') pendingMove.current = { say, seat: announcementSeat(e) };
     else announcer.current?.push(say, announcementSeat(e));
     const line = journalOf(e, three !== null);
@@ -630,16 +659,10 @@ export function MatchScreen({
       rentWhy: (cell) =>
         latest.current === null || config === null ? [] : rentParts(latest.current, config, cell),
     });
-    if (paid !== null) showToast(paid);
+    if (paid !== null) showOwn(paid);
     if (e.type === 'ROLES_RESOLVED') {
-      const lost = lostRoleText(
-        text.current.t,
-        e.payload.roles,
-        seatRef.current,
-        myPick.current,
-        text.current.name,
-      );
-      if (lost !== null) showToast(lost);
+      dealtRoles.current = e.payload.roles;
+      tellLostRole();
     }
     if (e.type === 'MOVED' || e.type === 'TURN_STARTED') rolled.current = null;
     if (e.type === 'MOVED') {
@@ -718,30 +741,37 @@ export function MatchScreen({
       // Clarity audit r3 M2: after the most one may offer, «можна запропонувати більше» cannot be done.
       const maxed = maxedOffer.current.has(e.payload.to);
       maxedOffer.current.delete(e.payload.to);
-      showToast(
+      showOwn(
         text.current.t(maxed ? 'ui.trade.rejectedMax' : 'ui.trade.rejected', {
           nick: text.current.name(e.payload.to),
         }),
       );
     } else if (e.type === 'TRADE_EXPIRED' && e.payload.from === seatRef.current) {
-      showToast(
-        text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }),
-      );
+      showOwn(text.current.t('ui.toast.timeout.offer', { nick: text.current.name(e.payload.to) }));
     } else if (e.type === 'AUCTION_CLOSED') {
       const { t: tr, locale: loc } = text.current;
       const { winner, amount } = e.payload;
       const sellerBonus = bonus.current;
       bonus.current = null;
+      // З1000: one line for everyone round the device, by name; the seller's bonus is said to them alone.
+      const you = journalMe();
+      if (round !== null && winner !== null && sellerBonus !== null)
+        pushToast(
+          tr('ui.auction.soldBonus', {
+            amount: formatAmount(loc, amount),
+            bonus: formatAmount(loc, sellerBonus),
+          }),
+        );
       showToast(
         winner === null
           ? tr('ui.auction.unsold')
-          : sellerBonus !== null
+          : round === null && sellerBonus !== null
             ? tr('ui.auction.soldBonus', {
                 amount: formatAmount(loc, amount),
                 bonus: formatAmount(loc, sellerBonus),
               })
             : // Clarity audit r2 match M2: the winner reads «Ти», not their own nick.
-              winner === seatRef.current
+              winner === you
               ? tr('ui.auction.soldYou', { amount: formatAmount(loc, amount) })
               : tr('ui.auction.sold', {
                   nick: text.current.name(winner),
@@ -770,7 +800,7 @@ export function MatchScreen({
     if (history === null || skin === null) return;
     const { t: tr, locale: loc, name: nm } = text.current;
     const c = {
-      me: seatRef.current,
+      me: round === null ? seatRef.current : null,
       t: tr,
       locale: loc,
       name: nm,
@@ -796,7 +826,18 @@ export function MatchScreen({
       );
       return all.map((l, k) => ({ ...l, id: top + all.length - k }));
     });
-  }, [history, skin]);
+  }, [history, skin, round]);
+  // З1000: the device in other hands is the same match going on, not a full state after a gap: the board plays on.
+  const lastWelcome = useRef(session.welcome);
+  const fullState = useRef(session.welcome);
+  if (lastWelcome.current !== session.welcome) {
+    const handed =
+      round !== null &&
+      lastWelcome.current !== null &&
+      lastWelcome.current.seat !== session.welcome?.seat;
+    lastWelcome.current = session.welcome;
+    if (!handed) fullState.current = session.welcome;
+  }
   const {
     board,
     view,
@@ -825,7 +866,7 @@ export function MatchScreen({
     config,
     state,
     feed,
-    welcome: session.welcome,
+    welcome: fullState.current,
     layout,
     motion,
     sea: hasSea(session.roomSkin),
@@ -864,6 +905,30 @@ export function MatchScreen({
       boardEvents.busy(playing);
     },
   });
+  // З1000: a new person has the device: their turn cue and camera, and none of what the last one had open.
+  useEffect(() => {
+    if (round === null) return;
+    setSheetTab(null);
+    setReactionsOpen(false);
+    setDebtFront(false);
+    setBuilding(false);
+    setBasketOpen(false);
+    setPanelTab('turn');
+    pickedRole.current = false;
+    bonus.current = null;
+    maxedOffer.current.clear();
+    owedToMe.current.clear();
+    paidToMe.current.clear();
+    if (mySeat === null) return;
+    const s = latest.current;
+    const turn = s?.status === 'playing' ? (s.turn?.seat ?? null) : null;
+    setTurnCue((cue) => resyncTurnCue(cue, turn, mySeat));
+    tellLostRole();
+    if (turn === mySeat) view?.releaseManualCamera();
+    // What the toasts say to this person is not for the next one.
+    return clearToasts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per person: a board that starts later has its own full state
+  }, [round, mySeat, clearToasts]);
   // Cell names along the shore: the pack's short names in the viewer's language.
   useEffect(() => {
     if (view === null || config === null) return;
@@ -986,12 +1051,17 @@ export function MatchScreen({
   // §4.12 and §4.14 toasts (issue 174). What a notice needs from before it: whether this seat picked a role, and the
   // option the room chose on a card timeout (the step's CARD_RESOLVED arrives just before the notice).
   const pickedRole = useRef(false);
-  /** Scenario audit r1 group 5 H1: the role this seat picked, to say who took it when the room gave another. */
-  const myPick = useRef<string | null>(null);
+  /**
+   * Scenario audit r1 group 5 H1: the role this seat picked, to say who took it when the room gave another; by seat,
+   * as one device can hold several people's (З1000).
+   */
+  const myPicks = useRef(new Map<number, string>());
+  const dealtRoles = useRef<readonly (string | null)[] | null>(null);
   if (state?.status === 'rolePick' && seatRef.current !== null) {
     const pick = state.rolePick?.picks[seatRef.current as 0 | 1 | 2 | 3 | 4];
     pickedRole.current = pick !== undefined && pick !== null;
-    myPick.current = pick ?? null;
+    if (pick === undefined || pick === null) myPicks.current.delete(seatRef.current);
+    else myPicks.current.set(seatRef.current, pick);
   }
   /** The last few card choices, by seq and seat: another seat's choice in a later batch never hides this one (З445). */
   const chosen = useRef<
@@ -1095,7 +1165,7 @@ export function MatchScreen({
     if (r === null || r === seenRejection.current) return;
     seenRejection.current = r;
     const line = rejectionText(text.current.t, r.code);
-    if (line !== null) showToast(line);
+    if (line !== null) showOwn(line);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   }, [session.lastRejection]);
 
@@ -1517,6 +1587,7 @@ export function MatchScreen({
   // Round 2 (u2 M3): on a phone the global event is a line of the HUD, not a card of the slot.
   const cardPanel = (
     <CardPanel
+      key={`card-${owner}`}
       session={shownSession}
       held={hold.stale}
       leaving={hold.leaving}
@@ -1527,13 +1598,21 @@ export function MatchScreen({
     />
   );
   const auctionCard = (
-    <AuctionCard session={session} send={send} skin={skin} bidsTarget={frame ? dockBids : null} />
+    <AuctionCard
+      session={session}
+      send={send}
+      skin={skin}
+      bidsTarget={frame ? dockBids : null}
+      round={ask?.kind === 'auction' ? round : null}
+    />
   );
   // The auction card follows the live state (its bids run on their own timers): while it is open, the action bar does
   // not hold the buy card that led to it, so the two never share the dock.
   const auctionLive = state !== null && activeAuction(state) !== null;
-  const actionBar = (
+  // З1000: while the device goes round or lies on the table, nobody has a turn's button.
+  const actionBar = ask === null && (
     <ActionBar
+      key={`bar-${owner}`}
       session={auctionLive ? session : shownSession}
       held={!auctionLive && hold.stale}
       leaving={!auctionLive && hold.leaving}
@@ -1568,11 +1647,15 @@ export function MatchScreen({
   // M4c: on desktop and a sideways tablet the reactions sit under the journal (mock «Desktop»), not in «Обмін».
   const tradePanel = (
     <TradePanel
+      key={`trade-${owner}`}
       session={session}
       send={send}
       skin={skin}
       beside={sideGrid || frame ? null : reactionPicker}
       blockedSeat={blockedSeat}
+      {...(round === null
+        ? {}
+        : { personAt: (seat: number) => round.people.some((p) => p.seat === seat) })}
       onOffer={(to, maxed) => {
         if (maxed) maxedOffer.current.add(to);
         else maxedOffer.current.delete(to);
@@ -1582,8 +1665,25 @@ export function MatchScreen({
     />
   );
   const hintCard = (
-    <HintCard session={session} cellName={(cell) => cellName(t, cell, skin, locale)} />
+    <HintCard
+      key={`hint-${owner}`}
+      session={session}
+      cellName={(cell) => cellName(t, cell, skin, locale)}
+    />
   );
+  /** З1000: the board first shows what has just happened, then the device goes on. */
+  const passCard = round !== null &&
+    ask?.kind === 'pass' &&
+    me === null &&
+    !eventsPlaying &&
+    !hold.stale && (
+      <PassCard
+        key={`pass-${ask.to}-${ask.why}`}
+        ask={ask}
+        phone={layout.startsWith('phone')}
+        onTake={round.take}
+      />
+    );
   /**
    * Re-audit r3 A6 (u1 M6): on desktop and a sideways tablet the «Хід» tab was 500 px of empty cream while the own turn
    * waited on «Кинути» or «Завершити хід». It shows the card of the cell the viewer stands on, from the picture the
@@ -1650,6 +1750,7 @@ export function MatchScreen({
   };
   const manage = (
     <ManagePanel
+      key={`manage-${owner}`}
       session={session}
       send={send}
       onLeave={leaveMatch}
@@ -1682,6 +1783,7 @@ export function MatchScreen({
       {...(onWatch === undefined ? {} : { onWatch })}
       challenge={isChallenge}
       device={device}
+      together={round !== null}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
@@ -2051,6 +2153,7 @@ export function MatchScreen({
                 />
               )}
               {playOnCard}
+              {passCard}
               {cardPanel}
               {auctionCard}
               {tradePanel}
@@ -2158,6 +2261,7 @@ export function MatchScreen({
                 onClickCapture={() => setPanelTab('turn')}
               >
                 {sidePanel && playOnCard}
+                {passCard}
                 {cardPanel}
                 {auctionCard}
                 {hintCard}
