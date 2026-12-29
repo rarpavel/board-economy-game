@@ -134,7 +134,7 @@ const closedReports = (now: Date, limit: number | null): SQL =>
 
 /**
  * Safety audit r3 M1 (D430): an open report on a player who deleted themselves keeps the nick for the decision, at
- * most this long from the report; then the nick goes (the row stays, as for any report).
+ * most this long from the report; then the nick goes (the row stays for its own term).
  */
 export const REPORT_GONE_TARGET_DAYS = 30;
 
