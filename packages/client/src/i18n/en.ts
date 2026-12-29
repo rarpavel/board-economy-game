@@ -1113,7 +1113,10 @@ export const en: Partial<Record<MessageKey, string>> = {
   'onb.age.parents': 'For parents: send questions and data deletion requests to {email}',
   'onb.nick.title': 'What should we call you?',
   'onb.nick.login': 'Already have an account? Sign in',
-  'onb.signIn.ageFirst': 'First your birth month and year, then straight to signing in',
+  'onb.signIn.start': 'No account yet? Start playing',
+  'onb.signIn.noAccount':
+    'This sign-in has no account yet. Start playing and link it later in your profile',
+  'onb.signIn.noMail': 'No email? This address may not have an account yet',
   'onb.nick.reroll': 'Another',
   'onb.nick.custom': 'Or type your own',
   'onb.nick.save': 'Save',

@@ -526,6 +526,7 @@ function mountAuth(
       providers: logins.filter((l) => l !== 'email'),
       holdsSeat: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
       seatElsewhere,
+      limits,
       onLinked,
     };
     app.all(new RegExp(`^${SOCIAL_START_PATH}$`), (req, res) => {

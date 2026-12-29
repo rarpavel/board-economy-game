@@ -449,8 +449,12 @@ export function createAuth(options: AuthOptions) {
           // Plugin hooks (bearer) have not run yet: read the bearer token itself. A refusal only, so the token's
           // signature is not needed: holding the token is what a guest is.
           const bearerToken = /^Bearer (\S+)$/i.exec(ctx.headers?.get('authorization') ?? '')?.[1];
-          const token =
-            bearerToken === undefined ? undefined : decodeURIComponent(bearerToken).split('.')[0];
+          // Without one (З1030) the guest may still be in this address's cookie, which the plugin merges from (З331).
+          const kept =
+            bearerToken === undefined
+              ? ctx.getCookie(ctx.context.authCookies.sessionToken.name)
+              : decodeURIComponent(bearerToken);
+          const token = kept?.split('.')[0];
           const current =
             token === undefined || token === ''
               ? null

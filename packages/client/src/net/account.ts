@@ -9,7 +9,7 @@
  * - `accountExists` → «Продовжити» signs in with `POST /api/auth/sign-in/email-otp` `{ email, otp }` while the guest's
  *   token is still sent: the server merges the guest into the account (D165) and answers the account's token.
  * - A fresh device («Вже маєш акаунт? Увійти»): `POST /api/auth/email-otp/send-verification-otp`
- *   `{ email, type: 'sign-in' }`, then the same sign-in, which takes in the guest the age step just made.
+ *   `{ email, type: 'sign-in' }`, then the same sign-in. No session is needed (З1030); a guest there is taken in.
  * The client never decides who owns what; it only keeps the token the server hands back.
  */
 import { tokenOf } from './guest.ts';
@@ -261,19 +261,29 @@ export class AccountApi {
   async startAppSocial(
     provider: SocialProvider,
     intent: SocialIntent,
-  ): Promise<{ readonly url: string } | { readonly refused: 'inMatch' | 'failed' }> {
+  ): Promise<
+    | { readonly url: string; readonly key: string | null }
+    | { readonly refused: 'inMatch' | 'failed' }
+  > {
     const res = await this.call('/api/account/social/app/start', 'POST', { provider, intent });
     if (res?.status === 409) return { refused: 'inMatch' };
     if (res === null || !res.ok) return { refused: 'failed' };
-    const b = (await res.json().catch(() => null)) as { url?: unknown } | null;
+    const b = (await res.json().catch(() => null)) as { url?: unknown; key?: unknown } | null;
     return typeof b?.url === 'string' && b.url.startsWith('https://')
-      ? { url: b.url }
+      ? { url: b.url, key: typeof b.key === 'string' ? b.key : null }
       : { refused: 'failed' };
   }
 
-  /** The end of that flow by its one-use code; the token of a sign-in is kept as this device's session. */
-  async claimAppSocial(code: string): Promise<SocialResult> {
-    const res = await this.call('/api/account/social/app/claim', 'POST', { code });
+  /**
+   * The end of that flow by its one-use code; the token of a sign-in is kept as this device's session. `key`: what the
+   * start gave a device that had no session (З1030).
+   */
+  async claimAppSocial(code: string, key: string | null = null): Promise<SocialResult> {
+    const res = await this.call(
+      '/api/account/social/app/claim',
+      'POST',
+      key === null ? { code } : { code, key },
+    );
     if (res === null || !res.ok) return 'failed';
     const b = (await res.json().catch(() => null)) as { result?: unknown } | null;
     const result = SOCIAL_RESULTS.find((r) => r === b?.result) ?? 'failed';

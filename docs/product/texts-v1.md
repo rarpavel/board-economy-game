@@ -1864,7 +1864,6 @@ Desktop і планшет горизонтально (каркас партії 
 | `ui.account.deleteUndo` | Передумаєш — увійди тим самим входом до цієї дати й натисни «Скасувати видалення» | Changed your mind? Sign in the same way before this date and tap «Cancel deletion» |
 | `ui.account.deletionCancelled` | Видалення скасовано. Акаунт лишається | Deletion cancelled. Your account stays |
 | `ui.account.deleteNotYet` | Акаунт ще не видалено | Your account is not deleted yet |
-| `onb.signIn.ageFirst` | Спершу місяць і рік народження, далі одразу вхід в акаунт | First your birth month and year, then straight to signing in |
 
 ### 4.87 Код друга і перша картка хабу ✎ v1.10
 

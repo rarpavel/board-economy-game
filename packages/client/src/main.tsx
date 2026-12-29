@@ -22,6 +22,7 @@ import { applyTextScale, textScale, useTextScale } from './settings/textScale.ts
 import { applyTheme, tellShell, themeIsDark, useThemeIsDark } from './settings/theme.ts';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/unbounded';
+import { forgetEarlierPlayer } from './app/sessionCheck.ts';
 import './app/app.css';
 
 /** #93: the language follows Settings (or the system) and switches the whole app at once. */
@@ -63,7 +64,8 @@ const root = document.getElementById('root');
 if (root === null) throw new Error('#root is missing in index.html');
 // An app shell's way back from Google, when no screen waits for it any more: start again as that player.
 if (hasAppSignIn(navigator.userAgent)) {
-  listenAppReturn(new AccountApi(ENDPOINT, TOKENS), () => {
+  listenAppReturn(new AccountApi(ENDPOINT, TOKENS), (r) => {
+    if (r === 'signedIn') forgetEarlierPlayer(deviceStorage());
     markOnboarded(deviceStorage());
     location.replace('/');
   });
@@ -72,7 +74,9 @@ if (hasAppSignIn(navigator.userAgent)) {
 // reads the token. A sign-in reaches an account, so onboarding is over on this device.
 const socialReturn = resumeSocialReturn(new AccountApi(ENDPOINT, TOKENS), tabStorage())
   .then((r) => {
-    if (r === 'signedIn') markOnboarded(deviceStorage());
+    if (r !== 'signedIn') return;
+    forgetEarlierPlayer(deviceStorage());
+    markOnboarded(deviceStorage());
   })
   .catch(() => undefined);
 // З781: an English player's texts are a file of their own, and the first screen waits for it.

@@ -2,7 +2,7 @@
  * Google, Apple and Discord in the browser (issue 109 decision 7, UX v2 §4.3 «Прив'язка входу»). The provider runs in
  * a popup so the screen behind it (the purchase card, the profile, onboarding) keeps its state:
  * 1. on the tap, a blank popup opens at once (a popup opened after an `await` is blocked);
- * 2. `startSocial` gets a one-use ticket on the player's session;
+ * 2. `startSocial` gets a one-use ticket on the player's session (a sign-in on a fresh device: on none, З1030);
  * 3. a form posts the ticket to the server's `/api/account/social/go` inside the popup (a top-level navigation, so
  *    the provider's cookies stay on the server's site and the browser sends our `Origin`);
  * 4. the server ends on `/auth-return.html#social=…` of this origin, which hands the result back over a
@@ -22,7 +22,7 @@ import {
   type SocialResult,
 } from './account.ts';
 import { hasAppSignIn } from '../app/nativeApp.ts';
-import { parseAppReturn, runAppSocial, settleAppReturn } from './appSocial.ts';
+import { cancelAppSocial, parseAppReturn, runAppSocial, settleAppReturn } from './appSocial.ts';
 
 /** Provider names are brands: never translated. */
 export const PROVIDER_NAMES: Readonly<Record<SocialProvider, string>> = {
@@ -39,6 +39,18 @@ const POPUP_FEATURES = 'popup,width=480,height=680';
 export const SOCIAL_FLOW_MS = 10 * 60_000;
 /** Ends the flow still waiting, if any (a new tap replaces it). */
 let current: ((r: SocialResult) => void) | null = null;
+/** Counts `cancelSocial`, for a flow still waiting for its ticket. */
+let cancels = 0;
+
+/**
+ * The player left the screen that started a flow (З1030): its result must not sign this device in behind their back.
+ * What the provider answers later is never claimed.
+ */
+export function cancelSocial(): void {
+  cancels += 1;
+  current?.('cancelled');
+  cancelAppSocial();
+}
 
 export interface SocialReturn {
   readonly result: SocialResult;
@@ -111,7 +123,12 @@ export async function runSocial(
     return runAppSocial(api, provider, intent);
   current?.('cancelled');
   const popup = env.open('about:blank', POPUP_NAME, POPUP_FEATURES);
+  const before = cancels;
   const started = await api.startSocial(provider, intent, popup !== null);
+  if (before !== cancels) {
+    popup?.close();
+    return 'cancelled';
+  }
   if ('refused' in started) {
     popup?.close();
     return started.refused === 'inMatch' ? 'inMatch' : 'failed';

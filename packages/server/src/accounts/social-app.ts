@@ -10,6 +10,8 @@
  *   `{origin}/app-return.html#code=…` or `#error=cancelled|failed`, which opens the app.
  * - `POST …/app/claim` (bearer) `{ code }` → `{ result, token? }`: only the session that started the flow gets
  *   anything. Here Google's code is exchanged and the login linked, or signed in to and the guest merged (D165).
+ * - A fresh device has no session to be bound to (З1030, sign-in only): its `start` also answers a `key`, which never
+ *   leaves that device, and the claim must bring it: `{ code, key }`.
  * So a return code that leaked or was planted is worth nothing: the thief lacks the session, and the app of a player who
  * opened somebody else's link is not the session either.
  */
@@ -26,6 +28,8 @@ import {
   put,
   redirect,
   Secret,
+  sessionless,
+  sessionlessStartAllowed,
   settleSignIn,
   SOCIAL_TTL_MS,
   socialSecret,
@@ -55,9 +59,11 @@ const StartBody = z.strictObject({
   intent: z.enum(['link', 'signIn']),
 });
 const Flow = z.object({
-  userId: z.string(),
-  /** The session that started the flow; the claim must come from it. */
-  token: z.string(),
+  userId: z.string().nullable(),
+  /** The session that started the flow; the claim must come from it. Null for a device without one (`key`). */
+  token: z.string().nullable(),
+  /** З1030: what the device without a session was given at the start; the claim must bring it. */
+  key: z.string().nullable().default(null),
   guest: z.boolean(),
   intent: z.enum(['link', 'signIn']),
   origin: z.string(),
@@ -66,6 +72,7 @@ const Flow = z.object({
 });
 const Returned = Flow.extend({ googleCode: z.string() });
 type Returned = z.infer<typeof Returned>;
+const ClaimBody = z.strictObject({ code: Secret, key: Secret.optional() });
 
 /** The provider's return of a flow started here (server.ts asks before Better Auth sees the request). */
 export function isAppCallback(url: string | undefined): boolean {
@@ -120,13 +127,17 @@ export async function handleSocialAppStart(
     if (req.method !== 'POST') return send(res, 405);
     const origin = trustedOriginOf(req.headers.origin, deps.webOrigin);
     if (origin === null) return send(res, 403);
-    const session = await deps.auth.api.getSession({ headers: bearer(req) });
-    if (session === null) return send(res, 401);
-    if (isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
+    const fresh = sessionless(req);
+    const session = fresh ? null : await deps.auth.api.getSession({ headers: bearer(req) });
+    if (session === null && !fresh) return send(res, 401);
+    if (session !== null && isDeleting(session.user)) return send(res, 403, { error: 'deleting' });
     const body = await bodyOf(req, StartBody);
     if (body === null) return send(res, 400, { error: 'invalid' });
+    // Linking needs the player the login is linked to.
+    if (session === null && body.intent !== 'signIn') return send(res, 401);
     if (!deps.providers.includes(body.provider)) return send(res, 404);
-    const guest = session.user.isAnonymous === true;
+    if (session === null && !(await sessionlessStartAllowed(deps, req))) return send(res, 429);
+    const guest = session?.user.isAnonymous === true;
     if (
       body.intent === 'signIn' &&
       guest &&
@@ -136,8 +147,9 @@ export async function handleSocialAppStart(
     }
     const id = socialSecret();
     const flow: z.infer<typeof Flow> = {
-      userId: session.user.id,
-      token: session.session.token,
+      userId: session?.user.id ?? null,
+      token: session?.session.token ?? null,
+      key: session === null ? socialSecret() : null,
       guest,
       intent: body.intent,
       origin,
@@ -153,7 +165,10 @@ export async function handleSocialAppStart(
       // Always a choice to make: somebody else's link never passes through a signed-in browser unseen.
       additionalParams: { prompt: 'select_account' },
     });
-    return send(res, 200, { url: url.toString() });
+    return send(res, 200, {
+      url: url.toString(),
+      ...(flow.key === null ? {} : { key: flow.key }),
+    });
   } catch (e) {
     failed(res, 'start', e);
   }
@@ -233,6 +248,7 @@ async function finish(
   if (
     flow.intent === 'signIn' &&
     flow.guest &&
+    flow.userId !== null &&
     (await seated(deps, flow.userId, req.headers.authorization))
   ) {
     return { result: 'inMatch' };
@@ -267,18 +283,30 @@ export async function handleSocialAppClaim(
 ): Promise<void> {
   try {
     if (req.method !== 'POST') return send(res, 405);
-    const session = await deps.auth.api.getSession({ headers: bearer(req) });
-    if (session === null) return send(res, 401);
-    const body = await bodyOf(req, z.strictObject({ code: Secret }));
+    const fresh = sessionless(req);
+    const session = fresh ? null : await deps.auth.api.getSession({ headers: bearer(req) });
+    if (session === null && !fresh) return send(res, 401);
+    const body = await bodyOf(req, ClaimBody);
     if (body === null) return send(res, 400);
+    // Without a session only the key tells whose flow it is; a code alone is not even looked up.
+    if (session === null && body.key === undefined) return send(res, 401);
     const flow = await take(deps.auth, CODE(body.code), Returned, (deps.now ?? Date.now)());
-    if (flow === null || flow.token !== session.session.token || flow.userId !== session.user.id) {
-      return send(res, 404);
-    }
-    if (isDeleting(session.user)) return send(res, 200, { result: 'failed' });
-    // The player may have become an account since the start (another tab): never merge an account.
-    const guest = session.user.isAnonymous === true;
-    const out = await finish(deps, req, { ...flow, guest });
+    const own =
+      flow !== null &&
+      (flow.key !== null
+        ? flow.key === body.key
+        : session !== null &&
+          flow.token === session.session.token &&
+          flow.userId === session.user.id);
+    if (!own) return send(res, 404);
+    if (session !== null && isDeleting(session.user)) return send(res, 200, { result: 'failed' });
+    // Who is here now: the player may have become an account since the start (another tab; never merged), and a device
+    // that started without a session may have made its guest meanwhile (merged like any other).
+    const out = await finish(deps, req, {
+      ...flow,
+      userId: session?.user.id ?? null,
+      guest: session?.user.isAnonymous === true,
+    });
     if (out.token !== undefined) await keepSessionCookie(deps.auth, req, res, out.token);
     return send(res, 200, out);
   } catch (e) {
