@@ -57,6 +57,37 @@ for (const [name, viewport] of [
     }
   });
 
+test('small phone: the company is in view above the tab bar, «Що нового» goes under it', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    locale: 'uk-UA',
+    viewport: { width: 360, height: 640 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => localStorage.setItem('rl.installAnswered', '1'));
+    await page.route('**/api/auth/get-session', (route) =>
+      reply(route, {
+        session: { id: 's' },
+        user: { id: 'u', name: 'Оля', isAnonymous: false, finishedMatches: 3 },
+      }),
+    );
+    await page.route('**/api/me', (route) => reply(route, { policy: { nudges: true } }));
+    await hub(page);
+    await expect(page.getByTestId('news-card')).toBeVisible();
+    const tile = await page.getByTestId('hub-company').boundingBox();
+    const bar = await page.locator('.hub-tabbar').boundingBox();
+    const news = await page.getByTestId('news-card').boundingBox();
+    const bottom = (tile?.y ?? 0) + (tile?.height ?? 0);
+    expect(bottom).toBeGreaterThan(0);
+    expect(bottom).toBeLessThanOrEqual(bar?.y ?? 0);
+    expect(news?.y ?? 0).toBeGreaterThanOrEqual(bottom);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a friend’s invite on the hub goes first', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'uk-UA' });
   try {
