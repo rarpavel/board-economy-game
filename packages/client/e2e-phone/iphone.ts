@@ -5,11 +5,13 @@
  *   node e2e-phone/iphone.ts <udid of a booted simulator>
  *
  * Safari is driven by Apple's own safaridriver over the plain WebDriver protocol, so nothing is installed for it. A
- * simulator never goes dark and web push does not work in it, so neither is shown here; nor is
- * coming back to the match, because Safari ends a driven session once another app is opened. The friend is a desktop browser on this machine.
+ * simulator never goes dark and web push does not work in it, so neither is shown here; nor is coming
+ * back to the match, because Safari ends a driven session once another app is opened. The friend is a desktop browser
+ * on this machine.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { request } from 'node:http';
 import { expect } from '@playwright/test';
 import { SITE } from './addresses.ts';
 import { membersOf, move, newFriend, openRoom } from './friend.ts';
@@ -27,14 +29,28 @@ const shot = (name: string): void => {
   simctl('io', udid, 'screenshot', `${SHOTS}/${name}.png`);
 };
 
+/**
+ * One request to the driver. Each has its own connection: a screenshot can hold this program for minutes on a busy Mac,
+ * and the driver meanwhile closes a connection kept open.
+ */
 async function wd(method: string, path: string, body?: unknown): Promise<unknown> {
-  const res = await fetch(`${DRIVER}${path}`, {
-    method,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(240_000),
+  const { status, text } = await new Promise<{ status: number; text: string }>((done, fail) => {
+    const req = request(
+      `${DRIVER}${path}`,
+      { method, agent: false, signal: AbortSignal.timeout(240_000) },
+      (res) => {
+        let got = '';
+        res.setEncoding('utf8');
+        res.on('data', (part: string) => (got += part));
+        res.on('end', () => done({ status: res.statusCode ?? 0, text: got }));
+        res.on('error', fail);
+      },
+    );
+    req.on('error', fail);
+    req.end(body === undefined ? undefined : JSON.stringify(body));
   });
-  const { value } = (await res.json()) as { value: unknown };
-  if (!res.ok) throw new Error(`${method} ${path}: ${JSON.stringify(value).slice(0, 500)}`);
+  const { value } = JSON.parse(text) as { value: unknown };
+  if (status !== 200) throw new Error(`${method} ${path}: ${JSON.stringify(value).slice(0, 500)}`);
   return value;
 }
 
