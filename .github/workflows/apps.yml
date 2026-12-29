@@ -75,6 +75,11 @@ jobs:
             sleep 3
           done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error::the emulator did not boot: $(tail -5 apps/shots/emulator.log | tr '\n' ' ')"; exit 1; }
+          # The network comes up after the boot; a game opened before it stays at «No connection».
+          for i in $(seq 20); do
+            adb shell nc -z -w 3 play.rollisle.com 443 && { echo "the network is up (try $i)"; break; }
+            sleep 3
+          done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: adb install apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
       - name: Share a picture on the emulator
