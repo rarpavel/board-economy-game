@@ -525,6 +525,39 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Правило 8 тижнів (D187): чи продовжувати нові фічі (усі гравці)",
+      "description": "Останні 8 повних тижнів, UTC. Нові фічі стоп, якщо за всі 8 тижнів разом D7 нижче 4 % і завершених партій з двома і більше людьми менше 15 %. D7: повернулися на 6–8-й день після першої партії. Вирок з'являється, коли від першої партії минуло 8 повних тижнів. D7 найновішого тижня ще неповний. Рахуються всі гравці; скрипт metrics бере частку партій лише серед тих, хто погодився на статистику, тож його число може відрізнятися. Діапазон дат зверху на цю таблицю не впливає.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "rollisle-pg"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 54
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "rollisle-pg"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "WITH bounds AS (SELECT date_trunc('week', now() AT TIME ZONE 'UTC')::date AS this_week), r AS (SELECT date_trunc('week', day)::date AS week, sum(cohort_d7) AS cohort, sum(d7) AS back FROM v_returns_daily GROUP BY 1), m AS (SELECT date_trunc('week', day)::date AS week, sum(finished) AS finished, sum(finished) FILTER (WHERE kind = 'with_friends') AS people FROM v_matches_daily GROUP BY 1), w AS (SELECT this_week - 7 * n AS week FROM bounds, generate_series(1, 8) AS n), s AS (SELECT w.week, sum(r.cohort) AS cohort, sum(r.back) AS back, sum(m.finished) AS finished, coalesce(sum(m.people), 0) AS people FROM w LEFT JOIN r USING (week) LEFT JOIN m USING (week) GROUP BY ROLLUP (w.week)) SELECT coalesce(week::text, 'усі 8 тижнів') AS week, coalesce(cohort, 0)::int AS cohort_d7, round(100.0 * back / nullif(cohort, 0), 1) AS d7_pct, coalesce(finished, 0)::int AS finished, round(100.0 * people / nullif(finished, 0), 1) AS people_2_plus_pct, CASE WHEN week IS NOT NULL THEN '' WHEN coalesce((SELECT date_trunc('week', min(day))::date > this_week - 56 FROM v_matches_daily, bounds GROUP BY this_week), true) OR coalesce(cohort, 0) = 0 OR coalesce(finished, 0) = 0 THEN 'ще замало даних' WHEN back * 100 < cohort * 4 AND people * 100 < finished * 15 THEN 'СТОП нових фіч' ELSE 'продовжуємо' END AS verdict FROM s ORDER BY s.week DESC NULLS FIRST"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     }
   ],
   "templating": {

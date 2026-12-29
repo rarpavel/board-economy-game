@@ -55,7 +55,7 @@ jobs:
           {
             echo "all=false"
             echo "code=true"
-            echo "server=$(has "^packages/(engine|protocol|bots|table|skins|server)/|$shared")"
+            echo "server=$(has "^packages/(engine|protocol|bots|table|skins|server)/|^deploy/stats/|$shared")"
             echo "engine=$(has "^packages/engine/|^tools/|^golden/|$shared")"
             echo "deploy=$(has "^deploy/|^packages/server/(src/main\.ts|package\.json)$|$shared")"
             echo "client=$(has "^packages/(client|engine|protocol|table|skins|server)/|$shared")"
