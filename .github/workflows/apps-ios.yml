@@ -7,8 +7,6 @@ on:
       - 'apps/ios/**'
       - 'packages/client/scripts/app-bundle.ts'
       - '.github/workflows/apps-ios.yml'
-  push:
-    branches: [claude/project-thread-c2qcht]
   schedule:
     - cron: '20 5 * * 1' # the client moves on without touching apps/ios
   workflow_dispatch:
