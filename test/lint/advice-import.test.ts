@@ -1,4 +1,4 @@
-// З970: the client's one door to the bots is @rollisle/bots/advice, and only from src/advice (loaded on a tap).
+// З970: the client's one door to the bots is @rollisle/bots/advice, and only from src/advice/AdviceList.tsx (loaded on a tap).
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { expect, it } from 'vitest';
@@ -10,9 +10,10 @@ const ruleIds = async (file: string, from: string): Promise<(string | null)[]> =
 };
 
 it.each([
-  ['advice/fixture.ts', '@rollisle/bots/advice', []],
-  ['advice/fixture.ts', '@rollisle/bots', ['no-restricted-imports']],
-  ['advice/fixture.ts', '@rollisle/server', ['no-restricted-imports']],
+  ['advice/AdviceList.tsx', '@rollisle/bots/advice', []],
+  ['advice/AdviceList.tsx', '@rollisle/bots', ['no-restricted-imports']],
+  ['advice/AdviceList.tsx', '@rollisle/server', ['no-restricted-imports']],
+  ['advice/MatchAdvice.tsx', '@rollisle/bots/advice', ['no-restricted-imports']],
   ['match/fixture.ts', '@rollisle/bots/advice', ['no-restricted-imports']],
 ])('%s importing %s: %j', async (file, from, rules) => {
   expect(await ruleIds(`packages/client/src/${file}`, from)).toEqual(rules);

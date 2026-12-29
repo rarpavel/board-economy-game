@@ -255,7 +255,6 @@ interface Lot {
 
 /** A habit over turns in a row; it ends when the player does the thing, or the bot would not either. */
 interface Run<A extends Advice> {
-  readonly key: string;
   advice: A;
 }
 type Turns = Extract<Advice, { turns: number }>;
@@ -266,6 +265,10 @@ class Finder {
   private build: Run<Extract<Advice, { kind: 'build' }>> | null = null;
   private offer: Run<Extract<Advice, { kind: 'offer' }>> | null = null;
   private readonly runs: Turns[] = [];
+  /** The player's turns (`turnId`) that last had a roll, a new level and an offer of theirs. */
+  private rolledIn = -1;
+  private builtIn = -1;
+  private offeredIn = -1;
   private readonly lots: {
     frame: number;
     round: number;
@@ -289,6 +292,18 @@ class Finder {
     this.offer = null;
   }
 
+  /** The player asked somebody for something: the run is over, and this turn was not a quiet one either. */
+  private asked(view: ProjectedState): void {
+    const { seat } = this.input;
+    if (view.turn?.seat === seat) {
+      this.offeredIn = view.turn.turnId;
+      const run = this.offer;
+      if (run !== null && this.rolledIn === this.offeredIn)
+        run.advice = { ...run.advice, turns: run.advice.turns - 1 };
+    }
+    this.endOffer();
+  }
+
   frame(i: number): void {
     const { frames, seat, config } = this.input;
     const f = frames[i];
@@ -296,8 +311,15 @@ class Finder {
     if (f === undefined || before === undefined || before.state.status !== 'playing') return;
     this.events(i, f, before.state);
     const { state } = f;
+    const held = this.build?.advice.group;
+    if (
+      held !== undefined &&
+      countInGroup(state, config, held, seat) < groupCells(config, held).length
+    )
+      this.endBuild();
     // The frame stops where the player ends the turn: that move is the first of the next frame.
     if (state.turn?.seat !== seat || state.turn.phase !== 'postRoll' || state.lastRound) return;
+    if (this.builtIn === state.turn.turnId) return;
     const chose = this.own.has(state.seq + 1);
     const moves = chose
       ? expertMoves(state, config, seat, { kind: 'turn', phase: 'postRoll' })
@@ -313,7 +335,6 @@ class Finder {
     const level = state.cells[first.cell]?.level ?? 0;
     if (group === null) return;
     this.build = {
-      key: group,
       advice: {
         kind: 'build',
         frame: i,
@@ -332,7 +353,6 @@ class Finder {
   private events(i: number, f: AdviceFrame, from: ProjectedState): void {
     const { seat, config } = this.input;
     let view = from;
-    let rolled = false;
     let traded = false;
     let lot: Lot | null = null;
     // A global drawn before the turn holds in it; the frame's end knows its terms, the event only names the card.
@@ -345,11 +365,17 @@ class Finder {
       for (const e of b.events) {
         const by = num(e, 'seat');
         if (e.type === 'TRADE_ACCEPTED') traded = true;
-        if (e.type === 'TRADE_OFFERED' && num(e, 'from') === seat) this.endOffer();
-        if (e.type === 'UPGRADE_BUILT' && by === seat) this.endBuild();
-        if (e.type === 'DICE_ROLLED' && by === seat && !rolled) {
-          rolled = true;
-          this.beforeRoll(i, view, mine && !traded);
+        if ((e.type === 'TRADE_OFFERED' || e.type === 'TRADE_COUNTERED') && num(e, 'from') === seat)
+          this.asked(view);
+        if (e.type === 'UPGRADE_BUILT' && by === seat) {
+          this.builtIn = view.turn?.turnId ?? -1;
+          this.endBuild();
+        }
+        // By the turn, not the frame: a roll that ends the turn is journaled with the next one's start.
+        if (e.type === 'DICE_ROLLED' && by === seat && view.turn?.turnId !== this.rolledIn) {
+          this.rolledIn = view.turn?.turnId ?? -1;
+          const at = f.state.turn?.turnId === this.rolledIn ? i : i - 1;
+          this.beforeRoll(at, view, mine && !traded);
         }
         // Which cells a trade moved is not in its event: the lots after it in this turn are left alone.
         if (!traded) lot = this.auction(i, e, view, lot, mine);
@@ -360,6 +386,7 @@ class Finder {
 
   private beforeRoll(i: number, view: ProjectedState, chose: boolean): void {
     const { seat, config } = this.input;
+    if (this.offeredIn === view.turn?.turnId) return;
     const active = view.seats.filter((s) => s.status === 'active').length;
     // In a duel nobody sells the last piece for cash (D96).
     const moves =
@@ -375,14 +402,13 @@ class Finder {
     if (first?.type !== 'TRADE_OFFER' || cell === undefined || !same || group === null)
       return this.endOffer();
     const run = this.offer;
-    if (run !== null && run.key === String(cell)) {
+    if (run !== null && run.advice.cell === cell && run.advice.owner === first.to) {
       run.advice = { ...run.advice, turns: run.advice.turns + 1 };
       return;
     }
     this.endOffer();
     if (countInGroup(view, config, group, seat) !== groupCells(config, group).length - 1) return;
     this.offer = {
-      key: String(cell),
       advice: {
         kind: 'offer',
         frame: i,

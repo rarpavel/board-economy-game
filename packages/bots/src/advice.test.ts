@@ -27,6 +27,28 @@ function all<K extends Advice['kind']>(kind: K): { m: AdvisedMatch; a: Of<K> }[]
   return out;
 }
 
+/** Of the player's first `turns` turns from `frame` on, those (by turn id) in which they asked nobody for a trade. */
+function quietTurns(m: AdvisedMatch, frame: number, turns: number): number {
+  const asked = new Map<number, boolean>();
+  for (const [i, f] of m.input.frames.entries()) {
+    let view = m.input.frames[i - 1]?.state;
+    if (i < frame || view === undefined) continue;
+    for (const e of f.batches.flatMap((b) => b.events)) {
+      const { turn } = view;
+      if (turn?.seat === m.you) {
+        const asks = /^TRADE_(OFFERED|COUNTERED)$/.test(e.type) && e.payload?.['from'] === m.you;
+        asked.set(turn.turnId, (asked.get(turn.turnId) ?? false) || asks);
+      }
+      view = follow(view, e, m.input.config);
+    }
+  }
+  const first = m.input.frames[frame]?.state.turn?.turnId ?? 0;
+  return [...asked]
+    .filter(([id]) => id >= first)
+    .slice(0, turns)
+    .filter(([, asks]) => !asks).length;
+}
+
 describe('findAdvice', () => {
   it('follows cash, places, owners, levels and pledges through a turn exactly', () => {
     let compared = 0;
@@ -96,6 +118,7 @@ describe('findAdvice', () => {
       expect(owners.filter((o) => o !== m.you)).toEqual([a.owner]);
       expect(a.owner).not.toBe(m.you);
       expect(a.price).toBeGreaterThan(0);
+      expect(quietTurns(m, a.frame, a.turns)).toBe(a.turns);
     }
   });
 

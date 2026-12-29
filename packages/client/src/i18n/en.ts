@@ -1541,7 +1541,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.advice.none': 'There is no advice we are sure of for this match',
   'ui.advice.failed': 'The advice did not open. Check your connection and try again',
   'ui.advice.build':
-    'The whole set “{group}” is yours, you have {cash} in cash, and there is no new level for {turns, plural, one {# turn} other {# turns}} in a row. The Hard bot builds right away, first on “{cell}”: the rent there grows from {rent} to {rentNext}',
+    'The whole set “{group}” is yours, you have {cash} in cash, and there is no new level for {turns, plural, one {# turn} other {# turns}} in a row. The Hard bot builds right away, first on “{cell}”: the usual rent there grows from {rent} to {rentNext}',
   'ui.advice.offer':
     'You need only “{cell}” for the full set “{group}”, {nick} has it, and there is no trade offer from you for {turns, plural, one {# turn} other {# turns}} in a row. The Hard bot offers {price} in cash: a full set doubles the rent and opens building',
   'ui.advice.lots':

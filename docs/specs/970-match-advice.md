@@ -15,11 +15,13 @@ hard bot does and why. Wrong advice is worse than none, so each kind had to prov
 ## How it works
 
 - The card asks for nothing until the tap. Then it loads the replay (`GET …/replay`) and `AdviceList.tsx`, the only
-  client file that imports bots, and only `@rollisle/bots/advice` (ESLint holds both).
+  client file that may import bots, and only `@rollisle/bots/advice` (ESLint holds both).
 - `findAdvice` walks the frames, follows each turn's events and asks the three characters of the expert bot at the
   player's own decisions (`own`). It gives way to the screen every six frames.
 - Everything it reads is the projection of the player's seat, so it cannot show what they could not see.
-- `own` comes from the server: journal entries of the seat with a client action id. A timeout or a stand-in has none.
+- `own` comes from the server: the seat's journal entries that the person sent. A timeout has no client action id; a
+  move of a bot, the substitute included, has one of UUID version 8 (`packages/server/src/bot-action-id.ts`). In a
+  journal older than that mark, a player whom the substitute replaced gets no advice.
 
 | Kind | Given when | Not given |
 | --- | --- | --- |
@@ -58,7 +60,7 @@ of 156. The people are models, not players; real numbers need real matches.
 ## How to verify
 
 - `pnpm --filter @rollisle/bots exec vitest run src/advice.test.ts`
-- `pnpm --filter @rollisle/server exec vitest run src/meta/match-replay.own.test.ts`
+- `pnpm --filter @rollisle/server exec vitest run src/meta/match-replay.own.test.ts src/match-room.bot-moves.test.ts`
 - `pnpm --filter @rollisle/client exec vitest run src/advice`, `pnpm --filter @rollisle/client e2e:db match-advice`
 
 ## Risks

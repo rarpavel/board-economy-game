@@ -93,8 +93,8 @@ export default tseslint.config(
     },
   },
   {
-    // З970: the advice after a match asks the expert bot; it is loaded on a tap and is the client's only use of bots.
-    files: ['packages/client/src/advice/**/*.{ts,tsx}'],
+    // З970: the advice after a match asks the expert bot; the one file loaded on a tap takes it, so it never joins the first load.
+    files: ['packages/client/src/advice/AdviceList.tsx', 'packages/client/src/advice/*.test.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
