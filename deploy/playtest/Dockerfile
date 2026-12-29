@@ -47,7 +47,8 @@ RUN node packages/client/scripts/precompress.ts packages/client/dist
 
 # Node 22 runs the TypeScript sources directly (type stripping), so there is no server build step.
 FROM node:22-trixie-slim AS server
-ENV NODE_ENV=production PORT=2567
+# Metrics (#74) on their own port, inside the Docker networks only: Caddy has no route to it, rollisle-slo reads it.
+ENV NODE_ENV=production PORT=2567 METRICS_PORT=9091 METRICS_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=server-deps /app ./
 USER node
