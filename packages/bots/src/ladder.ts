@@ -5,7 +5,7 @@
  */
 import type { BotLevel } from './types.ts';
 
-const ORDER: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
+const ORDER: readonly BotLevel[] = ['easy', 'intermediate', 'medium', 'expert'];
 /** Losses in a row that move the level one step down. */
 export const LADDER_LOSSES_DOWN = 2;
 
@@ -19,7 +19,7 @@ export const LADDER_START: LadderState = { level: 'easy', lossStreak: 0 };
 
 /**
  * State after one counted match: `place` is the human's final place, 1-based, of `players`. Place 1 → one step up
- * (capped at medium), streak 0; any other place → streak + 1, and at 2 → one step down (floor easy), streak 0. A
+ * (capped at expert, spec §25 З900), streak 0; any other place → streak + 1, and at 2 → one step down (floor easy), streak 0. A
  * place outside 1…players is not a result and leaves the state as it is.
  */
 export function nextLadder(state: LadderState, place: number, players: number): LadderState {
@@ -27,7 +27,7 @@ export function nextLadder(state: LadderState, place: number, players: number): 
     return state;
   const i = ORDER.indexOf(state.level);
   if (place === 1)
-    return { level: ORDER[Math.min(i + 1, ORDER.length - 1)] ?? 'medium', lossStreak: 0 };
+    return { level: ORDER[Math.min(i + 1, ORDER.length - 1)] ?? 'expert', lossStreak: 0 };
   const streak = state.lossStreak + 1;
   if (streak < LADDER_LOSSES_DOWN) return { level: state.level, lossStreak: streak };
   return { level: ORDER[Math.max(i - 1, 0)] ?? 'easy', lossStreak: 0 };

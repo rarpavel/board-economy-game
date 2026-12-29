@@ -140,6 +140,7 @@ import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { DecisionCard } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { botsCutOf, markJoined, markResultSeen } from '../net/lastResult.ts';
+import { ChallengeGoal, type ChallengeRun } from '../challenges/ChallengeGoal.tsx';
 import { useGoalsBefore } from '../match/rewards.ts';
 
 export interface MatchScreenProps {
@@ -169,6 +170,8 @@ export interface MatchScreenProps {
   readonly onPlayAgain?: () => void;
   /** Round-3 audit u4 M2: the viewer's own nick for their own seat (null/absent = unknown). */
   readonly ownNick?: string | null;
+  /** Spec §25 З950: the match is a challenge; its goal and end replace the place, the results and the rematch. */
+  readonly challenge?: ChallengeRun;
 }
 
 /** How long a drawn event card stays up. */
@@ -190,6 +193,7 @@ export function MatchScreen({
   onNewGame,
   onPlayAgain,
   ownNick,
+  challenge,
 }: MatchScreenProps) {
   const { t: catalogueT, locale } = useI18n();
   const [skin, setSkin] = useState<SkinManifest | null>(null);
@@ -237,7 +241,7 @@ export function MatchScreen({
   );
   // #95: the room sends no first game flag; this tab remembers the match it created with the preset.
   const firstGame = isFirstGame(tabStorage(), session.matchId);
-  useHintAnalytics(session, firstGame);
+  useHintAnalytics(session, firstGame, challenge !== undefined);
   const why = useWhy(session, feed, firstGame);
   /** Round 2 (u3 M2 / u5 H5): the match's news in the kit's stack, up to three at once, each entering. */
   const { toasts, push: pushToast, dismiss: dismissToast } = useToastQueue();
@@ -347,13 +351,17 @@ export function MatchScreen({
   // Scenario audit r2 G6-M1: the goals before the meta worker counts this match, for the results' moved goal.
   const goalsBefore = useGoalsBefore(
     session.matchId,
-    state?.status === 'playing' && (session.welcome?.seat ?? null) !== null,
+    state?.status === 'playing' &&
+      (session.welcome?.seat ?? null) !== null &&
+      challenge === undefined,
   );
+  const isChallenge = challenge !== undefined;
   useEffect(() => {
-    if (session.matchId === '') return;
+    // A challenge has no result on the server to tell about later (З950).
+    if (session.matchId === '' || isChallenge) return;
     if (resultsShown) markResultSeen(session.matchId);
     else markJoined(session.matchId);
-  }, [session.matchId, resultsShown]);
+  }, [session.matchId, resultsShown, isChallenge]);
   // Retention audit r3 L7 (З443): a match with no other person may have had its XP cut as the day's 4th bots-only one.
   const botsOnly = (session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1;
   const matchId = session.matchId;
@@ -1179,6 +1187,7 @@ export function MatchScreen({
   }, [session.matchId, pushToast]);
   const together =
     state !== null &&
+    !isChallenge &&
     rematchTogetherOpen(
       state,
       presenceBySeat(session.presence),
@@ -1187,7 +1196,7 @@ export function MatchScreen({
       session.timers?.clockMs ?? 0,
     );
   const callable =
-    hudState === null
+    hudState === null || isChallenge
       ? new Set<number>()
       : callableSeats(
           hudState,
@@ -1437,6 +1446,19 @@ export function MatchScreen({
           players: shownState.seats.filter((s) => s.status === 'active').length,
           amount: formatAmount(locale, at.gap),
         });
+  const challengeGoal = challenge !== undefined &&
+    shownState !== null &&
+    config !== null &&
+    session.welcome?.seat != null && (
+      <ChallengeGoal
+        run={challenge}
+        state={shownState}
+        config={config}
+        me={session.welcome.seat}
+        settled={!eventsPlaying}
+        onLeave={onLeave}
+      />
+    );
   // Round 2 fix H17: a bot deciding on a still board shows it over its token.
   const boardPlaying = useBoardPlaying(moneyFeed);
   const thinkingSeat =
@@ -1587,7 +1609,7 @@ export function MatchScreen({
       me={me}
       skin={skin}
       place={
-        placeLine === null ? null : (
+        placeLine === null || isChallenge ? null : (
           <p className="rl-chip" data-testid="turn-place">
             <span aria-hidden="true">{placeLine}</span>
             <span className="visually-hidden">{placeSaid}</span>
@@ -1612,7 +1634,7 @@ export function MatchScreen({
   // Plan «Аналітика гравців» (texts-v1 §10 `game_leave`): where players drop a running match, by surrender or exit.
   const trackLeave = (kind: 'surrender' | 'leave'): void => {
     // Only a seat still in play: a spectator, or a seat that surrendered and now exits, does not count twice.
-    if (state?.status !== 'playing' || !stillPlaying) return;
+    if (state?.status !== 'playing' || !stillPlaying || isChallenge) return;
     analytics().track('game_leave', { match_id: session.matchId, kind, round: state.round });
   };
   const leaveMatch = (): void => {
@@ -1651,6 +1673,7 @@ export function MatchScreen({
       soloPause={(session.presence?.seats ?? []).filter((p) => p.control !== 'bot').length === 1}
       watching={session.watching}
       {...(onWatch === undefined ? {} : { onWatch })}
+      challenge={isChallenge}
       onSurrender={() => {
         trackLeave('surrender');
         send({ type: 'FORFEIT' });
@@ -1679,6 +1702,7 @@ export function MatchScreen({
             doublesBadge={frame}
           />
         )}
+        {!frame && challengeGoal}
       </div>
       <div className="match-area match-area--players">
         {hudState !== null && (
@@ -1693,6 +1717,7 @@ export function MatchScreen({
             zapasRun={session.zapasRun}
             presence={presenceBySeat(session.presence)}
             slow={new Set(session.slowSeats)}
+            botStyles={new Map(session.botStyles.map((x) => [x.seat, x.style]))}
             bubbles={reactions.bubbles}
             muted={reactions.muted}
             onToggleMute={reactions.toggleMute}
@@ -1790,7 +1815,8 @@ export function MatchScreen({
       {frame ? (
         <div className="match-hud" ref={hudRef}>
           {hudAreas}
-          {placeLine !== null && (
+          {challengeGoal}
+          {placeLine !== null && !isChallenge && (
             <p className="rl-chip match-place" data-testid="hud-place">
               <span aria-hidden="true">{placeLine}</span>
               <span className="visually-hidden">{placeSaid}</span>
@@ -1831,7 +1857,7 @@ export function MatchScreen({
             })}
         </p>
         {!frame && banners}
-        {state?.status === 'finished' && finalePlayed && config !== null && (
+        {state?.status === 'finished' && finalePlayed && config !== null && !isChallenge && (
           <Results
             state={state}
             config={config}

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Action, MatchState, RoleId, SeatId } from '@rollisle/engine';
 import { createEasyBot } from '../easy.ts';
+import { createExpertBot } from '../expert.ts';
 import { createIntermediateBot } from '../intermediate.ts';
 import { createMediumBot } from '../medium.ts';
 import type { Bot, Rng } from '../types.ts';
@@ -21,7 +22,16 @@ import { createNewbieBot } from './newbie.ts';
 import { replayJournal, ROLE_IDS, runMatch, TEMPOS, type MatchRun, type Tempo } from './match.ts';
 import { formatReport, summarize } from './report.ts';
 
-export const BOT_KINDS = ['easy', 'intermediate', 'medium', 'exploiter', 'newbie'] as const;
+export const BOT_KINDS = [
+  'easy',
+  'intermediate',
+  'medium',
+  'cautious',
+  'trader',
+  'builder',
+  'exploiter',
+  'newbie',
+] as const;
 export type BotKind = (typeof BOT_KINDS)[number];
 
 export function createBot(kind: BotKind): Bot {
@@ -32,6 +42,11 @@ export function createBot(kind: BotKind): Bot {
       return createIntermediateBot();
     case 'medium':
       return createMediumBot();
+    // The expert bot's three characters (spec §25 З901).
+    case 'cautious':
+    case 'trader':
+    case 'builder':
+      return createExpertBot(kind);
     case 'exploiter':
       return createExploiterBot();
     case 'newbie':

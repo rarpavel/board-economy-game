@@ -8,6 +8,7 @@
 import type { RoleId, SeatId } from '@rollisle/engine';
 import { BOTS_CONFIG, BOTS_CONFIG_VERSION } from '../config.ts';
 import { createBot } from '../create.ts';
+import { dealStyles } from '../styles.ts';
 import type { Bot, BotLevel, Rng, Table } from '../types.ts';
 import { createMediumBot } from '../medium.ts';
 import { createExploiterBot } from './exploiter.ts';
@@ -306,6 +307,73 @@ export const NO_TRADE_CELLS: readonly GateCell[] = [
   },
 ];
 
+/**
+ * Spec §25 З900 (D1160): the expert level against the level below, as the room deals its characters. A medium bot
+ * takes one seat and the share counts the expert bots' wins, so a fair share is 50 / 67 / 75 / 80%. The margin is
+ * smallest in a duel: there a trade helps the other side as much.
+ */
+const EXPERT_BANDS: Readonly<Record<2 | 3 | 4 | 5, readonly [number, number]>> = {
+  2: [45, 100],
+  3: [70, 100],
+  4: [80, 100],
+  5: [84, 100],
+};
+
+export const EXPERT_CELLS: readonly GateCell[] = [
+  ...([2, 3, 4, 5] as const).map((players): GateCell => ({
+    id: `T${players}`,
+    what: `${players - 1} expert vs 1 medium, ${players} players, 40 min, the experts' wins`,
+    players,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createMediumBot(),
+    bots: 'expert',
+    newcomer: false,
+    measure: 'bots',
+    people: true,
+    band: EXPERT_BANDS[players],
+  })),
+  {
+    id: 'P4',
+    what: 'after the first game vs 3 expert, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'expert',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: null,
+  },
+  {
+    id: 'K4',
+    what: 'exploiter vs 3 expert, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createExploiterBot(),
+    bots: 'expert',
+    newcomer: false,
+    measure: 'focus',
+    people: true,
+    band: [0, 30],
+  },
+  {
+    id: 'G4',
+    what: 'after the first game vs 3 expert, 4 players, 40 min',
+    players: 4,
+    limitMin: 40,
+    tempo: 'normal',
+    focus: () => createNewbieBot(POST_FIRST_GAME),
+    bots: 'expert',
+    newcomer: false,
+    measure: 'noBuild',
+    people: true,
+    band: [0, 10],
+  },
+];
+
 export interface GateResult {
   readonly cell: GateCell;
   readonly n: number;
@@ -326,12 +394,22 @@ export function playCell(cell: GateCell, n: number, rng: Rng): GateResult {
       cell.friend === undefined
         ? null
         : (((m + Math.floor(cell.players / 2)) % cell.players) as SeatId);
+    // Spec §25 З901: the room deals the expert bots their characters.
+    const styles =
+      cell.bots === 'expert'
+        ? dealStyles(
+            `gate-${m}`,
+            Array.from({ length: cell.players }, (_, i) => i as SeatId).filter(
+              (i) => i !== seat && i !== friend,
+            ),
+          )
+        : undefined;
     const bots = Array.from({ length: cell.players }, (_, i) =>
       i === seat
         ? cell.focus()
         : i === friend && cell.friend
           ? cell.friend()
-          : createBot(cell.bots),
+          : createBot(cell.bots, styles?.get(i as SeatId)),
     );
     const people = friend === null ? [seat] : [seat, friend];
     // M1 is a bot-only table (#37); a stand-in sits as a human, a newcomer in E1 (issue #163, К6).

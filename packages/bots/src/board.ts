@@ -42,20 +42,34 @@ export function isOwnable(config: RulesetConfig, c: CellIndex): boolean {
   return k === 'property' || k === 'infra';
 }
 
-export function groupCells(config: RulesetConfig, g: GroupId): CellIndex[] {
-  const out: CellIndex[] = [];
-  config.board.forEach((d, i) => {
-    if (d.kind === 'property' && d.group === g) out.push(i);
-  });
-  return out;
+/** The board never changes within a match, and every bot asks for its groups many times a decision. */
+const CELLS = new WeakMap<
+  RulesetConfig['board'],
+  ReadonlyMap<GroupId | null, readonly CellIndex[]>
+>();
+const NO_CELLS: readonly CellIndex[] = [];
+
+function cellsOf(config: RulesetConfig, g: GroupId | null): readonly CellIndex[] {
+  let known = CELLS.get(config.board);
+  if (known === undefined) {
+    const by = new Map<GroupId | null, CellIndex[]>();
+    config.board.forEach((d, i) => {
+      if (d.kind !== 'property' && d.kind !== 'infra') return;
+      const k = d.kind === 'property' ? d.group : null;
+      by.set(k, [...(by.get(k) ?? []), i]);
+    });
+    known = by;
+    CELLS.set(config.board, known);
+  }
+  return known.get(g) ?? NO_CELLS;
 }
 
-export function infraCells(config: RulesetConfig): CellIndex[] {
-  const out: CellIndex[] = [];
-  config.board.forEach((d, i) => {
-    if (d.kind === 'infra') out.push(i);
-  });
-  return out;
+export function groupCells(config: RulesetConfig, g: GroupId): readonly CellIndex[] {
+  return cellsOf(config, g);
+}
+
+export function infraCells(config: RulesetConfig): readonly CellIndex[] {
+  return cellsOf(config, null);
 }
 
 export function nominal(config: RulesetConfig, c: CellIndex): Money {

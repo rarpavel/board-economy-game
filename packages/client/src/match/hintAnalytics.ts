@@ -53,14 +53,15 @@ export function hintProps(
   }
 }
 
-export function useHintAnalytics(session: RoomSession, firstGame: boolean): void {
+/** `off`: a challenge (spec §25 З950), which stays out of the statistics. */
+export function useHintAnalytics(session: RoomSession, firstGame: boolean, off = false): void {
   const hint = session.hint;
   // Read at the moment of the show or press, so a later presence change does not count the hint again.
   const seats = useRef({ presence: session.presence, me: session.welcome?.seat ?? null });
   seats.current = { presence: session.presence, me: session.welcome?.seat ?? null };
 
   useEffect(() => {
-    if (hint === null) return;
+    if (hint === null || off) return;
     const props = (): HintProps => {
       const { presence, me } = seats.current;
       return hintProps(hint, hintMode(firstGame, presence, me), presence);
@@ -72,5 +73,5 @@ export function useHintAnalytics(session: RoomSession, firstGame: boolean): void
     return onHintAction((a) => {
       if (a.from !== 'card') analytics().track('hint_action', props());
     });
-  }, [hint, firstGame]);
+  }, [hint, firstGame, off]);
 }

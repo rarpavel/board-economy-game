@@ -9,12 +9,18 @@ import { metrics, type RateLimitedWhat } from './metrics.ts';
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { matchMaker, ServerError } from '@colyseus/core';
-import { JoinByCodeOptions, JoinOptions, SpectateOptions } from '@rollisle/protocol';
+import {
+  CreateChallengeOptions,
+  JoinByCodeOptions,
+  JoinOptions,
+  SpectateOptions,
+} from '@rollisle/protocol';
 import {
   CLIENT_IP_HEADER,
   clientIp,
   INVITE_JOIN_LIMIT,
   isLoopback,
+  CHALLENGE_LIMIT,
   LIMITS,
   MAX_SOCKETS_PER_IP,
   REJOIN_LIMIT,
@@ -193,7 +199,10 @@ export function guardMatchmaking(
       return original(method, roomName, clientOptions, authContext);
     }
     if (method === 'create' || method === 'joinOrCreate') {
-      await check(`create:${ip}`, 'create', LIMITS.createIp);
+      // З950: a challenge is started again and again; it has a window of its own.
+      if (CreateChallengeOptions.safeParse(clientOptions).success)
+        await check(`createChallenge:${ip}`, 'create', CHALLENGE_LIMIT);
+      else await check(`create:${ip}`, 'create', LIMITS.createIp);
     } else if (method === 'joinById' && SpectateOptions.safeParse(clientOptions).success) {
       await check(`spectate:${ip}`, 'spectate', LIMITS.spectate);
     } else if (method === 'joinById') {

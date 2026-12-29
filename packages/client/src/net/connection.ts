@@ -28,7 +28,9 @@ import {
   REACT_MESSAGE,
   ReactCommand,
   type ReactionId,
+  type ChallengeId,
 } from '@rollisle/protocol';
+import { markChallengeMatch } from '../challenges/progress.ts';
 import { hintsOn } from '../settings/hints.ts';
 
 /** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
@@ -77,6 +79,8 @@ export const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   lobbyNicks: true,
   selfAlias: true,
   lobbyBotLevel: true,
+  lobbyBotExpert: true,
+  botStyles: true,
   appearance: true,
   watching: true,
   watchSeats: true,
@@ -372,6 +376,26 @@ export class RoomConnection {
       preset: 'firstGame',
     });
     markFirstGame(storage, room.roomId);
+    return RoomConnection.attach(room, storage, handlers);
+  }
+
+  /**
+   * «Випробування» (spec §25 З950): the room lays the table and picks the bots by the id, and starts itself on join.
+   */
+  static async createChallenge(
+    endpoint: string,
+    id: ChallengeId,
+    storage: Storage,
+    handlers: RoomHandlers,
+    sessionToken: string | null = null,
+  ): Promise<RoomConnection> {
+    const client = await roomClient(endpoint, sessionToken);
+    const room = await client.create(MATCH_ROOM, {
+      protocolVersion: PROTOCOL_VERSION,
+      challenge: id,
+      hints: hintsOn(),
+    });
+    markChallengeMatch(room.roomId, id);
     return RoomConnection.attach(room, storage, handlers);
   }
 

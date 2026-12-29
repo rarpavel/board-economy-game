@@ -128,11 +128,13 @@ export const uk = {
   'ui.hub.botLevel.easy': 'Боти: легкі',
   'ui.hub.botLevel.intermediate': 'Боти: проміжні',
   'ui.hub.botLevel.medium': 'Боти: середні',
+  'ui.hub.botLevel.expert': 'Боти: складні',
   'ui.settings.botLevel': 'Рівень ботів',
   'ui.settings.botLevel.auto': 'Авто: під твою гру',
   'ui.settings.botLevel.easy': 'Легкий',
   'ui.settings.botLevel.intermediate': 'Проміжний',
   'ui.settings.botLevel.medium': 'Середній',
+  'ui.settings.botLevel.expert': 'Складний',
   'ui.settings.showOnline': 'Показувати, що я в мережі',
   'ui.break.text': 'Ти граєш уже 1,5 години. Час на перерву?',
   'ui.break.ok': 'Зрозуміло',
@@ -1318,6 +1320,9 @@ export const uk = {
   'ui.panel.nextIsYou': 'Далі твій хід',
   // texts-v1 §4.76 Імена гравців у партії
   'ui.player.bot': 'Бот {n}',
+  'ui.player.botStyle.cautious': 'Обережний: тримає запас і не ризикує',
+  'ui.player.botStyle.trader': 'Торговець: часто пропонує обміни',
+  'ui.player.botStyle.builder': 'Забудовник: усе вкладає в будівлі',
   'ui.player.holdings':
     "{n, plural, one {# об'єкт} few {# об'єкти} many {# об'єктів} other {# об'єкта}}",
   'ui.dock.property': 'Майно',
@@ -1494,6 +1499,52 @@ export const uk = {
   'ui.watch.lost': "Відновлюємо зв'язок…",
   'ui.watch.failed': "Партія не відкрилася. Перевір зв'язок і спробуй ще раз",
   'ui.watch.retry': 'Спробувати ще',
+  // Spec §25 З950 «Випробування» (docs/product/texts/z950-challenges.md)
+  'ui.challenge.title': 'Випробування',
+  'ui.challenge.desc':
+    'Короткі партії проти ботів: готова ситуація і одна мета. Без нагород, статистики й ліги',
+  'ui.challenge.progress': 'Пройдено: {n} з {total}',
+  'ui.challenge.open': 'Обрати випробування',
+  'ui.challenge.easy': 'Легке',
+  'ui.challenge.medium': 'Середнє',
+  'ui.challenge.hard': 'Складне',
+  'ui.challenge.passed': 'Пройдено',
+  'ui.challenge.start': 'Почати',
+  'ui.challenge.again': 'Ще раз',
+  'ui.challenge.group.name': 'Остання клітинка',
+  'ui.challenge.group.goal':
+    "У тебе по одному об'єкту з трьох груп і мало грошей. Збери повну групу за 8 раундів: купуй або міняйся",
+  'ui.challenge.build.name': 'Будівельний сезон',
+  'ui.challenge.build.goal':
+    "Повна група вже твоя. Збудуй 7 рівнів разом на всіх об'єктах за 8 раундів",
+  'ui.challenge.debt.name': 'Без застав',
+  'ui.challenge.debt.goal':
+    "Чотири об'єкти в заставі, а готівки 100. За 9 раундів викупи всі застави й май щонайменше 200 готівки",
+  'ui.challenge.behind.name': 'Наздогнати двох',
+  'ui.challenge.behind.goal':
+    'Суперники мають більше майна. Коли закінчиться раунд 12, твій капітал має бути найбільшим',
+  'ui.challenge.duel.name': 'Дуель',
+  'ui.challenge.duel.goal':
+    'Один суперник і твоя забудова проти його готівки. Доведи його до банкрутства за 15 раундів',
+  'ui.challenge.underdog.name': 'Проти забудови',
+  'ui.challenge.underdog.goal':
+    'Суперник уже будується на повній групі. Коли закінчиться раунд 15, твій капітал має бути найбільшим',
+  'ui.challenge.goal': 'Мета',
+  'ui.challenge.round': 'Раунд {n} з {total}',
+  'ui.challenge.at.group': 'Група: {n} з {total}',
+  'ui.challenge.at.levels': 'Рівні: {n} з {total}',
+  'ui.challenge.at.debtFree': 'Застави: {n}, готівка: {cash} з {total}',
+  'ui.challenge.at.lead': 'Місце {n} з {total}',
+  'ui.challenge.at.lastStanding': 'Суперників у грі: {n}',
+  'ui.challenge.won': 'Випробування пройдено!',
+  'ui.challenge.wonText': '«{name}»: мети досягнуто, раунд {n} з {total}',
+  'ui.challenge.lost': 'Цього разу не вийшло',
+  'ui.challenge.lostText': '«{name}»: раунди закінчилися раніше, ніж вдалося досягти мети',
+  'ui.challenge.lostOut': '«{name}»: банкрутство, партію закінчено',
+  'ui.challenge.next': 'Наступне',
+  'ui.challenge.list': 'До списку',
+  'ui.challenge.leaveInfo': 'Це випробування закінчиться. Почати його знову можна будь-коли',
+  'ui.news.challenges': 'Випробування: короткі партії проти ботів з однією метою',
 } as const;
 
 export type MessageKey = keyof typeof uk;

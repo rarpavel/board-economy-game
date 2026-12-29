@@ -8,7 +8,10 @@ import type { ClientIntent } from '@rollisle/protocol';
 
 export type { ClientIntent };
 
-export type BotLevel = 'easy' | 'intermediate' | 'medium';
+export type BotLevel = 'easy' | 'intermediate' | 'medium' | 'expert';
+
+/** Characters of the expert bot (spec §25 З901): the way it plays, never what it may see or do. */
+export type BotStyle = 'cautious' | 'trader' | 'builder';
 
 /** What the room waits for from one seat. */
 export type Decision =
@@ -60,5 +63,7 @@ export interface BotInput {
  */
 export interface Bot {
   readonly level: BotLevel;
+  /** The expert bot's character; the other levels have none. */
+  readonly style?: BotStyle;
   decide(input: BotInput): ClientIntent;
 }

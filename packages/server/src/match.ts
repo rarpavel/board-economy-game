@@ -227,6 +227,28 @@ export class Match {
     return m;
   }
 
+  /**
+   * Spec §25 З950: a table laid before the first move. The role offers are settled first (each seat takes its first
+   * card; `lay` names the roles of the prepared table), then the state is replaced outside the journal, so a match
+   * prepared this way is never stored or restored. The events so far are dropped: nobody has seen the start.
+   */
+  prepare(lay: (state: MatchState) => MatchState): void {
+    for (const s of this.current.seats) {
+      const role = this.current.rolePick?.offers[s.seat]?.[0];
+      if (role !== undefined)
+        this.apply(
+          toAction({ type: 'PICK_ROLE', role }, s.seat, this.current.seq + 1, {
+            dice: [die(this.rng), die(this.rng)],
+            spare: drawSpare(this.rng, this.current.config),
+            actionId: `prepare-${s.seat}`,
+          }),
+        );
+    }
+    this.advance();
+    this.current = lay(this.current);
+    this.outbox = [];
+  }
+
   get state(): MatchState {
     return this.current;
   }

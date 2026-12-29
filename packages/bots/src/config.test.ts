@@ -15,7 +15,12 @@ describe('#98 frozen bot config', () => {
     expect(INTERMEDIATE_DEFAULTS).toBe(BOTS_CONFIG.intermediate);
     expect(MEDIUM_DEFAULTS).toBe(BOTS_CONFIG.medium);
     expect(Object.isFrozen(BOTS_CONFIG.intermediate)).toBe(true);
-    expect(BOT_LEVELS.map((l) => createBot(l).level)).toEqual(['easy', 'intermediate', 'medium']);
+    expect(BOT_LEVELS.map((l) => createBot(l).level)).toEqual([
+      'easy',
+      'intermediate',
+      'medium',
+      'expert',
+    ]);
   });
 
   it('equals the parameters named in the committed calibration report', () => {

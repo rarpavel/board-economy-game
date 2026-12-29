@@ -15,8 +15,9 @@ import type {
 import { cellValue, groupCells, groupOf } from './board.ts';
 import { BOTS_CONFIG } from './config.ts';
 import { easyAccepts } from './easy.ts';
+import { expertAccepts } from './expert.ts';
 import { tradeIsProfitable } from './medium.ts';
-import type { BotInput, BotLevel, Table } from './types.ts';
+import type { BotInput, BotLevel, BotStyle, Table } from './types.ts';
 
 export interface QuoteInput {
   /** The bot's own projection. */
@@ -24,6 +25,8 @@ export interface QuoteInput {
   readonly config: RulesetConfig;
   readonly bot: SeatId;
   readonly level: BotLevel;
+  /** The expert bot's character; `builder` when left out. */
+  readonly style?: BotStyle;
   readonly table: Table;
 }
 
@@ -119,5 +122,7 @@ function accepts(q: QuoteInput, o: TradeOffer): boolean {
     },
   };
   if (q.level === 'easy') return easyAccepts(input, o, BOTS_CONFIG.easy);
+  if (q.level === 'expert')
+    return expertAccepts(input, o.id, BOTS_CONFIG.expert[q.style ?? 'builder']);
   return tradeIsProfitable(input, o.id, BOTS_CONFIG[q.level]);
 }
