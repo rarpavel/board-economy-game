@@ -122,4 +122,5 @@ export type RateLimitedWhat =
   | 'safety'
   | 'friendCodeChange'
   | 'export'
-  | 'ageCode';
+  | 'ageCode'
+  | 'replay';

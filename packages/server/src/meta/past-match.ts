@@ -5,10 +5,11 @@
  */
 import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { matchResults, matchSeats, matches } from '../db/schema.ts';
+import { matchResults, matchSeats, matches, snapshots } from '../db/schema.ts';
 import { blockedAmong } from '../friends/friends.ts';
 import { ROOM_SKIN } from '../invites/invites.ts';
 import { peopleOf } from '../room-people.ts';
+import { replayable, type Unavailable } from './match-replay.ts';
 import { storyOf, type StorySeat } from './story.ts';
 
 export interface PastSeat {
@@ -29,6 +30,8 @@ export interface PastMatch {
   readonly seats: readonly PastSeat[];
   /** Null for matches counted before З640. */
   readonly story: { readonly seats: readonly StorySeat[] } | null;
+  /** З790: whether the match can be watched again (match-replay.ts). */
+  readonly replay: 'ready' | Unavailable;
 }
 
 /** Null for a match the player did not sit in, and until the meta job counted it. */
@@ -36,6 +39,7 @@ export async function pastMatchOf(
   db: Db,
   userId: string,
   matchId: string,
+  now: Date = new Date(),
 ): Promise<PastMatch | null> {
   const [mine] = await db
     .select({
@@ -43,9 +47,14 @@ export async function pastMatchOf(
       createdAt: matches.createdAt,
       aliasScope: matches.aliasScope,
       settings: matches.settings,
+      status: matches.status,
+      finishedAt: matches.finishedAt,
+      engineVersion: matches.engineVersion,
+      storedSeq: snapshots.seq,
     })
     .from(matchResults)
     .innerJoin(matches, eq(matches.id, matchResults.matchId))
+    .leftJoin(snapshots, eq(snapshots.matchId, matchResults.matchId))
     .where(and(eq(matchResults.matchId, matchId), eq(matchResults.userId, userId)));
   if (mine === undefined) return null;
   const rows = await db
@@ -87,5 +96,6 @@ export async function pastMatchOf(
       };
     }),
     story: await storyOf(db, userId, matchId),
+    replay: replayable({ ...mine, stored: mine.storedSeq !== null }, now),
   };
 }

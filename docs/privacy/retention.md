@@ -30,6 +30,8 @@ How long Rollisle keeps each kind of personal data and what deletes it. Input fo
 
 **Dispute replays.** A dispute replay with the stored engine version (D82) needs the journal, so it is possible only within 30 days after the match. After that the profile history shows «лише підсумок» (#116) and support can answer from `match_results` only. Support runbook: ask for the match within 30 days.
 
+**The player's own replay (З790).** A player who sat in a match can watch it by turns while the journal row above lives: the server rebuilds it from the journal on request, for that player's seat only, and stores nothing. The term is checked by `finished_at`, so a journal kept longer (a «blocked» match) is not shown after 30 days either.
+
 **Summary first.** A finished match keeps its journal past 30 days until its summary exists (`match_results` written, the #111 meta job done). Such matches are counted as «blocked» in the run log and the dry run, and the run sends the Sentry ops event `retention.blocked`; a meta job that failed needs an operator.
 
 ## How it runs
