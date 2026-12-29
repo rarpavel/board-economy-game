@@ -75,7 +75,7 @@
     height: 28px;
     border-radius: var(--r-pill);
     background: var(--grad-honey);
-    color: var(--ink);
+    color: var(--graphite);
     box-shadow: 0 var(--lip-sm) 0 var(--honey-lip);
   }
   .skin-card-body {

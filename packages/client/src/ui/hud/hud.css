@@ -13,7 +13,7 @@
     vertical-align: -0.12em;
     background: radial-gradient(
       circle at 35% 30%,
-      var(--honey-soft),
+      var(--coin-hi),
       var(--honey) 60%,
       var(--honey-lip)
     );
@@ -104,7 +104,7 @@
     padding: 0 5px;
     border-radius: var(--r-pill);
     border: 2px solid var(--card);
-    background: var(--danger);
+    background: var(--danger-fill);
     color: var(--ink-inverse);
     display: grid;
     place-items: center;
@@ -146,7 +146,7 @@
     gap: var(--space-1);
     color: var(--on-espresso);
     font: 800 0.6875rem/0.875rem var(--font-ui);
-    text-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 50%, transparent);
+    text-shadow: 0 1px 2px color-mix(in srgb, var(--graphite) 50%, transparent);
     cursor: pointer;
   }
   .rl2-slot .face {
@@ -155,7 +155,7 @@
     border-radius: 17px;
     border: 2.5px solid var(--card);
     background: var(--grad-cream);
-    color: var(--espresso);
+    color: var(--espresso-ink);
     box-shadow:
       0 var(--lip-md) 0 var(--cream-lip),
       var(--e2);
@@ -187,6 +187,7 @@
   }
   .rl2-slot[aria-pressed='true'] .face {
     background: var(--grad-honey);
+    color: var(--espresso);
     border-color: var(--honey-soft);
     box-shadow:
       0 var(--lip-md) 0 var(--honey-lip),
@@ -196,7 +197,7 @@
   .rl2-slot:disabled .face {
     background: var(--surface-2);
     color: var(--ink-muted);
-    box-shadow: 0 var(--lip-md) 0 var(--line-strong);
+    box-shadow: 0 var(--lip-md) 0 var(--slot-disabled-lip);
     filter: none;
     transform: none;
   }

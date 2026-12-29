@@ -10,6 +10,8 @@ import source from './tokens.json';
 interface Token {
   readonly name: string;
   readonly value: string;
+  /** The value in the dark theme (З920); without it both themes share `value`. */
+  readonly dark?: string | undefined;
 }
 export type ColorLayer = 'primitive' | 'semantic';
 interface ColorToken extends Token {
@@ -124,11 +126,28 @@ export function toRem(px: string): string {
   return `${Number((Number(m[1]) / 16).toFixed(4))}rem`;
 }
 
+/** Tokens whose value the dark theme changes: colors, shadows and fills. Nothing else may differ between themes. */
+const themed: readonly Token[] = [
+  ...colorList,
+  ...source.shadow.tokens,
+  ...source.elevation.tokens,
+  ...source.gradient.tokens,
+];
+/** Every color of the dark theme, references resolved (contrast tests read these; the board keeps `colors`). */
+export function darkColors(): Readonly<Record<string, string>> {
+  const at = (name: string): string => {
+    const own = colorList.find((t) => t.name === name)?.dark;
+    const ref = colorRef(name);
+    return own ?? (ref === undefined ? color(name) : at(ref));
+  };
+  return Object.fromEntries(colorList.map((t) => [t.name, at(t.name)]));
+}
+
 /** Cascade layers of the app's stylesheets, weakest first (UI redesign stage 0). Every stylesheet outside src/design
  * wraps its rules in one of them; unlayered rules would beat them all. */
 export const CSS_LAYERS = ['base', 'components', 'features', 'overrides'] as const;
 
-/** `tokens.css`: every token as a CSS variable on :root, type styles as `font` shorthands. */
+/** `tokens.css`: every token as a CSS variable on :root, type styles as `font` shorthands, then the dark theme's values. */
 export function tokensCss(): string {
   const lines: string[] = [];
   const add = (name: string, value: string): void => {
@@ -159,6 +178,11 @@ export function tokensCss(): string {
     `@layer ${CSS_LAYERS.join(', ')};`,
     ':root {',
     ...lines,
+    '}',
+    `/* Dark values: settings/theme.ts sets data-theme. Board colors stay. */`,
+    `:root[data-theme='dark'] {`,
+    '  color-scheme: dark;',
+    ...themed.flatMap((t) => (t.dark === undefined ? [] : [`  --${t.name}: ${t.dark};`])),
     '}',
     '',
   ].join('\n');
