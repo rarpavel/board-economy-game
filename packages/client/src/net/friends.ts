@@ -15,6 +15,8 @@ export interface Friend {
   readonly nick: string;
   readonly tag: number | null;
   readonly status: FriendStatus;
+  /** З930: the match of this friend the caller may watch right now. */
+  readonly watch?: string;
 }
 
 export interface IncomingRequest {
@@ -139,7 +141,14 @@ export function parseFriends(body: unknown): FriendsView | null {
     const userId = str(r['userId']);
     const nick = str(r['nick']);
     if (userId === null || nick === null) continue;
-    friends.push({ userId, nick, tag: tagOf(r['tag']), status: statusOf(r['status']) });
+    const watch = str(r['watch'], 64);
+    friends.push({
+      userId,
+      nick,
+      tag: tagOf(r['tag']),
+      status: statusOf(r['status']),
+      ...(watch === null ? {} : { watch }),
+    });
   }
   const incoming: IncomingRequest[] = [];
   for (const q of b['incoming'] as unknown[]) {

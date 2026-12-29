@@ -325,6 +325,26 @@
     /* Steady width as the seconds tick, so the HUD chips beside it do not shift. */
     font-variant-numeric: tabular-nums;
   }
+  /* З930: on «☰», for everyone at the table: friends may watch, and how many do. */
+  .screen.match .match-menu-open:has(> .watch-badge) {
+    position: relative;
+    overflow: visible;
+  }
+  .screen.match .watch-badge {
+    position: absolute;
+    right: -4px;
+    bottom: -6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px;
+    border-radius: var(--r-pill);
+    background: var(--honey-soft);
+    color: var(--honey-ink);
+    font: var(--text-caption);
+    line-height: 1;
+    pointer-events: none;
+  }
   .screen.match .clock-bar {
     position: relative;
     width: 2.5rem;

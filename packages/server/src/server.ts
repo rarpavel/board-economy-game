@@ -413,6 +413,8 @@ function mountAuth(
             limits,
             connected: (id) => [...MatchRoom.live].some((r) => r.holdsSeat(id)),
             rooms: { byId: (id) => [...MatchRoom.live].find((r) => r.roomId === id) ?? null },
+            watched: (viewer, ids) => MatchRoom.watchedMatches(viewer, ids),
+            changed: (id) => MatchRoom.watchChanged(id),
             ...(analytics === null ? {} : { analytics }),
             ...(push === undefined ? {} : { push }),
             ...(relayInvite === null ? {} : { relay: relayInvite }),

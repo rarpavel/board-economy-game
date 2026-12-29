@@ -22,6 +22,7 @@
  * - D771: `players` of a match and `recent` name others by a seat reference (seat-ref.ts), which the after-game request,
  *   blocks and reports take like an id. `GET /api/friends?match=` adds `refs: [{ userId, ref }]` for the friends, senders
  *   of open requests and blocked players seated in that match of the caller's.
+ * - З930: a friend row of `GET /api/friends` has `watch` (a match id) while the caller may watch that friend's match.
  * Each call counts as activity for the status. Code requests and lookups: 10 a minute per user together (#70 store).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -172,6 +173,13 @@ export interface FriendsDeps {
       readonly aliasScope?: string;
     } | null;
   };
+  /** З930: which of these friends play a match the caller may watch right now, with its id. */
+  readonly watched?: (
+    viewer: string,
+    friends: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
+  /** З930: the caller changed friends, blocks or the visible status: who watches whom is checked again. */
+  readonly changed?: (userId: string) => void;
   /**
    * Network audit r3 M3: a room that lives in the other server container (a rollout drains the old slot while the
    * new one answers the API): the request is answered there. True = answered; absent = no peers. A request a peer
@@ -231,6 +239,7 @@ export async function handleFriends(
     if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
     const me = user.id;
     const { db } = deps;
+    if (req.method !== 'GET') res.once('finish', () => deps.changed?.(me));
     const live = (matchId: string) => deps.rooms?.byId(matchId)?.seatedUsers?.() ?? null;
     // Network audit r3 M3: counted once, on the slot the client reached (only where relaying is set up).
     const relayed = deps.relay !== undefined && req.headers[FORWARDED_HEADER] !== undefined;
@@ -267,6 +276,8 @@ export async function handleFriends(
         incomingOf(db, me, now),
         blockedOf(db, me, now),
       ]);
+      const playing = friends.filter((f) => f.status.kind === 'inMatch').map((f) => f.userId);
+      const watched = playing.length === 0 ? undefined : await deps.watched?.(me, playing);
       // Clarity audit r3 M13 (D443): `?room=` names the friends already seated in a room the caller sits in, so
       // «Покликати друга» does not offer them; any other room answers nothing extra.
       const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
@@ -292,7 +303,10 @@ export async function handleFriends(
         code: own.code,
         tag: own.tag,
         requestsFrom: own.requestsFrom,
-        friends,
+        friends: friends.map((f) => {
+          const watch = watched?.get(f.userId);
+          return watch === undefined ? f : { ...f, watch };
+        }),
         incoming,
         blocked,
         ...(seated === undefined ? {} : { seated }),

@@ -1451,6 +1451,8 @@ export function App({
           onSettings={(settings) => conn.current?.tapHost({ type: 'settings', settings })}
           onSeats={(seats) => conn.current?.tapHost({ type: 'seats', seats })}
           paying={session.paying}
+          watching={session.watching}
+          onWatch={(allowed) => conn.current?.tapHost({ type: 'watch', allowed })}
           appearance={appearanceMap(session.lobbyAppearance, 'slot')}
           nicks={session.lobbyNicks}
           selfAlias={session.selfAlias}
@@ -1517,6 +1519,7 @@ export function App({
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
             onA11yTempo={askA11yTempo}
             onReact={(id) => conn.current?.sendReact(id)}
+            onWatch={(allowed) => conn.current?.tapHost({ type: 'watch', allowed })}
             {...(view.ended === true ? {} : { onRematch: () => conn.current?.sendRematch() })}
             rematchOpenUntil={
               sawPlaying.current === session.matchId ? resultsOpenUntil.current : null

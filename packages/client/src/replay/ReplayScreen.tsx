@@ -6,32 +6,26 @@
 import type { SkinManifest } from '@rollisle/skins';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { BoardCanvas } from '../board/BoardCanvas.tsx';
 import { useBoardEvents, type EventFeed } from '../board/boardEvents.ts';
 import { playerOfSeat, type State } from '../board/model.ts';
-import { ZoomControls } from '../board/ZoomControls.tsx';
 import { TranslateProvider, useI18n } from '../i18n/I18nProvider.tsx';
 import { useLayoutClass } from '../layout/useLayoutClass.ts';
 import { useBoardPlaying } from '../match/boardHold.ts';
 import { skinCellName, skinGroupName } from '../match/buyCard.ts';
 import { cellName } from '../match/CardPanel.tsx';
-import { CashCounter } from '../match/CashCounter.tsx';
-import { CellCard } from '../match/CellCard.tsx';
 import { historyJournal } from '../match/historyJournal.ts';
 import { JournalList } from '../match/JournalList.tsx';
-import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { momentText } from '../match/momentText.ts';
 import { createBoardSignal, createMoneyFeed } from '../match/moneyFeed.ts';
 import { useSeatColour } from '../match/seatColours.ts';
 import { SeatNamesProvider } from '../match/seatNames.ts';
-import { SeatPortrait, SeatPortraitsProvider } from '../match/SeatPortrait.tsx';
+import { SeatPortraitsProvider } from '../match/SeatPortrait.tsx';
 import { storyMoments, type Moment } from '../match/story.ts';
 import { useMotionSettings } from '../motion/settings.ts';
 import type { Replay } from '../net/matchReplay.ts';
 import type { PastMatch } from '../net/pastMatch.ts';
-import { JOURNAL_MAX, PlanLayer } from '../plan/PlanLayer.tsx';
+import { JOURNAL_MAX } from '../plan/PlanLayer.tsx';
 import { pastNick } from '../profile/pastNick.ts';
-import { skinGroupVars } from '../skin/palette.ts';
 import { hasSea } from '../skin/roomSkin.ts';
 import { SkinArtProvider } from '../skin/SkinArt.tsx';
 import { skinCardBadge, skinTerms, withSkinTerms } from '../skin/terms.ts';
@@ -41,6 +35,7 @@ import { useBackCloses } from '../ui/overlay/backCloses.ts';
 import { CloseButton } from '../ui/overlay/index.ts';
 import { useModalLayer } from '../ui/overlay/useModalLayer.ts';
 import { momentFrame } from './moments.ts';
+import { BoardPane, cashCentre, PlayersRow } from './parts.tsx';
 import { useBoardSkin } from './useBoardSkin.ts';
 import './replay.css';
 
@@ -259,33 +254,15 @@ function ReplayBoard({ match, replay, onClose }: ReplayScreenProps) {
                 </div>
                 <CloseButton label={t('ui.common.close')} onClick={onClose} />
               </header>
-              <ol className="replay-players">
-                {state.seats.map((s) => (
-                  <li
-                    key={s.seat}
-                    data-testid="player"
-                    data-seat={s.seat}
-                    data-out={s.status === 'active' ? undefined : 'true'}
-                    aria-current={turnOf === s.seat ? 'step' : undefined}
-                  >
-                    <SeatPortrait seat={s.seat} size="sm" />
-                    <span className="nick">{nick(s.seat)}</span>
-                    {s.status === 'active' ? (
-                      <CashCounter
-                        // A jump: the new cash at once, not as money gained or lost in the turn that plays next.
-                        key={shown.token.jump}
-                        seat={s.seat}
-                        cash={s.cash}
-                        feed={money}
-                        mode={motion.mode}
-                        wake={board.wakeMotion}
-                      />
-                    ) : (
-                      <span className="meta">{t('ui.hud.out')}</span>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              <PlayersRow
+                state={state}
+                nick={nick}
+                // A jump: the new cash at once, not as money gained or lost in the turn that plays next.
+                cashKey={shown.token.jump}
+                money={money}
+                mode={motion.mode}
+                wake={board.wakeMotion}
+              />
               <div
                 className="replay-log"
                 aria-live="polite"
@@ -365,53 +342,16 @@ function ReplayBoard({ match, replay, onClose }: ReplayScreenProps) {
                 </Button>
               </div>
             </div>
-            <div className="replay-board" style={skinGroupVars(manifest)}>
-              <PlanLayer
-                state={state}
-                config={config}
-                you={you}
-                timers={null}
-                zapas={NO_ZAPAS}
-                skin={manifest}
-                journal={journal}
-                onPreview={board.previewCell}
-                onPick={board.pickCell}
-              />
-              {view === null && <LoadingBoard />}
-              <div className="board-wrap" ref={board.boardWrap}>
-                <BoardCanvas
-                  fill
-                  onReady={board.onReady}
-                  onTap={board.onBoardTap}
-                  onScale={board.onScale}
-                  onResize={board.onResize}
-                />
-                {layout === 'desktop' && view !== null && (
-                  <ZoomControls onZoom={board.zoomBoard} onCentre={board.centreBoard} />
-                )}
-                {board.picked !== null && (
-                  // As a spectator: the card tells of the cell and offers nothing to do with it.
-                  <CellCard
-                    state={state}
-                    config={config}
-                    cell={board.picked}
-                    skin={manifest}
-                    you={null}
-                    atTop={view?.cardAtTop(board.picked) ?? false}
-                    onClose={board.closePicked}
-                    floating
-                  />
-                )}
-              </div>
-              <p
-                ref={board.debug}
-                className="debug"
-                data-motion="idle"
-                data-camera="still"
-                data-testid="replay-motion"
-                aria-hidden="true"
-              />
-            </div>
+            <BoardPane
+              board={board}
+              state={state}
+              config={config}
+              you={you}
+              layout={layout}
+              skin={manifest}
+              journal={journal}
+              motionTestId="replay-motion"
+            />
           </SeatPortraitsProvider>
         </SeatNamesProvider>
       </SkinArtProvider>
@@ -426,16 +366,4 @@ function PlayIcon({ playing }: { readonly playing: boolean }) {
       <path d={playing ? 'M8.5 5.5v13M15.5 5.5v13' : 'M8 5l11 7-11 7z'} />
     </svg>
   );
-}
-
-const NO_ZAPAS: ReadonlyMap<number, number> = new Map();
-
-/** The centre of a seat's cash over this board, in viewport px, for the coins paid to it. */
-function cashCentre(seat: number): { x: number; y: number } | null {
-  const r = document
-    .querySelector(`.replay-players [data-seat="${seat}"] [data-testid="cash"]`)
-    ?.getBoundingClientRect();
-  return r === undefined || r.width === 0
-    ? null
-    : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
