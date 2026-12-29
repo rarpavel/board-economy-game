@@ -19,6 +19,7 @@
     "playwright.config.ts",
     "playwright.smoke.config.ts",
     "e2e-restart",
+    "e2e-offline",
     "playwright.restart.config.ts",
     "e2e-db",
     "playwright.db.config.ts",
