@@ -2,7 +2,7 @@
  * Issue 101: a quick phrase goes as an id and shows in the receiver's language as a bubble at the sender's avatar;
  * the button rests 2 s; a muted seat's reactions stay hidden, through a reload of the same match.
  */
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { openPlay } from './hub.ts';
 
 async function player(
@@ -19,6 +19,23 @@ async function pickRole(page: Page): Promise<void> {
     .first()
     .click({ timeout: 15_000 })
     .catch(() => undefined);
+}
+
+/**
+ * Whether the button got disabled from now on, seen by the page itself: it rests for 2 s only, and on a slow runner that
+ * passed between two questions from the test (issue 341).
+ */
+async function watchRest(button: Locator): Promise<() => Promise<boolean>> {
+  await button.evaluate((el: HTMLButtonElement) => {
+    delete el.dataset['rested'];
+    const seen = new MutationObserver(() => {
+      if (!el.disabled) return;
+      el.dataset['rested'] = 'yes';
+      seen.disconnect();
+    });
+    seen.observe(el, { attributes: true, attributeFilter: ['disabled'] });
+  });
+  return async () => (await button.getAttribute('data-rested')) === 'yes';
 }
 
 test('a phrase reaches the other player in their language; mute hides it', async ({ browser }) => {
@@ -42,10 +59,14 @@ test('a phrase reaches the other player in their language; mute hides it', async
 
     const open = host.page.getByTestId('reactions').getByRole('button', { name: 'Реакції' });
     await open.click();
-    await host.page.getByRole('button', { name: 'Гарна гра!' }).click();
-    await expect(open).toBeDisabled();
     const hostRow = guest.page.locator(`[data-testid=player][data-seat="${hostSeat}"]`);
-    await expect(hostRow.getByTestId('reaction-bubble')).toHaveText('Good game!');
+    const rested = await watchRest(open);
+    // The bubble stays for 2.5 s: the guest's page is watched from before the press.
+    await Promise.all([
+      expect(hostRow.getByTestId('reaction-bubble')).toHaveText('Good game!', { timeout: 20_000 }),
+      host.page.getByRole('button', { name: 'Гарна гра!' }).click(),
+    ]);
+    await expect.poll(rested).toBe(true);
     await expect(guest.page.getByTestId('reaction-live')).toContainText('Good game!');
     await expect(open).toBeEnabled({ timeout: 5_000 });
 
@@ -60,8 +81,9 @@ test('a phrase reaches the other player in their language; mute hides it', async
         .getByRole('img', { name: 'Reactions muted' }),
     ).toBeVisible({ timeout: 20_000 });
     await open.click();
+    const restedAgain = await watchRest(open);
     await host.page.getByRole('button', { name: 'Свято' }).click();
-    await expect(open).toBeDisabled();
+    await expect.poll(restedAgain).toBe(true);
     await expect(open).toBeEnabled({ timeout: 5_000 });
     await expect(
       guest.page
