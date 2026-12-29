@@ -34,6 +34,14 @@ function keepKey(key: string | null): void {
 
 /** The return the screen waits for, if any. */
 let waiting: ((back: AppReturn) => void) | null = null;
+/** Counts `cancelAppSocial`, for a flow whose start has not answered yet. */
+let cancels = 0;
+
+/** The player left the screen that started the flow: its return, if it comes, is worth nothing (the key is gone). */
+export function cancelAppSocial(): void {
+  cancels += 1;
+  waiting?.({ error: 'cancelled' });
+}
 
 export type AppReturn = { readonly code: string } | { readonly error: 'cancelled' | 'failed' };
 
@@ -59,7 +67,9 @@ export async function runAppSocial(
   open: (url: string) => void = (url) => void window.open(url, '_blank', 'noopener'),
 ): Promise<SocialResult> {
   waiting?.({ error: 'cancelled' });
+  const before = cancels;
   const started = await api.startAppSocial(provider, intent);
+  if (before !== cancels) return 'cancelled';
   if ('refused' in started) return started.refused;
   waiting?.({ error: 'cancelled' });
   keepKey(started.key);

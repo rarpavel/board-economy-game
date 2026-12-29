@@ -17,7 +17,13 @@ import { AuthError, signInAfterAgeStep } from '../net/guest.ts';
 import { changeNick, type NickResult } from '../net/profile.ts';
 import { claimSession, normalizeTransferCode } from '../net/sessionTransfer.ts';
 import { readSessionMoved, takeSessionMoved } from '../net/sessionMoved.ts';
-import { forgetLeft, leftSession, readSignedOut, takeSignedOut } from '../app/sessionCheck.ts';
+import {
+  forgetEarlierPlayer,
+  forgetLeft,
+  leftSession,
+  readSignedOut,
+  takeSignedOut,
+} from '../app/sessionCheck.ts';
 import { deviceStorage, tabStorage } from '../app/storage.ts';
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -25,7 +31,8 @@ import { Banner, Button, ContextButton, Icon } from '../ui/index.ts';
 import { LinkEmail } from '../account/LinkEmail.tsx';
 import { AcceptTerms } from '../legal/AcceptTerms.tsx';
 import { AccountApi } from '../net/account.ts';
-import { forgetAge, rememberAge } from '../push/ask.ts';
+import { cancelSocial } from '../net/social.ts';
+import { rememberAge } from '../push/ask.ts';
 import { ageAllowed, markBlocked, minorUntil, yearChoices, type BirthMonth } from './age.ts';
 import { externalBrowserUrl, isInAppBrowser } from './webview.ts';
 import './onboarding.css';
@@ -177,6 +184,10 @@ export function Onboarding({
   useEffect(() => {
     if (signedOut) takeSignedOut(tabStorage());
   }, [signedOut]);
+  // Leaving the sign-in ends a provider's flow still open in its window: otherwise it would sign the player in later, over
+  // the new guest or past the under-13 screen (З1030).
+  const signingIn = step.kind === 'signIn';
+  useEffect(() => (signingIn ? cancelSocial : undefined), [signingIn]);
   // Each new step moves focus to its heading, so a screen reader announces the new screen (UX v2 §6.1).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- predates the rule (tech-lead audit r1 M6); check what the effect must react to before adding
   const focusHeading = useCallback((el: HTMLHeadingElement | null) => el?.focus(), [step.kind]);
@@ -642,8 +653,7 @@ export function Onboarding({
             onLinked={() => {
               if (step.back.kind !== 'nick') {
                 // No age step ran here: the account's own record on the server decides (З1030).
-                forgetAge(deviceStorage());
-                forgetLeft(deviceStorage());
+                forgetEarlierPlayer(deviceStorage());
               }
               analytics().track('onboarding_step', { step: 'nick', action: 'skip' });
               onDone(true);

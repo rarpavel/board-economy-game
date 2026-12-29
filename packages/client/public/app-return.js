@@ -1,6 +1,6 @@
 /* global document, history, location, navigator, window, URLSearchParams */
 // Where Google comes back when the sign-in began in an app shell (server accounts/social-app.ts; texts §4.221). It
-// runs in the player's browser and opens the app with the one-use code, which only that app's session can use.
+// runs in the player's browser and opens the app with the one-use code, which only that app can use.
 (function () {
   var p = new URLSearchParams(location.hash.replace(/^#/, ''));
   // The code never stays in the address or the history.

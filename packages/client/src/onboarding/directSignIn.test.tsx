@@ -14,6 +14,7 @@ import { Onboarding } from './Onboarding.tsx';
 const signInAfterAgeStep = vi.hoisted(() => vi.fn(async () => 'Водоспад 8877'));
 const token = vi.hoisted(() => ({ value: null as string | null }));
 const social = vi.hoisted(() => vi.fn());
+const cancelled = vi.hoisted(() => vi.fn());
 
 vi.mock('../app/endpoint.ts', () => ({
   ENDPOINT: 'http://test',
@@ -34,6 +35,7 @@ vi.mock('../net/shop.ts', async (real) => ({
 vi.mock('../net/social.ts', async (real) => ({
   ...(await real<typeof import('../net/social.ts')>()),
   runSocial: social,
+  cancelSocial: cancelled,
 }));
 vi.mock('../analytics/instance.ts', () => ({ analytics: () => ({ track: () => undefined }) }));
 
@@ -48,6 +50,7 @@ beforeEach(() => {
   calls.length = 0;
   signInAfterAgeStep.mockClear();
   social.mockReset();
+  cancelled.mockClear();
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname;
     calls.push({ path, auth: new Headers(init?.headers).get('authorization') });
@@ -139,4 +142,14 @@ it('«Скасувати» goes back to the step it was opened from', async () =
   await tap('onb-sign-in-age-step');
   await tap('link-cancel');
   expect(heading()).toBe('Місяць і рік народження');
+});
+
+it('leaving the sign-in screen ends the Google flow still open', async () => {
+  social.mockReturnValue(new Promise(() => undefined));
+  await open();
+  await tap('onb-sign-in-first');
+  await tap('social-google');
+  expect(cancelled).not.toHaveBeenCalled();
+  await tap('onb-sign-in-start');
+  expect(cancelled).toHaveBeenCalledTimes(1);
 });

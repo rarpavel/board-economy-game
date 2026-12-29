@@ -340,14 +340,21 @@ export async function handleSocialGo(
         return redirect(res, returnURL(origin, 'failed', t.popup));
       }
     }
+    // З1030: a device that says it has no session may still hold a guest's cookie here (page and server on one address,
+    // З331). Better Auth merges that guest at the callback, so `done` must know it: one at a table answers `inMatch`.
+    const kept =
+      t.token === null && req.headers.cookie !== undefined
+        ? await deps.auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) })
+        : null;
+    const cookieGuest = kept?.user.isAnonymous === true ? kept.user.id : null;
     const base = baseOf(req, deps.baseURL);
     const handoff = socialSecret();
     await put(
       deps.auth,
       HANDOFF(handoff),
       {
-        userId: t.userId,
-        guest: t.guest,
+        userId: t.userId ?? cookieGuest,
+        guest: t.guest || cookieGuest !== null,
         intent: t.intent,
         popup: t.popup,
         origin,

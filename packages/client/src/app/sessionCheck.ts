@@ -7,6 +7,7 @@
  * A token the server never confirmed (a test token) keeps the old path. A memory-only dev server that restarts forgets
  * its guests, so there a confirmed guest also starts over with the note; production keeps sessions in the database.
  */
+import { forgetAge } from '../push/ask.ts';
 import { onSessionGone } from '../net/guest.ts';
 import { MOVED_KEY, sessionState } from '../net/sessionMoved.ts';
 import { forgetOnboarded } from '../onboarding/state.ts';
@@ -83,6 +84,12 @@ export function forgetLeft(storage: Pick<Storage, 'removeItem'>): void {
   } catch {
     // Nothing kept.
   }
+}
+
+/** An account signed in here with no age step (З1030): what the device kept about an earlier player goes. */
+export function forgetEarlierPlayer(storage: Pick<Storage, 'removeItem'>): void {
+  forgetAge(storage);
+  forgetLeft(storage);
 }
 
 /** Whether `startOver('signedOut')` left its note before the reload. */
