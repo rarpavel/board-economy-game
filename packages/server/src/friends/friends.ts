@@ -951,6 +951,7 @@ async function recentOf(
   const mine = await db
     .select({
       matchId: matches.id,
+      createdAt: matches.createdAt,
       finishedAt: matches.finishedAt,
       aliasScope: matches.aliasScope,
     })
@@ -991,6 +992,7 @@ async function recentOf(
   ]);
   const order = new Map(mine.map((m, i) => [m.matchId, i]));
   const finished = new Map(mine.map((m) => [m.matchId, m.finishedAt]));
+  const created = new Map(mine.map((m) => [m.matchId, m.createdAt]));
   // D438: a rematch's alias comes from the match it followed, as the room showed it.
   const scopes = new Map(mine.map((m) => [m.matchId, m.aliasScope ?? m.matchId]));
   const seen = new Set<string>();
@@ -1001,7 +1003,8 @@ async function recentOf(
     if (excluded.has(o.userId) || seen.has(o.userId)) continue;
     seen.add(o.userId);
     const end = finished.get(o.matchId) ?? null;
-    const minor = isMinor(o, now);
+    // З750: as of the match: turning 18 since does not put the nick beside the alias a past match still shows.
+    const minor = isMinor(o, created.get(o.matchId) ?? now);
     // D431: the alias this player had in that match, not an empty nick that would tell 13–17 apart.
     const scope = scopes.get(o.matchId) ?? o.matchId;
     const alias = minor ? minorAlias(o.userId, scope, aliasLocale(o.nick)) : null;

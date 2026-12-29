@@ -141,8 +141,8 @@
     font: var(--text-caption);
   }
 
-  /* A narrow phone (two columns would cut the names): one character per row, as in the panel. */
-  @media (max-width: 399px) {
+  /* A phone up to 449 px (two columns would break «Будівельник» mid-word, З631): one character per row, as in the panel. */
+  @media (max-width: 449px) {
     .role-cards {
       grid-template-columns: minmax(0, 1fr);
     }

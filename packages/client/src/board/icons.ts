@@ -57,6 +57,26 @@ const PATHS: Readonly<Record<string, string>> = {
     '<path d="M12 10l-3 11h6z"/><circle cx="12" cy="7" r="2"/><path d="M6 3a6 6 0 0 0 0 8M18 3a6 6 0 0 1 0 8"/>',
   drone:
     '<path d="M3 6h7M14 6h7M6.5 6v4M17.5 6v4M5 10h14v3H5z"/><rect x="9" y="16" width="6" height="5"/>',
+  teapot:
+    '<path d="M6 10h10v6a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4z"/><path d="M6 14l-4-4M16 12h3a2 2 0 0 1 0 5h-3M8 10a3 3 0 0 1 6 0M11 7V5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2.5"/>',
+  butterfly:
+    '<path d="M12 11C10 5 4 3 3 6s2 6 9 6M12 11c2-6 8-8 9-5s-2 6-9 6M12 12c-5 0-7 3-6 6s5 1 6-4M12 12c5 0 7 3 6 6s-5 1-6-4M12 9v10"/>',
+  cog: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.7 2.7M16.3 16.3L19 19M5 19l2.7-2.7M16.3 7.7L19 5"/>',
+  airship:
+    '<path d="M2 10c2-4 5-5 9-5s7 1 9 5c-2 4-5 5-9 5s-7-1-9-5z"/><path d="M8 15v4h6v-4M19 8l3-3v10l-3-3"/>',
+  pipes: '<path d="M4 20v-8h3v8M10.5 20V4h3v16M17 20V9h3v11M3 20h18"/>',
+  gondola: '<path d="M3 6l18-3M12 4.5V9M6 9h12v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM6 14h12"/>',
+  boiler:
+    '<circle cx="12" cy="13" r="6.5"/><path d="M12 13l2.5-2.5M10 7V3h4v4M7 18l-2 3M17 18l2 3"/>',
+  bridge: '<path d="M4 20V8M20 20V8M2 20h20M4 14l7-6M20 14l-7-6"/>',
+  tubes: '<path d="M5 21V9a4 4 0 0 1 8 0v6a3 3 0 0 0 6 0V3M3 17h4M17 7h4"/>',
+  key: '<circle cx="8" cy="7" r="4"/><circle cx="16" cy="7" r="4"/><path d="M12 8v13"/>',
+  capsule: '<rect x="3" y="8" width="18" height="8" rx="4"/><path d="M8.5 8v8M15.5 8v8"/>',
+  oilcan: '<path d="M8 20h12l-3-9h-6zM11 11V8h6v3M9.5 14L3 7"/><path d="M3 11v2"/>',
+  spanner: '<path d="M20 5l-3 3-2-2 3-3a5 5 0 0 0-6 6l-8 8a2.1 2.1 0 0 0 3 3l8-8a5 5 0 0 0 5-7z"/>',
+  gears:
+    '<circle cx="8" cy="15" r="4"/><circle cx="16.5" cy="7.5" r="3"/><path d="M8 9v2M8 19v2M2 15h2M12 15h2M16.5 2.5v2M16.5 10.5v2M11.5 7.5h2M19.5 7.5h2"/>',
   dish: '<path d="M4 9a9 9 0 0 0 11 11z"/><path d="M10 14l4-4M9 21H5M15 4a5 5 0 0 1 5 5"/>',
 };
 
@@ -98,6 +118,23 @@ const BY_SKIN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     jail: 'power',
     fair: 'saw',
     goToJail: 'spiral',
+  },
+  steam: {
+    a: 'teapot',
+    b: 'clock',
+    c: 'butterfly',
+    d: 'cog',
+    e: 'airship',
+    f: 'pipes',
+    rail: 'gondola',
+    port: 'boiler',
+    power: 'bridge',
+    tel: 'tubes',
+    start: 'key',
+    event: 'capsule',
+    jail: 'oilcan',
+    fair: 'spanner',
+    goToJail: 'gears',
   },
 };
 

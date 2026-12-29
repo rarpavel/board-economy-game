@@ -49,6 +49,11 @@ export const users = pgTable(
     minorUntil: date('minor_until', { mode: 'date' }),
     /** #109 decision 5: «Видалити акаунт» of an account; deleted for good at this time unless cancelled. */
     deletionAt: at('deletion_at'),
+    /**
+     * З830: when the last «Видалити акаунт» was undone, set by a trigger (migration 0039). A backup from the undo
+     * window holds the old `deletionAt`: without this a restore would delete a player who changed their mind.
+     */
+    deletionUndoneAt: at('deletion_undone_at'),
     /** #109 decision 6, D184: IANA zone of the weekly meta; set at creation from the client, Europe/Kyiv by default. */
     timeZone: text('time_zone').notNull().default('Europe/Kyiv'),
     /** A requested change, effective from `time_zone_next_at` (the next local Monday 00:00 of the old zone). */
