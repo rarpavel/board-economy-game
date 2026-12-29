@@ -815,6 +815,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'invite.og.skin.island': 'Rollisle Island',
   'invite.og.skin.fantasy': 'Glimmer Isle',
   'invite.og.skin.space': 'Far Colony',
+  'invite.og.skin.steam': 'Copper Haven',
   'invite.og.skin.ua': 'Ukraine',
   'ui.room.createNew': 'Create a new one',
   'ui.room.codeInvalid': 'Wrong code',
