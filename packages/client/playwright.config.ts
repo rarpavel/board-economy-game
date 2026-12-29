@@ -59,7 +59,10 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   // The UI kit's baselines run on their own config, with a fixed font rendering (playwright.kit.config.ts).
   testIgnore: '**/ui-kit*.e2e.ts',
-  timeout: 30_000,
+  // The bound on a whole test. A GitHub runner draws the board about 2.5 times slower than a desktop, and a test with
+  // three browsers in one room took over 30 s there with every step in time (nightly of 29.12). Each check keeps its own
+  // bound below; this one only stops a test that hangs.
+  timeout: process.env['CI'] ? 90_000 : 30_000,
   // Round 2 C1: decisions show once the board has played the roll, up to the hold cap (3.8 s) plus the card's fade,
   // and a CI runner draws the board slowly, so 5 s from a click is too tight for the next card.
   expect: { timeout: 10_000 },
