@@ -89,8 +89,10 @@ final class GameTests: XCTestCase {
         shot("7-match")
     }
 
-    /// Without a network and without the server (the workflow takes both away): the matches that run on the phone.
-    func test4WithoutNetwork() {
+    // Without a network and without the server (the workflow takes both away): the matches that run on the phone. Three
+    // short tests, because the Mac cannot be away from GitHub for long.
+
+    func test4OfflineBots() {
         app.launch()
         openPlay(until: "Грати на цьому пристрої", within: slow)
         shot("9-offline-play")
@@ -109,7 +111,9 @@ final class GameTests: XCTestCase {
         press("Продовжити", until: button("Обмін"), within: slow)
         shot("9-offline-again")
         done("goes on after a restart")
+    }
 
+    func test4OfflineChallenges() {
         // The first «Почати» of the list is the challenge of the day, the second the first of the six.
         for (index, name) in ["day", "six"].enumerated() {
             app.terminate()
@@ -122,13 +126,16 @@ final class GameTests: XCTestCase {
             shot("9-offline-challenges")
             for _ in 0..<8 where !start.isHittable { app.swipeUp(velocity: .slow) }
             start.tap()
-            // Only the goal's card in the match counts the rounds so.
-            see(text("Раунд 1 з"), within: slow)
+            // Only the goal in the match counts the rounds so; it is one element with the goal's words.
+            see(
+                app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@", "Раунд 1 з")).firstMatch, within: slow)
             shot("9-offline-challenge-\(name)")
             done("challenge: \(name)")
         }
+    }
 
-        app.terminate()
+    func test4OfflineTogether() {
         app.launch()
         openPlay(until: "Зібрати гравців", within: slow)
         press("Зібрати гравців", until: button("Почати партію"))
