@@ -1,8 +1,9 @@
 /**
  * Spec §25 З750: a past match as its results showed it: the places, then «Як складалася партія» (З640) where the match
- * has it. Loaded when the player opens a match (PastMatchSheet.tsx): the chart is not the profile's to carry.
+ * has it, then the advice (З970). Loaded when the player opens a match (PastMatchSheet.tsx): the chart is not the profile's to carry.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { MatchAdvice } from '../advice/MatchAdvice.tsx';
 import { formatAmount } from '../i18n/i18n.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import type { SkinManifest } from '@rollisle/skins';
@@ -11,6 +12,7 @@ import { StoryView } from '../match/MatchStory.tsx';
 import { SeatColoursProvider, seatColours } from '../match/seatColours.ts';
 import { SeatNamesProvider } from '../match/seatNames.ts';
 import type { PastMatch } from '../net/pastMatch.ts';
+import type { StoryGroupId } from '../net/story.ts';
 import { pastNick } from './pastNick.ts';
 import { WatchMatch, type LoadReplay } from './WatchMatch.tsx';
 
@@ -57,6 +59,11 @@ export function PastMatchView({ matchId, match, loadPack, loadReplay }: PastMatc
   );
   const capital = (seat: number): number | undefined =>
     match.story?.seats.find((s) => s.seat === seat)?.capital.at(-1);
+  const labels = {
+    cellLabel: (cell: number): string =>
+      skinCellName(pack ?? null, cell, locale) ?? (cell === 0 ? t('term.start') : String(cell)),
+    groupLabel: (g: StoryGroupId): string => skinGroupName(pack ?? null, g, locale) ?? g,
+  };
   return (
     <SeatColoursProvider value={colours}>
       <SeatNamesProvider value={nick}>
@@ -82,11 +89,11 @@ export function PastMatchView({ matchId, match, loadPack, loadReplay }: PastMatc
           <StoryView
             story={match.story}
             you={match.seats.find((s) => s.who === 'you')?.seat ?? 0}
-            cellLabel={(cell) =>
-              skinCellName(pack, cell, locale) ?? (cell === 0 ? t('term.start') : String(cell))
-            }
-            groupLabel={(g) => skinGroupName(pack, g, locale) ?? g}
+            {...labels}
           />
+        )}
+        {match.replay === 'ready' && pack !== undefined && (
+          <MatchAdvice matchId={matchId} load={loadReplay} {...labels} />
         )}
       </SeatNamesProvider>
     </SeatColoursProvider>

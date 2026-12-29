@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./advice": "./src/advice.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "simulate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/cli.ts",
     "calibrate": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/calibrate.ts",
-    "challenges": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/challenges.ts"
+    "challenges": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/challenges.ts",
+    "advice": "node --experimental-transform-types --no-warnings=ExperimentalWarning src/sim/advice.ts"
   },
   "dependencies": {
     "@rollisle/engine": "workspace:*",

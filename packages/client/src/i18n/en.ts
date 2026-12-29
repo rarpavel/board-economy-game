@@ -1533,4 +1533,18 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.challenge.list': 'To the list',
   'ui.challenge.leaveInfo': 'This challenge will end. You can start it again any time',
   'ui.news.challenges': 'Challenges: short games against bots with one goal',
+  // texts z970 §4.445 Поради після партії
+  'ui.advice.title': 'Advice after the match',
+  'ui.advice.open': 'Show advice',
+  'ui.advice.busy': 'Going through the match…',
+  'ui.advice.note': "Your game next to the Hard bot's. It sees only what you could see",
+  'ui.advice.none': 'There is no advice we are sure of for this match',
+  'ui.advice.failed': 'The advice did not open. Check your connection and try again',
+  'ui.advice.build':
+    'The whole set “{group}” is yours, you have {cash} in cash, and there is no new level for {turns, plural, one {# turn} other {# turns}} in a row. The Hard bot builds right away, first on “{cell}”: the rent there grows from {rent} to {rentNext}',
+  'ui.advice.offer':
+    'You need only “{cell}” for the full set “{group}”, {nick} has it, and there is no trade offer from you for {turns, plural, one {# turn} other {# turns}} in a row. The Hard bot offers {price} in cash: a full set doubles the rent and opens building',
+  'ui.advice.lots':
+    'Free spaces that go to rivals below their price: {n}. The biggest difference: {lots}. The Hard bot buys them or bids for them: each one brings rent and a step towards a full set',
+  'ui.advice.lot': '“{cell}” for {price} instead of {full}',
 };

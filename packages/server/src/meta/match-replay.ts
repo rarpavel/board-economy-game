@@ -49,6 +49,21 @@ export interface MatchReplay {
   readonly seat: SeatId;
   readonly config: RulesetConfig;
   readonly frames: readonly ReplayFrame[];
+  /** Spec §25 З970: seqs of the player's own moves; the room's timeouts and the stand-in for an absent player are not. */
+  readonly own: readonly number[];
+}
+
+/** The journal keeps a client action id only for a move a person sent (the room and its stand-ins have none). */
+export function ownMoves(
+  entries: readonly JournalEntry[],
+  seat: SeatId,
+  viewer: (seq: number) => Viewer,
+): number[] {
+  return entries.flatMap((e) =>
+    e.actor === seat && e.clientActionId !== undefined && viewer(e.seq).kind === 'seat'
+      ? [e.seq]
+      : [],
+  );
 }
 
 /**
@@ -168,12 +183,10 @@ export async function matchReplayOf(
   if (rows.length !== mine.lastSeq || rows.some((r, i) => r.seq !== i + 1)) return 'gone';
   const seat = mine.seat as SeatId;
   try {
-    const played = await replayFrames(
-      rows.map(toJournalEntry),
-      { seq: mine.storedSeq, state: mine.stored },
-      viewerAt(seat, mine.joinedSeq, mine.leftSeq),
-    );
-    if (played !== null) return { seat, ...played };
+    const entries = rows.map(toJournalEntry);
+    const viewer = viewerAt(seat, mine.joinedSeq, mine.leftSeq);
+    const played = await replayFrames(entries, { seq: mine.storedSeq, state: mine.stored }, viewer);
+    if (played !== null) return { seat, ...played, own: ownMoves(entries, seat, viewer) };
     console.error(`match ${matchId}: the replay differs from the match`);
   } catch (e) {
     console.error(`match ${matchId}: the replay failed`, (e as Error).message);

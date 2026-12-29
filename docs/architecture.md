@@ -9,7 +9,7 @@ Source of truth: docs/product/spec.md §16 (v9) and the ADRs in [docs/adr/](adr/
 | protocol | Zod schemas of room messages, spectator projection | engine |
 | bots | Bot players, 3 levels | engine, protocol |
 | server | Colyseus rooms, journal + snapshots, timers, RNG, auth, DB | engine, protocol, bots, skins |
-| client | React UI + PixiJS board, DOM "Plan" layer for screen readers | engine, protocol, skins |
+| client | React UI + PixiJS board, DOM "Plan" layer for screen readers | engine, protocol, skins; bots/advice only in src/advice (З970) |
 | skins | Versioned skin packs: JSON manifest + Zod schema + assets, CI validates and publishes to CDN | nothing |
 
 ## Match flow
