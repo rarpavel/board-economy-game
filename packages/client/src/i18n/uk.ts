@@ -1384,6 +1384,7 @@ export const uk = {
   'ui.profile.stats.matches': 'Дограні партії',
   'ui.profile.stats.wins': 'Перемоги',
   'ui.profile.stats.role': 'Улюблена роль',
+  'ui.profile.stats.topRent': 'Найбільша рента за раз',
   'ui.profile.stats.rents': 'Скільки разів тобі платили ренту',
   'ui.profile.history.title': 'Останні партії',
   'ui.profile.history.bots': 'з ботами',

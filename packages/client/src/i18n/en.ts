@@ -1373,6 +1373,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.profile.stats.matches': 'Matches finished',
   'ui.profile.stats.wins': 'Wins',
   'ui.profile.stats.role': 'Favourite role',
+  'ui.profile.stats.topRent': 'Biggest rent at once',
   'ui.profile.stats.rents': 'Times you were paid rent',
   'ui.profile.history.title': 'Recent matches',
   'ui.profile.history.bots': 'with bots',

@@ -20,7 +20,7 @@
  * - `GET /api/profile/matches/{matchId}/story` → `{ story }`, how the player's own match went (З640); null until the
  *   meta job counted it, and for a match the player did not sit in
  * - `GET /api/profile/matches/{matchId}` → `{ match }`, one finished match of the player (З750); 404 for anyone else's
- * - `GET /api/profile/stats` → `{ matches, wins, role, rents }`, the player's own numbers for «Профіль» (З650)
+ * - `GET /api/profile/stats` → `{ matches, wins, role, rents, topRent? }`, the player's own numbers for «Профіль» (З650)
  * - `GET|PUT /api/profile/appearance` `{ slot, itemId | null }` → «Профіль → Вигляд» (#112, D182)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';

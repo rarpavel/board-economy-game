@@ -211,6 +211,10 @@
     border-radius: var(--r-md);
     background: var(--surface-1);
   }
+  /* An odd last number takes the whole row. */
+  .profile-stats > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .profile-stats dt {
     font: var(--text-label);
     color: var(--ink-muted);
