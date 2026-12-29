@@ -8,6 +8,7 @@
  */
 import { OPERATOR_EMAIL } from '../legal/links.ts';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { copyText } from '../app/copyText.ts';
 import { ENDPOINT, hubToken } from '../app/endpoint.ts';
 import { siteOrigin } from '../app/siteOrigin.ts';
 import type { MessageKey } from '../i18n/i18n.ts';
@@ -690,12 +691,7 @@ export function Friends({
                   <button
                     type="button"
                     className="fr-btn"
-                    onClick={() =>
-                      void navigator.clipboard?.writeText(view.code).then(
-                        () => setCopied(true),
-                        () => setCopied(false),
-                      )
-                    }
+                    onClick={() => void copyText(view.code).then(setCopied)}
                   >
                     <Icon name={copied ? 'check' : 'copy'} size={18} />
                     {copied ? t('ui.friends.copied') : t('ui.friends.copy')}
@@ -707,10 +703,7 @@ export function Friends({
                       className="fr-btn"
                       data-testid="copy-friend-link"
                       onClick={() =>
-                        void navigator.clipboard?.writeText(`${siteOrigin()}/f/${view.code}`).then(
-                          () => setLinkCopied(true),
-                          () => setLinkCopied(false),
-                        )
+                        void copyText(`${siteOrigin()}/f/${view.code}`).then(setLinkCopied)
                       }
                     >
                       <Icon name={linkCopied ? 'check' : 'share'} size={18} />
