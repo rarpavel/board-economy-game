@@ -9,6 +9,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { loadPastMatch, type PastMatch } from '../net/pastMatch.ts';
 import { loadPackNames } from '../skin/packNames.ts';
 import { Banner } from '../ui/index.ts';
+import { useBackCloses } from '../ui/overlay/backCloses.ts';
 import { SheetOverlay } from '../ui/overlay/index.ts';
 
 type View = typeof import('./PastMatchView.tsx').PastMatchView;
@@ -39,6 +40,7 @@ export function PastMatchSheet({
   loadPack = loadPackNames,
 }: PastMatchSheetProps) {
   const { t } = useI18n();
+  useBackCloses(onClose, matchId !== null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     if (matchId === null) return;

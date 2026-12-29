@@ -1344,7 +1344,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.share': 'Share',
   'ui.results.shareA11y': 'Share a picture of your result',
   'ui.results.shareText': 'My Rollisle match: {result}. Try it too: {link}',
-  'ui.results.shareField': 'Field: {skin}',
+  'ui.results.shareField': 'Board: {skin}',
   'ui.results.sharePlayers': 'Players',
   'ui.results.shareClock': 'Match time',
   'ui.results.shareSaved': 'Your picture is ready: send it to your friends',
@@ -1440,7 +1440,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.story.surrender': 'You surrender',
   'ui.news.title': "What's new",
   'ui.news.ok': 'Got it',
-  'ui.news.fields': 'New fields: a magic isle, space and a steam town',
-  'ui.news.music': 'The game has music now, its own for each field',
+  'ui.news.fields': 'New boards: a magic isle, space and a steam town',
+  'ui.news.music': 'The game has music now, its own for each board',
   'ui.news.story': 'Your stats in Profile, the story of a match on its results',
 };
