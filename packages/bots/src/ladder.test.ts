@@ -8,8 +8,8 @@ describe('#97 bot ladder (Р4-К4)', () => {
     // [before, place, players, after]
     [st('easy'), 1, 4, st('intermediate')],
     [st('intermediate', 1), 1, 4, st('medium')],
-    [st('medium'), 1, 2, st('medium')],
-    [st('medium', 1), 1, 4, st('medium')],
+    [st('medium'), 1, 2, st('expert')],
+    [st('medium', 1), 1, 4, st('expert')],
     [st('medium'), 2, 4, st('medium', 1)],
     [st('medium', 1), 4, 4, st('intermediate')],
     [st('intermediate', 1), 3, 4, st('easy')],

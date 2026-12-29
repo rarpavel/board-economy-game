@@ -485,6 +485,23 @@ export const ServerMessage = z.discriminatedUnion('type', [
     level: z.enum(['easy', 'intermediate', 'medium']),
   }),
   /**
+   * Spec §25 З900 (D1160): the bots of this room will play at the expert level. Comes right after a `lobbyBotLevel` that
+   * says `medium`, the highest level that message knows; the next `lobbyBotLevel` ends it. Additive message (protocol
+   * 8): older clients ignore it.
+   */
+  z.strictObject({ type: z.literal('lobbyBotExpert') }),
+  /**
+   * Spec §25 З901 (D1161): the character of each expert bot, for its player card. Sent after `welcome`, only when the match
+   * has expert bots. A seat a friend took over stays listed; the client shows it for bots only. Additive message
+   * (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('botStyles'),
+    seats: z
+      .array(z.strictObject({ seat: SeatId, style: z.enum(['cautious', 'trader', 'builder']) }))
+      .max(MAX_ROOM_SEATS),
+  }),
+  /**
    * #112 decision 5 (D182): what the waiting-room members wear, by lobby slot, for the frame ring and the title under
    * the nick. Sent to members with `lobby` whenever a member joins or leaves; a member the room has no appearance for
    * is absent. Additive message (protocol 8): older clients ignore it.

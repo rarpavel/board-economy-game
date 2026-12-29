@@ -21,6 +21,7 @@ import {
   GATE_CELLS,
   GATE_MATCHES,
   EASY_TABLE_CELLS,
+  EXPERT_CELLS,
   NO_TRADE_CELLS,
   EXPLOIT_CELLS,
   FRIENDS_TABLE_CELLS,
@@ -269,6 +270,7 @@ if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
       ...EXPLOIT_CELLS,
       ...EASY_TABLE_CELLS,
       ...NO_TRADE_CELLS,
+      ...EXPERT_CELLS,
     ].map((cell) => {
       const r = playCell(cell, n >= GATE_MATCHES ? Math.max(n, cell.matches ?? n) : n, cryptoRng);
       out(

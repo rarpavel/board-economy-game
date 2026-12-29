@@ -95,10 +95,10 @@ export const users = pgTable(
     suspendedUntil: at('suspended_until'),
   },
   (t) => [
-    check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium')`),
+    check('users_bot_level', sql`${t.botLevel} in ('easy', 'intermediate', 'medium', 'expert')`),
     check(
       'users_bot_level_lock',
-      sql`${t.botLevelLock} is null or ${t.botLevelLock} in ('easy', 'intermediate', 'medium')`,
+      sql`${t.botLevelLock} is null or ${t.botLevelLock} in ('easy', 'intermediate', 'medium', 'expert')`,
     ),
     check('users_bot_loss_streak', sql`${t.botLossStreak} >= 0`),
     check('users_locale', sql`${t.locale} is null or ${t.locale} in ('uk', 'en')`),

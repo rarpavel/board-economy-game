@@ -10,10 +10,9 @@
  * a bot's moment comes.
  */
 import {
-  createEasyBot,
+  BOT_LEVELS,
+  createBot,
   createSubstituteBot,
-  createIntermediateBot,
-  createMediumBot,
   isLegal,
   legalOptions,
   pendingDecisions,
@@ -36,24 +35,18 @@ export const BOT_ROUTINE_DELAY_MS = 700;
 /** One decision of one turn answered this many times in a row means a bot loop: it takes the safe default. */
 export const BOT_MAX_REPEAT = 40;
 
-const LEVEL_ORDER: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
-
 /**
  * D120: with several humans, bots play at the weakest human's ladder level. A human without a ladder level (no
  * accounts or ladder yet) counts as easy, so the default is easy.
  */
 export function roomBotLevel(humanLevels: readonly (BotLevel | null)[]): BotLevel {
-  let weakest = LEVEL_ORDER.length - 1;
+  let weakest = BOT_LEVELS.length - 1;
   if (humanLevels.length === 0) return 'easy';
-  for (const l of humanLevels) weakest = Math.min(weakest, l === null ? 0 : LEVEL_ORDER.indexOf(l));
-  return LEVEL_ORDER[weakest] ?? 'easy';
+  for (const l of humanLevels) weakest = Math.min(weakest, l === null ? 0 : BOT_LEVELS.indexOf(l));
+  return BOT_LEVELS[weakest] ?? 'easy';
 }
 
-export function createBot(level: BotLevel): Bot {
-  if (level === 'medium') return createMediumBot();
-  if (level === 'intermediate') return createIntermediateBot();
-  return createEasyBot();
-}
+export { createBot };
 
 /** Engine seat i = participants[i]: the seats the lobby filled with bots. */
 export function botSeats(participants: readonly Participant[]): SeatId[] {

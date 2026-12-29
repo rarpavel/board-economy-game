@@ -77,7 +77,13 @@ import { deviceHash } from './device.ts';
 import { aliasLocale, minorAlias } from './accounts/minor-alias.ts';
 import { seatRef } from './friends/seat-ref.ts';
 import type { NickLocale } from './auth/nick.ts';
-import { pendingDecisions, type BotLevel } from '@rollisle/bots';
+import {
+  BOT_LEVELS,
+  dealStyles,
+  pendingDecisions,
+  type BotLevel,
+  type BotStyle,
+} from '@rollisle/bots';
 import { z } from 'zod';
 import {
   emergencyNotices,
@@ -237,8 +243,6 @@ export function xpThresholdMs(limitMin: number): number {
 export const SHUTDOWN_FLUSH_MS = 20_000;
 /** Network audit r1 H2: how long a closed room's journal keeps trying to land (a long storage outage). */
 export const UNWRITTEN_GIVE_UP_MS = 30 * 60_000;
-
-const BOT_LEVELS: readonly BotLevel[] = ['easy', 'intermediate', 'medium'];
 
 /**
  * D19 ✎ (З35, D295): «Покликати друга» works while the match clock is under half of the match limit (10:00 of 20, 20:00
@@ -1522,6 +1526,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   /** Issue 100 `trade_result`: the open offers and the last L04 buttons of this match. */
   private tradeResults: TradeResults | null = null;
   private readonly hintPrefs = new Map<number, boolean>();
+  /** Spec §25 З901: the character of each expert bot; empty at the other levels. */
+  private botStyles: ReadonlyMap<SeatId, BotStyle> = new Map();
   private hintBots: { readonly level: BotLevel; readonly seats: ReadonlySet<SeatId> } | null = null;
   /** Journal entries up to this seq are queued for writing. */
   private queuedSeq = 0;
@@ -2887,6 +2893,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     return { type: 'slow', seats };
   }
 
+  /** Spec §25 З901: the characters of the expert bots, for the player card. */
+  private botStylesMessage(): Outgoing {
+    return {
+      type: 'botStyles',
+      seats: [...this.botStyles].map(([seat, style]) => ({ seat, style })),
+    };
+  }
+
   private broadcastPresence(): void {
     const msg = this.presenceMessage();
     if (msg === null) return;
@@ -3746,8 +3760,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.droppedAtTurns.set(seat as SeatId, 0);
       this.seatDroppedAt.set(seat as SeatId, now);
     });
+    if (level === 'expert') this.botStyles = dealStyles(this.roomId, botSeatList);
     this.bots = new RoomBots(
-      new Map(botSeatList.map((x) => [x, createBot(level)])),
+      new Map(botSeatList.map((x) => [x, createBot(level, this.botStyles.get(x))])),
       humans,
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
@@ -3890,8 +3905,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.solo = humans.length === 1 ? new SoloPause(this.setup.timing.noTimers, totals) : null;
     this.lonePause = humans.length >= 2 ? new SoloPause(false, totals) : null;
     this.timers.setPeople(humans);
+    // Dealt over the seats that started as bots (`bot-N` in the journal), so one a friend took since shifts nobody.
+    if (level === 'expert')
+      this.botStyles = dealStyles(
+        this.roomId,
+        first.seatOrder.flatMap((id, i) => (id.startsWith('bot-') ? [i as SeatId] : [])),
+      );
     this.bots = new RoomBots(
-      new Map(botSeatList.map((x) => [x, createBot(level)])),
+      new Map(botSeatList.map((x) => [x, createBot(level, this.botStyles.get(x))])),
       humans,
       MatchRoom.botDelayMs,
       (seat) => this.substituteOf(seat),
@@ -3967,7 +3988,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           const bots = this.hintBots;
           const bot =
             bots !== null && bots.seats.has(target)
-              ? { level: bots.level, table: { humans: this.humanSeats(), newcomers: [] } }
+              ? {
+                  level: bots.level,
+                  style: this.botStyles.get(target),
+                  table: { humans: this.humanSeats(), newcomers: [] },
+                }
               : null;
           try {
             return offerButton(state, buyer, target, cell, bot);
@@ -4893,6 +4918,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     send(client, { type: 'build', serverBuild: MatchRoom.serverBuild });
     // #117, #119: the board the match is dealt on (spectators too).
     send(client, { type: 'roomSkin', skin: this.skin });
+    if (this.botStyles.size > 0) send(client, this.botStylesMessage());
   }
 
   private broadcastLobby(): void {
@@ -4934,7 +4960,11 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     // D438: a 13–17 member learns the alias the others see, not a «Гравець N» of their own making.
     const own = viewer !== null && this.aliased.has(viewer) ? this.people.get(viewer)?.nick : null;
     if (own !== null && own !== undefined) send(client, { type: 'selfAlias', nick: own });
-    send(client, { type: 'lobbyBotLevel', level: this.lobbyBotLevel() });
+    // Spec §25 З900: `lobbyBotLevel` keeps its three levels (protocol 8), so an older client reads «середні»; a newer
+    // one takes the level above from the message after it.
+    const level = this.lobbyBotLevel();
+    send(client, { type: 'lobbyBotLevel', level: level === 'expert' ? 'medium' : level });
+    if (level === 'expert') send(client, { type: 'lobbyBotExpert' });
     this.sendWatching(client);
   }
 
