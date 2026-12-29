@@ -6,10 +6,29 @@ concurrency:
   group: code-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  # Whether the PR is a draft now, not when the event fired: a push right before «ready for review» can start its run
+  # second, with `draft: true` in its payload. That run cancels the ready_for_review one (same group) and, reading the
+  # payload, would skip the review, so auto-merge waited for an «AI review» that never came (PR 1013, 29.12).
+  state:
+    name: Review gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      draft: ${{ steps.pr.outputs.draft }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "draft=$(gh api "repos/$REPO/pulls/$PR" --jq .draft)" >> "$GITHUB_OUTPUT"
   review:
     # Job name is the check name that auto-merge.yml waits for.
     name: AI review
-    if: github.event.pull_request.draft == false
+    needs: state
+    if: needs.state.outputs.draft == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
