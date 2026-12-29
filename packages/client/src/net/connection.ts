@@ -281,12 +281,17 @@ export function saveSeat(storage: Storage, seat: StoredSeat | null): void {
   if (seat === null) storage.removeItem(SEAT_KEY);
   else {
     storage.setItem(SEAT_KEY, JSON.stringify(seat));
-    storage.setItem(LAST_MATCH_KEY, seat.matchId);
+    noteLastMatch(storage, seat.matchId);
   }
 }
 
 /** The last match of this tab, also after its seat is gone: «Повідомити про проблему» names it (spec §25 З670). */
 const LAST_MATCH_KEY = 'rollisle.lastMatch';
+
+/** A match on this device has no seat to store, but a report made in it is about it (З943). */
+export function noteLastMatch(storage: Pick<Storage, 'setItem'>, matchId: string): void {
+  storage.setItem(LAST_MATCH_KEY, matchId);
+}
 
 export function lastMatchId(storage: Pick<Storage, 'getItem'>): string | null {
   return storage.getItem(LAST_MATCH_KEY);

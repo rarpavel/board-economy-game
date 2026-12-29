@@ -38,6 +38,17 @@ export function savedDeviceMatch(
   }
 }
 
+/** The room skin of the unfinished match that can go on, or null. */
+export function savedDeviceSkin(
+  storage: Pick<Storage, 'getItem'> = deviceStorage(),
+): string | null {
+  if (savedDeviceMatch(storage) === null) return null;
+  const s = JSON.parse(storage.getItem(DEVICE_MATCH_KEY) ?? 'null') as {
+    readonly skin?: unknown;
+  } | null;
+  return typeof s?.skin === 'string' ? s.skin : null;
+}
+
 /** Forgets the saved match; with `matchId` only that one, so a match over in one tab leaves another tab's alone. */
 export function dropDeviceMatch(
   matchId?: string,
