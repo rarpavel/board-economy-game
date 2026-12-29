@@ -39,7 +39,7 @@ Paths are from `packages/client`.
 | 1.4.1 Use of colour | pass | Each player has a flag shape besides the colour (`src/board/flags.ts`); every pair of player colours keeps ΔE ≥ 20 under three kinds of colour blindness: `src/design/cvd.test.ts` | |
 | 1.4.2 Audio control | pass | One switch stops the music: `src/audio/settings.test.ts`, `e2e/sound.e2e.ts` | |
 | 1.4.3 Text contrast | pass | axe `color-contrast` where the background is plain; token pairs and gradients: `src/ui/contrast.test.ts`, `src/design/contrast-v2.test.ts`; as drawn: `e2e-scripted/rendered-contrast.e2e.ts`, `results-contrast.e2e.ts` | |
-| 1.4.4 Resize text | pass | 200 % at 360×640, nothing clipped: `e2e-scripted/text-large.e2e.ts`, `text-large-phone.e2e.ts`, `results-layouts.e2e.ts` | |
+| 1.4.4 Resize text | pass | 200 % at 360×640, nothing clipped: `e2e-scripted/text-large.e2e.ts`, `menus-text-200.e2e.ts`, `text-large-phone.e2e.ts`, `results-layouts.e2e.ts` | |
 | 1.4.10 Reflow | pass | 320×568 without horizontal scroll: `e2e-scripted/text-large.e2e.ts`, `results-layouts.e2e.ts` | |
 | 1.4.11 Non-text contrast | pass | Control borders, timer and focus rings ≥ 3:1: `src/ui/contrast.test.ts`; group colours of the packs: `src/skin/palette.test.ts` | |
 | 1.4.13 Content on hover | pass | `e2e/board-hover.e2e.ts` (nightly) | |

@@ -325,11 +325,13 @@
   }
   .goal-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
   }
+  /* З773: with large text the count goes under the goal, not over its words. */
   .goal-line strong {
-    flex: 1;
+    flex: 1 1 8rem;
     min-width: 0;
     font-weight: 700;
   }
