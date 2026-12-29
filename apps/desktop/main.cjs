@@ -55,12 +55,15 @@ const pageColor = () => (themeIsDark() ? '#1f1915' : '#fbf6ee');
 
 /** @param {Electron.BrowserWindow} win */
 async function keepTheme(win) {
-  if (win.isDestroyed() || !isSite(win.webContents.getURL())) return;
   try {
+    // The page says itself that it is the game: after a load that failed, «No connection» takes its place at any moment.
     /** @type {unknown} */
-    const choice = await win.webContents.executeJavaScript("localStorage.getItem('rl.theme')");
+    const choice = await win.webContents.executeJavaScript(
+      `location.origin === '${SITE}' ? (localStorage.getItem('rl.theme') ?? 'light') : null`,
+    );
+    if (choice === null || win.isDestroyed()) return;
     fs.writeFileSync(themeFile(), choice === 'dark' || choice === 'system' ? choice : 'light');
-    if (!win.isDestroyed()) win.setBackgroundColor(pageColor());
+    win.setBackgroundColor(pageColor());
   } catch {
     // The page went away meanwhile, or the disk is full: the last colour stays.
   }

@@ -99,7 +99,14 @@ final class Shell: NSObject, WKScriptMessageHandler {
             default: .light
             }
         controller?.overrideUserInterfaceStyle = style
-        controller?.setNeedsStatusBarAppearanceUpdate()
+        themeWindow()
+    }
+
+    /// The clock is drawn by the style of the whole window, which SwiftUI owns; it is there once the page appears.
+    func themeWindow() {
+        guard let controller else { return }
+        controller.view.window?.overrideUserInterfaceStyle = controller.overrideUserInterfaceStyle
+        controller.setNeedsStatusBarAppearanceUpdate()
     }
 
     // MARK: - Storages

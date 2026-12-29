@@ -92,10 +92,14 @@ try {
   sh('svc wifi disable; svc data disable');
   await settle(4000);
   sh(`am start -W -n ${MAIN}`);
-  await until(() => edge() === 'dark', '«No connection» is dark too');
+  const offline = await (await device.webView({ pkg: PKG })).page();
+  await offline.locator('#again').waitFor();
+  check((await look(offline)) === 'dark', '«No connection» is dark too');
+  await until(() => edge() === 'dark', 'also on the screen');
 } finally {
   writeFileSync(join(shots, 'theme-last.png'), adb('exec-out', 'screencap', '-p'));
   sh('svc wifi enable; svc data enable');
   phone(false);
+  await settle(10_000); // the network is back for the next steps
   await device.close();
 }

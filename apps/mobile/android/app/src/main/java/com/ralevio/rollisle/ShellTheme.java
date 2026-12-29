@@ -64,10 +64,12 @@ final class ShellTheme {
     /** The window behind the page and the clock over it. */
     void paint(WebView view) {
         boolean dark = pageIsDark();
+        // SystemBars paints the window with the theme's own background each time the page sets the bars' style.
+        activity.getTheme().applyStyle(dark ? R.style.PageDark : R.style.PageLight, true);
         int color = ContextCompat.getColor(activity, dark ? R.color.page_dark : R.color.page);
-        activity.getWindow().getDecorView().setBackgroundColor(color);
-        view.setBackgroundColor(color);
         View decor = activity.getWindow().getDecorView();
+        decor.setBackgroundColor(color);
+        view.setBackgroundColor(color);
         // After Capacitor's SystemBars, which puts its own style from the config on the same queue.
         decor.post(() -> {
             WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(activity.getWindow(), decor);

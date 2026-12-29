@@ -8,6 +8,14 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
+    <!-- Laid over AppTheme by ShellTheme.java. -->
+    <style name="PageLight" parent="">
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+    <style name="PageDark" parent="">
+        <item name="android:windowBackground">@color/page_dark</item>
+    </style>
+
     <!-- Capacitor's BridgeActivity switches to this name after the launch screen. -->
     <style name="AppTheme.NoActionBar" parent="AppTheme" />
 

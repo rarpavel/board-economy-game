@@ -50,6 +50,7 @@ final class GameTests: XCTestCase {
         app.launch()
         openSettings()
         XCTAssertFalse(isDark(), "light until the player chooses")
+        shot("8-theme-light-on-dark-phone")
         let theme = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@ AND value CONTAINS %@", "Тема", "Світла")).firstMatch
         for _ in 0..<8 where !(theme.exists && theme.isHittable) { app.swipeUp(velocity: .slow) }

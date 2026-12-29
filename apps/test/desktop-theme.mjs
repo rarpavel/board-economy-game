@@ -50,6 +50,15 @@ let { app, page, color, first } = await start();
 check(first === '#fbf6ee', 'the first start is light');
 await choose(page, 'dark');
 await until(async () => (await color()) === '#1f1915', 'the window goes dark with the game');
+await app.context().setOffline(true);
+await page.reload().catch(() => undefined);
+await page.locator('#again').waitFor();
+await page.waitForTimeout(1000);
+check((await color()) === '#1f1915', '«No connection» leaves the window dark');
+check(
+  await page.evaluate(() => document.documentElement.dataset.theme === 'dark'),
+  'and is dark itself',
+);
 await app.close();
 
 ({ app, page, color, first } = await start());
