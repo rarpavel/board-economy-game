@@ -107,6 +107,10 @@ export interface RoomSession {
   readonly botStyles: Msg<'botStyles'>['seats'];
   /** Issue 112 decision 5: what the human seats wear (frame ring; title on the player card and the results). */
   readonly appearance: Msg<'appearance'>['seats'];
+  /** З930: whether friends may watch this match, how many do and whether this player may switch it; null = no such room. */
+  readonly watching: Omit<Msg<'watching'>, 'type'> | null;
+  /** З930: a watcher's people at the table (nick only for their own friends); empty for a player. */
+  readonly watchSeats: Msg<'watchSeats'>['seats'];
 }
 
 /** Reactions kept for bubbles: at most one per member per 2 s, so 8 covers a full room. */
@@ -159,6 +163,8 @@ export function emptySession(matchId: string): RoomSession {
     lobbyBotLevel: null,
     botStyles: [],
     appearance: [],
+    watching: null,
+    watchSeats: [],
   };
 }
 
@@ -338,6 +344,10 @@ export function applyMessage(s: RoomSession, msg: ServerMessage): RoomSession {
       return { ...s, botStyles: msg.seats };
     case 'appearance':
       return { ...s, appearance: msg.seats };
+    case 'watching':
+      return { ...s, watching: { allowed: msg.allowed, count: msg.count, mine: msg.mine } };
+    case 'watchSeats':
+      return { ...s, watchSeats: msg.seats };
   }
 }
 

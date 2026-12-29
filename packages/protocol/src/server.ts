@@ -8,7 +8,14 @@ import { HintMessage } from './ledger.ts';
 import { ReactionId } from './reactions.ts';
 import { RulesetConfig } from './config.ts';
 import { AsciiId, ClientActionId, MatchId, NonNegInt, SeatId } from './primitives.ts';
-import { LobbySlot, MAX_ROOM_SEATS, RoomCode, RoomSettingsInput, RoomSkinId } from './room.ts';
+import {
+  LobbySlot,
+  MAX_ROOM_SEATS,
+  MAX_SPECTATORS,
+  RoomCode,
+  RoomSettingsInput,
+  RoomSkinId,
+} from './room.ts';
 import { ProjectedState } from './state.ts';
 
 /** What ran out, by the toast it gets (texts-v1 §4.12); `rolePick` has no toast but is still told. */
@@ -547,6 +554,34 @@ export const ServerMessage = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('rematchGuests'),
     nicks: z.array(z.string().min(1).max(MAX_PLAYER_NICK).nullable()).max(MAX_ROOM_SEATS),
+  }),
+  /**
+   * Spec §25 З930: whether friends may watch this match now and how many are watching, to everyone who holds a seat
+   * (waiting room and match), never to the watchers. `mine`: this member may switch it (`host` command `watch`). Not
+   * sent where the server has watching off. Additive message (protocol 8): older clients ignore it.
+   */
+  z.strictObject({
+    type: z.literal('watching'),
+    allowed: z.boolean(),
+    count: z.int().min(0).max(MAX_SPECTATORS),
+    mine: z.boolean(),
+  }),
+  /**
+   * Spec §25 З930: the people at the table for a friend who watches, only to that watcher. `nick` is there only for
+   * the watcher's own friends; everyone else is null («Гравець N»), whatever the reason, so it tells nothing about
+   * age, blocks or a hidden status. `slot` gives the seat its room colour. Additive message (protocol 8).
+   */
+  z.strictObject({
+    type: z.literal('watchSeats'),
+    seats: z
+      .array(
+        z.strictObject({
+          seat: SeatId,
+          slot: LobbySlot,
+          nick: z.string().min(1).max(MAX_PLAYER_NICK).nullable(),
+        }),
+      )
+      .max(MAX_ROOM_SEATS),
   }),
   /** The action was journaled at `seq`; a repeat of the same id gets the same answer (D18, D57). */
   z.strictObject({ type: z.literal('accepted'), clientActionId: ClientActionId, seq: NonNegInt }),

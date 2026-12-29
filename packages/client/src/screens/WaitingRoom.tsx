@@ -30,6 +30,7 @@ import { Select, Stepper, Switch } from '../ui/forms/index.ts';
 import { Portrait } from '../ui/hud/index.ts';
 import { Icon } from '../ui/icon/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
+import { WatchAllow, type Watching } from '../match/WatchAllow.tsx';
 import { ReportReasons } from '../match/ReportReasons.tsx';
 import {
   LIMIT_CHOICES,
@@ -83,6 +84,9 @@ export interface WaitingRoomProps {
    */
   readonly friends?: readonly RoomFriend[];
   readonly onInviteFriend?: (userId: string) => void;
+  /** З930: friends may watch the match; null = this room has none of it. */
+  readonly watching?: Watching | null;
+  readonly onWatch?: (allowed: boolean) => void;
 }
 
 /** A friend row in the waiting room; `invited` once the invite was sent from here. */
@@ -362,6 +366,8 @@ export function WaitingRoom({
   onSeats,
   friends = NO_FRIENDS,
   onInviteFriend,
+  watching = null,
+  onWatch = () => undefined,
   offline = false,
 }: WaitingRoomProps) {
   const { t } = useI18n();
@@ -673,6 +679,12 @@ export function WaitingRoom({
           onSettings={onSettings}
           botLevel={botLevel}
         />
+      )}
+
+      {watching !== null && (watching.mine || watching.allowed) && (
+        <div className="wr-panel">
+          <WatchAllow watching={watching} onChange={onWatch} disabled={offline} />
+        </div>
       )}
 
       {paying.startInMs !== null && (

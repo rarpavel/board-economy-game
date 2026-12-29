@@ -47,6 +47,7 @@ import {
   SeatCommand,
   SERVER_MOVING_CLOSE_CODE,
   SpectateOptions,
+  WATCH_ENDED_CLOSE_CODE,
   type HintMessage,
   type RejectionCode,
   type LeagueSkipWhy,
@@ -135,6 +136,16 @@ import type { RoomAnalytics } from './analytics/room-events.ts';
 import { ROOM_SKIN } from './invites/invites.ts';
 import { catalogueOf, SHOP_ITEMS } from './shop/catalogue.ts';
 import { roomSkins, type RoomSkinCheck, type RoomSkins } from './shop/room-skins.ts';
+import {
+  WATCH_BACKLOG_BYTES,
+  WATCH_END_MS,
+  WATCH_LOAD_PERCENT,
+  WATCH_RECHECK_MS,
+  WATCHERS_MAX,
+  type WatchedSeat,
+  type WatchGate,
+  type WatchRules,
+} from './watch.ts';
 
 /** D86: the waiting room lives 30 minutes. */
 export const WAITING_ROOM_TTL_MS = 30 * 60 * 1000;
@@ -486,6 +497,21 @@ function admitJoinById(options: unknown, userId: string | null, suspended = fals
     throw new ServerError(503, 'too many joins');
 }
 
+/** З930: one answer to everyone who may not watch, so it tells nothing about why. */
+function watchRefused(): ServerError {
+  return new ServerError(403, 'watch unavailable');
+}
+
+/** З930: `onJoin`'s check of a watcher, made before a seat is reserved and before the room says anything else. */
+async function admitWatcher(options: unknown, userId: string | null): Promise<void> {
+  if (MatchRoom.watch === 'open' || !SpectateOptions.safeParse(options).success) return;
+  const req = parseJoin(options);
+  if (req.kind !== 'spectate') return;
+  const room = [...MatchRoom.live].find((r) => r.roomId === req.matchId);
+  if (userId === null || room === undefined) throw watchRefused();
+  await room.watcherNames(userId);
+}
+
 /** D356: whose reservations count together: the session's user, else the seat token. */
 function rejoinKey(userId: string | null, seatToken: string | null): string {
   return userId !== null ? `u:${userId}` : `t:${seatToken ?? ''}`;
@@ -605,6 +631,12 @@ function send(client: Client, msg: Outgoing | EventsMessage | HistoryMessage): v
   client.send(msg.type, msg);
 }
 
+/** З930: a socket that does not keep up: what was sent to it waits in this process's memory. */
+function backlogged(client: Client): boolean {
+  const waiting = (client.ref as { readonly bufferedAmount?: unknown }).bufferedAmount;
+  return typeof waiting === 'number' && waiting > WATCH_BACKLOG_BYTES;
+}
+
 /** A rejoin by match id to a live room here where `userId` may still come back (`suspendedMayReturn`). */
 function returnsToOwnSeat(options: unknown, userId: string): boolean {
   if (!JoinOptions.safeParse(options).success) return false;
@@ -662,10 +694,49 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   static capacity: number | null = null;
   /** As many matches in play on this process as it holds. Waiting rooms cost next to nothing and do not count. */
   static full(): boolean {
+    return MatchRoom.loadedTo(100);
+  }
+  /** Matches in play have reached this share of the capacity. */
+  private static loadedTo(percent: number): boolean {
     if (MatchRoom.capacity === null) return false;
     let playing = 0;
     for (const r of MatchRoom.live) if (r.phase === 'playing') playing += 1;
-    return playing >= MatchRoom.capacity;
+    return playing * 100 >= MatchRoom.capacity * percent;
+  }
+  /** З930: who may watch a match (watch.ts); `open` = anyone with its id (the load test, tests). */
+  static watch: WatchGate = 'open';
+  /** З930: tests shorten these. */
+  static watchRecheckMs = WATCH_RECHECK_MS;
+  static watchEndMs = WATCH_END_MS;
+  /** Watchers of every match of this process. */
+  static watchersHere(): number {
+    let n = 0;
+    for (const r of MatchRoom.live) n += r.spectators.size;
+    return n;
+  }
+  /** З930: `userId` changed friends, blocks or the visible status: the matches they sit in or watch ask again. */
+  static watchChanged(userId: string): void {
+    for (const r of MatchRoom.live)
+      if (r.lobby.slotOfUser(userId) !== null || r.watcherUsers().includes(userId))
+        void r.recheckWatchers();
+  }
+  /** З930: which of `friends` sit in a match `viewer` may watch right now, with that match's id. */
+  static async watchedMatches(
+    viewer: string,
+    friends: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const found = new Map<string, string>();
+    for (const r of MatchRoom.live) {
+      if (!r.watchable() || !friends.some((id) => r.lobby.slotOfUser(id) !== null)) continue;
+      try {
+        const names = await r.watcherNames(viewer);
+        for (const s of r.watchedSeats() ?? [])
+          if (s.here && names.has(s.userId)) found.set(s.userId, r.roomId);
+      } catch (e) {
+        if (!(e instanceof ServerError)) throw e;
+      }
+    }
+    return found;
   }
   /**
    * #110 decision 5: users among `others` with a block with `userId` either way (friends/friends.ts blockedAmong);
@@ -751,6 +822,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         }
         if (!ok) throw new ServerError(400, 'first game used');
       }
+      await admitWatcher(options, user.id);
       admitJoinById(options, user.id, user.suspended);
       // Matches are counted only where they are stored (#63); in memory the count says nothing (D132).
       const counted = MatchRoom.persistence !== null;
@@ -779,6 +851,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return seatUser;
     }
     if (SpectateOptions.safeParse(options).success) {
+      await admitWatcher(options, null);
       admitJoinById(options, null);
       return true;
     }
@@ -801,7 +874,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   ): true | ServerError {
     if (req.kind === 'spectate') {
       if (this.match === null) return new ServerError(404, 'no match');
-      if (this.spectators.size >= MAX_SPECTATORS)
+      // З930: the friends' places are counted by person (`watcherPlace`), checked just before this.
+      if (MatchRoom.watch === 'open' && this.spectators.size >= MAX_SPECTATORS)
         return new ServerError(403, 'too many spectators');
       return true;
     }
@@ -1037,6 +1111,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   /** D437: spectator places not taken yet by a socket. */
   spectatorRoom(): number {
+    // З930: a person who opens a second tab takes over their own place, so it is not a new one.
+    if (MatchRoom.watch !== 'open') return MAX_SPECTATORS;
     return Math.max(0, MAX_SPECTATORS - this.spectators.size);
   }
 
@@ -1455,6 +1531,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private readonly reconnections = new Map<string, Deferred<Client>>();
   /** Sessions watching the match (spectator projection). */
   private readonly spectators = new Set<string>();
+  /** З930: the user behind each watching session and the last `watchSeats` it got. */
+  private readonly watchers = new Map<string, { readonly userId: string; seats: string }>();
+  /** З930: the host lets friends watch. Never stored: a restart, a rematch and a new host start from «off». */
+  private watchAllowed = false;
+  /** З930: the slot of the host who may switch it in the match; null after a restart or once they left. */
+  private watchHost: number | null = null;
+  /** З930: moves with everything a running access check depends on, so a stale answer is asked again. */
+  private watchEpoch = 0;
+  private watchWake: Delayed | null = null;
+  private watchCheck: Promise<void> | null = null;
+  private watchAgain = false;
   /** Per member slot, so a reconnect does not refill it. */
   private readonly buckets = new Map<number, TokenBucket>();
   private readonly spectatorBuckets = new Map<string, TokenBucket>();
@@ -1626,7 +1713,10 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.releaseRejoin(rejoinKey(seatUserOf(client)?.userId ?? null, req.seatToken));
       if (req.invite !== null) this.releaseRejoin(INVITE_KEY);
     }
-    if (req.kind === 'spectate') this.releaseRejoin(SPECTATE_KEY);
+    if (req.kind === 'spectate') {
+      this.releaseRejoin(SPECTATE_KEY);
+      if (MatchRoom.watch !== 'open') return this.joinWatcher(client, req.matchId);
+    }
     const joining = seatUserOf(client);
     // D353: checked here too, in the room's own process (onAuth may run where the room is not live).
     if (joining?.suspended === true && !this.suspendedMayReturn(joining.userId))
@@ -1670,6 +1760,204 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       return turn;
     }
     this.joinSeat(client, req);
+  }
+
+  /** З930: the message goes only where the server has watching on; «Перша гра» has nobody to show it to. */
+  private get watchRules(): WatchRules | null {
+    return typeof MatchRoom.watch === 'string' || this.preset ? null : MatchRoom.watch;
+  }
+
+  /** З930: the match is on, its host allows it and the server has the strength for it. */
+  private watchable(): boolean {
+    return (
+      this.watchRules !== null &&
+      this.watchAllowed &&
+      this.match !== null &&
+      this.match.state.status !== 'finished' &&
+      !this.shuttingDown &&
+      !MatchRoom.loadedTo(WATCH_LOAD_PERCENT)
+    );
+  }
+
+  /** З930: the people at the table; null when the user of a seat is not known (nobody can vouch for it then). */
+  private watchedSeats(): WatchedSeat[] | null {
+    const out: WatchedSeat[] = [];
+    for (const [i, p] of (this.lobby.startedTable?.participants ?? []).entries()) {
+      if (p.kind !== 'human') continue;
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      if (userId === null) return null;
+      const seat = i as SeatId;
+      out.push({ userId, here: !this.leftSeats.has(seat) && !this.wentHome.has(seat) });
+    }
+    return out;
+  }
+
+  private watcherUsers(): string[] {
+    return [...this.watchers.values()].map((w) => w.userId);
+  }
+
+  /** З930: watching is open here and there is a place for `userId` (in place of their own older socket, if any). */
+  private watcherPlace(userId: string): boolean {
+    const others = this.watcherUsers().filter((id) => id !== userId).length;
+    const mine = this.watchers.size - others;
+    return (
+      this.watchable() && others < MAX_SPECTATORS && MatchRoom.watchersHere() - mine < WATCHERS_MAX
+    );
+  }
+
+  /**
+   * З930: the names `userId` may see at this table. Throws one and the same refusal when they may not watch it or
+   * there is no place, and 503 when the database cannot say.
+   */
+  async watcherNames(userId: string): Promise<ReadonlyMap<string, string>> {
+    if (!this.watcherPlace(userId)) throw watchRefused();
+    const names = await this.askWatch(userId);
+    // The match or another watcher may have moved on while the database answered.
+    if (names === null || !this.watcherPlace(userId)) throw watchRefused();
+    return names;
+  }
+
+  /** Asks the rules; again when the table, a friendship or the permission moved meanwhile. */
+  private async askWatch(userId: string): Promise<ReadonlyMap<string, string> | null> {
+    for (let i = 0; i < 5; i++) {
+      const seats = this.watchedSeats();
+      const rules = this.watchRules;
+      if (seats === null || rules === null || !this.watchAllowed) return null;
+      const epoch = this.watchEpoch;
+      let names: ReadonlyMap<string, string> | null;
+      try {
+        names = await rules.access(userId, seats, new Date(MatchRoom.now()));
+      } catch (e) {
+        console.error('watch check failed', (e as Error).message);
+        throw new ServerError(503, 'storage unavailable');
+      }
+      if (epoch === this.watchEpoch) return names;
+    }
+    return null;
+  }
+
+  private async joinWatcher(client: Client, matchId: string): Promise<void> {
+    const userId = seatUserOf(client)?.userId ?? null;
+    if (userId === null || matchId !== this.roomId) throw watchRefused();
+    const names = await this.watcherNames(userId);
+    // Two joins may have been answered together: the place is taken here, with nothing in between.
+    if (!this.watcherPlace(userId)) throw watchRefused();
+    // One socket per person: a second tab takes over.
+    const old = [...this.watchers].flatMap(([id, w]) => (w.userId === userId ? [id] : []));
+    this.dropWatchers(old, REPLACED_CLOSE_CODE);
+    this.spectators.add(client.sessionId);
+    this.watchers.set(client.sessionId, { userId, seats: '' });
+    try {
+      this.sync(client);
+      this.sendWatchSeats(client, names);
+    } catch (e) {
+      this.dropWatchers([client.sessionId]);
+      throw e;
+    }
+    this.tellWatching();
+    this.wakeWatch();
+  }
+
+  private sendWatchSeats(client: Client, names: ReadonlyMap<string, string>): void {
+    const watcher = this.watchers.get(client.sessionId);
+    if (watcher === undefined) return;
+    const seats = (this.lobby.startedTable?.participants ?? []).flatMap((p, seat) => {
+      if (p.kind !== 'human') return [];
+      const userId = this.lobby.member(p.slot)?.userId ?? null;
+      const nick = userId === null ? null : (names.get(userId) ?? null);
+      return [{ seat: seat as SeatId, slot: p.slot, nick }];
+    });
+    const key = JSON.stringify(seats);
+    if (watcher.seats === key) return;
+    watcher.seats = key;
+    send(client, { type: 'watchSeats', seats });
+  }
+
+  /** Ends watching for these sessions at once: nothing more is sent to them, then their sockets close. */
+  private dropWatchers(
+    sessions: readonly string[] = [...this.watchers.keys()],
+    code: number = WATCH_ENDED_CLOSE_CODE,
+  ): void {
+    const gone = sessions.filter((id) => this.watchers.delete(id));
+    if (gone.length === 0) return;
+    for (const id of gone) {
+      this.spectators.delete(id);
+      this.spectatorBuckets.delete(id);
+    }
+    for (const c of [...this.clients]) if (gone.includes(c.sessionId)) c.leave(code);
+    this.tellWatching();
+  }
+
+  /** З930: who watches may have changed: a friend left, a block, a hidden status, a new person at the table. */
+  private recheckWatchers(): Promise<void> {
+    this.watchEpoch += 1;
+    // One check at a time: whatever changes meanwhile is one more check after it, however many changes there are.
+    this.watchAgain = true;
+    this.watchCheck ??= this.checkWatchers();
+    return this.watchCheck;
+  }
+
+  private async checkWatchers(): Promise<void> {
+    while (this.watchAgain) {
+      this.watchAgain = false;
+      await this.checkWatchersOnce();
+    }
+    // Together with the last look at `watchAgain`: a change after it starts a check of its own.
+    this.watchCheck = null;
+  }
+
+  private async checkWatchersOnce(): Promise<void> {
+    if (this.watchers.size === 0) return;
+    const here = new Set([...this.clients].map((c) => c.sessionId));
+    // Whatever has no socket any more has nothing to watch with.
+    this.dropWatchers([...this.watchers.keys()].filter((id) => !here.has(id)));
+    if (MatchRoom.full()) return this.dropWatchers();
+    await Promise.all(
+      [...this.watchers].map(async ([id, w]) => {
+        // No answer is a «no»: watching never goes on unchecked.
+        const names = await this.askWatch(w.userId).catch(() => null);
+        if (names === null) return this.dropWatchers([id]);
+        const client = this.clients.find((c) => c.sessionId === id);
+        if (client !== undefined) this.sendWatchSeats(client, names);
+      }),
+    );
+  }
+
+  private wakeWatch(): void {
+    if (this.watchWake !== null || this.disposed) return;
+    this.watchWake = this.clock.setTimeout(() => {
+      this.watchWake = null;
+      if (this.watchers.size === 0) return;
+      void this.recheckWatchers().then(() => this.wakeWatch());
+    }, MatchRoom.watchRecheckMs * MatchRoom.timeScale);
+  }
+
+  /** The member who may let friends watch: the waiting room's host, then the host who started the match. */
+  private watchOwner(): number | null {
+    return this.lobby.started ? this.watchHost : this.lobby.host;
+  }
+
+  private setWatch(allowed: boolean): void {
+    if (this.watchAllowed === allowed) return;
+    this.watchAllowed = allowed;
+    this.watchEpoch += 1;
+    if (!allowed) this.dropWatchers();
+    this.tellWatching();
+  }
+
+  private sendWatching(client: Client): void {
+    const slot = this.slotBySession.get(client.sessionId);
+    if (slot === undefined || this.watchRules === null) return;
+    send(client, {
+      type: 'watching',
+      allowed: this.watchAllowed,
+      count: this.watchers.size,
+      mine: slot === this.watchOwner() && this.match?.state.status !== 'finished',
+    });
+  }
+
+  private tellWatching(): void {
+    for (const c of this.clients) this.sendWatching(c);
   }
 
   private joinSeat(client: Client, req: JoinRequest): void {
@@ -1886,6 +2174,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       seatToken: taken.seatToken,
     });
     this.sync(client);
+    // З930: the watchers must fit the new person at the table too.
+    void this.recheckWatchers();
     send(client, {
       type: 'notice',
       seq: match.state.seq,
@@ -1957,11 +2247,16 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   override onLeave(client: Client, code?: number): void {
     this.spectators.delete(client.sessionId);
+    if (this.watchers.delete(client.sessionId)) this.tellWatching();
     this.spectatorBuckets.delete(client.sessionId);
     const slot = this.slotBySession.get(client.sessionId);
     this.slotBySession.delete(client.sessionId);
     // A replaced or kicked socket was unbound before it closed.
-    if (slot === undefined) return;
+    if (slot === undefined) {
+      // З930: the last one out may have been a watcher.
+      this.closeEmptyResults();
+      return;
+    }
     this.awayWakes.get(slot)?.clear();
     this.awayWakes.delete(slot);
     // D243: «Вийти» closes the socket on purpose (Colyseus CONSENTED); a dropped one went through onDrop.
@@ -1977,6 +2272,14 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.saveLeft();
     }
     if (code === CloseCode.CONSENTED && seat !== null && !inGame) this.wentHome.add(seat);
+    if (code === CloseCode.CONSENTED && seat !== null) {
+      // З930: the host who left takes the permission along; without a friend at the table nobody watches either.
+      if (slot === this.watchHost) {
+        this.watchHost = null;
+        this.setWatch(false);
+      }
+      void this.recheckWatchers();
+    }
     // A closed tab after the start: the seat is disconnected for the substitute and the budget (#67).
     if (this.lobby.started) this.setConnected(slot, false);
     // Network audit r2 N6: a member who left on purpose (to the hub) is not waited for by the rematch vote.
@@ -2010,6 +2313,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     this.rematchWake?.clear();
     this.rematchWake = null;
     this.disposed = true;
+    this.watchWake?.clear();
+    this.watchWake = null;
     this.leagueWake?.clear();
     this.leagueWake = null;
     if (this.code !== null) roomCodes.release(this.code);
@@ -2090,6 +2395,24 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.settings.resize(seats);
       this.maxClients = roomPlaces(seats);
       this.broadcastLobby();
+      return;
+    }
+    if (parsed.data.type === 'watch') {
+      // З930: also during the match; the room answers with `watching`.
+      const refusal: RejectionCode | null =
+        this.watchRules === null
+          ? 'INVALID_MESSAGE'
+          : slot !== this.watchOwner()
+            ? 'NOT_HOST'
+            : this.match?.state.status === 'finished'
+              ? 'WRONG_PHASE'
+              : null;
+      if (refusal !== null) {
+        send(client, { type: 'rejected', clientActionId: null, code: refusal });
+        return;
+      }
+      if (!this.lobby.started) this.watchHost = slot;
+      this.setWatch(parsed.data.allowed);
       return;
     }
     if (parsed.data.type === 'skin') {
@@ -2296,7 +2619,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
           return;
         if (!this.timers.markSlow(seat)) return;
         const slow = this.slowMessage();
-        for (const c of this.clients) if (this.viewerOf(c) !== null) send(c, slow);
+        for (const c of this.clients)
+          if (this.viewerOf(c) !== null && !this.watchers.has(c.sessionId)) send(c, slow);
         for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
         return;
       }
@@ -2517,7 +2841,8 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
   private broadcastAppearance(skip: Client | null = null): void {
     if (this.match === null) return;
     const msg = this.appearanceMessage();
-    for (const c of this.clients) if (c !== skip && this.viewerOf(c) !== null) send(c, msg);
+    for (const c of this.clients)
+      if (c !== skip && this.viewerOf(c) !== null && !this.watchers.has(c.sessionId)) send(c, msg);
   }
 
   /** `players` and `seatSlots` to every member with a seat (spectators never get user ids), except `skip`. */
@@ -2778,6 +3103,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         metrics.matchesFinished.inc(this.endedBy);
       }
       this.openResults();
+      // З930: the friends saw the end; the results and the rematch are the table's.
+      if (this.watchAllowed)
+        this.clock.setTimeout(
+          () => this.setWatch(false),
+          MatchRoom.watchEndMs * MatchRoom.timeScale,
+        );
     } else this.maybeOfferPlayOn();
   }
 
@@ -2824,7 +3155,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.wake = null;
         this.notifyAll({ kind: 'storagePause' });
         // No deadline runs while the match stands: clients stop their countdowns.
-        for (const c of this.clients) this.sendTimers(c);
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
       },
       onResume: () => {
         const match = this.match;
@@ -2839,7 +3170,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
         this.notifyAll({ kind: 'resumed' });
         // #68: a solo pause that began or holds during the outage still stands.
         if (this.pause?.paused === true) this.notifyAll({ kind: 'soloPause' });
-        for (const c of this.clients) this.sendTimers(c);
+        for (const c of this.clients) if (this.viewerOf(c) !== null) this.sendTimers(c);
       },
     };
   }
@@ -3061,28 +3392,54 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     if (match === null) return;
     if (!this.recentFromJournal)
       this.recent = keepRecent([...this.recent, ...batches], HISTORY_KEPT);
+    // The seats first; then the spectators, for whom everything is projected once however many they are (З930).
+    const watching: Client[] = [];
     for (const c of this.clients) {
       const viewer = this.viewerOf(c);
       if (viewer === null) continue;
-      // A projection that fails its schema is a bug: logged, and the other clients still get theirs.
-      try {
-        for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) send(c, m);
-      } catch (e) {
-        console.error('events projection failed', e);
-        reportError('events projection', e);
-      }
-      try {
-        send(c, stateMessage(match.state, viewer));
-        const left = this.leftSeatsMessage();
-        if (left !== null) send(c, left);
-        const presence = this.presenceMessage();
-        if (presence !== null) send(c, presence);
-        this.sendTimers(c);
-        for (const m of noticeMessages(notices, viewer)) send(c, m);
-      } catch (e) {
-        console.error('state projection failed', e);
-        reportError('state projection', e);
-      }
+      if (viewer.kind === 'spectator') watching.push(c);
+      else this.pushTo([c], viewer, match, batches, notices);
+    }
+    if (watching.length === 0) return;
+    const slow = watching.filter((c) => this.watchers.has(c.sessionId) && backlogged(c));
+    this.dropWatchers(slow.map((c) => c.sessionId));
+    this.pushTo(
+      watching.filter((c) => !slow.includes(c)),
+      { kind: 'spectator' },
+      match,
+      batches,
+      notices,
+    );
+  }
+
+  private pushTo(
+    clients: readonly Client[],
+    viewer: Viewer,
+    match: Match,
+    batches: readonly EventBatch[],
+    notices: readonly Notice[],
+  ): void {
+    const tell = (msg: Outgoing | EventsMessage): void => {
+      for (const c of clients) send(c, msg);
+    };
+    // A projection that fails its schema is a bug: logged, and the other clients still get theirs.
+    try {
+      for (const b of batches) for (const m of eventMessages(b, match.state, viewer)) tell(m);
+    } catch (e) {
+      console.error('events projection failed', e);
+      reportError('events projection', e);
+    }
+    try {
+      tell(stateMessage(match.state, viewer));
+      const left = this.leftSeatsMessage();
+      if (left !== null) tell(left);
+      const presence = this.presenceMessage();
+      if (presence !== null) tell(presence);
+      for (const c of clients) this.sendTimers(c);
+      for (const m of noticeMessages(notices, viewer)) tell(m);
+    } catch (e) {
+      console.error('state projection failed', e);
+      reportError('state projection', e);
     }
   }
 
@@ -3100,6 +3457,17 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const timers = this.timers;
     if (match === null || timers === null) return;
     const now = MatchRoom.now();
+    // З930: a friend gets the match clock alone. The seats' own times tell who plays with the personal ×2 timers.
+    if (this.watchers.has(client.sessionId)) {
+      send(client, {
+        type: 'timers',
+        seq: match.state.seq,
+        clockMs: Math.floor(timers.clockMs),
+        limitMs: match.state.settings.matchLimitMin * 60_000,
+        deadlines: [],
+      });
+      return;
+    }
     send(client, {
       type: 'timers',
       seq: match.state.seq,
@@ -3365,6 +3733,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
       this.preset || this.newcomerBots,
     );
     const hostSlot = this.lobby.host;
+    // З930: the permission given in the waiting room goes on only with the host who gave it.
+    if (this.watchHost !== hostSlot) this.watchAllowed = false;
+    this.watchHost = hostSlot;
     const hostSeat = table.participants.findIndex((p) => p.kind === 'human' && p.slot === hostSlot);
     const persistence = MatchRoom.persistence;
     if (persistence !== null) {
@@ -3405,6 +3776,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     for (const c of this.clients) this.sendWelcome(c);
     this.broadcastPlayers();
     this.broadcastAppearance();
+    this.tellWatching();
     try {
       this.reportStart(table, humans, botSeatList.length, host);
     } catch (e) {
@@ -4443,9 +4815,12 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const presence = this.presenceMessage();
     if (presence !== null) send(client, presence);
     const slow = this.slowMessage();
-    if (slow.type === 'slow' && slow.seats.length > 0) send(client, slow);
-    send(client, this.appearanceMessage());
+    // З930: what a person wears and how they play stays with those at the table.
+    const watcher = this.watchers.has(client.sessionId);
+    if (slow.type === 'slow' && slow.seats.length > 0 && !watcher) send(client, slow);
+    if (!watcher) send(client, this.appearanceMessage());
     if (viewer.kind === 'seat') {
+      this.sendWatching(client);
       send(client, this.playersMessage(seatUserOf(client)?.userId ?? null));
       send(client, this.seatSlotsMessage());
       // A member back (or new) during the match: the others learn who sits there and what they wear.
@@ -4510,6 +4885,9 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
 
   private broadcastLobby(): void {
     this.skinLapse();
+    // З930: a new host has not allowed anything yet.
+    if (!this.lobby.started && this.watchAllowed && this.watchHost !== this.lobby.host)
+      this.watchAllowed = false;
     for (const c of this.clients) {
       const slot = this.slotBySession.get(c.sessionId);
       if (slot !== undefined) this.sendLobby(c, slot);
@@ -4549,6 +4927,7 @@ export class MatchRoom extends Room<{ metadata: Metadata }> {
     const level = this.lobbyBotLevel();
     send(client, { type: 'lobbyBotLevel', level: level === 'expert' ? 'medium' : level });
     if (level === 'expert') send(client, { type: 'lobbyBotExpert' });
+    this.sendWatching(client);
   }
 
   /** #97 decision 5: the level `start` will give the bots, as the members stand now. */

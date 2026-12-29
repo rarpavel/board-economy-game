@@ -32,7 +32,7 @@ import {
 import { hintsOn } from '../settings/hints.ts';
 
 /** A Colyseus client that sends the guest session token with matchmaking and the socket (#69). */
-async function roomClient(endpoint: string, sessionToken: string | null): Promise<Client> {
+export async function roomClient(endpoint: string, sessionToken: string | null): Promise<Client> {
   const { Client } = await roomSdk();
   const client = new Client(endpoint);
   if (sessionToken !== null) client.auth.token = sessionToken;
@@ -43,7 +43,7 @@ async function roomClient(endpoint: string, sessionToken: string | null): Promis
 export const MATCH_ROOM = 'match';
 
 /** Every server message type; the record makes the compiler flag a type added to the protocol. */
-const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
+export const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   joined: true,
   lobby: true,
   welcome: true,
@@ -80,6 +80,8 @@ const MESSAGE_TYPES: Record<ServerMessage['type'], true> = {
   lobbyBotExpert: true,
   botStyles: true,
   appearance: true,
+  watching: true,
+  watchSeats: true,
   accepted: true,
   rejected: true,
 };
