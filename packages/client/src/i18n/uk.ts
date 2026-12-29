@@ -1394,6 +1394,21 @@ export const uk = {
   'ui.profile.match.seats': 'Місця',
   'ui.profile.match.failed': "Партія не відкрилася. Перевір зв'язок і спробуй ще раз",
   'ui.profile.xp': '{xp} / {next} XP до рівня {level}',
+  'ui.replay.open': 'Переглянути партію',
+  'ui.replay.title': 'Перегляд партії',
+  'ui.replay.turn': 'Хід {n} з {total}',
+  'ui.replay.end': 'Кінець партії',
+  'ui.replay.next': 'Наступний хід',
+  'ui.replay.prev': 'Попередній хід',
+  'ui.replay.play': 'Програвати',
+  'ui.replay.pause': 'Пауза',
+  'ui.replay.slider': 'Хід партії',
+  'ui.replay.moments': 'Переломні моменти',
+  'ui.replay.gone':
+    'Переглянути партію хід за ходом можна протягом 30 днів. Далі лишається тільки підсумок',
+  'ui.replay.rules':
+    'Відтоді правила гри оновилися, тож точно показати цю партію хід за ходом уже не можна',
+  'ui.replay.failed': "Перегляд не відкрився. Перевір зв'язок і спробуй ще раз",
   'ui.profile.titleLine': 'Титул: {title}',
   'ui.skins.new': 'Нове',
   // texts-v1 §4.290 Як складалася партія

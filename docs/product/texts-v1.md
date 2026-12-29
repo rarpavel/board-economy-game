@@ -2649,6 +2649,26 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.profile.match.seats` | Місця | Standings |
 | `ui.profile.match.failed` | Партія не відкрилася. Перевір зв'язок і спробуй ще раз | The match did not open. Check your connection and try again |
 
+### 4.345 Перегляд партії хід за ходом ✎ v1.12
+
+Кнопка `ui.replay.open` в аркуші минулої партії й екран, що з неї відкривається (spec §25 З790, D1030, 28.12). Де перегляду немає, замість кнопки стоїть `ui.replay.gone` або `ui.replay.rules`. Перший крок = `ui.story.start`, раунд = `ui.plan.round`, моменти = §4.290, події ходу ті самі, що в журналі партії. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.replay.open` | Переглянути партію | Watch the match |
+| `ui.replay.title` | Перегляд партії | Match replay |
+| `ui.replay.turn` | Хід {n} з {total} | Turn {n} of {total} |
+| `ui.replay.end` | Кінець партії | End of the match |
+| `ui.replay.next` | Наступний хід | Next turn |
+| `ui.replay.prev` | Попередній хід | Previous turn |
+| `ui.replay.play` | Програвати | Play |
+| `ui.replay.pause` | Пауза | Pause |
+| `ui.replay.slider` | Хід партії | Turn of the match |
+| `ui.replay.moments` | Переломні моменти | Turning points |
+| `ui.replay.gone` | Переглянути партію хід за ходом можна протягом 30 днів. Далі лишається тільки підсумок | A match can be watched turn by turn for 30 days. After that only its summary stays |
+| `ui.replay.rules` | Відтоді правила гри оновилися, тож точно показати цю партію хід за ходом уже не можна | The rules of the game have been updated since, so this match can no longer be shown exactly turn by turn |
+| `ui.replay.failed` | Перегляд не відкрився. Перевір зв'язок і спробуй ще раз | The replay did not open. Check your connection and try again |
+
 ## 5. Дані укр-скіна «Україна»
 
 Чинні назви — spec v8 §15 (робочі, рішення Pasha 15.12); перевірка 18 назв у базах УКРНОІВІ і ЄДР ще попереду (D95), тож при перейменуванні міняємо лише рядки цієї таблиці. Тон: гумор, побут, традиції, без воєнної тематики.

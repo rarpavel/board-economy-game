@@ -507,4 +507,8 @@
     color: var(--ink-muted);
     cursor: default;
   }
+  /* З790: «Переглянути партію» under the standings. */
+  .watch-match {
+    margin-top: var(--space-3);
+  }
 }
