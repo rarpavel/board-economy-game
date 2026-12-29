@@ -529,6 +529,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.settings.push.failed': "Couldn't turn them on. Try again",
   'ui.settings.push.app':
     'The app has no notifications yet. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn them on in Settings there',
+  'ui.settings.push.appTurn':
+    'The app only tells you about your turn while its window is minimized. To know when a friend invites you, sign in the same way in a browser at play.rollisle.com and turn on notifications in Settings there',
   'ui.push.friendInvite': '{nick} invites you to play',
   'ui.push.friendInviteNoNick': 'A friend invites you to play',
   'ui.push.rematch': '{nick} invites you to a rematch',
