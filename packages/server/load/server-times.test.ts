@@ -1,5 +1,5 @@
 /** #127: the 300 ms limit reads the time on the server (Pasha, 29.12); the time with the network stands next to it. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { httpLines, judgeRelease, type ReleaseData, type Row, type TimedCall } from './release.ts';
 import { markdownReport, type StepResult } from './report.ts';
 import { missingTimes, parseAccessLog, serverTimes } from './server-times.ts';
@@ -27,7 +27,11 @@ describe('access log', () => {
 
   it('no command: undefined; a command that fails: nothing measured', async () => {
     expect(await serverTimes('')).toBeUndefined();
-    expect(await serverTimes('exit 3')).toEqual(new Map());
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await serverTimes('echo secret-host >&2; exit 3', 0)).toEqual(new Map());
+    // Three tries, and the command (it names the VPS) stays out of the public job log.
+    expect(said.mock.calls).toEqual(Array(3).fill(['no access log: exit code 3']));
+    said.mockRestore();
   });
 
   it('one call in a hundred may miss, a call without an answer does not count', () => {

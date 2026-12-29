@@ -129,6 +129,8 @@ export interface TimedCall {
   readonly status: number;
   /** Time on the server, from the access log; null = not in it. */
   readonly serverMs?: number | null;
+  /** The id in the access log (server-times.ts). */
+  readonly id?: string;
 }
 
 export interface PhaseResult {
@@ -622,6 +624,7 @@ function timed(c: HttpCall, t0: number, times: Map<string, number> | undefined):
     path: c.path,
     ms: c.ms,
     status: c.status,
+    id: c.id,
     ...(times === undefined ? {} : { serverMs: times.get(c.id) ?? null }),
   };
 }
@@ -637,9 +640,10 @@ function httpTsv(calls: readonly TimedCall[]): string {
         c.ms.toFixed(0),
         c.status,
         c.serverMs?.toFixed(0) ?? '',
+        c.id ?? '',
       ].join('\t'),
     );
-  return ['t\tmethod\tpath\tms\tstatus\tserver_ms', ...body, ''].join('\n');
+  return ['t\tmethod\tpath\tms\tstatus\tserver_ms\tid', ...body, ''].join('\n');
 }
 
 function dropsTsv(drops: readonly TimedDrop[]): string {
@@ -893,6 +897,11 @@ export async function release(a: ReleaseArgs): Promise<number> {
   // What the last matches' ends left behind (drops, HTTP errors) is in no row yet.
   await sample(now());
 
+  // First what is known already: the access log comes over ssh and may take minutes.
+  const drops = stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 }));
+  mkdirSync(a.out, { recursive: true });
+  writeFileSync(join(a.out, 'timeline.tsv'), timelineTsv(rows));
+  writeFileSync(join(a.out, 'drops.tsv'), dropsTsv(drops));
   const times = await serverTimes();
 
   const data: ReleaseData = {
@@ -919,18 +928,15 @@ export async function release(a: ReleaseArgs): Promise<number> {
     networkMs,
     stackGone,
     leftInPlay: stackGone ? 0 : rest.length,
-    drops: stats.drops.map(({ at, ...rest }) => ({ ...rest, t: (at - t0) / 1000 })),
+    drops,
   };
   const phases = judgeRelease(data);
-  mkdirSync(a.out, { recursive: true });
   writeFileSync(
     join(a.out, 'report.json'),
     JSON.stringify({ phases, deploy, restart, networkMs }, null, 2),
   );
   writeFileSync(join(a.out, 'report.md'), releaseMarkdown(data, phases));
-  writeFileSync(join(a.out, 'timeline.tsv'), timelineTsv(rows));
   writeFileSync(join(a.out, 'http.tsv'), httpTsv(data.httpCalls ?? []));
-  writeFileSync(join(a.out, 'drops.tsv'), dropsTsv(data.drops ?? []));
   console.log(releaseMarkdown(data, phases));
   if (stats.firstPolicyError !== null) console.error('first policy error:', stats.firstPolicyError);
   console.log('rejects by code:', JSON.stringify(Object.fromEntries(stats.rejects)));

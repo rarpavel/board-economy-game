@@ -61,12 +61,12 @@ if [ "$vps" = --down ]; then
   exit
 fi
 [[ "$vps" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'bad VPS address' >&2; exit 2; }
-# The load client's commands for the deploy and the restart in the middle of the release run (below).
 # The access log so far, for the server's own time of each HTTP call (packages/server/load/server-times.ts).
 if [ "${1:-}" = _remote ] && [ "${2:-}" = access-log ]; then
   remote collect | tar -xzOf - ./web-access.log
   exit
 fi
+# The load client's commands for the deploy and the restart in the middle of the release run (below).
 if [ "${1:-}" = _remote ] && { [ "${2:-}" = roll ] || [ "${2:-}" = restart ]; }; then
   code=0
   remote "$2" || code=$?

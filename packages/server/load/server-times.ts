@@ -5,6 +5,7 @@
  * answer, waiting for a free slot included. LOAD_ACCESS_LOG_CMD (deploy/loadtest/run.sh) prints that log.
  */
 import { exec } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /** The query parameter with the call's id. */
 export const CALL_ID = 'load';
@@ -29,22 +30,38 @@ export function parseAccessLog(text: string): Map<string, number> {
   return out;
 }
 
+const ATTEMPTS = 3;
+
+/** The command's output, null when it failed. Its text and stderr name the VPS, so only the code is printed. */
+function accessLog(cmd: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    exec(cmd, { timeout: 120_000, maxBuffer: 256 * 2 ** 20 }, (err, stdout) => {
+      if (err !== null)
+        console.error(`no access log: ${err.killed ? 'stopped' : `exit code ${err.code}`}`);
+      resolve(err === null ? stdout : null);
+    });
+  });
+}
+
 /**
  * The times so far; undefined = no command is set (a local run without Caddy: the generator's time is judged, there
- * is no network in it). A command that fails gives an empty map, and the verdict says «not measured».
+ * is no network in it). A command that fails three times gives an empty map, and the verdict says «not measured».
  */
 export async function serverTimes(
   cmd: string | undefined = process.env['LOAD_ACCESS_LOG_CMD'],
+  pauseMs = 10_000,
 ): Promise<Map<string, number> | undefined> {
   if (cmd === undefined || cmd === '') return undefined;
-  return new Promise((resolve) => {
-    exec(cmd, { timeout: 300_000, maxBuffer: 256 * 2 ** 20 }, (err, stdout, stderr) => {
-      if (err !== null) console.error(`no access log: ${err.message} ${stderr.slice(-500)}`);
-      const times = parseAccessLog(stdout);
+  for (let i = 1; i <= ATTEMPTS; i++) {
+    const text = await accessLog(cmd);
+    if (text !== null) {
+      const times = parseAccessLog(text);
       console.log(`access log: server time of ${times.size} calls`);
-      resolve(times);
-    });
-  });
+      return times;
+    }
+    if (i < ATTEMPTS) await sleep(pauseMs);
+  }
+  return new Map();
 }
 
 /** Share of answered calls that may miss in the log before the server's time counts as not measured. */
