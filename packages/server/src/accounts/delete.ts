@@ -7,6 +7,7 @@
 import { inArray, or, sql } from 'drizzle-orm';
 import { deleteEventsOf } from '../analytics/analytics.ts';
 import type { Db } from '../db/client.ts';
+import { dropAgeCodes } from './age-code.ts';
 import {
   blocks,
   deletedUsers,
@@ -127,6 +128,11 @@ export const DELETE_STEPS: readonly DeleteStep[] = [
     // D766: product events are found by the pseudonymous id, which only the key can make from a user id.
     name: 'analytics',
     run: (tx, ids) => deleteEventsOf(tx, ids),
+  },
+  {
+    // D1080: a code for a letter about a wrong age holds the user id.
+    name: 'ageCodes',
+    run: (tx, ids) => dropAgeCodes(tx, ids),
   },
 ];
 

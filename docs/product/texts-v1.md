@@ -2502,6 +2502,16 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | Рядок | Вхід завершиться там. Цю вкладку можна закрити | You'll finish signing in there. You can close this tab |
 | Кнопка | Відкрити Rollisle | Open Rollisle |
 
+### 4.340 Новіша версія застосунку ✎ v1.12
+
+Spec §25 З760, З761 (28.12). `ui.appUpdate.*`: картка в Налаштуваннях, лише в застосунку, встановленому файлом, і лише коли є новіший файл і публічне місце, де його взяти (зараз місця немає, тож ніхто її не бачить). `ui.appOld.text`: замість `ui.oldBrowser.text` у застосунку, чий вбудований браузер старіший за мінімум гри (§4.34); той самий текст у заставці `index.html`. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.appUpdate.title` | Є новіша версія застосунку | A newer app version is out |
+| `ui.appUpdate.note` | Застосунок сам не оновлюється. Встанови новий поверх старого: прогрес залишиться | The app doesn't update itself. Install the new one over the old one: your progress stays |
+| `ui.appOld.text` | Цей застосунок застарів, і гра в ньому може не працювати. Відкрий play.rollisle.com у браузері й увійди тим самим входом. | This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way. |
+
 ### 4.245 Поле «Далека колонія» ✎ v1.12
 
 Назва поля в «Скіни», кімнаті й картці запрошення (spec §25 З550, D810, 28.12). Тексти самого скіна (клітинки, картки, персонажі, терміни) стоять у [space-skin.md](space-skin.md).
@@ -2535,7 +2545,7 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.results.share` | Поділитися | Share |
 | `ui.results.shareA11y` | Поділитися картинкою з результатом | Share a picture of your result |
 | `ui.results.shareText` | Моя партія в Rollisle: {result}. Спробуй і ти: {link} | My Rollisle match: {result}. Try it too: {link} |
-| `ui.results.shareField` | Поле «{skin}» | Field: {skin} |
+| `ui.results.shareField` | Поле «{skin}» | Board: {skin} |
 | `ui.results.sharePlayers` | Гравців | Players |
 | `ui.results.shareClock` | Час партії | Match time |
 | `ui.results.shareSaved` | Картинка готова: надішли її друзям | Your picture is ready: send it to your friends |
@@ -2625,6 +2635,20 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | `ui.problem.copyAddress` | Скопіювати адресу | Copy the address |
 | `ui.problem.copyText` | Скопіювати текст | Copy the text |
 | `ui.problem.copyFailed` | Не вдалося скопіювати. Виділи й скопіюй вручну | Couldn’t copy. Select and copy it yourself |
+### 4.365 Вказано не той вік ✎ v1.12
+
+Рядок у «Допомозі» в Налаштуваннях для гравця, який помилився роком на екрані віку (spec §25 З840, D1080, 28.12). Гостя й гравця з Google у листі не впізнати, тож гра дає код для листа. Рядок і відповідь однакові для всіх і не кажуть, яким гра вважає вік. Рекомендоване, прийнято за дорученням Pasha.
+
+| Ключ | UK | EN |
+| --- | --- | --- |
+| `ui.age.wrong` | Вказано не той вік | Wrong age given |
+| `ui.age.wrong.code` | Код: {code}. Діє до {date}, один раз | Code: {code}. Valid until {date}, once |
+| `ui.age.wrong.how` | Напиши на {email}, що саме не так, і додай цей код: за ним ми знайдемо твій профіль. Якщо в акаунті є пошта, пиши з неї. Вік виправляє людина після листа | Email {email} to say what is wrong and include this code, so we can find your profile. If your account has an email address, write from it. A person corrects the age after your email |
+| `ui.age.wrong.mail` | Відкрити лист | Open email |
+| `ui.age.wrong.subject` | Rollisle: вік | Rollisle: age |
+| `ui.age.wrong.letterCode` | Код: {code} | Code: {code} |
+| `ui.age.wrong.letterWhat` | Що не так: | What is wrong: |
+| `ui.age.wrong.rate` | Забагато кодів, спробуй за годину | Too many codes, try again in an hour |
 
 ### 4.315 Чужий хід у бічній панелі ✎ v1.12
 
@@ -2652,8 +2676,8 @@ UI-аудит р7 (H1, 27.12). На телефоні й планшеті што�
 | --- | --- | --- |
 | `ui.news.title` | Що нового | What's new |
 | `ui.news.ok` | Зрозуміло | Got it |
-| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New fields: a magic isle, space and a steam town |
-| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each field |
+| `ui.news.fields` | Нові поля: чарівний острів, космос і парове місто | New boards: a magic isle, space and a steam town |
+| `ui.news.music` | У грі є музика, своя для кожного поля | The game has music now, its own for each board |
 | `ui.news.story` | Твоя статистика в Профілі, історія партії на підсумках | Your stats in Profile, the story of a match on its results |
 ### 4.330 Вибір поля ✎ v1.12
 

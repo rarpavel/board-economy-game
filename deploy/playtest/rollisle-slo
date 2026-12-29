@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Samples for the weekly error budget (#128, docs/ops/README.md, «Error budget»). Installed root-owned as
+# /usr/local/sbin/rollisle-slo.
+#   rollisle-slo sample   one look (timer rollisle-slo.timer, every minute): does the site's public health address
+#                         answer 200, and the counters of every running game slot
+#   rollisle-slo print    the kept samples on stdout; the weekly workflow reads them with the deploy key
+# Lines of $STATE_DIR/slo/<UTC date>.tsv, numbers only (no address, id of a player or match):
+#   up <unix time> <1|0>
+#   srv <unix time> <container> <finished normally> <no humans> <abandoned> <le>=<count>,…   (action latency, cumulative)
+#   miss <unix time>      a running slot (or Docker itself) did not give its counters
+# A minute without a line means that this machine or its timer stood still; the report counts it as down.
+set -uo pipefail
+umask 077
+export LC_ALL=C
+
+APP_DIR=${APP_DIR:-/opt/rollisle}
+DIR=${STATE_DIR:-/var/lib/rollisle}/slo
+KEEP_DAYS=${KEEP_DAYS:-24} # the report needs the last two full weeks: at most 21 days back
+METRICS_PORT=${METRICS_PORT:-9091} # deploy/playtest/Dockerfile
+
+sample() {
+  local now file site up=0 slots id ip line
+  now=$(date +%s)
+  mkdir -p "$DIR"
+  file=$DIR/$(date -u -d "@$now" +%F).tsv
+  site=${SLO_URL:-https://$(sed -n 's/^SITE_ADDRESS=//p' "$APP_DIR/env")}
+  # As players reach it: name, certificate, Caddy, the game server and its database (`/healthz` answers 503 without it).
+  curl -fsS --max-time 10 -o /dev/null "$site/game/healthz" 2> /dev/null && up=1
+  printf 'up\t%s\t%s\n' "$now" "$up" >> "$file"
+  # Bounded: a hung Docker must not stop the next samples.
+  if ! slots=$(timeout 10 docker ps --filter label=com.docker.compose.project=rollisle --filter status=running \
+    --format '{{.ID}} {{.Label "com.docker.compose.service"}}' 2> /dev/null); then
+    printf 'miss\t%s\n' "$now" >> "$file"
+    slots=
+  fi
+  while read -r id; do
+    ip=$(timeout 5 docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id" 2> /dev/null | awk '{ print $1 }')
+    line=$(curl -fsS --max-time 5 "http://${ip:-0.0.0.0}:$METRICS_PORT/metrics" 2> /dev/null | awk -v now="$now" -v id="$id" '
+      /^matches_finished_total\{/ {
+        if ($1 ~ /how="normal"/) normal = $2
+        else if ($1 ~ /how="no_humans"/) alone = $2
+        else if ($1 ~ /how="abandoned"/) lost = $2
+      }
+      /^action_latency_seconds_bucket\{/ {
+        le = $1; sub(/.*le="/, "", le); sub(/".*/, "", le)
+        buckets = buckets (buckets == "" ? "" : ",") le "=" $2
+      }
+      END { if (buckets != "") printf "srv\t%d\t%s\t%d\t%d\t%d\t%s\n", now, id, normal, alone, lost, buckets }')
+    # Starting, going away, or a version from before the metrics port.
+    [ -n "$line" ] || line=$(printf 'miss\t%s' "$now")
+    printf '%s\n' "$line" >> "$file"
+  done < <(awk '$2 ~ /^server/ { print $1 }' <<< "$slots")
+  find "$DIR" -maxdepth 1 -name '*.tsv' -mtime +"$KEEP_DAYS" -delete
+}
+
+case "${1:-}" in
+  sample) sample ;;
+  print) [ ! -d "$DIR" ] || find "$DIR" -maxdepth 1 -name '*.tsv' 2> /dev/null | sort | xargs -r cat ;;
+  *) echo 'usage: rollisle-slo sample | print' >&2; exit 2 ;;
+esac

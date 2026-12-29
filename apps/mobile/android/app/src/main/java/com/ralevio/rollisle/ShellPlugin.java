@@ -35,11 +35,11 @@ public class ShellPlugin extends Plugin {
     @Override
     public void load() {
         // Runs before the first page load (Bridge registers plugins first).
-        if (BuildConfig.STORE) {
-            // The game shows nothing for sale (packages/client/src/app/nativeApp.ts, isStoreApp).
-            WebSettings settings = bridge.getWebView().getSettings();
-            settings.setUserAgentString(settings.getUserAgentString() + " RollisleStore/1");
-        }
+        // The game tells the player about a newer file by this version (packages/client/src/app/appUpdate.ts), and
+        // shows nothing for sale in a store build (nativeApp.ts, isStoreApp).
+        WebSettings settings = bridge.getWebView().getSettings();
+        String marks = " Rollisle/" + BuildConfig.VERSION_NAME + (BuildConfig.STORE ? " RollisleStore/1" : "");
+        settings.setUserAgentString(settings.getUserAgentString() + marks);
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
         try (InputStream in = getContext().getAssets().open("shell.js")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();

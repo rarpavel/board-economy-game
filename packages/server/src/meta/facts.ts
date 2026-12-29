@@ -68,6 +68,11 @@ export interface SeatFacts {
   readonly fairLevelsBuilt: number;
   readonly rentReceived: number;
   readonly mortgages: number;
+  /**
+   * З751: the waiting-room slot of a person's seat, which is its colour in the match (З570); null = a bot to the end.
+   * Absent in older facts.
+   */
+  readonly slot?: number | null;
   /** З640. Absent in older facts. */
   readonly story?: SeatStory;
 }
@@ -86,6 +91,28 @@ export interface MatchFacts {
 export interface RoomEnd {
   readonly left: readonly { readonly seat: SeatId; readonly seq: number }[];
   readonly joined?: readonly { readonly seat: SeatId; readonly seq: number }[];
+}
+
+/**
+ * З751: the waiting-room slot of each seat, as the room gave it: the people of SYS_START keep theirs, and a friend who
+ * took a bot's seat got the lowest free one (`Lobby.takeBotSeat`), in the order they came. Two friends who came with no
+ * action between them, or before a restart (`Lobby.restored` goes by seat), may have had each other's.
+ */
+export function roomSlots(
+  seatOrder: readonly string[],
+  joined: NonNullable<RoomEnd['joined']>,
+): (number | null)[] {
+  const slots = seatOrder.map((ref) => {
+    const human = /^human-(\d+)$/.exec(ref);
+    return human === null ? null : Number(human[1]);
+  });
+  for (const { seat } of [...joined].sort((a, b) => a.seq - b.seq || a.seat - b.seat)) {
+    if (slots[seat] !== null) continue;
+    let slot = 0;
+    while (slots.includes(slot)) slot++;
+    slots[seat] = slot;
+  }
+  return slots;
 }
 
 interface Acc {
@@ -214,6 +241,7 @@ export function* factSteps(
 ): Generator<void, MatchFacts> {
   let state: MatchState | null = null;
   let acc: Acc[] = [];
+  let slots: readonly (number | null)[] = [];
   /** turnId → seat, and whether the turn already counts as active. */
   let turn: { seat: SeatId; turnId: number; active: boolean } | null = null;
   /** Cell of an open auction → seat that declined to buy it. */
@@ -222,6 +250,7 @@ export function* factSteps(
   const roundAt = new Map<number, number>();
 
   for (const e of entries) {
+    if (e.action.type === 'SYS_START') slots = roomSlots(e.action.seatOrder, room.joined ?? []);
     const prev: MatchState | null = state;
     const r = reduce(prev as MatchState, e.action);
     if (!r.ok) throw new Error(`journal seq ${e.seq} rejected on replay: ${r.error}`);
@@ -369,6 +398,7 @@ export function* factSteps(
       fairLevelsBuilt: a.fairLevelsBuilt,
       rentReceived: a.rentReceived,
       mortgages: a.mortgages,
+      slot: slots[seat] ?? null,
       story: {
         capital: a.capital,
         rentGot: a.rentGot,

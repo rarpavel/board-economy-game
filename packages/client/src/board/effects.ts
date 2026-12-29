@@ -367,6 +367,8 @@ export class BoardEffects {
       endMelt(fx.target);
       return;
     }
+    // A tile's flash and outline are drawn in the board's own coordinates, so the next user starts from the origin.
+    fx.g.position.set(0);
     fx.g.scale.set(1);
     fx.g.alpha = 1;
     this.pool.release(fx.g);

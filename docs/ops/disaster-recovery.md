@@ -147,7 +147,8 @@ so this is a fallback, not the plan.
   merged into an account before it.
 - **Repeat what support did after the dump's time.** The dump knows nothing of later moderation decisions
   (suspensions, nick resets, closed reports) and corrected ages. Take every entry of the ops log («Rollisle ops log», [support.md](support.md)) newer than the dump's time from its file name
-  (`rollisle-<utc>.dump`) and run it again, except `delete`.
+  (`rollisle-<utc>.dump`) and run it again, except `delete`. `adult` and `teen` take the id with `--replay`, since the code from the game is gone:
+  `teen <userId> <YYYY-MM> --yes --replay`. Without it a 13–17 player can be back without their protection.
 - Sentry: the uptime monitor already watches `https://play.rollisle.com/game/healthz`; nothing to change.
 - If the old machine might have been compromised (not just lost), rotate the secrets afterwards: [secrets.md](secrets.md).
 

@@ -258,6 +258,15 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.problem.copyAddress': 'Copy the address',
   'ui.problem.copyText': 'Copy the text',
   'ui.problem.copyFailed': 'Couldn’t copy. Select and copy it yourself',
+  'ui.age.wrong': 'Wrong age given',
+  'ui.age.wrong.code': 'Code: {code}. Valid until {date}, once',
+  'ui.age.wrong.how':
+    'Email {email} to say what is wrong and include this code, so we can find your profile. If your account has an email address, write from it. A person corrects the age after your email',
+  'ui.age.wrong.mail': 'Open email',
+  'ui.age.wrong.subject': 'Rollisle: age',
+  'ui.age.wrong.letterCode': 'Code: {code}',
+  'ui.age.wrong.letterWhat': 'What is wrong:',
+  'ui.age.wrong.rate': 'Too many codes, try again in an hour',
   'ui.settings.legal': 'Legal',
   'ui.legal.terms': 'Terms of Service',
   'ui.legal.privacy': 'Privacy Policy',
@@ -1092,6 +1101,11 @@ export const en: Partial<Record<MessageKey, string>> = {
     'On the new device, open the game, tap «Moving from another device» and enter the code',
   'ui.oldBrowser.text':
     'This browser is out of date, so some things may not work. Update it or open the game in another one.',
+  'ui.appOld.text':
+    'This app is out of date, so the game may not work in it. Open play.rollisle.com in a browser and sign in the same way.',
+  'ui.appUpdate.title': 'A newer app version is out',
+  'ui.appUpdate.note':
+    "The app doesn't update itself. Install the new one over the old one: your progress stays",
   'ui.oldBrowser.dismiss': 'Got it',
   'ui.crash.title': 'Something broke',
   'ui.crash.text': 'Your match is safe on the server. Reload the page to get back to it.',
@@ -1330,7 +1344,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.results.share': 'Share',
   'ui.results.shareA11y': 'Share a picture of your result',
   'ui.results.shareText': 'My Rollisle match: {result}. Try it too: {link}',
-  'ui.results.shareField': 'Field: {skin}',
+  'ui.results.shareField': 'Board: {skin}',
   'ui.results.sharePlayers': 'Players',
   'ui.results.shareClock': 'Match time',
   'ui.results.shareSaved': 'Your picture is ready: send it to your friends',
@@ -1426,7 +1440,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.story.surrender': 'You surrender',
   'ui.news.title': "What's new",
   'ui.news.ok': 'Got it',
-  'ui.news.fields': 'New fields: a magic isle, space and a steam town',
-  'ui.news.music': 'The game has music now, its own for each field',
+  'ui.news.fields': 'New boards: a magic isle, space and a steam town',
+  'ui.news.music': 'The game has music now, its own for each board',
   'ui.news.story': 'Your stats in Profile, the story of a match on its results',
 };

@@ -5,10 +5,9 @@
  * slots and sees the colours by seat.
  */
 import { createContext, useContext } from 'react';
-import type { ServerMessage } from '@rollisle/protocol';
 import { playerOfSeat } from '../board/model.ts';
 
-type SeatSlots = Extract<ServerMessage, { type: 'seatSlots' }>['seats'];
+export type SeatSlots = readonly { readonly seat: number; readonly slot: number }[];
 
 /** The colour and flag number (1–5, design tokens `player-N`) of a seat. */
 export type SeatColour = (seat: number) => number;
@@ -31,7 +30,7 @@ const SeatColoursContext = createContext<SeatColour>(playerOfSeat);
 
 export const SeatColoursProvider = SeatColoursContext.Provider;
 
-/** The match screen's colours of the seats; by seat outside one. */
+/** The colours of the seats in the match screen or a past match (З751); by seat outside them. */
 export function useSeatColour(): SeatColour {
   return useContext(SeatColoursContext);
 }

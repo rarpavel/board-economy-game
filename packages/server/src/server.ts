@@ -33,6 +33,7 @@ import {
   handleTimeZone,
   PROFILE_TIME_ZONE_PATH,
 } from './accounts/account-http.ts';
+import { AGE_CODE_PATH, handleAgeCode } from './accounts/age-code.ts';
 import { ACCOUNT_EXPORT_PATH, handleAccountExport } from './accounts/export-http.ts';
 import type { OnLinked } from './accounts/linked.ts';
 import type { Db } from './db/client.ts';
@@ -392,6 +393,10 @@ function mountAuth(
       // Safety audit r2 H1 (D338): the player's own copy of their data, for every way in.
       app.all(new RegExp(`^${ACCOUNT_EXPORT_PATH}$`), (req, res) => {
         void handleAccountExport(auth, db, limits, req, res);
+      });
+      // D1080: «Вказано не той вік», a one-use code for the letter to support.
+      app.all(new RegExp(`^${AGE_CODE_PATH}$`), (req, res) => {
+        void handleAgeCode(auth, db, limits, req, res);
       });
       // З790: a past match by turns, for those who sat in it.
       app.all(MATCH_REPLAY_PATH, (req, res) => {

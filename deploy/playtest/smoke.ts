@@ -328,9 +328,31 @@ assert.equal(
   forcedCommand(`deploy ${sha} --now`),
   `-n /usr/local/sbin/rollisle-deploy deploy ${sha} --now\n`,
 );
-for (const command of [`deploy ${sha} --now;id`, `deploy ${sha}  --now`, `deploy ${sha} --later`]) {
+assert.equal(forcedCommand('slo'), '-n /usr/local/sbin/rollisle-slo print\n');
+for (const command of [
+  'slo sample',
+  `deploy ${sha} --now;id`,
+  `deploy ${sha}  --now`,
+  `deploy ${sha} --later`,
+]) {
   assert.throws(() => forcedCommand(command), command);
 }
+
+// The error-budget samples (#128): the site answers and the running slot gives its counters, numbers only.
+const slo = (verb: string, url = `${BASE}`): string =>
+  execFileSync('bash', ['deploy/playtest/rollisle-slo', verb], {
+    encoding: 'utf8',
+    env: { ...process.env, SLO_URL: url },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+slo('sample');
+slo('sample', 'http://localhost:1');
+const samples = slo('print');
+assert.match(samples, /^up\t\d+\t1$/m);
+assert.match(samples, /^up\t\d+\t0$/m);
+assert.match(samples, /^srv\t\d+\t[0-9a-f]+\t\d+\t\d+\t\d+\t0\.005=\d+,.*\+Inf=\d+$/m);
+// Inside the Docker networks only.
+assert.equal((await fetch(`${BASE}/game/metrics`)).status, 404);
 
 // A changed compose file waits for an empty server, then restarts everything once.
 const compose = `${APP_DIR}/compose.yml`;

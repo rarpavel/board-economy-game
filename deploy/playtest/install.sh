@@ -33,7 +33,8 @@ cd "$(dirname "$0")"
 tmp=$(ssh "$ssh_host" mktemp -d)
 scp -q compose.yml rollisle-deploy rollisle-deploy-ssh rollisle-deploy.service rollisle-deploy.timer \
   rollisle-backup rollisle-backup.service rollisle-backup.timer rollisle-alert rollisle-hostcheck \
-  rollisle-hostcheck.service rollisle-hostcheck.timer ../../scripts/install-age.sh "$ssh_host:$tmp/"
+  rollisle-hostcheck.service rollisle-hostcheck.timer rollisle-slo rollisle-slo.service rollisle-slo.timer \
+  ../../scripts/install-age.sh "$ssh_host:$tmp/"
 # The load test's side of the VPS (#127, docs/ops/load-test.md), for the Load test workflow.
 # shellcheck disable=SC2029 # expanded here on purpose: the directory made above
 ssh "$ssh_host" "mkdir '$tmp/loadtest'"
@@ -157,15 +158,16 @@ install -m 755 rollisle-deploy-ssh /usr/local/bin/rollisle-deploy-ssh
 install -m 755 rollisle-backup /usr/local/sbin/rollisle-backup
 install -m 755 rollisle-alert /usr/local/sbin/rollisle-alert
 install -m 755 rollisle-hostcheck /usr/local/sbin/rollisle-hostcheck
+install -m 755 rollisle-slo /usr/local/sbin/rollisle-slo
 # rollisle-loadtest reads its stack's files from the directory it is in; the deploy key calls it by the link.
 install -d -m 755 /usr/local/lib/rollisle-loadtest
 install -m 755 loadtest/rollisle-loadtest loadtest/monitor.sh /usr/local/lib/rollisle-loadtest/
 install -m 644 loadtest/compose.yml loadtest/Caddyfile /usr/local/lib/rollisle-loadtest/
 ln -sfn /usr/local/lib/rollisle-loadtest/rollisle-loadtest /usr/local/sbin/rollisle-loadtest
 install -m 644 rollisle-deploy.service rollisle-deploy.timer rollisle-backup.service rollisle-backup.timer \
-  rollisle-hostcheck.service rollisle-hostcheck.timer /etc/systemd/system/
+  rollisle-hostcheck.service rollisle-hostcheck.timer rollisle-slo.service rollisle-slo.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now rollisle-deploy.timer rollisle-backup.timer rollisle-hostcheck.timer
+systemctl enable --now rollisle-deploy.timer rollisle-backup.timer rollisle-hostcheck.timer rollisle-slo.timer
 
 id rollisle-deploy > /dev/null 2>&1 || useradd --system --create-home --shell /bin/sh rollisle-deploy
 home=$(getent passwd rollisle-deploy | cut -d: -f6)
@@ -179,6 +181,7 @@ chmod 644 "$home/.ssh/authorized_keys"
 sudoers=$(mktemp)
 printf '%s\n' 'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy deploy *' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-deploy env' \
+  'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-slo print' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest up [1-9], /usr/local/sbin/rollisle-loadtest up [1-9].[0-9]' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest roll, /usr/local/sbin/rollisle-loadtest restart' \
   'rollisle-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rollisle-loadtest collect, /usr/local/sbin/rollisle-loadtest down' > "$sudoers"

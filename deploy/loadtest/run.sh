@@ -4,7 +4,7 @@
 # drives it from here with the load client, and always has the stack and its data removed at the end. The live
 # stack and cloudalert are only watched, never changed.
 #   deploy/loadtest/run.sh <ssh host> <VPS address> steps [load:steps options: --max 200 --seconds 600]
-#   deploy/loadtest/run.sh <ssh host> <VPS address> release       the whole release run, about 3 h 15 min
+#   deploy/loadtest/run.sh <ssh host> <VPS address> release       the whole release run, about 3 h 40 min
 #   deploy/loadtest/run.sh <ssh host> --down                      remove what an interrupted run left
 # Needs this repo with `pnpm install` done (Node 22). Two ways to reach the VPS:
 #   - an admin's SSH (default): the scripts next to this file are copied there for the run and started with sudo;
