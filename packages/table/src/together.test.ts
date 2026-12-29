@@ -303,6 +303,69 @@ describe('several people on one device (З1000)', { timeout: 60_000 }, () => {
     p.wake?.fn();
     p.act(to, { type: 'TRADE_REJECT', offerId: offer.id });
     expect(p.ask).toEqual({ kind: 'pass', to: from, why: 'rejected', from: to });
+    p.table.takeDevice(from);
+    expect(p.holder).toBe(from);
+  });
+
+  it('a turn with nothing left to do waits for the answer to its offer, and after it', () => {
+    let seen = 0;
+    for (let seed = 100; seed < 130 && seen < 3; seed++) {
+      const p = new Party(seed, 2, 0);
+      const offer = (): ClientIntent | undefined => {
+        const from = p.holder;
+        const auto = p.last('timers').deadlines.some((d) => d.auto === true);
+        if (from === null || !auto) return undefined;
+        const to = p.table.people.find((s) => s !== from) as SeatId;
+        for (const c of p.truth.cells.filter((x) => x.owner === to))
+          for (let cash = 20; cash <= 400; cash += 20) {
+            const x: ClientIntent = {
+              type: 'TRADE_OFFER',
+              to,
+              give: { cash, cells: [], jailPass: 0 },
+              get: { cash: 0, cells: [c.index], jailPass: 0 },
+            };
+            if (isLegal(p.truth, from, x)) return x;
+          }
+        return undefined;
+      };
+      p.play(() => p.finished || offer() !== undefined);
+      const x = offer();
+      if (x === undefined) continue;
+      const from = p.holder as SeatId;
+      const turnId = p.truth.turn?.turnId;
+      p.act(from, x);
+      if (p.ask?.kind !== 'pass' || p.ask.why !== 'trade') throw new Error('not passed on');
+      const { to } = p.ask;
+      p.table.takeDevice(to);
+      p.now += 20_000;
+      p.wake?.fn();
+      const id = Object.values(p.last('state').state.trades)[0]?.id as number;
+      p.act(to, { type: 'TRADE_REJECT', offerId: id });
+      expect(p.ask).toEqual({ kind: 'pass', to: from, why: 'rejected', from: to });
+      p.table.takeDevice(from);
+      p.now += 20_000;
+      p.wake?.fn();
+      expect(p.truth.turn).toMatchObject({ turnId, seat: from, phase: 'postRoll' });
+      seen += 1;
+    }
+    expect(seen).toBe(3);
+  });
+
+  it('after an auction in the turn of a bot the device is with the one who had it', () => {
+    const p = new Party(20, 2, 3);
+    let before: SeatId | null = null;
+    let checked = 0;
+    p.play((q) => {
+      if (q.ask === null && q.holder !== null) before = q.holder;
+      const { truth } = q;
+      const botTurn = truth.turn !== null && !q.table.people.includes(truth.turn.seat);
+      if (botTurn && q.ask === null && before !== null && !q.finished) {
+        if (truth.seats[before]?.status === 'active') expect(q.holder).toBe(before);
+        checked += 1;
+      }
+      return q.finished;
+    });
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('a person out of the match is not asked again; the others play on', () => {

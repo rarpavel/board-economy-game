@@ -263,6 +263,8 @@ export class RoomTimers {
   private silent = false;
   /** #68 «Пауза в соло»: the match stands, nothing is charged. */
   private standing = false;
+  /** З1000: the turn that `holdAutoEnd` keeps open. */
+  private autoEndHeld: number | null = null;
   private noActionsAt: { seq: number; value: boolean } | null = null;
   /** #99 D65: per friend seat, the own turns counted so far (turn ids); doubled while fewer than 2 or one of them. */
   private readonly friendTurns = new Map<SeatId, number[]>();
@@ -874,7 +876,12 @@ export class RoomTimers {
           ? 'jailDecision'
           : 'turnStep';
     // D114: nothing to do after the roll → the turn ends 2 s after the animation (not while the turn is out of time).
-    if (this.timing !== null && this.turnZapas?.budgetLeft !== 0 && this.noActions(s)) {
+    if (
+      this.timing !== null &&
+      this.turnZapas?.budgetLeft !== 0 &&
+      this.autoEndHeld !== t.turnId &&
+      this.noActions(s)
+    ) {
       return { key: `${key}:auto`, scope, seat: t.seat, ms: AUTO_END_MS, auto: true };
     }
     if (noTimers) return null;
@@ -1040,6 +1047,14 @@ export class RoomTimers {
   private personPicks(s: MatchState): boolean {
     if (this.people.size !== 1 && !this.together) return false;
     return pendingDecisions(s).some((p) => this.people.has(p.seat));
+  }
+
+  /**
+   * З1000: this turn does not end by itself (D114): its player offered a trade to another person on the device, who
+   * takes their time with it, and the player may offer again after the answer.
+   */
+  holdAutoEnd(turnId: number): void {
+    this.autoEndHeld = turnId;
   }
 
   /** З1000: several people on one device. */

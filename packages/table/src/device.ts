@@ -165,7 +165,11 @@ export class DeviceTable {
   private lastHolder: SeatId | null = null;
   private asked: TableAsk | null = null;
   /** The person whose offer another person has just turned down, and who did it. */
-  private turnedDown: { readonly to: SeatId; readonly from: SeatId } | null = null;
+  private turnedDown: {
+    readonly to: SeatId;
+    readonly from: SeatId;
+    readonly turnId: number | undefined;
+  } | null = null;
   private hidden = false;
   private readonly match: Match;
   private readonly timers: RoomTimers;
@@ -350,8 +354,15 @@ export class DeviceTable {
   /** З1000: nobody round the table bids more: everyone who still could passes. */
   noMoreBids(): void {
     if (this.closed || this.asked?.kind !== 'auction') return;
+    const lot = (): string => {
+      const top = this.match.state.interrupts.at(-1);
+      return top?.kind === 'auction' ? `${top.cell}:${top.high?.bid ?? ''}` : '';
+    };
+    const seen = lot();
     this.skipSleep();
     this.fireDue();
+    // A late bid of a bot, or the next lot: they said it of what they saw.
+    if (lot() !== seen) return;
     for (const seat of this.people) {
       const bids = pendingDecisions(this.match.state).some(
         (p) => p.seat === seat && p.decision.kind === 'auction',
@@ -401,7 +412,7 @@ export class DeviceTable {
     const next = state.status === 'rolePick' ? own.at(-1) : own[0];
     if (next === undefined) return null;
     const { kind } = next.decision;
-    if (this.turnedDown?.to === next.seat)
+    if (this.turnedDown?.to === next.seat && this.turnedDown.turnId === state.turn?.turnId)
       return { to: next.seat, why: 'rejected', from: this.turnedDown.from };
     return {
       to: next.seat,
@@ -427,13 +438,16 @@ export class DeviceTable {
       this.holder = null;
       this.asked = { kind: 'auction' };
     } else if (need === null) {
-      const seat = this.holder === null ? undefined : state.seats[this.holder];
-      if (state.status === 'finished' || seat?.status !== 'active') this.holder = null;
+      // After an auction in a bot's turn the device is again with the one who had it.
+      const seat = this.holder ?? this.lastHolder;
+      const plays = seat !== null && state.seats[seat]?.status === 'active';
+      this.holder = state.status !== 'finished' && plays ? seat : null;
     } else if (need.to !== this.holder) {
       if (this.holder === null && this.lastHolder === need.to) this.holder = need.to;
       else {
         this.holder = null;
         this.asked = { kind: 'pass', ...need };
+        if (need.why === 'trade' && state.turn !== null) this.timers.holdAutoEnd(state.turn.turnId);
       }
     }
     return this.holder !== before;
@@ -593,7 +607,11 @@ export class DeviceTable {
     this.recent = keepRecent([...this.recent, ...batches], RECENT_KEPT);
     for (const e of batches.flatMap((b) => b.events))
       if (e.type === 'TRADE_REJECTED' && this.people.includes(e.payload.to))
-        this.turnedDown = { to: e.payload.from, from: e.payload.to };
+        this.turnedDown = {
+          to: e.payload.from,
+          from: e.payload.to,
+          turnId: state.turn?.turnId,
+        };
     // The events were for whoever had the device when they happened.
     const seenBy = this.viewer;
     const turned = this.settleView();
