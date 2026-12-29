@@ -1,11 +1,12 @@
 /**
  * The browser game in Safari on a virtual iPhone (issues 8 and 11, .github/workflows/phones-iphone.yml): a friend's
- * link, away and back, a whole match. Against stand.ts, never the live site.
+ * link and a whole match. Against stand.ts, never the live site.
  *
  *   node e2e-phone/iphone.ts <udid of a booted simulator>
  *
  * Safari is driven by Apple's own safaridriver over the plain WebDriver protocol, so nothing is installed for it. A
- * simulator never goes dark and web push does not work in it, so neither is shown here. The friend is a desktop browser on this machine.
+ * simulator never goes dark and web push does not work in it, so neither is shown here; nor is
+ * coming back to the match, because Safari ends a driven session once another app is opened. The friend is a desktop browser on this machine.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -25,10 +26,6 @@ const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(do
 const shot = (name: string): void => {
   simctl('io', udid, 'screenshot', `${SHOTS}/${name}.png`);
 };
-function check(ok: boolean, what: string): void {
-  if (!ok) throw new Error(`FAILED: ${what}`);
-  console.log(`ok: ${what}`);
-}
 
 async function wd(method: string, path: string, body?: unknown): Promise<unknown> {
   const res = await fetch(`${DRIVER}${path}`, {
@@ -114,8 +111,6 @@ const NEXT_MOVE = `
 
 const moveOnPhone = (): Promise<unknown> => run(NEXT_MOVE);
 
-const SEAT = `return JSON.parse(sessionStorage.getItem('rollisle.seat') || '{}').matchId || null`;
-
 const friend = await newFriend('friend');
 try {
   const code = await openRoom(friend.page, 15);
@@ -137,23 +132,11 @@ try {
     await moveOnPhone();
     await sleep(700);
   }
-  const seat = await until<string>(SEAT, 'a seat in the match');
+  await until(
+    `return !!${byId('match')} && !!${byId('board-slot')}?.querySelector('canvas')`,
+    'the match with its board',
+  );
   shot('match');
-
-  for (const s of [30, 120]) {
-    simctl('launch', udid, 'com.apple.Preferences');
-    await sleep(3_000);
-    shot(`away-${s}s`);
-    await sleep(s * 1000);
-    simctl('launch', udid, 'com.apple.mobilesafari');
-    await sleep(2_000);
-    await until(
-      `return !!${byId('match')} && !!${byId('board-slot')}?.querySelector('canvas')`,
-      'the match',
-    );
-    check((await run(SEAT)) === seat, `the same match after ${s} s away`);
-    shot(`back-after-${s}s`);
-  }
 
   const started = Date.now();
   while (!(await run<boolean>(`return !!${byId('results')}`))) {
