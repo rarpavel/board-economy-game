@@ -44,7 +44,10 @@ it('agrees with the surround of every pack', () => {
     for (const version of readdirSync(join(packs, id))) {
       const file = join(packs, id, version, 'manifest.json');
       const pack = SkinManifest.parse(JSON.parse(readFileSync(file, 'utf8')));
-      expect([id, hasSea(`skin.${id}`)]).toEqual([id, pack.environment?.surround !== 'sky']);
+      expect([id, hasSea(`skin.${id}`)]).toEqual([
+        id,
+        (pack.environment?.surround ?? 'sea') === 'sea',
+      ]);
     }
 });
 

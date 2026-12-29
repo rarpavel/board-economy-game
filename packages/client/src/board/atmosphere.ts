@@ -241,6 +241,94 @@ export function drawSky(
   }
 }
 
+/** Shafts of light in the deep, as shares of the width: where one enters at the top and how wide it is. */
+const RAYS: readonly (readonly [number, number])[] = [
+  [-0.12, 0.1],
+  [0.1, 0.05],
+  [0.3, 0.14],
+  [0.58, 0.07],
+  [0.78, 0.12],
+];
+/**
+ * A shaft is this many faint layers, each narrower and further from the canvas's edges, so it fades out before them:
+ * the page around the canvas is plain open water.
+ */
+const RAY_LAYERS = 6;
+const RAY_ALPHA = 0.016;
+const RAY_INSET = 0.035;
+/** Bubbles that hang in the still water; the life layer adds the ones that rise. */
+const STILL_BUBBLES = 26;
+
+/**
+ * The surround of a skin whose island is a sea bed (`environment.surround`): light falls through the water from the
+ * upper left, as on everything that stands on the island, and bubbles hang in it. No ripples: the surface is far up.
+ */
+export function drawDeep(
+  g: Graphics,
+  geo: IslandGeometry,
+  width: number,
+  height: number,
+  tones: WaterTones,
+  light: number,
+): void {
+  const u = geo.unit;
+  g.rect(0, 0, width, height).fill({ color: tones.deep });
+  const lean = 0.45 * height;
+  for (const [at, wide] of RAYS) {
+    for (let k = 0; k < RAY_LAYERS; k++) {
+      const thin = (0.1 * k * wide * width) / 2;
+      const x = at * width + thin;
+      const w = wide * width - 2 * thin;
+      const shaft = [
+        { x, y: 0 },
+        { x: x + w, y: 0 },
+        { x: x + 1.7 * w + lean, y: height },
+        { x: x + lean, y: height },
+      ];
+      const edge = RAY_INSET * (k + 0.5) * Math.min(width, height);
+      const lit = clipped(shaft, edge, width, height);
+      if (lit.length > 2)
+        g.poly(
+          lit.flatMap((p) => [p.x, p.y]),
+          true,
+        ).fill({ color: light, alpha: RAY_ALPHA });
+    }
+  }
+  // The sand of the bed shows through around the island, in the place of the shoal.
+  easedRings(geo.shoal, geo.cliff, width, height).forEach((ring, k) => {
+    const color = tones.steps[k];
+    if (color !== undefined) g.poly(ring, true).fill({ color, alpha: 0.4 });
+  });
+  for (const s of starSpots(STILL_BUBBLES, width, height)) {
+    g.circle(s.x, s.y, (1.3 + 0.9 * s.size) * u).stroke({
+      width: Math.max(0.8, 0.5 * u),
+      color: light,
+      alpha: 0.3,
+    });
+  }
+}
+
+/** The part of a convex outline at least `edge` px inside the canvas. */
+function clipped(points: readonly Point[], edge: number, width: number, height: number): Point[] {
+  // `room` = how far inside one side of the canvas a point lies; the outline is cut where it is 0.
+  const cut = (from: readonly Point[], room: (p: Point) => number): Point[] =>
+    from.flatMap((p, k) => {
+      const q = from[(k + 1) % from.length] as Point;
+      const [a, b] = [room(p), room(q)];
+      const kept = a >= 0 ? [p] : [];
+      if (a >= 0 === b >= 0) return kept;
+      const t = a / (a - b);
+      return [...kept, { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }];
+    });
+  const sides = [
+    (p: Point) => p.x - edge,
+    (p: Point) => width - edge - p.x,
+    (p: Point) => p.y - edge,
+    (p: Point) => height - edge - p.y,
+  ];
+  return sides.reduce(cut, [...points]);
+}
+
 /** The cliff under the shore, a face per shore segment, lit from the left and dark on the right. */
 export function drawCliff(g: Graphics, geo: IslandGeometry, lit: number, dark: number): void {
   const { shore, cliff, centre } = geo;

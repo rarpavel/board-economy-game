@@ -13,7 +13,7 @@ import { skinName } from '../og/og.ts';
 describe('texts §4.405', () => {
   it('uk.ts and en.ts carry every meta.ach.F* text of the document', () => {
     const rows = [...readTexts().matchAll(/^\| `(meta\.ach\.F[\w.]+)` \| (.+) \| (.+) \|$/gm)];
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(16);
     for (const [, key = '', ukText, enText] of rows) {
       expect((uk as Record<string, string>)[key], key).toBe(ukText);
       expect((en as Record<string, string | undefined>)[key], key).toBe(enText);

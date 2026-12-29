@@ -33,7 +33,7 @@ def shade(hexc, k):
 
 
 def mat(hexc, kind='clay'):
-    """clay: matte with thumb dents; gloss: glazed (eyes, water, glass); metal; glow: a light; flat: no dents."""
+    """clay: matte with thumb dents; gloss: glazed (eyes, water, glass); metal; glow: a light; flat: no dents; glass: see-through."""
     key = (hexc, kind)
     if key in _mats:
         return _mats[key]
@@ -49,6 +49,9 @@ def mat(hexc, kind='clay'):
         b.inputs['Emission Color'].default_value = rgba(hexc)
         b.inputs['Emission Strength'].default_value = .28
         b.inputs['Coat Weight'].default_value = .6
+    if kind == 'glass':
+        b.inputs['Roughness'].default_value = .06
+        b.inputs['Alpha'].default_value = .26
     if kind == 'glow':
         b.inputs['Emission Color'].default_value = rgba(hexc)
         b.inputs['Emission Strength'].default_value = 1.6
