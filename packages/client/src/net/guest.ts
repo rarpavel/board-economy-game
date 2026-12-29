@@ -139,18 +139,6 @@ async function dropCookieSession(endpoint: string, fetchFn: typeof fetch): Promi
   }
 }
 
-/**
- * Where this device is (#109 decision 6, spec §25 З1060): the server counts the quiet hours of notices and the player's
- * week in it, and takes Kyiv's time when it is not told. Null when the browser does not say.
- */
-function deviceTimeZone(): string | null {
-  try {
-    return new Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-}
-
 async function signIn(
   endpoint: string,
   store: TokenStore,
@@ -162,13 +150,9 @@ async function signIn(
   const headers: Record<string, string> = {};
   if (options.locale !== undefined) headers['Accept-Language'] = options.locale;
   const init: RequestInit = { method: 'POST', headers };
-  const timeZone = deviceTimeZone();
-  if (options.minorUntil != null || timeZone !== null) {
+  if (options.minorUntil != null) {
     headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify({
-      ...(options.minorUntil == null ? {} : { minorUntil: options.minorUntil }),
-      ...(timeZone === null ? {} : { timeZone }),
-    });
+    init.body = JSON.stringify({ minorUntil: options.minorUntil });
   }
   const res = await fetchFn(`${endpoint}/api/auth/sign-in/anonymous`, init);
   if (!res.ok) {
