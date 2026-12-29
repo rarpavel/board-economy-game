@@ -1,0 +1,30 @@
+name: bench probe (temporary)
+on:
+  push:
+    branches: [claude/bench-machine-speed]
+    paths: ['packages/client/e2e-bench/**', 'packages/client/bench/**', '.github/workflows/bench-probe.yml']
+permissions:
+  contents: read
+concurrency:
+  group: bench-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/playwright-install.sh chromium
+      - run: pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts probe
+        env:
+          CI: 'true'
