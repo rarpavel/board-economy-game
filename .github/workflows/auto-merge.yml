@@ -74,9 +74,13 @@ jobs:
           [ "$base" = main ] || skip "base is $base"
           case ",$labels," in *,auto-merge,*) ;; *) skip "no auto-merge label" ;; esac
 
-          # Every check on the head commit must be finished and green, and AI review must be among them.
+          # Every check on the head commit must be finished and green, and AI review must be among them. A run that a
+          # newer run of the same check cancelled (a push right before «ready for review», PR 1071) is left out; any
+          # other conclusion of an older run, a failure included, still counts.
+          # shellcheck disable=SC2016 # `$last` is a jq variable
           runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.name != "merge" and .name != "Protected changes")]')
+            --jq '[.check_runs[] | select(.name != "merge" and .name != "Protected changes")]
+                  | group_by(.name) | map((max_by(.id).id) as $last | .[] | select(.id == $last or .conclusion != "cancelled"))')
           jq -e 'any(.[]; .name == "AI review" and .conclusion == "success")' <<<"$runs" > /dev/null \
             || skip "AI review has not passed on $sha"
           pending=$(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")
