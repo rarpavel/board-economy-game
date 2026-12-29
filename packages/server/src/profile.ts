@@ -6,6 +6,7 @@
  */
 import type { PeerReturn } from './deploy/forward.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { deleteEventsOf } from './analytics/analytics.ts';
 import { isDeleting } from './accounts/deleting.ts';
 import { minorPolicy } from './accounts/minor.ts';
 import { moderationNotices, nickReplacement } from './friends/moderation.ts';
@@ -203,13 +204,17 @@ export async function handleMeMinor(
     if (db !== null) {
       const month = given.toISOString().slice(0, 10);
       // greatest() skips a null. One statement, so two answers at once still keep the later month (as merge.ts does).
-      await db
-        .update(users)
-        .set({
-          minorUntil: sql`greatest(${users.minorUntil}, ${month}::date)`,
-          showOnline: false,
-        })
-        .where(eq(users.id, session.user.id));
+      await db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({
+            minorUntil: sql`greatest(${users.minorUntil}, ${month}::date)`,
+            showOnline: false,
+          })
+          .where(eq(users.id, session.user.id));
+        // З825: nothing is collected from 13–17, so what came before the answer goes too.
+        await deleteEventsOf(tx, [session.user.id]);
+      });
     } else {
       const ctx = await auth.$context;
       await ctx.internalAdapter.updateUser(session.user.id, {

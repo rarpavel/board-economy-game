@@ -6,7 +6,7 @@ import { connect, databaseUrl, type DbHandle } from '../db/client.ts';
 import { migrateDb } from '../db/migrate.ts';
 import { users } from '../db/schema.ts';
 import { createInvite } from '../invites/invites.ts';
-import type { Analytics } from './analytics.ts';
+import { setConsent, type Analytics } from './analytics.ts';
 import { roomAnalytics } from './room-events.ts';
 
 let h: DbHandle;
@@ -36,6 +36,8 @@ async function user(): Promise<string> {
 describe('room analytics (#100)', () => {
   it('invite_first_roll: the inviter is the invite’s creator, as a pid', async () => {
     const host = await user();
+    // З824: an inviter is named only if they agreed to statistics too.
+    await setConsent(h.db, host, true, new Date());
     const friend = await user();
     const id = await createInvite(h.db, {
       kind: 'call_friend',

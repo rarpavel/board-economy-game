@@ -9,6 +9,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
+import { clearLeftBehind, countLeftBehind } from '../analytics/analytics.ts';
 import { deleteUsersIn } from '../accounts/delete.ts';
 import { GUEST_TTL_MS } from '../auth/guest-cleanup.ts';
 
@@ -40,6 +41,7 @@ export const RETENTION_RULES = [
   'oldModerationLog',
   'oldSkinTrials',
   'oldAnalyticsEvents',
+  'statisticsOff',
   'oldInvites',
   'oldPushLog',
   'oldDeviceHashes',
@@ -406,6 +408,12 @@ export const RULES: readonly RetentionRule[] = [
         db,
         sql`delete from analytics_events where id in (${oldAnalyticsEvents(now, limit)})`,
       ),
+  },
+  {
+    // З825: a safety net for every way statistics can go off; the usual ways erase at once. Counts players, not rows.
+    name: 'statisticsOff',
+    count: (db, now) => countLeftBehind(db, now),
+    deleteBatch: (db, now, limit) => clearLeftBehind(db, now, limit),
   },
   {
     name: 'oldInvites',
