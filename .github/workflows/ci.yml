@@ -349,15 +349,15 @@ jobs:
         run: find packages/client/test-results -name error-context.md -exec sed -n '/# Page snapshot/,/# Test source/p' {} +
   e2e-matrix:
     # The action cards at every size and text scale but the pull request's own (cards-matrix*.e2e.ts, `@matrix`): 28 tests,
-    # each a match of two to round 6, 2-5 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
-    # on one shard, which was cancelled at 45 min on 29.12 (issue 341). Seven to a shard, two at a time.
+    # each a match of two to round 6, 2-7 minutes on a runner. Shards split by count, not time: in `e2e` 23 of them landed
+    # on one shard, which was cancelled at 45 min on 29.12 (issue 341). Five to a shard, two at a time.
     needs: changes
     if: needs.changes.outputs.all == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -369,7 +369,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/playwright-install.sh chromium
         timeout-minutes: 12
-      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/4
+      - run: pnpm --filter @rollisle/client exec playwright test --project=scripted --trace off --grep 'cards-matrix.*@matrix' --shard=${{ matrix.shard }}/6
         env:
           CI: 'true'
           E2E_SCRIPTED_ONLY: '1'
