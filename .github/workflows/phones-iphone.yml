@@ -12,9 +12,19 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # A Mac is free only for a public repository; a scheduled run's event may not say which it is, so GitHub is asked.
+  free:
+    runs-on: ubuntu-latest
+    outputs:
+      private: ${{ steps.repo.outputs.private }}
+    steps:
+      - id: repo
+        run: echo "private=$(gh api "repos/$GITHUB_REPOSITORY" -q .private)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
   safari:
-    # A Mac is free only for a public repository.
-    if: ${{ !github.event.repository.private }}
+    needs: free
+    if: needs.free.outputs.private == 'false'
     runs-on: macos-26
     timeout-minutes: 60
     steps:

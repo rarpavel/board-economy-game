@@ -54,7 +54,6 @@ async function wd(method: string, path: string, body?: unknown): Promise<unknown
   return value;
 }
 
-const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
 let session = '';
 async function startSafari(): Promise<void> {
   for (let i = 0; ; i++) {
@@ -128,6 +127,7 @@ const NEXT_MOVE = `
 const moveOnPhone = (): Promise<unknown> => run(NEXT_MOVE);
 
 const friend = await newFriend('friend');
+const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
 try {
   const code = await openRoom(friend.page, 15);
   await startSafari();
