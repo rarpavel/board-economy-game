@@ -17,6 +17,9 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   timeout: 60_000,
   fullyParallel: false,
+  // One match at a time on CI: with two, a slow runner's software GL falls behind on both boards, and a button waited 20 s
+  // for the two frames a click needs (issue 341).
+  ...(process.env['CI'] ? { workers: 1 } : {}),
   forbidOnly: !!process.env['CI'],
   reporter: process.env['CI'] ? 'line' : 'list',
   use: {
