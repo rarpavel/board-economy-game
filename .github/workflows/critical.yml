@@ -108,6 +108,10 @@ jobs:
       - run: pnpm --filter @rollisle/client e2e:critical
         env:
           CI: 'true'
+      # Spec §25 З980: the built client with its service worker opens and plays with the network off.
+      - run: pnpm --filter @rollisle/client e2e:offline
+        env:
+          CI: 'true'
       - run: pnpm --filter @rollisle/server db:migrate
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/rollisle_test

@@ -1,8 +1,9 @@
 /**
  * The service worker (issue 120 decisions 1, 5, 6): shows a server push in the app's language and opens its route on
- * click; the match page also shows its local «Твій хід» notice through it. No fetch handler: the app is not cached
- * offline, so the worker never stands between the page and the network. Built on its own into `/sw.js`
- * (vite.config.ts), so it must stay a classic script: everything it needs comes from `notice.ts`, inlined.
+ * click; the match page also shows its local «Твій хід» notice through it. Without a network it opens the copy of the
+ * game kept on the device (spec §25 З980, offline/serve.ts); with one it only passes the page itself through. Built on its own into `/sw.js`
+ * (vite.config.ts), so it must stay a classic script: everything it needs comes from `notice.ts` and `serve.ts`,
+ * inlined.
  */
 import {
   noticeOf,
@@ -13,6 +14,7 @@ import {
   TEXTS_URL,
   type PushTexts,
 } from './notice.ts';
+import { OfflineCopy } from '../offline/serve.ts';
 
 // The DOM lib types `self` as a window; the few worker APIs used here are typed by hand.
 interface ExtendableEvent extends Event {
@@ -20,6 +22,10 @@ interface ExtendableEvent extends Event {
 }
 interface PushEvent extends ExtendableEvent {
   readonly data: { json(): unknown } | null;
+}
+interface FetchEvent extends ExtendableEvent {
+  readonly request: Request;
+  respondWith(r: Promise<Response>): void;
 }
 interface NotificationClickEvent extends ExtendableEvent {
   readonly notification: { readonly data: unknown; close(): void };
@@ -41,6 +47,7 @@ interface WorkerScope {
   };
   skipWaiting(): Promise<void>;
   addEventListener(type: 'install' | 'activate', fn: (e: ExtendableEvent) => void): void;
+  addEventListener(type: 'fetch', fn: (e: FetchEvent) => void): void;
   addEventListener(type: 'push', fn: (e: PushEvent) => void): void;
   addEventListener(type: 'notificationclick', fn: (e: NotificationClickEvent) => void): void;
 }
@@ -99,8 +106,34 @@ async function open(path: string): Promise<void> {
   await sw.clients.openWindow(target.href);
 }
 
-sw.addEventListener('install', (e) => e.waitUntil(sw.skipWaiting()));
+// No navigation preload: the browser would ask twice for every page the worker leaves alone, and a sign-in's return
+// (`/api/auth/callback/…`) works only once.
 sw.addEventListener('activate', (e) => e.waitUntil(sw.clients.claim()));
+
+const copy = new OfflineCopy({
+  origin: sw.location.origin,
+  onLine: () => navigator.onLine,
+  copies: caches,
+});
+
+sw.addEventListener('install', (e) => {
+  copy.installed();
+  e.waitUntil(sw.skipWaiting());
+});
+
+sw.addEventListener('fetch', (e) => {
+  const { request } = e;
+  const answer = copy.answer(
+    {
+      method: request.method,
+      mode: request.mode,
+      range: request.headers.has('range'),
+      url: request.url,
+    },
+    () => fetch(request),
+  );
+  if (answer !== null) e.respondWith(answer);
+});
 
 sw.addEventListener('push', (e) => {
   let data: unknown;

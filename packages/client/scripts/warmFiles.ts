@@ -31,6 +31,7 @@ export interface WarmFiles {
 
 const ROOM_ENTRY = /\/@colyseus\/sdk\//;
 const MATCH_ENTRY = /\/src\/screens\/MatchScreen\.tsx$/;
+const OFFLINE_ENTRY = /\/src\/(device\/deviceLink\.ts|challenges\/ChallengeList\.tsx)$/;
 const ENGLISH_ENTRY = /\/src\/i18n\/en\.ts$/;
 /** What Pixi loads by itself for the renderer the board asks for (WebGL); its other renderers stay on the server. */
 const PIXI_LAZY = /\/pixi\.js\/.*\/(browserAll|WebGLRenderer)\.m?js$/;
@@ -74,6 +75,24 @@ export function warmFiles(bundle: BundleLike): WarmFiles {
   return { room, match, pictures };
 }
 
+/**
+ * Spec §25 З980: what a match without a network needs besides (the match on the device, the list of challenges). Not
+ * fetched ahead, only kept in the device's copy of the game (src/offline/keepCopy.ts).
+ */
+export function offlineFiles(bundle: BundleLike): string[] {
+  const out = new Set<string>();
+  const collect = (file: string): void => {
+    const chunk = bundle[file];
+    if (chunk === undefined || chunk.type !== 'chunk' || out.has(file)) return;
+    out.add(file);
+    for (const css of chunk.viteMetadata?.importedCss ?? []) out.add(css);
+    for (const next of chunk.imports ?? []) collect(next);
+  };
+  for (const c of Object.values(bundle))
+    if (c.isEntry !== true && OFFLINE_ENTRY.test(c.facadeModuleId ?? '')) collect(c.fileName);
+  return [...out];
+}
+
 /** З781: the file of the English texts, which index.html asks for early when the player reads English. */
 export function englishFile(bundle: BundleLike): string {
   const chunk = Object.values(bundle).find(
@@ -112,6 +131,7 @@ export function warmFilesList(): Plugin {
               room: urls(room),
               match: urls(match),
               pictures: urls(pictures),
+              offline: urls(offlineFiles(ctx.bundle as BundleLike)),
             }),
             injectTo: 'body',
           },

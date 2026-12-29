@@ -48,7 +48,8 @@ function skinsDev(): Plugin {
   return {
     name: 'rollisle-skins-dev',
     // Not under Vitest, which also loads this config in serve mode.
-    apply: (_config, env) => env.command === 'serve' && process.env['VITEST'] === undefined,
+    apply: (_config, env) =>
+      env.command === 'serve' && env.isPreview !== true && process.env['VITEST'] === undefined,
     async config() {
       removeStaleDevDists();
       const keys = throwawayKeys();

@@ -147,6 +147,32 @@ export function startWarmUp(): void {
     settled: screenSettled,
     onMatch: () => matchCached(),
   }).catch(() => undefined);
+  void first.then(() => keepOffline(pack));
+}
+
+/** З980: then the copy that opens the game without a network. Only where the service worker that reads it runs. */
+async function keepOffline(pack: string | null): Promise<void> {
+  if (import.meta.env.BASE_URL !== '/' || typeof caches === 'undefined') return;
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const { keepCopy } = await import('../offline/keepCopy.ts');
+    await keepCopy({
+      doc: document,
+      loaded: () => [
+        SHEET.url,
+        ...performance
+          .getEntriesByType('resource')
+          .map((r) => new URL(r.name))
+          .filter((u) => u.origin === location.origin)
+          .map((u) => u.pathname),
+      ],
+      pack,
+      fetch: (url, init) => fetch(url, { priority: 'low', ...init }),
+      caches,
+    });
+  } catch {
+    // No network any more or no room on the device: the next visit tries again.
+  }
 }
 
 /**
