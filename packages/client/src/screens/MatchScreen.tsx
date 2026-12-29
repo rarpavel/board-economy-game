@@ -1331,9 +1331,9 @@ export function MatchScreen({
     // UI redesign M4b: a tablet held upright plays in the phone's frame (mock «Tablet»), not a page that scrolls.
     (layout === 'tablet' && !landscape);
   // The strip under an iPhone's clock goes on from the frame's top: the field's open water under the HUD's shade
-  // (match-frame.css `.match-hud`).
+  // (match-frame.css `.match-hud`). 70 %, not the shade's 55 %: measured on the drawn board, darker at its far edge.
   usePageEdge(
-    frame ? `color-mix(in srgb, var(--espresso) 55%, ${hubStill(session.roomSkin).water})` : null,
+    frame ? `color-mix(in srgb, var(--espresso) 70%, ${hubStill(session.roomSkin).water})` : null,
   );
   const frameRef = useRef<HTMLElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
