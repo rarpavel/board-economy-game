@@ -7,6 +7,7 @@ import type { SkinLifeFactory } from './kit.ts';
 const MODULES: Readonly<Record<string, () => Promise<{ readonly create: SkinLifeFactory }>>> = {
   fantasy: () => import('./fantasy.ts'),
   space: () => import('./space.ts'),
+  steam: () => import('./steam.ts'),
 };
 
 export function hasSkinLife(skin: string): boolean {
