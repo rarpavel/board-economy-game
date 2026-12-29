@@ -39,6 +39,22 @@ async function getJson(
   }
 }
 
+function refundedOf(items: Record<string, unknown> | null): string[] {
+  const refunded = items?.['refunded'];
+  return Array.isArray(refunded)
+    ? refunded.filter((id): id is string => typeof id === 'string' && ID.test(id))
+    : [];
+}
+
+/** Purchases refunded lately (З1040: the hub says so too); empty when the server does not answer. */
+export async function loadRefunded(
+  endpoint: string,
+  token: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string[]> {
+  return refundedOf(await getJson(fetchFn, `${endpoint}/api/items`, token));
+}
+
 /** Null when the server does not answer (no connection, or no database behind it). */
 export async function loadWardrobe(
   endpoint: string,
@@ -50,12 +66,9 @@ export async function loadWardrobe(
     getJson(fetchFn, `${endpoint}/api/profile/appearance`, token),
   ]);
   const owned = items?.['owned'];
-  const refunded = items?.['refunded'];
   const appearance = parseAppearance(worn?.['appearance']);
   if (!Array.isArray(owned) || appearance === null) return null;
-  const back = Array.isArray(refunded)
-    ? refunded.filter((id): id is string => typeof id === 'string' && ID.test(id))
-    : [];
+  const back = refundedOf(items);
   return {
     owned: owned.filter((id): id is string => typeof id === 'string' && ID.test(id)),
     appearance,
