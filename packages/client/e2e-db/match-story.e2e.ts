@@ -17,7 +17,8 @@ async function finished(page: Page): Promise<void> {
   const roll = page.getByRole('button', { name: 'Кинути', exact: true });
   await expect(roll).toBeEnabled({ timeout: 60_000 });
   await roll.click();
-  await page.waitForTimeout(1_500);
+  // On a slow runner a fixed pause let the bot's turn end the round before the surrender (nightly of 29.12).
+  await expect(roll).toBeHidden();
   const menu = page.getByTestId('menu-open');
   if ((await menu.count()) > 0) {
     await menu.click();

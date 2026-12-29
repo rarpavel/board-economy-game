@@ -4,6 +4,7 @@
  * resize no longer keeps a stale card inset: the picked cell comes into the free band.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
 import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
@@ -38,6 +39,7 @@ test('844×390: a picked top-row cell comes below the HUD row', async ({ browser
   await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', {
     timeout: 20_000,
   });
+  await cameraAtRest(page);
   // The top-most cell of the island at the overview.
   const cells = await Promise.all(
     Array.from({ length: 32 }, (_, i) => hook<Point | null>(page, `cellOnPage(${i})`)),

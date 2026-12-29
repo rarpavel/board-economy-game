@@ -4,6 +4,7 @@
  * CPU ×4 at DPR 2 (phones), like the diorama bench; frame times get a 20 % margin over the baseline.
  */
 import { expect, test } from '@playwright/test';
+import { machineSlowness } from './machine.ts';
 
 /**
  * Headless Chromium (software GL), CPU ×4, DPR 2, 10 s, runs in the dev container (20.12.2026): 27–30 fps of ~57
@@ -26,7 +27,10 @@ test.use({ deviceScaleFactor: 2 });
 for (const economy of [false, true]) {
   test(`island life at DPR 2 with CPU ×4${economy ? ' in «Економія»' : ''} stays slow and cheap, then stops`, async ({
     page,
+    browser,
   }) => {
+    // Issue 341: a machine slower than the dev container gets the time limits stretched by as much.
+    const slow = await machineSlowness(browser, 2);
     await page.setViewportSize({ width: 800, height: 600 });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -46,11 +50,11 @@ for (const economy of [false, true]) {
 
     const fps = economy ? 15 : 30;
     expect(r.resolution).toBe(2);
-    expect(r.lifeFps).toBeGreaterThan(fps * 0.6);
+    expect(r.lifeFps).toBeGreaterThan((fps * 0.6) / slow.draw);
     expect(r.lifeFps).toBeLessThanOrEqual(fps + 1);
     // Animation frames keep coming at the display rate (60 Hz headless); only some of them step and draw.
     expect(r.rafPerSecond).toBeLessThan(65);
-    expect(r.frameP95).toBeLessThanOrEqual(Math.max(6, BASELINE.frameP95 * 1.2));
+    expect(r.frameP95).toBeLessThanOrEqual(Math.max(6, BASELINE.frameP95 * 1.2) * slow.cpu);
     expect(r.drawsPerFrame).toBeLessThanOrEqual(BASELINE.drawsPerFrame * 1.2);
     expect(idleFrames).toBe(0);
   });

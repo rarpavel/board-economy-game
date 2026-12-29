@@ -3,6 +3,7 @@
  * finger's 44 px when picked on a phone (it stopped at 26–31 px: the pick was sized by the step from cell 0 to 1).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
 import { openPlay } from './hub.ts';
 
 type Point = { x: number; y: number };
@@ -45,6 +46,7 @@ test('phone: a picked side cell grows to about a finger', async ({ browser }) =>
   await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', {
     timeout: 20_000,
   });
+  await cameraAtRest(page);
 
   const before = await step(page, 7);
   const at = await hook<Point>(page, 'cellOnPage(7)');

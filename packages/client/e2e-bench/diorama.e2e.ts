@@ -7,6 +7,7 @@
  * both. Draw calls per frame and texture memory do not depend on the runner's GPU: they get the same 20% margin.
  */
 import { expect, test } from '@playwright/test';
+import { machineSlowness } from './machine.ts';
 
 interface Baseline {
   readonly p95: number;
@@ -47,7 +48,10 @@ for (const dpr of [1, 2] as const) {
 
     test(`diorama bench at DPR ${dpr} with CPU ×4 does not regress, and the idle board requests no frames`, async ({
       page,
+      browser,
     }) => {
+      // Issue 341: the time limits below hold for the dev container; a slower machine gets them stretched by as much.
+      const slow = (await machineSlowness(browser, dpr)).draw;
       // Counts every requestAnimationFrame call, PixiJS's own tickers included (they call it at request time).
       await page.addInitScript(() => {
         const w = window as Window & { __raf?: number };
@@ -60,7 +64,7 @@ for (const dpr of [1, 2] as const) {
       });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await page.goto(`/bench/diorama.html?seconds=${SECONDS}`);
+      await page.goto(`/bench/diorama.html?seconds=${SECONDS}&long=${50 * slow}`);
       const out = page.getByTestId('bench-result');
       await expect(out).toHaveAttribute('data-done', 'true', {
         timeout: (SECONDS + 60) * 1000,
@@ -76,7 +80,7 @@ for (const dpr of [1, 2] as const) {
 
       const base = BASELINES[dpr];
       expect(r.resolution).toBe(dpr);
-      expect(r.p95).toBeLessThanOrEqual(Math.max(20, base.p95 * 1.2));
+      expect(r.p95).toBeLessThanOrEqual(Math.max(20, base.p95 * 1.2) * slow);
       expect(r.over50).toBeLessThanOrEqual(Math.ceil(base.over50 * 1.2));
       expect(r.drawsPerFrame).toBeLessThanOrEqual(base.drawsPerFrame * 1.2);
       expect(r.textureMB).toBeLessThanOrEqual(base.textureMB * 1.2);

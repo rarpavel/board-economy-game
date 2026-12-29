@@ -3,6 +3,7 @@
  * pointer is over it, Esc hides it, and leaving the board hides it.
  */
 import { expect, test } from '@playwright/test';
+import { cameraAtRest } from './camera.ts';
 import { openPlay } from './hub.ts';
 
 test('a mouse over a cell shows its name; Esc and leaving the board hide it', async ({
@@ -25,6 +26,7 @@ test('a mouse over a cell shows its name; Esc and leaving the board hide it', as
   await expect(page.getByTestId('match')).toHaveAttribute('data-motion', 'idle', {
     timeout: 20_000,
   });
+  await cameraAtRest(page);
 
   const cellOnPage = (cell: number): Promise<{ x: number; y: number }> =>
     page
