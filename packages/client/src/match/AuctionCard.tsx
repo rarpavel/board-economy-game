@@ -27,6 +27,8 @@ import { useSkinArtUrl } from '../skin/SkinArt.tsx';
 import { useMotionSettings } from '../motion/settings.ts';
 import type { MotionMode } from '../motion/timing.ts';
 import './cards-v2.css';
+import type { DeviceRound } from '../device/deviceLink.ts';
+import { TableBids } from './TableBids.tsx';
 import { useReceivedAt } from './useReceivedAt.ts';
 import { focusIfFree } from '../plan/matchKeys.ts';
 
@@ -45,6 +47,8 @@ export interface AuctionCardProps {
    * Null keeps the bids in the card (landscape, tablet, desktop).
    */
   readonly bidsTarget?: HTMLElement | null;
+  /** З1000: the device lies on the table: everyone round it bids on this card. Null = the viewer's own card. */
+  readonly round?: DeviceRound | null;
 }
 
 /** How long the «Продано» stamp holds the closed auction before it goes (G7, game feel M4); 0 = no stamp. */
@@ -61,7 +65,13 @@ interface Closed {
   readonly config: Config;
 }
 
-export function AuctionCard({ session, send, skin = null, bidsTarget = null }: AuctionCardProps) {
+export function AuctionCard({
+  session,
+  send,
+  skin = null,
+  bidsTarget = null,
+  round = null,
+}: AuctionCardProps) {
   const state = session.state;
   const config = session.welcome?.config ?? null;
   const auction = state === null ? null : activeAuction(state);
@@ -99,6 +109,7 @@ export function AuctionCard({ session, send, skin = null, bidsTarget = null }: A
       send={send}
       skin={skin}
       bidsTarget={bidsTarget}
+      round={round}
     />
   );
 }
@@ -186,6 +197,7 @@ function AuctionView({
   send,
   skin = null,
   bidsTarget = null,
+  round = null,
 }: ViewProps) {
   const { t, locale } = useI18n();
   const seatName = useSeatName();
@@ -254,7 +266,8 @@ function AuctionView({
   // Once per auction: being outbid later does not move focus again.
   const heading = useRef<HTMLSpanElement>(null);
   const focused = useRef(false);
-  const bidder = role.kind === 'bidder';
+  // З1000: the card of everyone round the device is for bidding whoever holds it.
+  const bidder = role.kind === 'bidder' || round !== null;
   useEffect(() => {
     if (!bidder || focused.current) return;
     const id = requestAnimationFrame(() => {
@@ -424,22 +437,25 @@ function AuctionView({
         </p>
       )}
       {/* Clarity audit r1 H3: why there is an auction in someone else's turn, and when money moves. */}
-      <p className="auction-why" data-testid="auction-why">
-        {auction.reason === 'cardTrade' && auction.seller !== undefined
-          ? t('ui.auction.why.cardTrade', { nick: nick(auction.seller) })
-          : auction.reason === 'liquidation'
-            ? bankruptSeat !== null
-              ? // Clarity audit r4 L6 (spec §25 З421): one's own property is not «Банкрутство: Ти».
-                bankruptSeat === me
-                ? t('ui.auction.why.liquidationOwn')
-                : t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
-              : surrenderSeat !== null
-                ? surrenderSeat === me
-                  ? t('ui.auction.why.surrenderOwn')
-                  : t('ui.auction.why.surrenderOf', { nick: nick(surrenderSeat) })
-                : t('ui.auction.why.liquidation')
-            : t('ui.auction.why.free')}
-      </p>
+      {/* З1000: round one table everyone saw it was not bought; the card needs the room for the names. */}
+      {(round === null || auction.reason === 'cardTrade' || auction.reason === 'liquidation') && (
+        <p className="auction-why" data-testid="auction-why">
+          {auction.reason === 'cardTrade' && auction.seller !== undefined
+            ? t('ui.auction.why.cardTrade', { nick: nick(auction.seller) })
+            : auction.reason === 'liquidation'
+              ? bankruptSeat !== null
+                ? // Clarity audit r4 L6 (spec §25 З421): one's own property is not «Банкрутство: Ти».
+                  bankruptSeat === me
+                  ? t('ui.auction.why.liquidationOwn')
+                  : t('ui.auction.why.liquidationOf', { nick: nick(bankruptSeat) })
+                : surrenderSeat !== null
+                  ? surrenderSeat === me
+                    ? t('ui.auction.why.surrenderOwn')
+                    : t('ui.auction.why.surrenderOf', { nick: nick(surrenderSeat) })
+                  : t('ui.auction.why.liquidation')
+              : t('ui.auction.why.free')}
+        </p>
+      )}
       {/* UI re-audit r6 personas M1 (D501): a newcomer did not see that the lot completes their group. */}
       {gathered !== null && (
         <p className="hint group-after" data-testid="auction-group-after">
@@ -466,6 +482,15 @@ function AuctionView({
             );
           })}
         </ul>
+      )}
+      {round !== null && (
+        <TableBids
+          state={state}
+          config={config}
+          auction={auction}
+          round={round}
+          dock={bidsTarget}
+        />
       )}
       {role.kind === 'leader' && (
         <p className="status leader">

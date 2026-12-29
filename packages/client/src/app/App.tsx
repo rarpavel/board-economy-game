@@ -6,7 +6,7 @@ import { appearanceMap } from '../profile/Worn.tsx';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingBoard } from '../match/LoadingBoard.tsx';
 import { screenReaderOn } from '../settings/screenReader.ts';
-import type { ChallengeId, ServerMessage, WireEvent } from '@rollisle/protocol';
+import type { ChallengeId, ReactionId, ServerMessage, WireEvent } from '@rollisle/protocol';
 import {
   RoomConnection,
   inviteLink,
@@ -23,7 +23,7 @@ import {
   type StoredSeat,
   type MatchLink,
 } from '../net/connection.ts';
-import type { DeviceSetup } from '../device/deviceLink.ts';
+import type { DeviceRound, DeviceSetup } from '../device/deviceLink.ts';
 import { fieldOnDevice } from '../offline/field.ts';
 import { dropDeviceMatch, isDeviceMatch } from '../device/deviceMatch.ts';
 import { ClockStopped } from '../match/clockStopped.ts';
@@ -269,6 +269,8 @@ export function App({
   } | null>(null);
   /** Spec §25 З980: how the match on this device was set, for «Нова гра» after it; null = any other room. */
   const [lastDevice, setLastDevice] = useState<DeviceSetup | null>(null);
+  /** Spec §25 З1000: the people round this device in its match; null = one player. */
+  const [deviceRound, setDeviceRound] = useState<DeviceRound | null>(null);
   /** `lastSolo` for effects that must not re-run when it changes (the rematch join). */
   const soloShape = useRef(lastSolo);
   useEffect(() => {
@@ -968,8 +970,13 @@ export function App({
   // pauses for it only when this is the last person at the table, spec §25 З401). A (re)join counts as a visible tab,
   // so a hidden one says so at once.
   const welcome = view.kind === 'room' ? view.session.welcome : null;
+  // З1000: a shared device has nobody's seat while the table bids; the bots stop there too.
+  const seated =
+    view.kind === 'room' && deviceRound?.matchId === view.session.matchId
+      ? true
+      : (welcome?.seat ?? null) !== null;
   useEffect(() => {
-    if (welcome === null || welcome.seat === null) return;
+    if (welcome === null || !seated) return;
     const report = (): void =>
       conn.current?.sendSeat({
         type: 'presence',
@@ -978,7 +985,7 @@ export function App({
     if (document.hidden) report();
     document.addEventListener('visibilitychange', report);
     return () => document.removeEventListener('visibilitychange', report);
-  }, [welcome]);
+  }, [welcome, seated]);
 
   // D209, D224 (issue 106 decision 6): personal ×2 timers, asked for once per seat in a match: at once when
   // «Я користуюсь скрінрідером» is on, otherwise when focus first comes into «План». The room keeps it (sticky).
@@ -1251,6 +1258,7 @@ export function App({
       const skin = await fieldOnDevice(roomSkinPref());
       const link = openDeviceMatch(what === 'saved' ? what : { setup: what, skin }, stable);
       setLastDevice(link.setup);
+      setDeviceRound(link.round);
       noteLastMatch(tabStorage(), link.matchId);
       return link;
     });
@@ -1392,6 +1400,7 @@ export function App({
   const { session, dropped } = view;
   const challenge = challengeOfMatch(session.matchId);
   const device = isDeviceMatch(session.matchId);
+  const round = deviceRound?.matchId === session.matchId ? deviceRound : null;
   const restoring = view.restoring === true;
   // A device that knows it is offline is never told the server restarts (network audit r1 M1).
   const serverSide = view.serverSide === true && online;
@@ -1576,9 +1585,13 @@ export function App({
             }}
             onImBack={() => conn.current?.sendSeat({ type: 'imBack' })}
             onA11yTempo={askA11yTempo}
-            onReact={(id) => conn.current?.sendReact(id)}
+            // З1000: people round one device talk to each other.
+            {...(round === null
+              ? { onReact: (id: ReactionId) => conn.current?.sendReact(id) }
+              : {})}
             onWatch={(allowed) => conn.current?.tapHost({ type: 'watch', allowed })}
             device={device}
+            round={round}
             {...(challenge === null
               ? {}
               : {
