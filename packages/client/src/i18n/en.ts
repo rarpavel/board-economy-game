@@ -1487,4 +1487,50 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.watch.lost': 'Reconnecting…',
   'ui.watch.failed': "The game didn't open. Check your connection and try again",
   'ui.watch.retry': 'Try again',
+  // Spec §25 З950 «Випробування» (docs/product/texts/z950-challenges.md)
+  'ui.challenge.title': 'Challenges',
+  'ui.challenge.desc':
+    'Short games against bots: a set situation and one goal. No rewards, stats or league',
+  'ui.challenge.progress': 'Passed: {n} of {total}',
+  'ui.challenge.open': 'Choose a challenge',
+  'ui.challenge.easy': 'Easy',
+  'ui.challenge.medium': 'Medium',
+  'ui.challenge.hard': 'Hard',
+  'ui.challenge.passed': 'Passed',
+  'ui.challenge.start': 'Start',
+  'ui.challenge.again': 'Try again',
+  'ui.challenge.group.name': 'The last piece',
+  'ui.challenge.group.goal':
+    'You have one property in each of three groups and little cash. Complete a group within 8 rounds: buy or trade',
+  'ui.challenge.build.name': 'Building season',
+  'ui.challenge.build.goal':
+    'A full group is already yours. Have 7 levels across your properties within 8 rounds',
+  'ui.challenge.debt.name': 'Out of mortgage',
+  'ui.challenge.debt.goal':
+    'Four of your properties are mortgaged and you have 100 in cash. Within 9 rounds, redeem them all and hold at least 200 in cash',
+  'ui.challenge.behind.name': 'Catch up with two',
+  'ui.challenge.behind.goal':
+    'Your rivals own more. When round 12 ends, your capital must be the largest',
+  'ui.challenge.duel.name': 'Duel',
+  'ui.challenge.duel.goal':
+    'One rival: your buildings against their cash. Bankrupt them within 15 rounds',
+  'ui.challenge.underdog.name': 'Against the built city',
+  'ui.challenge.underdog.goal':
+    'A rival is already building on a full group. When round 15 ends, your capital must be the largest',
+  'ui.challenge.goal': 'Goal',
+  'ui.challenge.round': 'Round {n} of {total}',
+  'ui.challenge.at.group': 'Group: {n} of {total}',
+  'ui.challenge.at.levels': 'Levels: {n} of {total}',
+  'ui.challenge.at.debtFree': 'Mortgages: {n}, cash: {cash} of {total}',
+  'ui.challenge.at.lead': 'Place {n} of {total}',
+  'ui.challenge.at.lastStanding': 'Rivals left: {n}',
+  'ui.challenge.won': 'Challenge passed!',
+  'ui.challenge.wonText': '“{name}”: goal reached, round {n} of {total}',
+  'ui.challenge.lost': 'Not this time',
+  'ui.challenge.lostText': '“{name}”: the rounds ran out before the goal was reached',
+  'ui.challenge.lostOut': '“{name}”: you went bankrupt, the game is over',
+  'ui.challenge.next': 'Next one',
+  'ui.challenge.list': 'To the list',
+  'ui.challenge.leaveInfo': 'This challenge will end. You can start it again any time',
+  'ui.news.challenges': 'Challenges: short games against bots with one goal',
 };

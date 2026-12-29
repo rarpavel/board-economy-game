@@ -3,8 +3,9 @@
  * room: members sit in lobby slots, the first one is the host. At the start the room draws the turn order, so a
  * member's engine seat is known only from the `welcome` message.
  *
- * Three ways in, each with its own options object:
+ * Four ways in, each with its own options object:
  * - `create('match', CreateMatchOptions)`: a new room; the creator is the host.
+ * - `create('match', CreateChallengeOptions)`: a challenge for its creator alone (spec §25 З950).
  * - `join('match', JoinByCodeOptions)`: a free slot in a waiting room found by its code.
  * - `joinById(matchId, JoinOptions)`: rejoin with the seat token from `joined` (ADR 0006 §2).
  */
@@ -63,6 +64,23 @@ export const CreateMatchOptions = z.strictObject({
   preset: z.literal('firstGame').optional(),
 });
 export type CreateMatchOptions = z.infer<typeof CreateMatchOptions>;
+
+/** «Випробування» (spec §25 З950); what each one is: `challenges.ts`. */
+export const ChallengeId = z.enum(['group', 'build', 'debt', 'behind', 'duel', 'underdog']);
+export type ChallengeId = z.infer<typeof ChallengeId>;
+
+/**
+ * Spec §25 З950: `create('match', CreateChallengeOptions)`. The server fixes the room, the table and the bots, starts
+ * it on join and keeps it in memory only. A message of its own, so `CreateMatchOptions` stays as version 8 has it; a
+ * server before З950 refuses it (400), so clients send it only once the server is deployed.
+ */
+export const CreateChallengeOptions = z.strictObject({
+  protocolVersion: z.int().min(1),
+  challenge: ChallengeId,
+  /** #96 decision 5: Settings → «Підказки» of this device; omitted = on. */
+  hints: z.boolean().optional(),
+});
+export type CreateChallengeOptions = z.infer<typeof CreateChallengeOptions>;
 
 /** D122 «Крок ходу» and D27 «Особистий резерв» bounds, seconds. */
 export const MIN_STEP_SEC = 15;

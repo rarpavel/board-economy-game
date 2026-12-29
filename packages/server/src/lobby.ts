@@ -224,12 +224,13 @@ export class Lobby {
    * D86, §12: the host starts; free seats go to bots; the turn order is drawn with the room's randomness.
    * `previous` (D12 «Реванш»): the user of each seat of the finished match in turn order (null = a bot); the new
    * order is that one moved by 1, so the second seat goes first. A place whose person did not come goes to someone
-   * new (an invited friend), then to a bot.
+   * new (an invited friend), then to a bot. `peopleFirst` (spec §25 З950): no draw, the people sit before the bots.
    */
   start(
     by: number,
     rng: Rng,
     previous: readonly (string | null)[] | null = null,
+    peopleFirst = false,
   ): StartedTable | 'NOT_HOST' | 'WRONG_PHASE' {
     if (this.started) return 'WRONG_PHASE';
     if (by !== this.host) return 'NOT_HOST';
@@ -238,8 +239,9 @@ export class Lobby {
       kind: 'bot',
       index,
     }));
-    const participants =
-      previous === null || previous.length !== this.seats
+    const participants = peopleFirst
+      ? [...people, ...bots]
+      : previous === null || previous.length !== this.seats
         ? shuffle(rng, [...people, ...bots])
         : this.shifted(previous, people, bots);
     const seatOrder = participants.map((p) =>

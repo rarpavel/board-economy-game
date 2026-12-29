@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "challenge": {
+      "type": "string",
+      "enum": [
+        "group",
+        "build",
+        "debt",
+        "behind",
+        "duel",
+        "underdog"
+      ]
+    },
+    "hints": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "protocolVersion",
+    "challenge"
+  ],
+  "additionalProperties": false
+}
