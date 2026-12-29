@@ -4,7 +4,7 @@
  * which do not even load its file. Add a skin's id to SKINS when it gets its own life.
  */
 import { expect, test } from '@playwright/test';
-import { machineSlowness } from './machine.ts';
+import { benchSeconds, machineSlowness } from './machine.ts';
 
 const SKINS = ['fantasy', 'space', 'steam'] as const;
 const SECONDS = 6;
@@ -32,7 +32,7 @@ async function run(
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(`/bench/life.html?seconds=${seconds}&${query}`, { waitUntil: 'load' });
   const out = page.getByTestId('bench-result');
-  await expect(out).toHaveAttribute('data-done', 'true', { timeout: 60_000 });
+  await expect(out).toHaveAttribute('data-done', 'true', { timeout: (seconds + 60) * 1000 });
   const r = JSON.parse((await out.textContent()) ?? '{}') as Result;
   console.log(`skin life ${query}: ${JSON.stringify(r)}`);
   return { r, modules };
@@ -44,7 +44,7 @@ for (const skin of SKINS) {
     const slow = await machineSlowness(browser, 2);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const { r, modules } = await run(page, `skin=skin.${skin}`, SECONDS);
+    const { r, modules } = await run(page, `skin=skin.${skin}`, benchSeconds(SECONDS, slow));
     expect(r.skinLife).toBe(true);
     expect(modules).toEqual([skin]);
     expect(r.lifeFps).toBeGreaterThan(18 / slow.draw);

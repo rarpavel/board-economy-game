@@ -7,7 +7,7 @@
  * both. Draw calls per frame and texture memory do not depend on the runner's GPU: they get the same 20% margin.
  */
 import { expect, test } from '@playwright/test';
-import { machineSlowness } from './machine.ts';
+import { benchSeconds, machineSlowness } from './machine.ts';
 
 interface Baseline {
   readonly p95: number;
@@ -51,7 +51,9 @@ for (const dpr of [1, 2] as const) {
       browser,
     }) => {
       // Issue 341: the time limits below hold for the dev container; a slower machine gets them stretched by as much.
-      const slow = (await machineSlowness(browser, dpr)).draw;
+      const machine = await machineSlowness(browser, dpr);
+      const slow = machine.draw;
+      const seconds = benchSeconds(SECONDS, machine);
       // Counts every requestAnimationFrame call, PixiJS's own tickers included (they call it at request time).
       await page.addInitScript(() => {
         const w = window as Window & { __raf?: number };
@@ -64,10 +66,10 @@ for (const dpr of [1, 2] as const) {
       });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await page.goto(`/bench/diorama.html?seconds=${SECONDS}&long=${50 * slow}`);
+      await page.goto(`/bench/diorama.html?seconds=${seconds}&long=${50 * slow}`);
       const out = page.getByTestId('bench-result');
       await expect(out).toHaveAttribute('data-done', 'true', {
-        timeout: (SECONDS + 60) * 1000,
+        timeout: (seconds + 60) * 1000,
       });
       const r = JSON.parse((await out.textContent()) ?? '{}') as Result;
 

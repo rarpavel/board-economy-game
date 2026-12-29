@@ -353,7 +353,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        n: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
@@ -367,7 +367,10 @@ jobs:
         timeout-minutes: 18
         env:
           PW_INSTALL_SEC: 240
-      - run: lscpu | head -40; pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts zz-probe diorama.e2e life.e2e
+      # 5 and 6 draw everything three times: the bench must fail there.
+      - if: matrix.n >= 5
+        run: sed -i 's/^\( *\)original(\.\.\.args);/\1for (let k = 0; k < 3; k += 1) original(...args);/' packages/client/bench/diorama.ts packages/client/bench/life.ts && git diff --stat
+      - run: pnpm --filter @rollisle/client exec playwright test -c playwright.bench.config.ts zz-probe diorama.e2e life.e2e
         env:
           CI: 'true'
   e2e-matrix:

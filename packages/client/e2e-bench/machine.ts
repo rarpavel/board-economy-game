@@ -3,16 +3,18 @@
  * limits were measured in the container; the nightly of 29.12, the first to reach the benches on a GitHub runner, drew
  * the same build about 2.5 times slower and failed six of them (issue 341).
  *
- * The yardstick is a page of its own that loads nothing of the game: plain WebGL quads over a canvas of the bench's
- * size (`draw`) and an arithmetic loop under the benches' CPU ×4 (`cpu`). A slower game therefore does not move it and
+ * The yardstick is a page of its own that loads nothing of the game: WebGL quads over a canvas of the bench's size
+ * (`draw`) and an arithmetic loop under the benches' CPU ×4 (`cpu`). The quads use a shader that picks one of 16
+ * textures, as any batching renderer does: software GL runs it 1.2 to 3.1 times slower on the runners' processors, and
+ * a shader with one texture, equally fast on both, missed that (four runners, 29.12). A slower game therefore does not move it and
  * still fails. A machine as fast as the container or faster keeps the limits as written (never below 1), and past
  * CEILING a machine is not excused any further.
  */
 import type { Browser } from '@playwright/test';
 
-/** The slowest of four runs in the dev container (29.12.2026), ms: draw 31–33 at DPR 1 and 112–125 at DPR 2, cpu 21–32. */
-const REFERENCE = { draw: { 1: 33.4, 2: 125.5 }, cpu: 31.7 } as const;
-const CEILING = 3;
+/** The slowest of four runs in the dev container (29.12.2026), ms: draw 40–43 at DPR 1 and 77–85 at DPR 2, cpu 21–32. */
+const REFERENCE = { draw: { 1: 42.9, 2: 84.9 }, cpu: 31.7 } as const;
+const CEILING = 4;
 
 export interface Slowness {
   /** For what the software GL limits: time between frames, frames a second. */
@@ -20,6 +22,13 @@ export interface Slowness {
   /** For what the main thread limits: script time of a frame. */
   readonly cpu: number;
 }
+
+/**
+ * Seconds of a bench stretched so that a slower machine draws about as many frames: a p95 over a few dozen frames is
+ * mostly the first ones, where the script is not compiled yet.
+ */
+export const benchSeconds = (seconds: number, slow: Slowness): number =>
+  Math.ceil(seconds * slow.draw);
 
 const slowness = (ms: number, reference: number): number =>
   Math.min(CEILING, Math.max(1, ms / reference));
@@ -61,7 +70,15 @@ export async function machineSlowness(browser: Browser, dpr: 1 | 2): Promise<Slo
         ],
         [
           gl.FRAGMENT_SHADER,
-          'precision mediump float; varying vec2 v; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, v * 0.5 + 0.5) * 0.5; }',
+          `precision highp float; varying vec2 v; uniform sampler2D t[16];
+          void main() {
+            vec2 at = v * 0.5 + 0.5;
+            float id = floor(at.x * 4.0);
+            vec4 c;
+            ${Array.from({ length: 15 }, (_, i) => `if (id < ${i}.5) c = texture2D(t[${i}], at); else`).join(' ')}
+            c = texture2D(t[15], at);
+            gl_FragColor = c * 0.5;
+          }`,
         ],
       ] as const) {
         const shader = gl.createShader(type);
@@ -80,14 +97,16 @@ export async function machineSlowness(browser: Browser, dpr: 1 | 2): Promise<Slo
       );
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      const side = 512;
-      const texels = Uint8Array.from({ length: side * side * 4 }, (_, i) => (i * 31) % 256);
+      const side = 2048;
+      const texels = new Uint8Array(side * side * 4);
+      for (let i = 0; i < texels.length; i += 1) texels[i] = (i * 31) % 256;
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const LAYERS = 12;
+      // Enough to take longer than a display tick at either size.
+      const layers = 12 / scale;
       const frames: number[] = [];
       let last = 0;
       await new Promise<void>((resolve) => {
@@ -99,7 +118,7 @@ export async function machineSlowness(browser: Browser, dpr: 1 | 2): Promise<Slo
             resolve();
             return;
           }
-          for (let i = 0; i < LAYERS; i += 1) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          for (let i = 0; i < layers; i += 1) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
           requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);
