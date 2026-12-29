@@ -243,10 +243,11 @@ export async function rematchStatus(
   id: string,
   accept: boolean,
   fetchFn: typeof fetch = fetch,
+  hidden = false,
 ): Promise<RematchStatus | null> {
   if (!INVITE_ID.test(id)) return { status: 'gone' };
   try {
-    const res = await fetchFn(`${endpoint}/api/invites/${id}/rematch`, {
+    const res = await fetchFn(`${endpoint}/api/invites/${id}/rematch${hidden ? '?hidden=1' : ''}`, {
       method: accept ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${token}` },
     });

@@ -108,8 +108,11 @@ export interface InviteRoom {
     },
     via?: { readonly inviteId: string; readonly invitedBy: string },
   ): Promise<boolean>;
-  /** #99 «Реванш разом»: what the friend waits for. */
-  rematchGuestStatus?(userId: string): 'waiting' | 'gone' | { readonly roomId: string };
+  /** #99 «Реванш разом»: what the friend waits for; `hidden` = the page asks from the background (З1061). */
+  rematchGuestStatus?(
+    userId: string,
+    hidden?: boolean,
+  ): 'waiting' | 'gone' | { readonly roomId: string };
   /** Scenario audit r1 group 4 M8: the match clock and limit for the guest's waiting screen; null = not running. */
   rematchGuestClock?(): { readonly clockMs: number; readonly limitMs: number } | null;
   /** З466: names at the table and, after the match, how long the rematch vote can still run (null = still playing). */
@@ -249,8 +252,9 @@ function guestStatus(
   matchId: string,
   room: InviteRoom | null,
   userId: string,
+  hidden: boolean,
 ): GuestStatus {
-  const s = room?.rematchGuestStatus?.(userId) ?? null;
+  const s = room?.rematchGuestStatus?.(userId, hidden) ?? null;
   if (s === 'waiting') {
     const clock = room?.rematchGuestClock?.() ?? null;
     const table = room?.rematchGuestTable?.() ?? null;
@@ -380,12 +384,13 @@ export async function handleInvites(
       if (invite === null || invite.kind !== 'rematch') return send(res, 404);
       const room = deps.rooms.byId(invite.roomId);
       if (room === null && (await elsewhere(invite.roomId))) return;
+      const hidden = new URLSearchParams((req.url ?? '').split('?')[1]).get('hidden') === '1';
       if (method === 'POST') {
         if (isDeleting(user)) return send(res, 403, { error: 'deleting' });
         // D313: a suspended player takes no seat.
         if (isSuspended(user, now)) return send(res, 403, { error: 'suspended' });
         if (room?.acceptRematchGuest === undefined) {
-          const s = guestStatus(deps, invite.roomId, null, user.id);
+          const s = guestStatus(deps, invite.roomId, null, user.id, hidden);
           return s.status === 'gone' ? send(res, 403, { error: 'unavailable' }) : send(res, 200, s);
         }
         let ok: boolean;
@@ -405,7 +410,7 @@ export async function handleInvites(
         }
         if (!ok) return send(res, 403, { error: 'unavailable' });
       }
-      return send(res, 200, guestStatus(deps, invite.roomId, room, user.id));
+      return send(res, 200, guestStatus(deps, invite.roomId, room, user.id, hidden));
     }
     const open = /^\/api\/invites\/([^/]+)$/.exec(path);
     if (open !== null && method === 'GET') {

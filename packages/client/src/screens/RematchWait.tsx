@@ -67,7 +67,9 @@ export function RematchWait({ invite, onReady, onGone, onHub, fetchFn = fetch }:
         done.current.onGone();
         return;
       }
-      const s = await rematchStatus(ENDPOINT, token, invite, accept, fetchFn);
+      // З1061: nobody looks at a page in the background, so the server also sends the notice.
+      const hidden = document.visibilityState === 'hidden';
+      const s = await rematchStatus(ENDPOINT, token, invite, accept, fetchFn, hidden);
       if (!live) return;
       if (s?.status === 'waiting' && s.clockMs !== undefined && s.limitMs !== undefined)
         setClock({ clockMs: s.clockMs, limitMs: s.limitMs });

@@ -185,8 +185,7 @@ async function push(friend: Friend): Promise<void> {
   openLink(`${SITE}${((await res.json()) as { path: string }).path}`);
   await withPage((page) => expect(page.getByTestId('rematch-wait')).toBeVisible());
   await home();
-  // The server sends a notice only to a player whose page has not asked for 10 s.
-  await settle(14_000);
+  await settle(5_000);
   await friend.page.getByTestId('rematch').click();
   await noticeComes('кличе в реванш');
   check(await touch(/кличе в реванш/), 'the notice can be touched');
@@ -203,6 +202,11 @@ async function installFrom(button: string): Promise<string> {
   });
   await settle(2_000);
   shot('install-dialog');
+  // Once per phone the browser first asks about its own notices, in front of the install dialog.
+  if (await touch(/^No thanks$/, 4_000)) {
+    await settle(2_000);
+    shot('install-dialog');
+  }
   check(await touch(/^(Install|Add)$/), 'the browser asks to install the game');
   const webapk = (): string =>
     /package:(org\.chromium\.webapk\S+)/.exec(sh('pm list packages'))?.[1] ?? '';
@@ -273,7 +277,7 @@ async function match(friend: Friend): Promise<void> {
   await until(() => !screenOn(), 'on the home screen the phone goes dark by itself', 60_000);
   awake();
   sh('settings put system screen_off_timeout 600000');
-  openLink(SITE);
+  sh(`monkey -p ${CHROME} -c android.intent.category.LAUNCHER 1`);
   await settle(3_000);
   await withPage((page) => expect(page.getByTestId('room-code')).toHaveText(code));
 
@@ -362,6 +366,7 @@ try {
   console.log(`PASSED: ${name}`);
 } catch (e) {
   shot('failed');
+  console.log(`on the screen: ${labels().join(' | ')}`);
   await friend.page.screenshot({ path: 'test-results/phone/friend-failed.png' });
   throw e;
 } finally {
