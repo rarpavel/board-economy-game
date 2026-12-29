@@ -6,8 +6,8 @@
  * has its own build's files by then too.
  */
 import { SHEET } from '../board/pieceArt.ts';
-import { packUrl, roomSkinPref } from '../skin/roomSkin.ts';
-import { skinSource } from '../skin/source.ts';
+import { packBase } from '../skin/hubArt.ts';
+import { roomSkinPref } from '../skin/roomSkin.ts';
 
 export interface WarmHost {
   /** Text of `#warm-files` (scripts/warmFiles.ts), or null: the dev server and tests have none. */
@@ -120,13 +120,6 @@ async function screenSettled(): Promise<void> {
   ]);
 }
 
-/** Directory of the pack that draws a room skin; null when this build has no packs. */
-const packOf = (skin: string): string | null =>
-  skinSource(
-    packUrl(skin),
-    __SKIN_DEV_KEY__,
-    import.meta.env['VITE_SKINS_URL'] as string | undefined,
-  )?.baseUrl ?? null;
 const lowFetch = (url: string): Promise<Response> => fetch(url, { priority: 'low' });
 
 /** The first warm-up, settled once it is over; null before it starts and where nothing is warmed. */
@@ -143,7 +136,7 @@ export function startWarmUp(): void {
   const list = document.getElementById('warm-files')?.textContent ?? null;
   const saveData = connection?.saveData === true;
   if (list === null || saveData) return;
-  const pack = packOf(roomSkinPref());
+  const pack = packBase(roomSkinPref());
   if (pack !== null) warmed.add(pack);
   first = warmUp({
     list,
@@ -162,7 +155,7 @@ export function startWarmUp(): void {
  */
 export async function warmField(skin: string): Promise<void> {
   if (first === null) return;
-  const pack = packOf(skin);
+  const pack = packBase(skin);
   if (pack === null || warmed.has(pack)) return;
   warmed.add(pack);
   await first;

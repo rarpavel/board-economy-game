@@ -35,10 +35,10 @@ it('fetches a new field once and the player’s own not again', async () => {
   await warmField('skin.fantasy');
   await warmField('skin.ua');
   expect(packs()).toEqual([
-    '/skins/ua/1.2.1/manifest.json',
-    '/skins/ua/1.2.1/a.webp',
-    '/skins/fantasy/1.0.0/manifest.json',
-    '/skins/fantasy/1.0.0/a.webp',
+    '/skins/ua/1.3.0/manifest.json',
+    '/skins/ua/1.3.0/a.webp',
+    '/skins/fantasy/1.1.0/manifest.json',
+    '/skins/fantasy/1.1.0/a.webp',
   ]);
 });
 

@@ -17,8 +17,8 @@ test('the field’s own names come before its pictures; a role’s name is one l
   try {
     await context.addInitScript(() => localStorage.setItem('rl.roomSkin', 'skin.fantasy'));
     const page = await context.newPage();
-    // The pictures never come during the test.
-    await page.route('**/skins/**/*.webp', () => undefined);
+    // The board's pictures never come during the test; the hub's own (З963) do, or its page would never finish loading.
+    await page.route(/\/skins\/(?!.*\/hub\/).*\.webp$/, () => undefined);
     await page.goto('/');
     await openPlay(page);
     await page.getByRole('button', { name: 'Створити кімнату' }).click();

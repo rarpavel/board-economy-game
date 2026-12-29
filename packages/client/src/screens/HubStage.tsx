@@ -1,24 +1,16 @@
 /**
  * The hub's scene (round 2 re-audit H9, plan «хаб = сцена»): a still of the island of the field the player picked
  * for their rooms (`rl.roomSkin`), built up mid-match, on the same water. The stills are renders of the real board
- * (BoardView with the pack, overview camera, names off), so the hub needs neither Pixi nor a pack to load. Their edge
+ * (BoardView with the pack, overview camera, names off), so the hub needs neither Pixi nor a manifest to load; they lie in the field's pack
+ * (З963, skin/hubArt.ts). Their edge
  * is open water: the hub paints the page in that colour, so the picture has no frame. Decorative: the hub's heading
  * and buttons say everything. Two boats and two clouds in the island's clay drift over the water around it (#82);
  * a field in the sky has small ships and rocks instead, one on the sea bed submarines and jellyfish.
  */
+import { hubArt } from '../skin/hubArt.ts';
 import { DEFAULT_ROOM_SKIN, useRoomSkinPref } from '../skin/roomSkin.ts';
 import boat from './hub/boat.webp';
 import cloud from './hub/cloud.webp';
-import fantasyStill from './hub/still-fantasy.webp';
-import islandStill from './hub/still-island.webp';
-import jelly from './hub/jelly.webp';
-import reefStill from './hub/still-reef.webp';
-import rock from './hub/rock.webp';
-import ship from './hub/ship.webp';
-import spaceStill from './hub/still-space.webp';
-import steamStill from './hub/still-steam.webp';
-import submarine from './hub/submarine.webp';
-import uaStill from './hub/still-ua.webp';
 
 interface Still {
   readonly src: string;
@@ -28,33 +20,30 @@ interface Still {
   readonly drift?: { readonly near: string; readonly high: string };
 }
 
-const STILLS: Readonly<Record<string, Still>> = {
-  [DEFAULT_ROOM_SKIN]: { src: uaStill, water: 'var(--hub-water-ua)' },
-  'skin.island': { src: islandStill, water: 'var(--hub-water-island)' },
-  'skin.fantasy': { src: fantasyStill, water: 'var(--hub-water-fantasy)' },
-  'skin.space': {
-    src: spaceStill,
-    water: 'var(--hub-water-space)',
-    drift: { near: ship, high: rock },
-  },
-  'skin.steam': { src: steamStill, water: 'var(--hub-water-steam)' },
-  'skin.reef': {
-    src: reefStill,
-    water: 'var(--hub-water-reef)',
-    drift: { near: submarine, high: jelly },
-  },
+/** Fields with pictures for the hub in their pack. `drift`: the pack has its own things to float around the island. */
+const STILLS: Readonly<Record<string, { readonly water: string; readonly drift?: true }>> = {
+  [DEFAULT_ROOM_SKIN]: { water: 'var(--hub-water-ua)' },
+  'skin.island': { water: 'var(--hub-water-island)' },
+  'skin.fantasy': { water: 'var(--hub-water-fantasy)' },
+  'skin.space': { water: 'var(--hub-water-space)', drift: true },
+  'skin.steam': { water: 'var(--hub-water-steam)' },
+  'skin.reef': { water: 'var(--hub-water-reef)', drift: true },
 };
 
 /** The still of a field that has one (round-3 audit u1 M8: «Скіни» shows it on the field's tile); null otherwise. */
 export function fieldStill(skin: string): Still | null {
-  return (Object.hasOwn(STILLS, skin) ? STILLS[skin] : undefined) ?? null;
+  const own = Object.hasOwn(STILLS, skin) ? STILLS[skin] : undefined;
+  if (own === undefined) return null;
+  return {
+    src: hubArt(skin, 'still'),
+    water: own.water,
+    ...(own.drift && { drift: { near: hubArt(skin, 'near'), high: hubArt(skin, 'high') } }),
+  };
 }
 
 /** The still of a room skin; a field without one shows the default field's. */
 export function hubStill(skin: string): Still {
-  return (
-    (Object.hasOwn(STILLS, skin) ? STILLS[skin] : undefined) ?? (STILLS[DEFAULT_ROOM_SKIN] as Still)
-  );
+  return fieldStill(skin) ?? (fieldStill(DEFAULT_ROOM_SKIN) as Still);
 }
 
 /** The still for this device's field choice, followed: «Скіни → Поле» and the «Грати» sheet change it (З740). */

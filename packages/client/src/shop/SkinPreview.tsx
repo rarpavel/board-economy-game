@@ -12,20 +12,20 @@ import { useId } from 'react';
 import {
   environment as fantasyEnvironment,
   groups as fantasyGroups,
-} from '@rollisle/skins/packs/fantasy/1.0.0/manifest.json';
-import { environment, groups } from '@rollisle/skins/packs/island/1.2.1/manifest.json';
+} from '@rollisle/skins/packs/fantasy/1.1.0/manifest.json';
+import { environment, groups } from '@rollisle/skins/packs/island/1.3.0/manifest.json';
 import {
   environment as reefEnvironment,
   groups as reefGroups,
-} from '@rollisle/skins/packs/reef/1.0.0/manifest.json';
+} from '@rollisle/skins/packs/reef/1.1.0/manifest.json';
 import {
   environment as spaceEnvironment,
   groups as spaceGroups,
-} from '@rollisle/skins/packs/space/1.0.0/manifest.json';
+} from '@rollisle/skins/packs/space/1.1.0/manifest.json';
 import {
   environment as steamEnvironment,
   groups as steamGroups,
-} from '@rollisle/skins/packs/steam/1.0.0/manifest.json';
+} from '@rollisle/skins/packs/steam/1.1.0/manifest.json';
 import { diceLook } from '../board/looks.ts';
 import {
   diePiece,

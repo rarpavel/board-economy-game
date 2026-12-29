@@ -7,7 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COSMETICS } from '@rollisle/skins';
-import { environment } from '@rollisle/skins/packs/island/1.2.1/manifest.json';
+import { environment } from '@rollisle/skins/packs/island/1.3.0/manifest.json';
 import { I18nProvider } from '../i18n/I18nProvider.tsx';
 import { Skins } from '../screens/Skins.tsx';
 import { packUrl } from '../skin/roomSkin.ts';
@@ -18,7 +18,7 @@ import { skinRows, type ShopView } from './skinRows.ts';
 
 describe('field previews', () => {
   it('take the island pack the client loads, and the design tokens for the rest', () => {
-    expect(packUrl('skin.island')).toContain('/1.2.1/');
+    expect(packUrl('skin.island')).toContain('/1.3.0/');
     expect(fieldColors('skin.island').water).toBe(environment.water);
     expect(fieldColors('skin.ua').water).toBe('var(--island-water)');
     expect(fieldColors('skin.test').group('A')).toBe('var(--group-a)');

@@ -1,0 +1,932 @@
+{
+  "id": "space",
+  "version": "1.1.0",
+  "coreRuleset": "core-v9",
+  "draft": false,
+  "firstFrame": [
+    "buildings/space-a-l1-tile.webp",
+    "buildings/space-b-l1-tile.webp",
+    "buildings/space-c-l1-tile.webp",
+    "buildings/space-d-l1-tile.webp",
+    "buildings/space-e-l1-tile.webp",
+    "buildings/space-f-l1-tile.webp",
+    "buildings/space-infra-beacon-tile.webp",
+    "buildings/space-infra-beacon.webp",
+    "buildings/space-infra-drone-tile.webp",
+    "buildings/space-infra-drone.webp",
+    "buildings/space-infra-lift-tile.webp",
+    "buildings/space-infra-lift.webp",
+    "buildings/space-infra-solar-tile.webp",
+    "buildings/space-infra-solar.webp",
+    "environment/centre.webp",
+    "environment/ornament.webp",
+    "pieces/delay.webp",
+    "pieces/event.webp",
+    "pieces/fair.webp",
+    "pieces/sent.webp",
+    "pieces/start.webp",
+    "pieces/tax.webp"
+  ],
+  "cells": {
+    "0": {
+      "name": "Космодром",
+      "shortName": "Космодром",
+      "a11y": "Ракета на посадковому крузі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/start.webp",
+      "silhouette": "pieces/start.webp"
+    },
+    "1": {
+      "name": "Гараж роверів",
+      "shortName": "Гараж роверів",
+      "a11y": "Гараж з ровером біля воріт",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-a-l1-tile.webp",
+      "silhouette": "buildings/space-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-a-l1.webp",
+        "buildings/space-a-l2.webp",
+        "buildings/space-a-l3.webp"
+      ]
+    },
+    "2": {
+      "name": "Сигнал здалеку",
+      "shortName": "Сигнал",
+      "a11y": "Супутник з антеною",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "3": {
+      "name": "Льодокопня",
+      "shortName": "Льодокопня",
+      "a11y": "Бур над крижаними брилами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-a-l1-tile.webp",
+      "silhouette": "buildings/space-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-a-l1.webp",
+        "buildings/space-a-l2.webp",
+        "buildings/space-a-l3.webp"
+      ]
+    },
+    "4": {
+      "name": "Кисневий сад",
+      "shortName": "Кисневий сад",
+      "a11y": "Скляні циліндри з рослинами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-a-l1-tile.webp",
+      "silhouette": "buildings/space-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-a-l1.webp",
+        "buildings/space-a-l2.webp",
+        "buildings/space-a-l3.webp"
+      ]
+    },
+    "5": {
+      "name": "Сонячне поле",
+      "shortName": "Сонячне поле",
+      "a11y": "Ряди сонячних панелей",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-infra-solar.webp",
+      "silhouette": "buildings/space-infra-solar-tile.webp"
+    },
+    "6": {
+      "name": "Збір за стикування",
+      "shortName": "Стикування",
+      "a11y": "Капсула з кристалами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "7": {
+      "name": "Сигнал здалеку",
+      "shortName": "Сигнал",
+      "a11y": "Супутник з антеною",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "8": {
+      "name": "Магнітна буря",
+      "shortName": "Магнітна буря",
+      "a11y": "Корабель під дугами сяйва",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/delay.webp",
+      "silhouette": "pieces/delay.webp"
+    },
+    "9": {
+      "name": "Грибна ферма",
+      "shortName": "Грибна ферма",
+      "a11y": "Великі гриби, що світяться",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-b-l1-tile.webp",
+      "silhouette": "buildings/space-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-b-l1.webp",
+        "buildings/space-b-l2.webp",
+        "buildings/space-b-l3.webp"
+      ]
+    },
+    "10": {
+      "name": "Ставок-світляк",
+      "shortName": "Ставок-світляк",
+      "a11y": "Круглий ставок, що світиться",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-b-l1-tile.webp",
+      "silhouette": "buildings/space-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-b-l1.webp",
+        "buildings/space-b-l2.webp",
+        "buildings/space-b-l3.webp"
+      ]
+    },
+    "11": {
+      "name": "Зоряна пекарня",
+      "shortName": "Пекарня",
+      "a11y": "Купольна піч з трубою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-b-l1-tile.webp",
+      "silhouette": "buildings/space-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-b-l1.webp",
+        "buildings/space-b-l2.webp",
+        "buildings/space-b-l3.webp"
+      ]
+    },
+    "12": {
+      "name": "Ліфт до зірок",
+      "shortName": "Ліфт до зірок",
+      "a11y": "Кабіна на тросі в небо",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-infra-lift.webp",
+      "silhouette": "buildings/space-infra-lift-tile.webp"
+    },
+    "13": {
+      "name": "Кристальня",
+      "shortName": "Кристальня",
+      "a11y": "Кристали під навісом",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-c-l1-tile.webp",
+      "silhouette": "buildings/space-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-c-l1.webp",
+        "buildings/space-c-l2.webp",
+        "buildings/space-c-l3.webp"
+      ]
+    },
+    "14": {
+      "name": "Лікарня роботів",
+      "shortName": "Роболікарня",
+      "a11y": "Робот на підставці",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-c-l1-tile.webp",
+      "silhouette": "buildings/space-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-c-l1.webp",
+        "buildings/space-c-l2.webp",
+        "buildings/space-c-l3.webp"
+      ]
+    },
+    "15": {
+      "name": "Метеоритна кузня",
+      "shortName": "Кузня",
+      "a11y": "Метеорит у жаркому горнилі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-c-l1-tile.webp",
+      "silhouette": "buildings/space-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-c-l1.webp",
+        "buildings/space-c-l2.webp",
+        "buildings/space-c-l3.webp"
+      ]
+    },
+    "16": {
+      "name": "Фабрикатор",
+      "shortName": "Фабрикатор",
+      "a11y": "Машина, що друкує деталі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/fair.webp",
+      "silhouette": "pieces/fair.webp"
+    },
+    "17": {
+      "name": "Кафе «Пір'їнка»",
+      "shortName": "Пір'їнка",
+      "a11y": "Кіоск з чашкою, що літає",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-d-l1-tile.webp",
+      "silhouette": "buildings/space-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-d-l1.webp",
+        "buildings/space-d-l2.webp",
+        "buildings/space-d-l3.webp"
+      ]
+    },
+    "18": {
+      "name": "Сигнал здалеку",
+      "shortName": "Сигнал",
+      "a11y": "Супутник з антеною",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "19": {
+      "name": "Стрибкопарк",
+      "shortName": "Стрибкопарк",
+      "a11y": "Батути під сіткою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-d-l1-tile.webp",
+      "silhouette": "buildings/space-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-d-l1.webp",
+        "buildings/space-d-l2.webp",
+        "buildings/space-d-l3.webp"
+      ]
+    },
+    "20": {
+      "name": "Сонні капсули",
+      "shortName": "Сонні капсули",
+      "a11y": "Круглі капсули на ніжках",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-d-l1-tile.webp",
+      "silhouette": "buildings/space-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-d-l1.webp",
+        "buildings/space-d-l2.webp",
+        "buildings/space-d-l3.webp"
+      ]
+    },
+    "21": {
+      "name": "Небесний маяк",
+      "shortName": "Небесний маяк",
+      "a11y": "Щогла з ліхтарем і кільцями",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-infra-beacon.webp",
+      "silhouette": "buildings/space-infra-beacon-tile.webp"
+    },
+    "22": {
+      "name": "Фонд щитів",
+      "shortName": "Фонд щитів",
+      "a11y": "Капсула з кристалами",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "23": {
+      "name": "Сигнал здалеку",
+      "shortName": "Сигнал",
+      "a11y": "Супутник з антеною",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "24": {
+      "name": "Вир гравітації",
+      "shortName": "Вир гравітації",
+      "a11y": "Спіраль, що затягує",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "pieces/sent.webp",
+      "silhouette": "pieces/sent.webp"
+    },
+    "25": {
+      "name": "Планетарій",
+      "shortName": "Планетарій",
+      "a11y": "Купол з зоряною мапою",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-e-l1-tile.webp",
+      "silhouette": "buildings/space-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-e-l1.webp",
+        "buildings/space-e-l2.webp",
+        "buildings/space-e-l3.webp"
+      ]
+    },
+    "26": {
+      "name": "Радіотарілка",
+      "shortName": "Радіотарілка",
+      "a11y": "Велика тарілка на опорі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-e-l1-tile.webp",
+      "silhouette": "buildings/space-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-e-l1.webp",
+        "buildings/space-e-l2.webp",
+        "buildings/space-e-l3.webp"
+      ]
+    },
+    "27": {
+      "name": "Музей комет",
+      "shortName": "Музей комет",
+      "a11y": "Зала з кометою на даху",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-e-l1-tile.webp",
+      "silhouette": "buildings/space-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-e-l1.webp",
+        "buildings/space-e-l2.webp",
+        "buildings/space-e-l3.webp"
+      ]
+    },
+    "28": {
+      "name": "Дронова пошта",
+      "shortName": "Дронова пошта",
+      "a11y": "Дрон з пакунком",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-infra-drone.webp",
+      "silhouette": "buildings/space-infra-drone-tile.webp"
+    },
+    "29": {
+      "name": "Театр двох місяців",
+      "shortName": "Театр місяців",
+      "a11y": "Мушля сцени під двома кулями",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-f-l1-tile.webp",
+      "silhouette": "buildings/space-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-f-l1.webp",
+        "buildings/space-f-l2.webp",
+        "buildings/space-f-l3.webp"
+      ]
+    },
+    "30": {
+      "name": "Летючі сади",
+      "shortName": "Летючі сади",
+      "a11y": "Зелені острівці в повітрі",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-f-l1-tile.webp",
+      "silhouette": "buildings/space-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-f-l1.webp",
+        "buildings/space-f-l2.webp",
+        "buildings/space-f-l3.webp"
+      ]
+    },
+    "31": {
+      "name": "Вежа світанку",
+      "shortName": "Вежа світанку",
+      "a11y": "Висока вежа з кільцем",
+      "nameCheck": {
+        "source": "agent",
+        "date": "2026-12-28",
+        "result": "a descriptive name made up for this skin; which names were searched on the web is in docs/product/space-skin.md §8; the lawyer review stays in #123"
+      },
+      "asset": "buildings/space-f-l1-tile.webp",
+      "silhouette": "buildings/space-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/space-f-l1.webp",
+        "buildings/space-f-l2.webp",
+        "buildings/space-f-l3.webp"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Перлина колонії"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Рівнина",
+      "group.B.badge": "Сади",
+      "group.C.badge": "Каньйон",
+      "group.D.badge": "Містечко",
+      "group.E.badge": "Плато",
+      "group.F.badge": "Тераси"
+    },
+    "en": {
+      "cell.0": "Spaceport",
+      "cell.0.short": "Spaceport",
+      "cell.0.a11y": "Rocket on a landing pad",
+      "cell.1": "Rover Garage",
+      "cell.1.short": "Rover Garage",
+      "cell.1.a11y": "Garage with a rover at the gate",
+      "cell.2": "Signal from Afar",
+      "cell.2.short": "Signal",
+      "cell.2.a11y": "Satellite with a dish",
+      "cell.3": "Ice Quarry",
+      "cell.3.short": "Ice Quarry",
+      "cell.3.a11y": "Drill over blocks of ice",
+      "cell.4": "Oxygen Garden",
+      "cell.4.short": "Oxygen Garden",
+      "cell.4.a11y": "Glass cylinders with plants",
+      "cell.5": "Solar Field",
+      "cell.5.short": "Solar Field",
+      "cell.5.a11y": "Rows of solar panels",
+      "cell.6": "Docking Fee",
+      "cell.6.short": "Docking Fee",
+      "cell.6.a11y": "Capsule full of crystals",
+      "cell.7": "Signal from Afar",
+      "cell.7.short": "Signal",
+      "cell.7.a11y": "Satellite with a dish",
+      "cell.8": "Magnetic Storm",
+      "cell.8.short": "Magnetic Storm",
+      "cell.8.a11y": "Ship under arcs of light",
+      "cell.9": "Mushroom Farm",
+      "cell.9.short": "Mushroom Farm",
+      "cell.9.a11y": "Big glowing mushrooms",
+      "cell.10": "Glow Pond",
+      "cell.10.short": "Glow Pond",
+      "cell.10.a11y": "Round glowing pond",
+      "cell.11": "Starlight Bakery",
+      "cell.11.short": "Star Bakery",
+      "cell.11.a11y": "Domed oven with a chimney",
+      "cell.12": "Star Lift",
+      "cell.12.short": "Star Lift",
+      "cell.12.a11y": "Cabin on a cable to the sky",
+      "cell.13": "Crystal Works",
+      "cell.13.short": "Crystal Works",
+      "cell.13.a11y": "Crystals under a canopy",
+      "cell.14": "Robot Clinic",
+      "cell.14.short": "Robot Clinic",
+      "cell.14.a11y": "Robot on a stand",
+      "cell.15": "Meteor Smithy",
+      "cell.15.short": "Meteor Smithy",
+      "cell.15.a11y": "Meteorite in a hot forge",
+      "cell.16": "Fabricator",
+      "cell.16.short": "Fabricator",
+      "cell.16.a11y": "Machine printing parts",
+      "cell.17": "Feather Café",
+      "cell.17.short": "Feather Café",
+      "cell.17.a11y": "Kiosk with a floating cup",
+      "cell.18": "Signal from Afar",
+      "cell.18.short": "Signal",
+      "cell.18.a11y": "Satellite with a dish",
+      "cell.19": "Bounce Park",
+      "cell.19.short": "Bounce Park",
+      "cell.19.a11y": "Trampolines under a net",
+      "cell.20": "Sleep Pods",
+      "cell.20.short": "Sleep Pods",
+      "cell.20.a11y": "Round pods on legs",
+      "cell.21": "Sky Beacon",
+      "cell.21.short": "Sky Beacon",
+      "cell.21.a11y": "Mast with a lamp and rings",
+      "cell.22": "Shield Fund",
+      "cell.22.short": "Shield Fund",
+      "cell.22.a11y": "Capsule full of crystals",
+      "cell.23": "Signal from Afar",
+      "cell.23.short": "Signal",
+      "cell.23.a11y": "Satellite with a dish",
+      "cell.24": "Gravity Well",
+      "cell.24.short": "Gravity Well",
+      "cell.24.a11y": "Spiral that pulls you in",
+      "cell.25": "Planetarium",
+      "cell.25.short": "Planetarium",
+      "cell.25.a11y": "Dome with a star map",
+      "cell.26": "Radio Dish",
+      "cell.26.short": "Radio Dish",
+      "cell.26.a11y": "Big dish on a stand",
+      "cell.27": "Comet Museum",
+      "cell.27.short": "Comet Museum",
+      "cell.27.a11y": "Hall with a comet on its roof",
+      "cell.28": "Drone Post",
+      "cell.28.short": "Drone Post",
+      "cell.28.a11y": "Drone with a parcel",
+      "cell.29": "Two Moons Theatre",
+      "cell.29.short": "Moons Theatre",
+      "cell.29.a11y": "Stage shell under two globes",
+      "cell.30": "Floating Gardens",
+      "cell.30.short": "Sky Gardens",
+      "cell.30.a11y": "Green islets in the air",
+      "cell.31": "Dawn Tower",
+      "cell.31.short": "Dawn Tower",
+      "cell.31.a11y": "Tall tower with a ring",
+      "group.A": "Dusty Flats",
+      "group.A.badge": "Flats",
+      "group.B": "Gardens under Glass",
+      "group.B.badge": "Gardens",
+      "group.C": "Crystal Canyon",
+      "group.C.badge": "Canyon",
+      "group.D": "Featherweight Town",
+      "group.D.badge": "Town",
+      "group.E": "Signal Plateau",
+      "group.E.badge": "Plateau",
+      "group.F": "Ringview Terraces",
+      "group.F.badge": "Terraces",
+      "term.start": "Spaceport",
+      "term.jail": "Magnetic Storm",
+      "term.fair": "Fabricator",
+      "term.goToJail": "Gravity Well",
+      "term.event": "Signal from Afar",
+      "term.deck": "Signals",
+      "term.pass": "Storm Shield",
+      "term.tax": "Levy",
+      "term.property": "Property",
+      "term.islandEvent": "Colony event",
+      "card.1.title": "Pebble in Your Boot",
+      "card.1.text": "A geologist couldn't believe it and bought it.",
+      "card.2.title": "Capsule in the Sand",
+      "card.2.text": "Inside: a gift and a note, \"There's another one nearby.\"",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Find the next one",
+      "card.3.title": "Stardust",
+      "card.3.text": "A painter bought your whole jar of it.",
+      "card.4.title": "Hungry Robot",
+      "card.4.text": "The cleaning robot ate your spanner.",
+      "card.5.title": "Flat Battery",
+      "card.5.text": "Your rover fell asleep in a crater.",
+      "card.5.opt1": "Call for help {amount}",
+      "card.5.opt2": "Wait for the sun (skip a turn)",
+      "card.6.title": "Cracked Dome",
+      "card.6.text": "The dome is whistling. Time to patch it.",
+      "card.7.title": "Hangar Auction",
+      "card.7.text": "Buyers gather in the hangar. Put something up for auction?",
+      "card.7.opt1": "Auction a property",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Helper Bots",
+      "card.8.text": "The robots turned up with their tools.",
+      "card.8.badge": "Helper Bots",
+      "card.9.title": "Solar Wind",
+      "card.9.text": "It fills your solar sail.",
+      "card.10.title": "Ticket for Tonight",
+      "card.10.text": "Both moons are shining. They're waiting for you!",
+      "card.11.title": "Call from Home",
+      "card.11.text": "\"Fly over, the pie is getting cold!\"",
+      "card.11.opt1": "Home: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Eclipse",
+      "card.12.text": "The sun hid and every panel dozed off.",
+      "card.13.title": "Jetpack",
+      "card.13.text": "The jetpack picks you up.",
+      "card.14.title": "Storm Shield",
+      "card.14.text": "An engineer hands you her shield.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Sell the blueprint: {amount}",
+      "card.G1.title": "Orbital Rush Hour",
+      "card.G1.text": "Ships are flying nose to tail.",
+      "card.G1.badge": "Rush Hour",
+      "card.G2.title": "Meteor Shower",
+      "card.G2.text": "Free metal is raining from the sky.",
+      "card.G2.badge": "Meteors",
+      "card.G3.title": "New Air Filters",
+      "card.G3.text": "Everyone chips in for fresh air.",
+      "card.G4.title": "Comet Festival",
+      "card.G4.text": "Everyone's out spending.",
+      "card.G4.badge": "Festival",
+      "card.G5.title": "Dust Storm",
+      "card.G5.text": "Everyone stays under the domes.",
+      "card.G5.badge": "Dust Storm",
+      "card.G6.title": "Landing Day",
+      "card.G6.text": "A holiday for the whole colony.",
+      "role.builder.character": "Vita the Rigger",
+      "role.builder.line": "One more bolt!",
+      "role.negotiator.character": "Orest the Radio Operator",
+      "role.negotiator.line": "We have contact!",
+      "role.auctioneer.character": "Ada the Auctioneer",
+      "role.auctioneer.line": "Three, two, one, sold!",
+      "role.logist.character": "Bruno the Cargo Pilot",
+      "role.logist.line": "Cargo in orbit.",
+      "role.financier.character": "Mia the Star Counter",
+      "role.financier.line": "It adds up to the last star.",
+      "role.traveler.character": "Leo the Explorer",
+      "role.traveler.line": "Over the horizon!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Colony Gem"
+    }
+  },
+  "terms": {
+    "term.start": "Космодром",
+    "term.jail": "Магнітна буря",
+    "term.fair": "Фабрикатор",
+    "term.goToJail": "Вир гравітації",
+    "term.event": "Сигнал здалеку",
+    "term.deck": "Сигнали",
+    "term.pass": "Щит від бурі",
+    "term.tax": "Збір",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія колонії"
+  },
+  "groups": {
+    "A": {
+      "name": "Пилова рівнина",
+      "color": "#0f6b57",
+      "icon": "buildings/space-a-l1-tile.webp"
+    },
+    "B": {
+      "name": "Сади під склом",
+      "color": "#875a00",
+      "icon": "buildings/space-b-l1-tile.webp"
+    },
+    "C": {
+      "name": "Кристальний каньйон",
+      "color": "#8f2f7d",
+      "icon": "buildings/space-c-l1-tile.webp"
+    },
+    "D": {
+      "name": "Невагоме містечко",
+      "color": "#a83f24",
+      "icon": "buildings/space-d-l1-tile.webp"
+    },
+    "E": {
+      "name": "Плато сигналів",
+      "color": "#1f5c9e",
+      "icon": "buildings/space-e-l1-tile.webp"
+    },
+    "F": {
+      "name": "Тераси кільця",
+      "color": "#5a3fa6",
+      "icon": "buildings/space-f-l1-tile.webp"
+    }
+  },
+  "corners": {
+    "start": "Космодром",
+    "jail": "Магнітна буря",
+    "fair": "Фабрикатор",
+    "goToJail": "Вир гравітації"
+  },
+  "cards": {
+    "1": {
+      "title": "Камінець у черевику",
+      "text": "Геолог не повірив своїм очам і купив його.",
+      "art": "cards/1.webp"
+    },
+    "2": {
+      "title": "Капсула в піску",
+      "text": "У капсулі подарунок і записка: «Десь поруч ще одна».",
+      "art": "cards/2.webp",
+      "opt1": "Взяти {amount}",
+      "opt2": "Шукати наступну"
+    },
+    "3": {
+      "title": "Зоряний пил",
+      "text": "Художниця купила цілу банку твого пилу.",
+      "art": "cards/3.webp"
+    },
+    "4": {
+      "title": "Голодний робот",
+      "text": "Робот-прибиральник з'їв твій гайковий ключ.",
+      "art": "cards/4.webp"
+    },
+    "5": {
+      "title": "Батарея на нулі",
+      "text": "Ровер заснув посеред кратера.",
+      "art": "cards/5.webp",
+      "opt1": "Викликати підмогу {amount}",
+      "opt2": "Чекати сонця (пропустиш хід)"
+    },
+    "6": {
+      "title": "Тріщина в куполі",
+      "text": "Купол свистить. Час його латати.",
+      "art": "cards/6.webp"
+    },
+    "7": {
+      "title": "Торги в ангарі",
+      "text": "Покупці зібралися в ангарі. Виставиш щось на торги?",
+      "art": "cards/7.webp",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Роботи-помічники",
+      "text": "Роботи прийшли з інструментами.",
+      "art": "cards/8.webp",
+      "badge": "Помічники"
+    },
+    "9": {
+      "title": "Сонячний вітер",
+      "text": "Він надув твоє сонячне вітрило.",
+      "art": "cards/9.webp"
+    },
+    "10": {
+      "title": "Квиток на виставу",
+      "text": "Сьогодні сяють обидва місяці. Тебе чекають!",
+      "art": "cards/10.webp"
+    },
+    "11": {
+      "title": "Дзвінок з дому",
+      "text": "«Прилітай, пиріг холоне!»",
+      "art": "cards/11.webp",
+      "opt1": "Додому: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Затемнення",
+      "text": "Сонце сховалось, і всі панелі заснули.",
+      "art": "cards/12.webp"
+    },
+    "13": {
+      "title": "Реактивний ранець",
+      "text": "Ранець підхопив тебе.",
+      "art": "cards/13.webp"
+    },
+    "14": {
+      "title": "Щит від бурі",
+      "text": "Інженерка дала тобі свій щит.",
+      "art": "cards/14.webp",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Продати креслення: {amount}"
+    },
+    "G1": {
+      "title": "Година пік на орбіті",
+      "text": "Кораблі летять один за одним.",
+      "art": "cards/g1.webp",
+      "badge": "Година пік"
+    },
+    "G2": {
+      "title": "Метеоритний дощ",
+      "text": "З неба сиплеться дармовий метал.",
+      "art": "cards/g2.webp",
+      "badge": "Метеорити"
+    },
+    "G3": {
+      "title": "Нові фільтри повітря",
+      "text": "Усі скидаються на свіже повітря.",
+      "art": "cards/g3.webp"
+    },
+    "G4": {
+      "title": "Фестиваль комети",
+      "text": "Усі гуляють і витрачають.",
+      "art": "cards/g4.webp",
+      "badge": "Фестиваль"
+    },
+    "G5": {
+      "title": "Пилова буря",
+      "text": "Усі сидять під куполами.",
+      "art": "cards/g5.webp",
+      "badge": "Пилова буря"
+    },
+    "G6": {
+      "title": "День висадки",
+      "text": "Свято для всієї колонії.",
+      "art": "cards/g6.webp"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Віта, монтажниця",
+      "portrait": "roles/builder.webp",
+      "toastLine": "Ще болт, і тримається!"
+    },
+    "negotiator": {
+      "characterName": "Орест, радист",
+      "portrait": "roles/negotiator.webp",
+      "toastLine": "Є контакт!"
+    },
+    "auctioneer": {
+      "characterName": "Ада, ведуча торгів",
+      "portrait": "roles/auctioneer.webp",
+      "toastLine": "Три, два, один, продано!"
+    },
+    "logist": {
+      "characterName": "Бруно, пілот вантажівки",
+      "portrait": "roles/logist.webp",
+      "toastLine": "Вантаж на орбіті."
+    },
+    "financier": {
+      "characterName": "Мія, зоряна лічильниця",
+      "portrait": "roles/financier.webp",
+      "toastLine": "Зійшлось до зірочки."
+    },
+    "traveler": {
+      "characterName": "Лео, мандрівник",
+      "portrait": "roles/traveler.webp",
+      "toastLine": "Гайда за обрій!"
+    }
+  },
+  "environment": {
+    "water": "#39407a",
+    "shore": "#e9c6c0",
+    "ground": "#d9cbe8",
+    "centre": "environment/centre.webp",
+    "ornament": "environment/ornament.webp",
+    "surround": "sky"
+  },
+  "currency": {
+    "name": "іскри",
+    "symbol": "✨"
+  },
+  "hub": {
+    "still": "hub/still.webp",
+    "thumb": "hub/thumb.webp",
+    "drift": {
+      "near": "hub/near.webp",
+      "high": "hub/high.webp"
+    }
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.webp, cards/*.webp, roles/*.webp, environment/*.webp, pieces/*.webp: modelled in code (tools/skin-art/space_art.py) and rendered in Blender (Cycles) by tools/skin-art, style «Blender: глина» chosen by the owner on 18.12.2026; an own world, no other franchise; no image generator, no third-party models or textures"
+    ],
+    "permissions": []
+  }
+}

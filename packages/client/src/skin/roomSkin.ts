@@ -17,11 +17,11 @@ export const DEFAULT_ROOM_SKIN = 'skin.ua';
 /** Pack directory by skin id (packages/skins/packs/<id>/<version>). */
 const PACKS: Readonly<Record<string, string>> = {
   [DEFAULT_ROOM_SKIN]: DEV_SKIN_URL,
-  'skin.island': '/skins/island/1.2.1/',
-  'skin.fantasy': '/skins/fantasy/1.0.0/',
-  'skin.space': '/skins/space/1.0.0/',
-  'skin.steam': '/skins/steam/1.0.0/',
-  'skin.reef': '/skins/reef/1.0.0/',
+  'skin.island': '/skins/island/1.3.0/',
+  'skin.fantasy': '/skins/fantasy/1.1.0/',
+  'skin.space': '/skins/space/1.1.0/',
+  'skin.steam': '/skins/steam/1.1.0/',
+  'skin.reef': '/skins/reef/1.1.0/',
 };
 
 /** Fields in a starry sky or on the sea bed (`environment.surround` in their pack), known before the pack has loaded. */

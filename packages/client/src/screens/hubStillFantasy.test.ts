@@ -10,17 +10,22 @@ const json = (path: string): unknown =>
 
 describe('the fantasy field in the hub and «Скіни»', () => {
   it('has a still of its own on its own water', () => {
-    expect(hubStill('skin.fantasy').src).toMatch(/still-fantasy/);
+    expect(hubStill('skin.fantasy').src).toMatch(/\/fantasy\/[\d.]+\/hub\/still\.webp$/);
     expect(hubStill('skin.fantasy').water).toBe('var(--hub-water-fantasy)');
   });
 
   it('has the frame of the other stills', () => {
-    const size = (file: string): [number, number] => {
-      const b = readFileSync(new URL(`./hub/${file}`, import.meta.url));
+    const size = (skin: string): [number, number] => {
+      const b = readFileSync(
+        new URL(
+          `../../../skins/packs/${packUrl(skin).replace('/skins/', '')}assets/hub/still.webp`,
+          import.meta.url,
+        ),
+      );
       expect(b.toString('latin1', 12, 16)).toBe('VP8 ');
       return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
     };
-    expect(size('still-fantasy.webp')).toEqual(size('still-island.webp'));
+    expect(size('skin.fantasy')).toEqual(size('skin.island'));
   });
 
   it('previews the colours of the pack the client loads', () => {

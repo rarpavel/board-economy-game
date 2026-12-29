@@ -1,0 +1,928 @@
+{
+  "id": "fantasy",
+  "version": "1.1.0",
+  "coreRuleset": "core-v9",
+  "draft": false,
+  "firstFrame": [
+    "buildings/fantasy-a-l1-tile.webp",
+    "buildings/fantasy-b-l1-tile.webp",
+    "buildings/fantasy-c-l1-tile.webp",
+    "buildings/fantasy-d-l1-tile.webp",
+    "buildings/fantasy-e-l1-tile.webp",
+    "buildings/fantasy-f-l1-tile.webp",
+    "buildings/fantasy-infra-harp-tile.webp",
+    "buildings/fantasy-infra-harp.webp",
+    "buildings/fantasy-infra-post-tile.webp",
+    "buildings/fantasy-infra-post.webp",
+    "buildings/fantasy-infra-snail-tile.webp",
+    "buildings/fantasy-infra-snail.webp",
+    "buildings/fantasy-infra-spring-tile.webp",
+    "buildings/fantasy-infra-spring.webp",
+    "environment/centre.webp",
+    "environment/ornament.webp",
+    "pieces/delay.webp",
+    "pieces/event.webp",
+    "pieces/fair.webp",
+    "pieces/sent.webp",
+    "pieces/start.webp",
+    "pieces/tax.webp"
+  ],
+  "cells": {
+    "0": {
+      "name": "Арка мандрів",
+      "shortName": "Арка мандрів",
+      "a11y": "Кам'яна арка з ліхтарем",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/start.webp",
+      "silhouette": "pieces/start.webp"
+    },
+    "1": {
+      "name": "Шапкарня",
+      "shortName": "Шапкарня",
+      "a11y": "Хата в грибі з круглим вікном",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-a-l1-tile.webp",
+      "silhouette": "buildings/fantasy-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-a-l1.webp",
+        "buildings/fantasy-a-l2.webp",
+        "buildings/fantasy-a-l3.webp"
+      ]
+    },
+    "2": {
+      "name": "Листок-шептун",
+      "shortName": "Листок-шептун",
+      "a11y": "Зелений листок з обличчям",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "3": {
+      "name": "Юшкарня",
+      "shortName": "Юшкарня",
+      "a11y": "Хата в грибі з круглим вікном",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-a-l1-tile.webp",
+      "silhouette": "buildings/fantasy-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-a-l1.webp",
+        "buildings/fantasy-a-l2.webp",
+        "buildings/fantasy-a-l3.webp"
+      ]
+    },
+    "4": {
+      "name": "Моховий двір",
+      "shortName": "Моховий двір",
+      "a11y": "Хата в грибі з круглим вікном",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-a-l1-tile.webp",
+      "silhouette": "buildings/fantasy-a-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-a-l1.webp",
+        "buildings/fantasy-a-l2.webp",
+        "buildings/fantasy-a-l3.webp"
+      ]
+    },
+    "5": {
+      "name": "Равликобус",
+      "shortName": "Равликобус",
+      "a11y": "Равлик з кабіною на мушлі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-infra-snail.webp",
+      "silhouette": "buildings/fantasy-infra-snail-tile.webp"
+    },
+    "6": {
+      "name": "Тролячий міст",
+      "shortName": "Тролячий міст",
+      "a11y": "Кам'яна постать з мискою монет",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "7": {
+      "name": "Листок-шептун",
+      "shortName": "Листок-шептун",
+      "a11y": "Зелений листок з обличчям",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "8": {
+      "name": "Сонний туман",
+      "shortName": "Сонний туман",
+      "a11y": "Місяць у нічному ковпаку",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/delay.webp",
+      "silhouette": "pieces/delay.webp"
+    },
+    "9": {
+      "name": "Білчина комора",
+      "shortName": "Білчина комора",
+      "a11y": "Дуб з дверима в стовбурі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-b-l1-tile.webp",
+      "silhouette": "buildings/fantasy-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-b-l1.webp",
+        "buildings/fantasy-b-l2.webp",
+        "buildings/fantasy-b-l3.webp"
+      ]
+    },
+    "10": {
+      "name": "Медова діжка",
+      "shortName": "Медова діжка",
+      "a11y": "Дуб з дверима в стовбурі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-b-l1-tile.webp",
+      "silhouette": "buildings/fantasy-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-b-l1.webp",
+        "buildings/fantasy-b-l2.webp",
+        "buildings/fantasy-b-l3.webp"
+      ]
+    },
+    "11": {
+      "name": "Гамачня",
+      "shortName": "Гамачня",
+      "a11y": "Дуб з дверима в стовбурі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-b-l1-tile.webp",
+      "silhouette": "buildings/fantasy-b-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-b-l1.webp",
+        "buildings/fantasy-b-l2.webp",
+        "buildings/fantasy-b-l3.webp"
+      ]
+    },
+    "12": {
+      "name": "Сяйне джерело",
+      "shortName": "Сяйне джерело",
+      "a11y": "Кам'яні чаші зі світною водою",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "one live mark, Indonesia, class 32 (drinks), none for games; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-infra-spring.webp",
+      "silhouette": "buildings/fantasy-infra-spring-tile.webp"
+    },
+    "13": {
+      "name": "Шліфувальня",
+      "shortName": "Шліфувальня",
+      "a11y": "Скеля з дверима й кристалами",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-c-l1-tile.webp",
+      "silhouette": "buildings/fantasy-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-c-l1.webp",
+        "buildings/fantasy-c-l2.webp",
+        "buildings/fantasy-c-l3.webp"
+      ]
+    },
+    "14": {
+      "name": "Дзвонова зала",
+      "shortName": "Дзвонова зала",
+      "a11y": "Скеля з дверима й кристалами",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-c-l1-tile.webp",
+      "silhouette": "buildings/fantasy-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-c-l1.webp",
+        "buildings/fantasy-c-l2.webp",
+        "buildings/fantasy-c-l3.webp"
+      ]
+    },
+    "15": {
+      "name": "Світлярня",
+      "shortName": "Світлярня",
+      "a11y": "Скеля з дверима й кристалами",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-c-l1-tile.webp",
+      "silhouette": "buildings/fantasy-c-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-c-l1.webp",
+        "buildings/fantasy-c-l2.webp",
+        "buildings/fantasy-c-l3.webp"
+      ]
+    },
+    "16": {
+      "name": "Теслярня чарів",
+      "shortName": "Теслярня чарів",
+      "a11y": "Молоток, що працює сам",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/fair.webp",
+      "silhouette": "pieces/fair.webp"
+    },
+    "17": {
+      "name": "Жар-пекарня",
+      "shortName": "Жар-пекарня",
+      "a11y": "Кругла піч з димарем",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-d-l1-tile.webp",
+      "silhouette": "buildings/fantasy-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-d-l1.webp",
+        "buildings/fantasy-d-l2.webp",
+        "buildings/fantasy-d-l3.webp"
+      ]
+    },
+    "18": {
+      "name": "Листок-шептун",
+      "shortName": "Листок-шептун",
+      "a11y": "Зелений листок з обличчям",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "19": {
+      "name": "Лускова кузня",
+      "shortName": "Лускова кузня",
+      "a11y": "Кругла піч з димарем",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-d-l1-tile.webp",
+      "silhouette": "buildings/fantasy-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-d-l1.webp",
+        "buildings/fantasy-d-l2.webp",
+        "buildings/fantasy-d-l3.webp"
+      ]
+    },
+    "20": {
+      "name": "Школа польоту",
+      "shortName": "Школа польоту",
+      "a11y": "Кругла піч з димарем",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-d-l1-tile.webp",
+      "silhouette": "buildings/fantasy-d-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-d-l1.webp",
+        "buildings/fantasy-d-l2.webp",
+        "buildings/fantasy-d-l3.webp"
+      ]
+    },
+    "21": {
+      "name": "Вітрова арфа",
+      "shortName": "Вітрова арфа",
+      "a11y": "Велетенська арфа",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-infra-harp.webp",
+      "silhouette": "buildings/fantasy-infra-harp-tile.webp"
+    },
+    "22": {
+      "name": "Мито велетня",
+      "shortName": "Мито велетня",
+      "a11y": "Кам'яна постать з мискою монет",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/tax.webp",
+      "silhouette": "pieces/tax.webp"
+    },
+    "23": {
+      "name": "Листок-шептун",
+      "shortName": "Листок-шептун",
+      "a11y": "Зелений листок з обличчям",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/event.webp",
+      "silhouette": "pieces/event.webp"
+    },
+    "24": {
+      "name": "Сонна гірка",
+      "shortName": "Сонна гірка",
+      "a11y": "Гірка з подушкою внизу",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "pieces/sent.webp",
+      "silhouette": "pieces/sent.webp"
+    },
+    "25": {
+      "name": "Дощова лавка",
+      "shortName": "Дощова лавка",
+      "a11y": "Хата на хмарі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-e-l1-tile.webp",
+      "silhouette": "buildings/fantasy-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-e-l1.webp",
+        "buildings/fantasy-e-l2.webp",
+        "buildings/fantasy-e-l3.webp"
+      ]
+    },
+    "26": {
+      "name": "Хмарна пральня",
+      "shortName": "Хмарна пральня",
+      "a11y": "Хата на хмарі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-e-l1-tile.webp",
+      "silhouette": "buildings/fantasy-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-e-l1.webp",
+        "buildings/fantasy-e-l2.webp",
+        "buildings/fantasy-e-l3.webp"
+      ]
+    },
+    "27": {
+      "name": "Небесна верф",
+      "shortName": "Небесна верф",
+      "a11y": "Хата на хмарі",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-e-l1-tile.webp",
+      "silhouette": "buildings/fantasy-e-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-e-l1.webp",
+        "buildings/fantasy-e-l2.webp",
+        "buildings/fantasy-e-l3.webp"
+      ]
+    },
+    "28": {
+      "name": "Світляча пошта",
+      "shortName": "Світляча пошта",
+      "a11y": "Ліхтар-вежа зі світлячками",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-infra-post.webp",
+      "silhouette": "buildings/fantasy-infra-post-tile.webp"
+    },
+    "29": {
+      "name": "Чайна комет",
+      "shortName": "Чайна комет",
+      "a11y": "Вежа з гострим дахом і зіркою",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-f-l1-tile.webp",
+      "silhouette": "buildings/fantasy-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-f-l1.webp",
+        "buildings/fantasy-f-l2.webp",
+        "buildings/fantasy-f-l3.webp"
+      ]
+    },
+    "30": {
+      "name": "Місячна опера",
+      "shortName": "Місячна опера",
+      "a11y": "Вежа з гострим дахом і зіркою",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-f-l1-tile.webp",
+      "silhouette": "buildings/fantasy-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-f-l1.webp",
+        "buildings/fantasy-f-l2.webp",
+        "buildings/fantasy-f-l3.webp"
+      ]
+    },
+    "31": {
+      "name": "Палац світанку",
+      "shortName": "Палац світанку",
+      "a11y": "Вежа з гострим дахом і зіркою",
+      "nameCheck": {
+        "source": "WIPO Global Brand Database, exact phrase of the English name",
+        "date": "2026-12-28",
+        "result": "no live mark for games found; the Ukrainian name is our own descriptive wording, not searched; the lawyer review stays in #123"
+      },
+      "asset": "buildings/fantasy-f-l1-tile.webp",
+      "silhouette": "buildings/fantasy-f-l1-tile.webp",
+      "upgradeAssets": [
+        "buildings/fantasy-f-l1.webp",
+        "buildings/fantasy-f-l2.webp",
+        "buildings/fantasy-f-l3.webp"
+      ]
+    }
+  },
+  "stageNames": ["Оновлення", "Розквіт", "Легенда острова"],
+  "locales": {
+    "uk": {
+      "group.A.badge": "Галявина",
+      "group.B.badge": "Гай",
+      "group.C.badge": "Печери",
+      "group.D.badge": "Урвище",
+      "group.E.badge": "Гавань",
+      "group.F.badge": "Шпилі"
+    },
+    "en": {
+      "cell.0": "Wayfarer Arch",
+      "cell.0.short": "Wayfarer Arch",
+      "cell.0.a11y": "Stone arch with a lantern",
+      "cell.1": "Cap Maker",
+      "cell.1.short": "Cap Maker",
+      "cell.1.a11y": "Mushroom house with a round window",
+      "cell.2": "Whispering Leaf",
+      "cell.2.short": "Whisper Leaf",
+      "cell.2.a11y": "Green leaf with a face",
+      "cell.3": "Broth House",
+      "cell.3.short": "Broth House",
+      "cell.3.a11y": "Mushroom house with a round window",
+      "cell.4": "Moss Yard",
+      "cell.4.short": "Moss Yard",
+      "cell.4.a11y": "Mushroom house with a round window",
+      "cell.5": "Snail Coach",
+      "cell.5.short": "Snail Coach",
+      "cell.5.a11y": "Snail with a coach on its shell",
+      "cell.6": "Troll Bridge",
+      "cell.6.short": "Troll Bridge",
+      "cell.6.a11y": "Stone figure with a bowl of coins",
+      "cell.7": "Whispering Leaf",
+      "cell.7.short": "Whisper Leaf",
+      "cell.7.a11y": "Green leaf with a face",
+      "cell.8": "Sleepy Mist",
+      "cell.8.short": "Sleepy Mist",
+      "cell.8.a11y": "Moon in a nightcap",
+      "cell.9": "Squirrel Store",
+      "cell.9.short": "Squirrel Store",
+      "cell.9.a11y": "Oak with a door in its trunk",
+      "cell.10": "Honey Cask",
+      "cell.10.short": "Honey Cask",
+      "cell.10.a11y": "Oak with a door in its trunk",
+      "cell.11": "Hammock Loft",
+      "cell.11.short": "Hammock Loft",
+      "cell.11.a11y": "Oak with a door in its trunk",
+      "cell.12": "Glow Spring",
+      "cell.12.short": "Glow Spring",
+      "cell.12.a11y": "Stone bowls of glowing water",
+      "cell.13": "Gem Cutter",
+      "cell.13.short": "Gem Cutter",
+      "cell.13.a11y": "Rock with a door and crystals",
+      "cell.14": "Chime Hall",
+      "cell.14.short": "Chime Hall",
+      "cell.14.a11y": "Rock with a door and crystals",
+      "cell.15": "Lamp Grotto",
+      "cell.15.short": "Lamp Grotto",
+      "cell.15.a11y": "Rock with a door and crystals",
+      "cell.16": "Charm Workshop",
+      "cell.16.short": "Charm Workshop",
+      "cell.16.a11y": "Mallet that works by itself",
+      "cell.17": "Ember Bakery",
+      "cell.17.short": "Ember Bakery",
+      "cell.17.a11y": "Round oven with a chimney",
+      "cell.18": "Whispering Leaf",
+      "cell.18.short": "Whisper Leaf",
+      "cell.18.a11y": "Green leaf with a face",
+      "cell.19": "Scale Forge",
+      "cell.19.short": "Scale Forge",
+      "cell.19.a11y": "Round oven with a chimney",
+      "cell.20": "Wing Lessons",
+      "cell.20.short": "Wing Lessons",
+      "cell.20.a11y": "Round oven with a chimney",
+      "cell.21": "Wind Harp",
+      "cell.21.short": "Wind Harp",
+      "cell.21.a11y": "Giant harp",
+      "cell.22": "Giant's Toll",
+      "cell.22.short": "Giant's Toll",
+      "cell.22.a11y": "Stone figure with a bowl of coins",
+      "cell.23": "Whispering Leaf",
+      "cell.23.short": "Whisper Leaf",
+      "cell.23.a11y": "Green leaf with a face",
+      "cell.24": "Lullaby Slide",
+      "cell.24.short": "Lullaby Slide",
+      "cell.24.a11y": "Slide with a pillow at its foot",
+      "cell.25": "Rain Shop",
+      "cell.25.short": "Rain Shop",
+      "cell.25.a11y": "Hut on a cloud",
+      "cell.26": "Cloud Laundry",
+      "cell.26.short": "Cloud Laundry",
+      "cell.26.a11y": "Hut on a cloud",
+      "cell.27": "Skyship Yard",
+      "cell.27.short": "Skyship Yard",
+      "cell.27.a11y": "Hut on a cloud",
+      "cell.28": "Firefly Post",
+      "cell.28.short": "Firefly Post",
+      "cell.28.a11y": "Lantern tower with fireflies",
+      "cell.29": "Comet Tearoom",
+      "cell.29.short": "Comet Tearoom",
+      "cell.29.a11y": "Tower with a pointed roof and a star",
+      "cell.30": "Moon Opera",
+      "cell.30.short": "Moon Opera",
+      "cell.30.a11y": "Tower with a pointed roof and a star",
+      "cell.31": "Dawn Palace",
+      "cell.31.short": "Dawn Palace",
+      "cell.31.a11y": "Tower with a pointed roof and a star",
+      "group.A": "Mushroom Glade",
+      "group.A.badge": "Glade",
+      "group.B": "Hollow Grove",
+      "group.B.badge": "Grove",
+      "group.C": "Crystal Caverns",
+      "group.C.badge": "Caverns",
+      "group.D": "Dragon Ledge",
+      "group.D.badge": "Ledge",
+      "group.E": "Cloud Harbour",
+      "group.E.badge": "Harbour",
+      "group.F": "Star Spires",
+      "group.F.badge": "Spires",
+      "term.start": "Wayfarer Arch",
+      "term.jail": "Sleepy Mist",
+      "term.fair": "Charm Workshop",
+      "term.goToJail": "Lullaby Slide",
+      "term.event": "Whispering Leaf",
+      "term.deck": "Whispers",
+      "term.pass": "Silver Bell",
+      "term.tax": "Toll",
+      "term.property": "Property",
+      "term.islandEvent": "Island event",
+      "card.1.title": "Glowberry Harvest",
+      "card.1.text": "The lamplighters bought every glowberry you had.",
+      "card.2.title": "The Leaf's Gift",
+      "card.2.text": "A leaf drops a pouch and whispers: \"There's another one.\"",
+      "card.2.opt1": "Take {amount}",
+      "card.2.opt2": "Hear the next leaf",
+      "card.3.title": "Shed Scale",
+      "card.3.text": "A scale the dragon shed found a buyer.",
+      "card.4.title": "Dragon Sneeze",
+      "card.4.text": "Your umbrella got a little singed.",
+      "card.5.title": "Napping Snail",
+      "card.5.text": "The coach snail dozed off on the road.",
+      "card.5.opt1": "Pay the driver {amount}",
+      "card.5.opt2": "Wait until it wakes (skip a turn)",
+      "card.6.title": "Blooming Roof",
+      "card.6.text": "Your roof is in full bloom and needs a trim.",
+      "card.7.title": "Moonlit Auction",
+      "card.7.text": "Buyers gather in the glade. Put something up for auction?",
+      "card.7.opt1": "Auction a property",
+      "card.7.opt2": "Not now",
+      "card.8.title": "Hedgehog Crew",
+      "card.8.text": "Hedgehogs turn up with tools.",
+      "card.8.badge": "Hedgehogs",
+      "card.9.title": "Dragon Lift",
+      "card.9.text": "A dragon offers you its back.",
+      "card.10.title": "Tea Invitation",
+      "card.10.text": "You're invited for tea right now.",
+      "card.11.title": "Light in the Window",
+      "card.11.text": "The lantern at home is already lit.",
+      "card.11.opt1": "Home: {cell}",
+      "card.11.opt2": "Stay: +{amount}",
+      "card.12.title": "Lullaby",
+      "card.12.text": "The trees sing you a lullaby.",
+      "card.13.title": "Bouncy Mushroom",
+      "card.13.text": "A mushroom bounces you into the air.",
+      "card.14.title": "Silver Bell",
+      "card.14.text": "This bell can wake you anywhere.",
+      "card.14.opt1": "Keep: {term.pass}",
+      "card.14.opt2": "Sell the bell: {amount}",
+      "card.G1.title": "Wander Season",
+      "card.G1.text": "The roads are full of travellers.",
+      "card.G1.badge": "Season",
+      "card.G2.title": "Growing Rain",
+      "card.G2.text": "Walls grow by themselves in the warm rain.",
+      "card.G2.badge": "Rain",
+      "card.G3.title": "Patch the Sky",
+      "card.G3.text": "Everyone chips in to patch the sky.",
+      "card.G4.title": "Lantern Night",
+      "card.G4.text": "Everyone's out spending till dawn.",
+      "card.G4.badge": "Lanterns",
+      "card.G5.title": "The Big Nap",
+      "card.G5.text": "The island slept all day.",
+      "card.G5.badge": "Nap",
+      "card.G6.title": "Starfall Day",
+      "card.G6.text": "A star drops into every pocket.",
+      "role.builder.character": "Greta the Stone Giant",
+      "role.builder.line": "One more pebble!",
+      "role.negotiator.character": "Fenn the Woodling",
+      "role.negotiator.line": "Shake on it?",
+      "role.auctioneer.character": "Orfa the Seer",
+      "role.auctioneer.line": "I foresee one more bid!",
+      "role.logist.character": "Bruno the Snail Driver",
+      "role.logist.line": "Slow, but on time.",
+      "role.financier.character": "Iskra the Dragon Clerk",
+      "role.financier.line": "I count every spark.",
+      "role.traveler.character": "Yara the Cloud Rover",
+      "role.traveler.line": "Above the clouds!",
+      "stage.1": "Refresh",
+      "stage.2": "In Bloom",
+      "stage.3": "Island Legend"
+    }
+  },
+  "terms": {
+    "term.start": "Арка мандрів",
+    "term.jail": "Сонний туман",
+    "term.fair": "Теслярня чарів",
+    "term.goToJail": "Сонна гірка",
+    "term.event": "Листок-шептун",
+    "term.deck": "Шепоти",
+    "term.pass": "Срібний дзвоник",
+    "term.tax": "Мито",
+    "term.property": "Об'єкт",
+    "term.islandEvent": "Подія острова"
+  },
+  "groups": {
+    "A": {
+      "name": "Грибна галявина",
+      "color": "#b0432c",
+      "icon": "buildings/fantasy-a-l1-tile.webp"
+    },
+    "B": {
+      "name": "Дуплистий гай",
+      "color": "#8a6200",
+      "icon": "buildings/fantasy-b-l1-tile.webp"
+    },
+    "C": {
+      "name": "Кришталеві печери",
+      "color": "#6b46a8",
+      "icon": "buildings/fantasy-c-l1-tile.webp"
+    },
+    "D": {
+      "name": "Драконяче урвище",
+      "color": "#1f7358",
+      "icon": "buildings/fantasy-d-l1-tile.webp"
+    },
+    "E": {
+      "name": "Хмарна гавань",
+      "color": "#2b669c",
+      "icon": "buildings/fantasy-e-l1-tile.webp"
+    },
+    "F": {
+      "name": "Зоряні шпилі",
+      "color": "#97306f",
+      "icon": "buildings/fantasy-f-l1-tile.webp"
+    }
+  },
+  "corners": {
+    "start": "Арка мандрів",
+    "jail": "Сонний туман",
+    "fair": "Теслярня чарів",
+    "goToJail": "Сонна гірка"
+  },
+  "cards": {
+    "1": {
+      "title": "Урожай світлоягід",
+      "text": "Ліхтарники розібрали всі твої світлоягоди.",
+      "art": "cards/1.webp"
+    },
+    "2": {
+      "title": "Дарунок листка",
+      "text": "Листок упустив торбинку й шепоче: «Там є ще один».",
+      "art": "cards/2.webp",
+      "opt1": "Взяти {amount}",
+      "opt2": "Слухати наступний"
+    },
+    "3": {
+      "title": "Скинута луска",
+      "text": "Луска, яку скинув дракон, знайшла покупця.",
+      "art": "cards/3.webp"
+    },
+    "4": {
+      "title": "Дракончик чхнув",
+      "text": "Твоя парасолька трохи підгоріла.",
+      "art": "cards/4.webp"
+    },
+    "5": {
+      "title": "Равлик заснув",
+      "text": "Равлик задрімав посеред дороги.",
+      "art": "cards/5.webp",
+      "opt1": "Заплатити погоничу {amount}",
+      "opt2": "Чекати, поки прокинеться (пропустиш хід)"
+    },
+    "6": {
+      "title": "Дах розцвів",
+      "text": "Твій дах заквітчався, і його треба підстригти.",
+      "art": "cards/6.webp"
+    },
+    "7": {
+      "title": "Торги під місяцем",
+      "text": "Покупці зібралися на галявині. Виставиш щось на торги?",
+      "art": "cards/7.webp",
+      "opt1": "Виставити власність",
+      "opt2": "Не зараз"
+    },
+    "8": {
+      "title": "Їжача бригада",
+      "text": "Їжаки прийшли з інструментами.",
+      "art": "cards/8.webp",
+      "badge": "Їжаки"
+    },
+    "9": {
+      "title": "Попутний дракон",
+      "text": "Дракон підставляє тобі спину.",
+      "art": "cards/9.webp"
+    },
+    "10": {
+      "title": "Запрошення на чай",
+      "text": "Тебе кличуть на чай просто зараз.",
+      "art": "cards/10.webp"
+    },
+    "11": {
+      "title": "Світло у вікні",
+      "text": "Удома вже горить ліхтар.",
+      "art": "cards/11.webp",
+      "opt1": "Додому: {cell}",
+      "opt2": "Лишитися: +{amount}"
+    },
+    "12": {
+      "title": "Колискова",
+      "text": "Дерева заспівали тобі колискову.",
+      "art": "cards/12.webp"
+    },
+    "13": {
+      "title": "Стрибучий гриб",
+      "text": "Гриб підкинув тебе вгору.",
+      "art": "cards/13.webp"
+    },
+    "14": {
+      "title": "Срібний дзвоник",
+      "text": "Цей дзвоник розбудить будь-де.",
+      "art": "cards/14.webp",
+      "opt1": "Зберегти: {term.pass}",
+      "opt2": "Продати дзвоник: {amount}"
+    },
+    "G1": {
+      "title": "Сезон мандрів",
+      "text": "На дорогах повно мандрівників.",
+      "art": "cards/g1.webp",
+      "badge": "Мандри"
+    },
+    "G2": {
+      "title": "Чарівний дощ",
+      "text": "Під теплим дощем стіни ростуть самі.",
+      "art": "cards/g2.webp",
+      "badge": "Дощ"
+    },
+    "G3": {
+      "title": "Латка на небі",
+      "text": "Усі скидаються на латку для неба.",
+      "art": "cards/g3.webp"
+    },
+    "G4": {
+      "title": "Ніч ліхтарів",
+      "text": "Усі гуляють і витрачають до світанку.",
+      "art": "cards/g4.webp",
+      "badge": "Ліхтарі"
+    },
+    "G5": {
+      "title": "Великий сон",
+      "text": "Острів проспав увесь день.",
+      "art": "cards/g5.webp",
+      "badge": "Сон"
+    },
+    "G6": {
+      "title": "День зорепаду",
+      "text": "У кожну кишеню впала зірка.",
+      "art": "cards/g6.webp"
+    }
+  },
+  "roles": {
+    "builder": {
+      "characterName": "Ґрета, кам'яна велетка",
+      "portrait": "roles/builder.webp",
+      "toastLine": "Ще один камінець!"
+    },
+    "negotiator": {
+      "characterName": "Фенн, лісовик",
+      "portrait": "roles/negotiator.webp",
+      "toastLine": "По руках?"
+    },
+    "auctioneer": {
+      "characterName": "Орфа, віщунка",
+      "portrait": "roles/auctioneer.webp",
+      "toastLine": "Бачу ще одну ставку!"
+    },
+    "logist": {
+      "characterName": "Бруно, погонич равликів",
+      "portrait": "roles/logist.webp",
+      "toastLine": "Повільно, але вчасно."
+    },
+    "financier": {
+      "characterName": "Іскра, драконка-рахівниця",
+      "portrait": "roles/financier.webp",
+      "toastLine": "Лічу кожну іскру."
+    },
+    "traveler": {
+      "characterName": "Яра, хмарна мандрівниця",
+      "portrait": "roles/traveler.webp",
+      "toastLine": "Вище хмар!"
+    }
+  },
+  "environment": {
+    "water": "#bdb8da",
+    "shore": "#e6dcef",
+    "ground": "#b5cf9e",
+    "centre": "environment/centre.webp",
+    "ornament": "environment/ornament.webp"
+  },
+  "currency": {
+    "name": "іскри",
+    "symbol": "✨"
+  },
+  "hub": {
+    "still": "hub/still.webp",
+    "thumb": "hub/thumb.webp"
+  },
+  "legal": {
+    "sources": [
+      "buildings/*.webp: rendered in Blender (Cycles) by tools/skin-art/render.py from our own massing (tools/skin-art/fantasy_buildings.py), style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures",
+      "cards/*.webp, roles/*.webp, environment/*.webp, pieces/*.webp: modelled and rendered in Blender (Cycles) by tools/skin-art/cards.py, portraits.py and pieces.py from fantasy_pictures.py, style «Blender: глина» chosen by the owner on 18.12.2026; no image generator, no third-party models or textures"
+    ],
+    "permissions": []
+  }
+}

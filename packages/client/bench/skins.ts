@@ -16,7 +16,7 @@ import { packUrl } from '../src/skin/roomSkin.ts';
 const q = new URLSearchParams(location.search);
 const width = Number(q.get('w') ?? '600');
 const height = Number(q.get('h') ?? '390');
-/** `&still=1&w=720&h=460` at 2× is the hub's still (src/screens/hub): the built-up board without seat marks. */
+/** `&still=1&w=720&h=460` at 2× is the hub's still (`hub/still.webp` of the pack): the built-up board without seat marks. */
 const still = q.has('still');
 const out = document.getElementById('result') as HTMLPreElement;
 const config = createRulesetConfig(40, 4) as unknown as Config;

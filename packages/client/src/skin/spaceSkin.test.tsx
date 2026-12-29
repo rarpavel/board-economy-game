@@ -44,11 +44,11 @@ describe('«Далека колонія»', () => {
 
   it('shows its own still on the hub, with ships and rocks instead of boats and clouds', () => {
     const still = hubStill('skin.space');
-    expect(still.src).toMatch(/still-space/);
+    expect(still.src).toMatch(/\/space\/[\d.]+\/hub\/still\.webp$/);
     expect(still.water).toBe('var(--hub-water-space)');
     const html = renderToStaticMarkup(<HubStage still={still} />);
     expect(html).toContain('hub-stage sky');
-    expect(html).toMatch(/ship/);
+    expect(html).toMatch(/\/space\/[\d.]+\/hub\/near\.webp/);
     expect(html).not.toMatch(/boat\.webp|cloud\.webp/);
     expect(renderToStaticMarkup(<HubStage still={hubStill('skin.island')} />)).toMatch(/boat/);
   });

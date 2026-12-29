@@ -50,8 +50,10 @@ describe('«Ліхтарний риф»', () => {
 
   it('shows its own still on the hub, on its own water', () => {
     const still = hubStill('skin.reef');
-    expect(still.src).toMatch(/still-reef/);
+    expect(still.src).toMatch(/\/reef\/[\d.]+\/hub\/still\.webp$/);
     expect(still.water).toBe('var(--hub-water-reef)');
-    expect(renderToStaticMarkup(<HubStage still={still} />)).toMatch(/submarine/);
+    expect(renderToStaticMarkup(<HubStage still={still} />)).toMatch(
+      /\/reef\/[\d.]+\/hub\/near\.webp/,
+    );
   });
 });

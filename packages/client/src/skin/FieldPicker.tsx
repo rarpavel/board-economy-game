@@ -2,35 +2,20 @@
  * The choice of the field where a match is set up (spec §25 З740, D1000, texts-v1 §4.330): the «Грати» sheet of the hub
  * and the waiting room show the field as a small picture with its name; «Змінити» opens the pictures of all fields and
  * «Випадкове» over the screen, so the seats and «Старт» keep their place. The pictures are cut from the hub's stills
- * (about 10 kB each) and load when they are first on screen, not with the hub.
+ * (about 10 kB each, in the fields' packs) and load when they are first on screen, not with the hub.
  */
 import { useId, useState } from 'react';
 import { skinName } from '../og/og.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
-import fantasy from '../screens/hub/thumb-fantasy.webp';
-import island from '../screens/hub/thumb-island.webp';
-import reef from '../screens/hub/thumb-reef.webp';
-import space from '../screens/hub/thumb-space.webp';
-import steam from '../screens/hub/thumb-steam.webp';
-import ua from '../screens/hub/thumb-ua.webp';
 import { Button, Icon } from '../ui/index.ts';
 import { Modal } from '../ui/overlay/index.ts';
-import { DEFAULT_ROOM_SKIN, freeFields, type FieldChoice } from './roomSkin.ts';
+import { hubArt } from './hubArt.ts';
+import { drawable, freeFields, type FieldChoice } from './roomSkin.ts';
 import './fieldPicker.css';
-
-/** 400×250 cuts of `screens/hub/still-*.webp`. */
-const THUMBS: Readonly<Record<string, string>> = {
-  [DEFAULT_ROOM_SKIN]: ua,
-  'skin.island': island,
-  'skin.fantasy': fantasy,
-  'skin.space': space,
-  'skin.steam': steam,
-  'skin.reef': reef,
-};
 
 /** The small picture of a field; null for one without its own (a field from the shop, a newer server's). */
 export function fieldThumb(skin: string): string | null {
-  return (Object.hasOwn(THUMBS, skin) ? THUMBS[skin] : undefined) ?? null;
+  return drawable(skin) ? hubArt(skin, 'thumb') : null;
 }
 
 const W = 160;
