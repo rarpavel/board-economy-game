@@ -140,7 +140,7 @@ async function dropCookieSession(endpoint: string, fetchFn: typeof fetch): Promi
 }
 
 /**
- * Where this device is (#109 decision 6, spec §25 З1060): the server counts the quiet hours of notices and the player's
+ * Where this device is (issue 109 decision 6, spec §25 З1060): the server counts the quiet hours of notices and the player's
  * week in it, and takes Kyiv's time when it is not told. Null when the browser does not say.
  */
 function deviceTimeZone(): string | null {
