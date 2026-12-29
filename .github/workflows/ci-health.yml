@@ -4,12 +4,10 @@ name: CI health
 # last day of pull-request CI runs (scripts/ci-health.mjs) and, when a test passed only on retry in 2 or more runs or
 # the e2e-scripted shards' median is over 12 minutes, alerts the ops channel and comments on one `ops:alert` issue.
 on:
-  schedule:
-    - cron: '30 6 * * *'
   workflow_dispatch:
-  # GitHub delays or drops scheduled runs here (29.12: the 06:30 run never came, nightly CI 02:00 started at 08:56), so
-  # the daily Smoke run, which does come, starts this check too. The script reads the last 24 h, so a second run on the
-  # same day finds the same and comments on the same issue.
+  # Once a day, after the scheduled Smoke run. GitHub delays or drops scheduled runs here (29.12: the 06:30 cron of
+  # this check never came, nightly CI 02:00 started at 08:56), while Smoke has come every day; a cron of its own as
+  # well would alert twice on the days both fire.
   workflow_run:
     workflows: [Smoke]
     types: [completed]
