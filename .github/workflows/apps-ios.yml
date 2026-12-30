@@ -25,7 +25,7 @@ jobs:
   iphone:
     # Xcode 26: the `xcode-27` Macs were busy for hours, and a job that waits 15 minutes for one is dropped.
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     outputs:
       shots: ${{ steps.shots.outputs.shots }} # none when GitHub had no Mac and dropped the job
     steps:
@@ -98,10 +98,39 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # The simulator has the Mac's network, so the Mac goes offline, for one short test at a time: GitHub cancelled the job
+      # after four minutes without it (29.12). A test gets 3 minutes; the network comes back by itself after 4.
+      - name: Without a network
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          kill "$(cat server.pid)"
+          networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' > /tmp/services
+          network() { while read -r s; do sudo networksetup -setnetworkserviceenabled "$s" "$1" < /dev/null || true; done < /tmp/services; }
+          reachable() { curl -sS -m 5 -o /dev/null https://github.com 2> /dev/null; }
+          trap 'network on' EXIT
+          for part in Bots Challenges Together; do
+            (sleep 230; network on) > /dev/null 2>&1 &
+            back=$!
+            network off
+            sleep 5
+            ! reachable || { echo "::error::the Mac still has a network"; exit 1; }
+            xcodebuild test-without-building -project apps/ios/xcode/App/App.xcodeproj -scheme App \
+              -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath "shots/offline$part.xcresult" \
+              -only-testing:"AppUITests/GameTests/test4Offline$part" \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 180 > "shots/offline$part.log" 2>&1 || failed=1
+            network on
+            kill "$back" || true
+            for _ in $(seq 60); do reachable && break; sleep 2; done
+            tail -20 "shots/offline$part.log"
+            sleep 45 # the runner reports to GitHub again
+          done
+          cat shots/offline*.log > /tmp/offline.log
+          grep 'offline ok' /tmp/offline.log | sort -u | sed 's/^/::notice::/' || true
+          [ -z "${failed:-}" ] || { echo "::error::$(grep -E 'error:' /tmp/offline.log | sort -u | head -c 3000 | tr '\n' ' ')"; exit 1; }
       - name: Server and site of the next protocol
         if: ${{ !cancelled() }}
         run: |
-          kill "$(cat server.pid)"
           perl -pi -e 's/^(export const PROTOCOL_VERSION = )(\d+)/$1.($2+1)/e' packages/protocol/src/version.ts
           git diff --stat packages/protocol
           nohup node packages/server/src/main.ts > shots/server-2.log 2>&1 &
@@ -121,7 +150,7 @@ jobs:
         if: always()
         run: |
           mkdir -p shots; echo shots=yes >> "$GITHUB_OUTPUT"
-          for run in first next; do
+          for run in first offlineBots offlineChallenges offlineTogether next; do
             [ -d shots/$run.xcresult ] || continue
             xcrun xcresulttool export attachments --path shots/$run.xcresult --output-path shots/$run
             rm -rf shots/$run.xcresult

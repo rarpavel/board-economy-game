@@ -89,7 +89,107 @@ final class GameTests: XCTestCase {
         shot("7-match")
     }
 
+    // Without a network and without the server (the workflow takes both away): the matches that run on the phone. Three
+    // short tests, because the Mac cannot be away from GitHub for long.
+
+    func test4OfflineBots() {
+        app.launch()
+        openPlay(until: "Грати на цьому пристрої", within: slow)
+        shot("9-offline-play")
+        // Only a page that knows it has no network leaves the ordinary button out.
+        XCTAssertFalse(button("Почати з ботами").exists, "the app knows there is no network")
+        press("Грати на цьому пристрої", until: text("Обери роль"))
+        pickRole()
+        press("Кинути", within: slow)
+        see(text("Раунд"))
+        sleep(6)
+        shot("9-offline-bots")
+        done("bots")
+
+        app.terminate()
+        app.launch()
+        press("Продовжити", until: button("Обмін"), within: slow)
+        shot("9-offline-again")
+        done("goes on after a restart")
+    }
+
+    func test4OfflineChallenges() {
+        // The first «Почати» of the list is the challenge of the day, the second the first of the six.
+        for (index, name) in ["day", "six"].enumerated() {
+            app.terminate()
+            app.launch()
+            openPlay(until: "Обрати випробування", within: slow)
+            let starts = controls.matching(NSPredicate(format: "label == %@", "Почати"))
+            press("Обрати випробування", until: starts.firstMatch)
+            let start = starts.element(boundBy: index)
+            see(start)
+            shot("9-offline-challenges")
+            bring(start)
+            start.tap()
+            // Only the goal in the match counts the rounds so; it is one element with the goal's words.
+            see(
+                app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@", "Раунд 1 з")).firstMatch, within: slow)
+            shot("9-offline-challenge-\(name)")
+            done("challenge: \(name)")
+        }
+    }
+
+    func test4OfflineTogether() {
+        app.launch()
+        openPlay(until: "Зібрати гравців", within: slow)
+        press("Зібрати гравців", until: button("Почати партію"))
+        shot("9-offline-together")
+        press("Почати партію", until: text("Передай телефон"))
+        for _ in 0..<2 {
+            see(button("Це я"))
+            sleep(1)
+            press("Це я", until: text("Обери роль"))
+            pickRole()
+        }
+        // The one who picked last may be the first to move: then the phone stays with them.
+        let next = controls.matching(NSPredicate(format: "label CONTAINS 'Це я' OR label CONTAINS 'Кинути'"))
+        see(next.firstMatch)
+        shot("9-offline-two-people")
+        done("two people on one phone")
+    }
+
     // MARK: - Steps
+
+    /// A line for the log: which part of a long test passed.
+    private func done(_ what: String) {
+        print("offline ok: \(what)")
+    }
+
+    private func pickRole() {
+        // The players' chips name the roles already picked.
+        let chip = " AND NOT (label BEGINSWITH 'Ти' OR label BEGINSWITH 'Гравець')"
+        let roles = ["Будівельник", "Переговник", "Аукціоніст", "Логіст", "Фінансист", "Мандрівник"]
+        let card = app.buttons.matching(
+            NSPredicate(format: "(" + roles.map { "label CONTAINS '\($0)'" }.joined(separator: " OR ") + ")" + chip)
+        ).firstMatch
+        see(card)
+        card.tap()
+    }
+
+    /// The ways to play, scrolled to the button that is looked for.
+    private func openPlay(until name: String, within seconds: TimeInterval = 30) {
+        see(button("Грати"), within: seconds)
+        // The hub's big button and its tab both begin with this name; the tab only stays on the hub.
+        for play in controls.matching(NSPredicate(format: "label BEGINSWITH %@", "Грати")).allElementsBoundByIndex {
+            play.tap()
+            if button(name).waitForExistence(timeout: 5) { break }
+        }
+        see(button(name))
+        bring(button(name))
+    }
+
+    /// Scrolled well into view: a button cut by the lower edge counts as hittable, but a press misses it.
+    private func bring(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.isHittable && element.frame.maxY < app.frame.maxY - 60) {
+            app.swipeUp(velocity: .slow)
+        }
+    }
 
     private func firstSteps() {
         press("Українська", until: text("Місяць"), within: slow)
