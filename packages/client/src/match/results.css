@@ -21,8 +21,8 @@
     );
     animation: rl-results-in calc(var(--dur-panel) * var(--seq-k, 1)) var(--ease-out) backwards;
   }
-  /* З1093, iPhone only: iOS colours the strip under its clock by the plain colour of the layer at the screen's top. A
-     gradient gives it none, so the strip kept the match's dimmed green from the menu's shade. */
+  /* З1093, iPhone only: the strip under the clock could keep the match's dimmed green here, once a note had come up over
+     the open menu (simulator, iOS 26.4). A plain colour in place of the gradient gives iOS one to take for the strip. */
   @supports (-webkit-touch-callout: none) {
     .results {
       background: color-mix(in srgb, var(--espresso) 95%, transparent);
