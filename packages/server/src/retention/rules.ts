@@ -21,7 +21,7 @@ export const JOURNAL_KEEP_MS = 30 * DAY_MS;
 export const EXPIRED_KEEP_MS = DAY_MS;
 /** #110: decided or expired friend requests stay 30 days (the 14-day decline cooldown reads them). */
 export const FRIEND_REQUEST_KEEP_MS = 30 * DAY_MS;
-/** #110: closed reports stay 12 months (placeholder until the lawyer, #123). */
+/** #110: closed reports stay 12 months, undecided ones 12 months from the report (D1303; placeholder until the lawyer, #123). */
 export const REPORT_KEEP_MONTHS = 12;
 /** A guest with matches, inactive this many months, is deleted like an account (прийнято за дорученням Pasha). */
 export const INACTIVE_GUEST_MONTHS = 13;
@@ -125,14 +125,16 @@ const closedRequests = (now: Date, limit: number | null): SQL =>
     where coalesce(decided_at, expires_at) < ${before(now, FRIEND_REQUEST_KEEP_MS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
+/** D1303 (Pasha, 29.12): a report nobody decided goes as well, the same term after it was made. */
 const closedReports = (now: Date, limit: number | null): SQL =>
   sql`select id from reports
-    where status <> 'open' and closed_at < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
+    where case when status = 'open' then created_at else closed_at end
+      < ${monthsBefore(now, REPORT_KEEP_MONTHS)}
     ${limit === null ? sql`` : sql`limit ${limit}`}`;
 
 /**
  * Safety audit r3 M1 (D430): an open report on a player who deleted themselves keeps the nick for the decision, at
- * most this long from the report; then the nick goes (the row stays, as for any report).
+ * most this long from the report; then the nick goes (the row stays for its own term).
  */
 export const REPORT_GONE_TARGET_DAYS = 30;
 

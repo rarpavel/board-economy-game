@@ -364,7 +364,7 @@ export const reports = pgTable(
     matchId: uuid('match_id'),
     createdAt: at('created_at').notNull().defaultNow(),
     status: text('status').notNull().default('open'),
-    /** When moderation actioned or dismissed it; the retention term counts from here. */
+    /** When moderation actioned or dismissed it; the retention term of a decided report counts from here. */
     closedAt: at('closed_at'),
   },
   (t) => [
