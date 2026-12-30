@@ -348,6 +348,11 @@
     border-radius: var(--r-sm);
     color: var(--on-espresso);
   }
+  /* З1090: the icon grows with the text, its box does not: from 150 % the drawing lay over the tile's words. */
+  .hub-tile-icon > .rl-icon {
+    max-width: 24px;
+    max-height: 24px;
+  }
   .hub-tile-icon.teal {
     background: var(--grad-teal);
   }
@@ -653,6 +658,10 @@
     background: var(--card);
     border: 1.5px solid var(--line);
     border-radius: var(--r-md);
+  }
+  /* З1090: before the first online session «Перейти на інший пристрій» renders nothing, and the menu showed a bare card. */
+  .rl-set-card:empty {
+    display: none;
   }
   .rl-set-card--more {
     gap: var(--space-2);

@@ -265,6 +265,10 @@
     font: var(--text-money);
     font-variant-numeric: tabular-nums;
   }
+  /* З1090: the ring keeps its 44 px, so at 200 % «59» and «5:30» ran over it; its digits stop at 125 %. */
+  html[data-text-large] .timer .sec {
+    zoom: min(1, calc(1.25 / var(--text-scale, 1)));
+  }
   /* Re-audit r5 u2 L7: what the ring counts; read out everywhere, drawn only beside the trade draft. */
   .timer .timer-label {
     position: absolute;

@@ -321,6 +321,9 @@ export function Results({
     wake,
   );
   const mine = rows.findIndex((r) => r.seat === you);
+  // З1092: a seat that left is last whatever its bot earned, so its line says why a larger capital stands lower.
+  const leftNote = (seat: number): string =>
+    left?.has(seat) === true ? ` · ${t('ui.hud.left')}` : '';
   const me = rows[mine];
   const tip = lossTip(me, me !== undefined && ownsWholeGroup(state, config, me.seat));
   const [myCash = 0, myHoldings = 0, myLevels = 0, myPass = 0] = shown[mine] ?? [];
@@ -435,11 +438,17 @@ export function Results({
                     nick: nick(r.seat),
                     amount: amount(r.capital.total),
                   })}
+                  {leftNote(r.seat)}
                 </span>
                 <span className="who" aria-hidden="true">
                   {r.place === 1 && <Icon name="crown" size={28} />}
                   <SeatPortrait seat={r.seat} size="lg" />
                   <span className="nick">{r.seat === you ? t('ui.hud.you') : nick(r.seat)}</span>
+                  {left?.has(r.seat) === true && (
+                    <span className="left" data-testid="podium-left">
+                      {t('ui.hud.left')}
+                    </span>
+                  )}
                 </span>
                 <span className="step" aria-hidden="true">
                   <span className="num">{r.place}</span>
@@ -458,6 +467,7 @@ export function Results({
               nick: nick(r.seat),
               amount: amount(r.capital.total),
             })}
+            {leftNote(r.seat)}
           </p>
         ))}
         {/* З590: outside the sheet, so «Реванш» and its row at the foot keep their place on a small phone. */}
@@ -853,6 +863,7 @@ export function Results({
                       {r.gap === 0
                         ? t('ui.results.leader', { place: String(r.place) })
                         : t('ui.results.place', { place: String(r.place), amount: amount(r.gap) })}
+                      {leftNote(r.seat)}
                       <WornTitle id={appearance?.get(r.seat)?.title} />
                     </th>
                     <td>{amount(cash + holdings + levels + pass)}</td>
