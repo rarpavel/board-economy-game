@@ -5,13 +5,24 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API } from './addresses.ts';
-import { membersOf, move, newFriend, openRoom, toHub } from './friend.ts';
+import { membersOf, move, newFriend, openRoom, toHub, type Friend } from './friend.ts';
 
 const dir = '/tmp/a5/cmd';
 mkdirSync(dir, { recursive: true });
 mkdirSync('/tmp/a5/shots', { recursive: true });
 mkdirSync('/tmp/a5/trees', { recursive: true });
-const friend = await newFriend('friend');
+async function start(): Promise<Friend> {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await newFriend('friend');
+    } catch (e) {
+      console.log(`try ${String(i)}: ${String(e).slice(0, 400)}`);
+      if (i === 8) throw e;
+      await new Promise((r) => setTimeout(r, 15_000));
+    }
+  }
+}
+const friend = await start();
 console.log('the friend is on the hub');
 let playUntil = 0;
 let shots = 0;

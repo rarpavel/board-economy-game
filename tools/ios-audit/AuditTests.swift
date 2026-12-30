@@ -313,8 +313,8 @@ final class AuditTests: XCTestCase {
         address.typeText(email); sleep(1)
         shot("\(tag)-email-typed")
         let send = control("Надіслати код")
-        note("\(tag): «Надіслати код» with the keyboard up: there \(send.exists), can be touched \(send.exists && send.isHittable)")
-        if send.exists && send.isHittable { send.tap() } else { hideKeyboard(); press("Надіслати код", 5) }
+        note("\(tag): «Надіслати код» with the keyboard up: there \(send.exists), can be touched \(free(send))")
+        if free(send) { send.tap() } else { hideKeyboard(); press("Надіслати код", 5) }
         _ = control("Підтвердити").waitForExistence(timeout: 20)
         sleep(1)
         look("\(tag)-letter-code")
@@ -326,8 +326,8 @@ final class AuditTests: XCTestCase {
         keyboard("\(tag)-letter-code", field, next: "Підтвердити")
         field.typeText(code); sleep(1)
         let ok = control("Підтвердити")
-        note("\(tag): «Підтвердити» with the keyboard up: there \(ok.exists), can be touched \(ok.exists && ok.isHittable)")
-        if ok.exists && ok.isHittable { ok.tap() } else { hideKeyboard(); press("Підтвердити", 5) }
+        note("\(tag): «Підтвердити» with the keyboard up: there \(ok.exists), can be touched \(free(ok))")
+        if free(ok) { ok.tap() } else { hideKeyboard(); press("Підтвердити", 5) }
     }
 
     private func turned(_ tag: String) {
@@ -371,7 +371,9 @@ final class AuditTests: XCTestCase {
     // MARK: Safari and the Home Screen
 
     private func openSafari(_ address: String) {
+        safari.terminate(); sleep(2)
         for _ in 0..<3 { safari.activate(); if safari.wait(for: .runningForeground, timeout: 60) { break } }
+        sleep(5)
         guard let url = URL(string: address) else { return }
         safari.open(url)
         sleep(12)
@@ -436,6 +438,10 @@ final class AuditTests: XCTestCase {
         let e = control(name)
         guard e.waitForExistence(timeout: wait) else { note("NOT ON THE SCREEN: «\(name)»"); shot("missing"); return false }
         if !e.isHittable { note("«\(name)» is there but cannot be touched, frame \(e.frame)"); shot("untouchable"); return false }
+        let k = cur.keyboards.firstMatch
+        if k.exists, k.frame.minY < e.frame.midY {
+            note("«\(name)» \(e.frame) is UNDER THE KEYBOARD \(k.frame)"); shot("under-keyboard"); return false
+        }
         e.tap()
         note("pressed «\(name)»")
         return true
@@ -486,13 +492,21 @@ final class AuditTests: XCTestCase {
         let shown = k.waitForExistence(timeout: 4)
         var line = "KEYBOARD at \(tag): shown \(shown)"
         if shown { line += ", its frame \(k.frame)" }
-        line += ", the field \(field.frame) can be touched \(field.isHittable)"
+        let top = shown ? k.frame.minY : cur.frame.maxY
+        line += ", the field \(field.frame) \(field.frame.maxY <= top ? "above" : "COVERED BY") the keyboard"
         if let next = next {
             let b = control(next)
-            line += b.exists ? ", «\(next)» \(b.frame) can be touched \(b.isHittable)" : ", «\(next)» is not there"
+            line += b.exists ? ", «\(next)» \(b.frame) \(b.frame.maxY <= top ? "above" : "COVERED BY") the keyboard" : ", «\(next)» is not there"
         }
         note(line)
         shot("keyboard-\(tag)")
+    }
+
+    /// There, and not under the keyboard: XCUITest calls a covered button touchable.
+    private func free(_ e: XCUIElement) -> Bool {
+        guard e.exists, e.isHittable else { return false }
+        let k = cur.keyboards.firstMatch
+        return !(k.exists && k.frame.minY < e.frame.midY)
     }
 
     private func hideKeyboard() {

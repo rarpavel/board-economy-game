@@ -44,6 +44,7 @@ jobs:
           nohup node packages/client/e2e-phone/stand.ts > /tmp/a5/stand.log 2>&1 &
           for _ in $(seq 120); do curl -sf -o /dev/null http://localhost:4179 && break; sleep 2; done
           curl -sf -o /dev/null http://localhost:4179 || { tail -30 /tmp/a5/stand.log; exit 1; }
+          for _ in $(seq 60); do curl -sf -o /dev/null http://localhost:2567/healthz && break; sleep 2; done
           nohup node packages/client/e2e-phone/audit-friend.ts > /tmp/a5/friend.log 2>&1 &
       - name: Simulator
         run: |
@@ -63,7 +64,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project tools/ios-audit/Audit.xcodeproj -scheme Audit -destination "id=$d" \
             -derivedDataPath build 2>&1 | tee /tmp/a5/build.log | tail -30
-          tail -3 /tmp/a5/friend.log
+          head -c 1500 /tmp/a5/friend.log
       - name: Safari
         if: ${{ !cancelled() }}
         run: |
