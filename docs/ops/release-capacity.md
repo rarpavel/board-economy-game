@@ -2,6 +2,32 @@
 
 What to do when the server fills up, and what a bigger one gives: [capacity.md](capacity.md). After a run that changes the capacity, change `MATCH_CAPACITY` (`packages/server/src/capacity.ts`).
 
+## Release run, 29–30.12.2026: 100 matches pass as a step, the two hours are red in two places
+
+Run [52636827858](https://github.com/rarpavel/board-economy-game/actions/runs/52636827858) (23:27–02:26 UTC), server build `13b4ca42`, with everything listed under 29.12 below, on the live limits (Postgres 1 core, a slot 2). Generator: a GitHub runner, 133 ms to the VPS on a warm connection. Full report: comment on #127. No limit was changed.
+
+| Matches | Sockets | Action, server p95 / p99 ms | Journal write p95 ms | HTTP p95 on the server, ms | Loop lag p99 peak ms | Server CPU, % of one core | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 25 | 53 | 10 / 22 | 23 | 60 | 23 | 10 | pass |
+| 50 | 105 | 10 / 19 | 23 | 61 | 23 | 14 | pass |
+| 100 | 210 | 9 / 17 | 24 | 63 | 33 | 23 | pass |
+| 200 | 420 | 9 / 18 | 36 | 167 | 60 | 38 | fail: loop lag > 50 |
+
+| Phase, 100 matches for 2 h | Result | Numbers |
+| --- | --- | --- |
+| Soak | fail: loop lag p99 86 ms > 50 | 629 of 629 matches finished, 87 623 actions, client p95 143 ms with 133 of network, HTTP p95 218 ms on the server, memory +0.1% |
+| Spike +50 | pass | client p95 147 ms at 150 matches, 142 before |
+| Deploy | fail: HTTP p95 403 ms > 300 in its 3 minutes | 0 dropped sockets, 175 calls, about 150 matches on the machine then |
+| Restart (kill -9) | pass | 210 of 210 clients back, p95 17.2 s |
+
+0 matches lost, 0 HTTP errors.
+
+- **Against 22.12 and 29.12:** 200 matches had HTTP p95 of 22 s, now 167 ms; journal write p95 there 381 → 36 ms. The database is no longer what gives first. 100 matches fail no rule as a step for the first time.
+- **What gives first now** is the one Node process pausing: over the limit at 200 as a step, and at times in the soak. Players hardly see it: actions stay at 9–10 ms at p95 on every step.
+- **Where the soak goes over** (`release-timeline.tsv`): mostly with 123–150 matches on one process, in the spike and just after it; the 86 ms came at 1581 s, while the spike was adding matches (131 on the process). With 90 or more on one process, before the spike and after the old slot was gone (300–1500 s and 3700–6300 s), 2 of 563 samples are over 50 ms (51.0 and 55.8), p95 33–35 ms; one more, 67.5 ms, came 20 s after the kill -9, where the rule is not applied. What the process did in those samples is not known: match ends are not in most of them.
+- **Where the deploy goes over**: the first calls after the switch, 22–26 s into it, on a process that has just started: friends, inbox and items at 390–500 ms. In its first 30 s p95 is 438 ms, in the rest 356 ms, against 227 ms before it with the same matches. A cold process is the likely cause, not a proven one; 175 calls are few.
+- **`MATCH_CAPACITY` = 70**: the largest passing step less 30 %, the report's own figure. Not 100: even without the spike the soak went over the lag rule twice there. 70 has had no run of its own.
+
 ## Release run, 28–29.12.2026: red in two places
 
 Run [52408383714](https://github.com/rarpavel/board-economy-game/actions/runs/52408383714) (23:27–02:22 UTC), plan `release` with the fixes listed under 27.12 below. Generator: a GitHub runner, 99 ms to the VPS on a warm connection. Full report: comment on #127. No limit was changed.
@@ -37,14 +63,14 @@ Server = duration in the load stack's Caddy log; generator = the report, network
 - The 160 five-second samples over 40 ms (of 1350) hold 1.26 match ends each, against 0.39 on average.
 - At the end of a match the whole journal was replayed twice in one go, for the profile and for the results' role line, and every other match of the process waited.
 
-### Changed after this run, not measured on the VPS yet
+### Changed after this run
 1. One statement per journal write instead of five round trips (#1024); hub indexes and fewer queries (#1023).
 2. Match results in 5 ms slices, batched socket writes, a cheaper state copy (#1031). Locally, with #1024 and #1031 together, 100 accelerated matches that end close together: event-loop stalls of 10 ms and more 113 → 12, lag p99 peak 23.6 → 16.4 ms.
 3. The generator lets the last matches end on their own time (#1036).
 4. The HTTP limit reads the time on the server: every call carries an id, and its duration comes from the load stack's Caddy access log. A run whose log misses more than 1% of the calls fails as not measured.
 5. More room for the database and for a slot, and a cheaper move write (З882, below).
 
-## Database limit and move write, 29.12.2026 (З882): measured locally, not on the VPS yet
+## Database limit and move write, 29.12.2026 (З882): measured locally; on the VPS in the run above
 
 Local Docker, 100 accelerated matches (`ROOM_TIME_SCALE=0.2`, `--think 400-1600`, about 135 moves written a second), 170 s with everyone playing and match ends in it. This machine's cores are faster than the VPS's, so Postgres got a smaller limit: 0.17 of a core stands for the live 0.5 and 0.34 for 1.
 
