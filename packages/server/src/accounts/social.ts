@@ -1,7 +1,8 @@
 /**
  * Google, Apple and Discord in the browser (#109 decisions 2 and 7, UX v2 §4.3 «Прив'язка входу»). The web client is
- * on another site and keeps its session in a bearer token, so Better Auth's OAuth cookies (the state cookie, the new
- * session) live only on this server's own site. Four steps carry the flow across:
+ * on another origin of the same site (or on this one, З331) and keeps its session in a bearer token, so Better Auth's
+ * OAuth cookies (the state cookie, the new session) live only on this server's own site. Four steps carry the flow
+ * across:
  * - `POST /api/account/social/start` (bearer) `{ provider, intent: 'link' | 'signIn', popup }` → `{ ticket }`: one use,
  *   2 minutes. `link` adds the provider to the signed-in player (a guest becomes the account, same id); `signIn`
  *   reaches the provider's existing account and, from a guest, merges the guest into it (D165). 401 no session, 403
@@ -16,6 +17,7 @@
  *   `signIn` it reads the new session from its cookie, merges the guest, forgets the cookie and hands the token over
  *   through a one-use code. It ends on `{origin}/auth-return.html#social=<result>[&code=][&popup=1]`.
  * - `POST /api/account/social/claim` `{ code }` → `{ token }` (one use, 10 minutes; 404 otherwise).
+ * One flow lives in one browser (З1130): `go` leaves it a cookie, and `done` and a browser's `claim` go on only with it.
  * Results: `linked`, `signedIn` (with `code`), `exists` (the login has another account: «Цей вхід уже має акаунт…»,
  * then `signIn`), `otherAccount` (the same for an account, which is never merged; also an account's `signIn` that
  * reaches another account: an account re-confirms itself, e.g. before «Видалити акаунт», and never switches here), `noAccount` (sign-up is off),
@@ -24,6 +26,7 @@
 import { randomInt } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { parseCookies } from 'better-auth/cookies';
 import { AUTH_BASE_PATH, trustedOrigins, type GameAuth } from '../auth/auth.ts';
 import type { LoginProvider } from '../auth/logins.ts';
 import { keepSessionCookie } from '../auth/session-cookie.ts';
@@ -78,6 +81,8 @@ export interface SocialDeps {
   readonly onLinked?: OnLinked;
 }
 
+type GameAuthCookie = Awaited<GameAuth['$context']>['authCookies']['sessionToken'];
+
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const SECRET_LENGTH = 32;
 /** 32 of 62 characters (≈190 bits) from the CSPRNG. */
@@ -115,8 +120,10 @@ const Handoff = z.object({
   origin: z.string(),
   /** Absent in a hand-off written by a server from before З491 (10 minutes at most). */
   provider: Provider.optional(),
+  /** З1130: the flow cookie of the browser that began it. Absent in one from an older server: such a flow is refused. */
+  browser: z.string().optional(),
 });
-const Claim = z.object({ token: z.string() });
+const Claim = z.object({ token: z.string(), browser: z.string().optional() });
 
 export function bearer(req: IncomingMessage): Headers {
   const headers = new Headers();
@@ -251,6 +258,24 @@ export async function take<T>(
   }
 }
 
+/** З1130: the cookie that keeps a flow in the browser that began it, with the attributes of Better Auth's own. */
+async function flowCookie(auth: GameAuth): Promise<{ name: string; line: (v: string) => string }> {
+  const ctx = await auth.$context;
+  // From `go` to the claim: the hand-off and the claim code can each take their whole time.
+  const c = ctx.createAuthCookie('social_flow', { maxAge: (2 * SOCIAL_TTL_MS) / 1000 });
+  return {
+    name: c.name,
+    line: (value) =>
+      cookieLine(c.name, value, value === '' ? 0 : (c.attributes.maxAge ?? 0), c.attributes),
+  };
+}
+
+/** The flow cookie of the request; null = none. */
+async function flowOf(auth: GameAuth, req: IncomingMessage): Promise<string | null> {
+  const value = parseCookies(req.headers.cookie ?? '').get((await flowCookie(auth)).name);
+  return value === undefined || value === '' ? null : value;
+}
+
 export async function handleSocialStart(
   deps: SocialDeps,
   req: IncomingMessage,
@@ -349,6 +374,7 @@ export async function handleSocialGo(
     const cookieGuest = kept?.user.isAnonymous === true ? kept.user.id : null;
     const base = baseOf(req, deps.baseURL);
     const handoff = socialSecret();
+    const browser = socialSecret();
     await put(
       deps.auth,
       HANDOFF(handoff),
@@ -359,6 +385,7 @@ export async function handleSocialGo(
         popup: t.popup,
         origin,
         provider: t.provider,
+        browser,
       },
       SOCIAL_TTL_MS,
       now,
@@ -390,7 +417,10 @@ export async function handleSocialGo(
       console.error('social go refused', r.status);
       return redirect(res, returnURL(origin, 'failed', t.popup));
     }
-    return redirect(res, out.url, r.headers.getSetCookie());
+    return redirect(res, out.url, [
+      ...r.headers.getSetCookie(),
+      (await flowCookie(deps.auth)).line(browser),
+    ]);
   } catch (e) {
     console.error('social go failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
@@ -402,10 +432,18 @@ export async function handleSocialGo(
 async function forgetCookie(auth: GameAuth): Promise<string> {
   const ctx = await auth.$context;
   const c = ctx.authCookies.sessionToken;
-  const a = c.attributes;
+  return cookieLine(c.name, '', 0, c.attributes);
+}
+
+function cookieLine(
+  name: string,
+  value: string,
+  maxAge: number,
+  a: GameAuthCookie['attributes'],
+): string {
   return [
-    `${c.name}=`,
-    'Max-Age=0',
+    `${name}=${value}`,
+    `Max-Age=${maxAge}`,
     `Path=${a.path ?? '/'}`,
     ...(a.secure === true ? ['Secure'] : []),
     ...(a.httpOnly === true ? ['HttpOnly'] : []),
@@ -467,6 +505,9 @@ export async function handleSocialDone(
     const h = id.success ? await take(deps.auth, HANDOFF(id.data), Handoff, now) : null;
     // Without the hand-off there is no trusted origin to go back to.
     if (h === null) return send(res, 404);
+    // З1130: the address of another browser's flow ends here, before anything is read or changed.
+    if (h.browser === undefined || h.browser !== (await flowOf(deps.auth, req)))
+      return redirect(res, returnURL(h.origin, 'failed', h.popup));
     const error = url.searchParams.get('error');
     const back = (result: SocialResult, cookies: string[] = [], code: string | null = null): void =>
       redirect(res, returnURL(h.origin, result, h.popup, code), cookies);
@@ -483,13 +524,27 @@ export async function handleSocialDone(
     const result = await settleSignIn(deps, h, session);
     if (result !== 'signedIn') return back(result, cookies);
     const code = socialSecret();
-    await put(deps.auth, CLAIM(code), { token: session.session.token }, SOCIAL_TTL_MS, now);
+    await put(
+      deps.auth,
+      CLAIM(code),
+      { token: session.session.token, browser: h.browser },
+      SOCIAL_TTL_MS,
+      now,
+    );
     return back('signedIn', cookies, code);
   } catch (e) {
     console.error('social done failed', (e as Error).message);
     if (!res.headersSent) send(res, 500);
     else res.end();
   }
+}
+
+/** Every browser names itself `Mozilla/…`; `Sec-Fetch-Site` comes from those of 2023 and later. */
+function fromBrowser(req: IncomingMessage): boolean {
+  return (
+    req.headers['sec-fetch-site'] !== undefined ||
+    /^Mozilla\//i.test(req.headers['user-agent'] ?? '')
+  );
 }
 
 export async function handleSocialClaim(
@@ -510,9 +565,14 @@ export async function handleSocialClaim(
     if (code === null) return send(res, 400);
     const c = await take(deps.auth, CLAIM(code), Claim, (deps.now ?? Date.now)());
     if (c === null) return send(res, 404);
+    // З1130: a browser's claim needs the cookie of its flow.
+    const flow = await flowOf(deps.auth, req);
+    if ((flow !== null || fromBrowser(req)) && (c.browser === undefined || c.browser !== flow))
+      return send(res, 404);
     // З331: `done` forgets the cookie Better Auth set during the provider's redirects, before the device has taken the
     // session (it may never claim it, or the session is ended there); the page that claims the token keeps it (З330).
     await keepSessionCookie(deps.auth, req, res, c.token);
+    res.appendHeader('set-cookie', (await flowCookie(deps.auth)).line(''));
     return send(res, 200, { token: c.token });
   } catch (e) {
     console.error('social claim failed', (e as Error).message);

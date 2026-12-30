@@ -66,7 +66,12 @@ export class AccountApi {
     this.fetchFn = fetchFn;
   }
 
-  private async call(path: string, method: string, body?: unknown): Promise<Response | null> {
+  private async call(
+    path: string,
+    method: string,
+    body?: unknown,
+    init: Pick<RequestInit, 'credentials'> = {},
+  ): Promise<Response | null> {
     const fetchFn = this.fetchFn;
     const token = await this.tokens.get();
     const headers: Record<string, string> = {};
@@ -74,6 +79,7 @@ export class AccountApi {
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     try {
       return await fetchFn(`${this.endpoint}${path}`, {
+        ...init,
         method,
         headers,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -247,9 +253,17 @@ export class AccountApi {
     return { refused: 'failed' };
   }
 
-  /** The token of a provider sign-in, by its one-use code; kept as this device's session. */
+  /**
+   * The token of a provider sign-in, by its one-use code; kept as this device's session. The server gives it only with
+   * the cookie of the flow (З1130), sent also when the page and the server have different addresses (`pnpm dev`).
+   */
   async claimSocial(code: string): Promise<boolean> {
-    const res = await this.call('/api/account/social/claim', 'POST', { code });
+    const res = await this.call(
+      '/api/account/social/claim',
+      'POST',
+      { code },
+      { credentials: 'include' },
+    );
     if (res === null || !res.ok) return false;
     const token = tokenOf(await res.json().catch(() => null));
     if (token === null) return false;
