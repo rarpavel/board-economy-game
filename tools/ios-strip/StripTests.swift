@@ -14,7 +14,7 @@ final class StripTests: XCTestCase {
         for x in ["xmark.circle.fill", "Continue", "Close"] { _ = tap([x], in: safari, 3) }
         shot("warm")
     }
-    func test2Light() { onboard("Light", 4173); walk("Light", "Грати", "Профіль", "Почати з ботами") }
+    func test2Old() { onboard("Old", 4173); walk("Old", "Грати", "Профіль", "Почати з ботами") }
     func test3Dark() { onboard("Dark", 4175); walk("Dark", "Грати", "Профіль", "Почати з ботами") }
 
     private func onboard(_ name: String, _ port: Int) { steps(name, port); press("Далі"); sleep(8); shot("\(name)-4-hub") }
@@ -25,8 +25,13 @@ final class StripTests: XCTestCase {
         if role.waitForExistence(timeout: 3), role.isHittable { role.tap() }
         sleep(12); shot("\(name)-8-match")
         // WebKit gives a button with aria-haspopup as «other», which press() leaves out.
+        for i in 1...4 {
+            guard tap(["Меню"], in: web, 10) else { return fail("no Меню", web) }
+            sleep(4); shot("\(name)-9-menu\(i)")
+            _ = tap(["Закрити меню"], in: web, 5); sleep(2)
+        }
         guard tap(["Меню"], in: web, 10) else { return fail("no Меню", web) }
-        sleep(3); shot("\(name)-10-menu"); tree(web, "\(name)-menu")
+        sleep(6); shot("\(name)-10-menu"); tree(web, "\(name)-menu")
         pressLast("Здатися"); sleep(3); shot("\(name)-11-confirm")
         pressLast("Здатися"); sleep(4); shot("\(name)-12-results-early")
         sleep(14); shot("\(name)-13-results"); tree(web, "\(name)-results")

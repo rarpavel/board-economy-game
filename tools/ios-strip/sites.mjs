@@ -16,8 +16,10 @@ const TYPES = {
 const [root, log] = process.argv.slice(2);
 const HUB = { 'rl.onboarded': '1' };
 const WATER = 'html,body{background:#4c9a9f!important}';
+// The results as they were: a gradient and no plain colour.
+const OLD = `<style>.results{background:linear-gradient(color-mix(in srgb,var(--espresso) 94%,transparent),color-mix(in srgb,var(--espresso) 97%,transparent))!important}</style>`;
 const SITES = [
-  ['Light', 4173, 'after', {}],
+  ['Old', 4173, 'after', { 'rl.theme': 'dark' }, OLD],
   ['Dark', 4175, 'after', { 'rl.theme': 'dark' }],
   ['Hub', 4179, 'after', HUB],
   ['Space', 4180, 'after', { ...HUB, 'rl.roomSkin': 'skin.space' }],
