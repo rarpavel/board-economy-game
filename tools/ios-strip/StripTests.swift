@@ -25,13 +25,10 @@ final class StripTests: XCTestCase {
         if role.waitForExistence(timeout: 3), role.isHittable { role.tap() }
         sleep(12); shot("\(name)-8-match")
         // WebKit gives a button with aria-haspopup as «other», which press() leaves out.
-        for i in 1...4 {
-            guard tap(["Меню"], in: web, 10) else { return fail("no Меню", web) }
-            sleep(4); shot("\(name)-9-menu\(i)")
-            _ = tap(["Закрити меню"], in: web, 5); sleep(2)
-        }
         guard tap(["Меню"], in: web, 10) else { return fail("no Меню", web) }
-        sleep(6); shot("\(name)-10-menu"); tree(web, "\(name)-menu")
+        // «Іде „Запас“» comes over the open menu when the turn's own time ends: that is when the strip takes the shade.
+        for i in 1...9 { sleep(5); shot("\(name)-9-menu\(i)") }
+        shot("\(name)-10-menu"); tree(web, "\(name)-menu")
         pressLast("Здатися"); sleep(3); shot("\(name)-11-confirm")
         pressLast("Здатися"); sleep(4); shot("\(name)-12-results-early")
         sleep(14); shot("\(name)-13-results"); tree(web, "\(name)-results")

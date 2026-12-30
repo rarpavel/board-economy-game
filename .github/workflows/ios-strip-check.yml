@@ -55,5 +55,5 @@ jobs:
           mkdir -p shots
           [ -d shots/r.xcresult ] && xcrun xcresulttool export attachments --path shots/r.xcresult --output-path shots/r
           rm -rf shots/r.xcresult
-          zip -qr results4-${{ matrix.os }}.zip shots
-          gh release upload apps-trial --clobber results4-${{ matrix.os }}.zip
+          zip -qr results5-${{ matrix.os }}.zip shots
+          gh release upload apps-trial --clobber results5-${{ matrix.os }}.zip
