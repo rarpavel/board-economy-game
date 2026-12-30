@@ -70,7 +70,9 @@ describe('age step with an account cookie (З370, D631)', () => {
       'POST /api/auth/sign-out',
       'POST /api/auth/sign-in/anonymous',
     ]);
-    expect(s.signIns).toEqual([{ minorUntil: '2031-05-01' }]);
+    expect(s.signIns).toEqual([
+      { minorUntil: '2031-05-01', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    ]);
     expect(store.value).toBe('teen');
     expect(nick).toBe('Новий 1');
     expect(restored).toBe(false);
