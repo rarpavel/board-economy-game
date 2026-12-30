@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
@@ -22,6 +22,9 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: The newest Xcode 26 on the older machine
+        if: matrix.os == 'macos-15'
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - name: Both builds, server, sites
         run: |
           mkdir -p shots sites
