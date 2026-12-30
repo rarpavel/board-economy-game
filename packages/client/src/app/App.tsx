@@ -120,6 +120,7 @@ import {
 import { RematchHold, RematchWait } from '../screens/RematchWait.tsx';
 import { FriendsApi, type Friend } from '../net/friends.ts';
 import { useOnline } from '../net/online.ts';
+import { watchTimeZone } from '../net/timeZone.ts';
 import { OnlineSay } from '../plan/OnlineSay.tsx';
 import { Banner } from '../ui/index.ts';
 import { ConfirmModal } from '../ui/overlay/index.ts';
@@ -225,6 +226,8 @@ export function App({
   useEffect(() => installAudio(document, audio(), soundStore()), []);
   // Scenario audit r2 group 6 H-1: a session deleted or moved elsewhere starts this device over, not a silent guest.
   useEffect(() => watchSession(), []);
+  // Spec §25 З1062: a player who already exists tells where the device is, for the quiet hours of notices.
+  useEffect(() => watchTimeZone(ENDPOINT, TOKENS), []);
   // Sound audit r2 L2 (D400): «Без анімацій» and «Швидкі» rule the sound in the hub and menus too, not from a match on.
   useEffect(() => {
     audio().setMode(motion.mode);
