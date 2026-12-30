@@ -48,6 +48,9 @@ const server = spawn('node', [join(root, '..', 'server', 'src', 'main.ts')], {
       'base64url',
     ),
     VAPID_SUBJECT: 'https://play.rollisle.com',
+    // The code of the sign-in letter is read from the server here, as the e2e-db tests do.
+    NODE_ENV: 'development',
+    DEV_EMAIL_CODES: '1',
   },
 });
 server.on('exit', (code) => process.exit(code ?? 1));

@@ -6,9 +6,8 @@ on:
   schedule:
     - cron: '20 11 * * 2'
   workflow_dispatch:
-concurrency:
-  group: phones-iphone-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [claude/project-thread-bu9ziu]
 permissions:
   contents: read
 jobs:
@@ -24,8 +23,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   safari:
     needs: free
-    if: needs.free.outputs.private == 'false'
-    runs-on: macos-26
+    if: needs.free.outputs.private == 'false' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[iphone]'))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -47,6 +50,7 @@ jobs:
             if (!phones[0]) throw new Error("no iPhone simulator");
             console.log(phones[0].udid);')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcodebuild -version; xcrun simctl list runtimes
           xcrun simctl boot "$device"
           nohup node packages/client/e2e-phone/stand.ts > packages/client/test-results/iphone/stand.log 2>&1 &
           xcrun simctl bootstatus "$device"
@@ -68,19 +72,5 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: phone-iphone
+          name: phone-iphone-${{ matrix.os }}
           path: packages/client/test-results/iphone/
-  shots:
-    needs: safari
-    if: ${{ !cancelled() && needs.safari.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: phones
-      - run: zip -qr phones-iphone.zip phones && gh release upload apps-trial --clobber phones-iphone.zip
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}

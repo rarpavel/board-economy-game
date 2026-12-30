@@ -6,13 +6,13 @@ on:
   schedule:
     - cron: '40 9 * * 2' # daytime in Kyiv: a notice is dropped in the quiet hours
   workflow_dispatch:
-concurrency:
-  group: phones-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [claude/project-thread-bu9ziu]
 permissions:
   contents: read
 jobs:
   android:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[android]')
     strategy:
       fail-fast: false
       matrix:
@@ -89,22 +89,3 @@ jobs:
         with:
           name: phone-${{ matrix.scenario }}
           path: packages/client/test-results/phone/
-  shots:
-    needs: android
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: phones
-      # Beside the other trial pictures (apps.yml).
-      - run: |
-          zip -qr phones.zip phones
-          gh release view apps-trial > /dev/null 2>&1 ||
-            gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
-          gh release upload apps-trial --clobber phones.zip
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
