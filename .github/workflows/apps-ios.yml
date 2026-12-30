@@ -15,13 +15,16 @@ on:
   push:
     branches: [claude/project-thread-bu9ziu]
 permissions:
-  contents: read
+  contents: write # the pictures go to the draft release
 env:
   # The simulator reaches this Mac as localhost.
   VITE_SERVER_URL: http://localhost:2567
   SITE: http://localhost:4173
 jobs:
   iphone:
+    concurrency:
+      group: a5-apps-ios-one
+      cancel-in-progress: true
     # Xcode 26: the `xcode-27` Macs were busy for hours, and a job that waits 15 minutes for one is dropped.
     if: github.event_name != 'push' || contains(github.event.head_commit.message, '[app-ios]')
     runs-on: macos-26
@@ -160,3 +163,10 @@ jobs:
         with:
           name: ios-shots
           path: shots/
+      - name: Keep the pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd shots && zip -qr "$RUNNER_TEMP/a5-app-ios.zip" .) && gh release upload apps-trial --clobber "$RUNNER_TEMP/a5-app-ios.zip"

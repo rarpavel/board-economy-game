@@ -9,7 +9,7 @@ on:
   push:
     branches: [claude/project-thread-bu9ziu]
 permissions:
-  contents: read
+  contents: write # the pictures go to the draft release
 jobs:
   # A Mac is free only for a public repository; a scheduled run's event may not say which it is, so GitHub is asked.
   free:
@@ -22,6 +22,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   safari:
+    concurrency:
+      group: a5-phones-iphone-${{ matrix.os }}
+      cancel-in-progress: true
     needs: free
     if: needs.free.outputs.private == 'false' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[iphone]'))
     strategy:
@@ -74,3 +77,10 @@ jobs:
         with:
           name: phone-iphone-${{ matrix.os }}
           path: packages/client/test-results/iphone/
+      - name: Keep the pictures
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd packages/client/test-results/iphone && zip -qr "$RUNNER_TEMP/a5-safari-${{ matrix.os }}.zip" .) && gh release upload apps-trial --clobber "$RUNNER_TEMP/a5-safari-${{ matrix.os }}.zip"
