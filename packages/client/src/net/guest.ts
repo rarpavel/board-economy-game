@@ -7,6 +7,7 @@
  * after 7 days away) is the same player: the sign-in takes that session back instead of a new guest, which the server
  * refuses for a signed-in cookie. The cookie never travels cross-site, so other setups are unchanged.
  */
+import { deviceTimeZone } from './timeZone.ts';
 import type { TokenStore } from './token-store.ts';
 
 /** The token of Better Auth's anonymous sign-in answer: printable ASCII, bounded; anything else is a failure. */
@@ -136,18 +137,6 @@ async function dropCookieSession(endpoint: string, fetchFn: typeof fetch): Promi
     await fetchFn(`${endpoint}/api/auth/sign-out`, { method: 'POST' });
   } catch {
     // Offline: the sign-in after it says so.
-  }
-}
-
-/**
- * Where this device is (issue 109 decision 6, spec §25 З1060): the server counts the quiet hours of notices and the player's
- * week in it, and takes Kyiv's time when it is not told. Null when the browser does not say.
- */
-function deviceTimeZone(): string | null {
-  try {
-    return new Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
   }
 }
 
