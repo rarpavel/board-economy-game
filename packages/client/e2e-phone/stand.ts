@@ -40,7 +40,8 @@ const server = spawn('node', [join(root, '..', 'server', 'src', 'main.ts')], {
   env: {
     ...process.env,
     PORT: new URL(API).port,
-    WEB_ORIGIN: SITE,
+    // SITE_PORTS: the same game at several addresses of this machine, a new player at each; any of them may sign in then.
+    ...(process.env['SITE_PORTS'] === undefined ? { WEB_ORIGIN: SITE } : {}),
     BETTER_AUTH_SECRET: process.env['BETTER_AUTH_SECRET'] ?? randomBytes(32).toString('base64url'),
     VAPID_PUBLIC_KEY: vapid.getPublicKey('base64url'),
     // A key with a leading zero byte comes out shorter.
@@ -71,22 +72,35 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
-createServer((req, res) => {
-  void (async () => {
-    const path = normalize(join(out, decodeURIComponent(new URL(req.url ?? '/', SITE).pathname)));
-    // Any address of the game is its one page, as on the site.
-    const file =
-      path.startsWith(out + sep) && extname(path) !== '' && existsSync(path)
-        ? path
-        : join(out, 'index.html');
-    res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
-    res.setHeader(
-      'Cache-Control',
-      file.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
-    );
-    res.end(await readFile(file));
-  })().catch(() => {
-    res.statusCode = 500;
-    res.end();
-  });
-}).listen(Number(new URL(SITE).port), () => console.log(`the game is at ${SITE}`));
+const ports = (process.env['SITE_PORTS'] ?? new URL(SITE).port).split(',').map(Number);
+/** What a port adds to the page before the game starts (a walk with the game's own theme already chosen). */
+const before: Readonly<Record<string, string>> = JSON.parse(process.env['SITE_BEFORE'] ?? '{}') as Record<string, string>;
+for (const port of ports)
+  createServer((req, res) => {
+    void (async () => {
+      const path = normalize(join(out, decodeURIComponent(new URL(req.url ?? '/', SITE).pathname)));
+      // Any address of the game is its one page, as on the site.
+      const file =
+        path.startsWith(out + sep) && extname(path) !== '' && existsSync(path)
+          ? path
+          : join(out, 'index.html');
+      res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
+      res.setHeader(
+        'Cache-Control',
+        file.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
+      );
+      let body: Buffer | string = await readFile(file);
+      // Each address is its own icon on the Home Screen.
+      if (ports.length > 1 && file.endsWith('manifest.webmanifest'))
+        body = body.toString().replaceAll('"Rollisle"', `"P${port}"`);
+      if (ports.length > 1 && file.endsWith('index.html'))
+        body = body
+          .toString()
+          .replace('<title>Rollisle<', `<title>P${port}<`)
+          .replace('<head>', `<head>${before[String(port)] ?? ''}`);
+      res.end(body);
+    })().catch(() => {
+      res.statusCode = 500;
+      res.end();
+    });
+  }).listen(port, () => console.log(`the game is at http://localhost:${port}`));

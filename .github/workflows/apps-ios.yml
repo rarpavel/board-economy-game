@@ -12,9 +12,8 @@ on:
   schedule:
     - cron: '20 5 * * 1' # the client moves on without touching apps/ios
   workflow_dispatch:
-concurrency:
-  group: apps-ios-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [claude/project-thread-bu9ziu]
 permissions:
   contents: read
 env:
@@ -24,6 +23,7 @@ env:
 jobs:
   iphone:
     # Xcode 26: the `xcode-27` Macs were busy for hours, and a job that waits 15 minutes for one is dropped.
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[app-ios]')
     runs-on: macos-26
     timeout-minutes: 60
     outputs:
@@ -160,25 +160,3 @@ jobs:
         with:
           name: ios-shots
           path: shots/
-  file:
-    # Runs none of the pull request's code: the pictures go beside the other trial builds (docs/ops/apps.md).
-    needs: iphone
-    if: ${{ !cancelled() && needs.iphone.outputs.shots == 'yes' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write # the draft release
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: ios-shots
-          path: shots
-      - run: |
-          set -euo pipefail
-          zip -qr ios-shots.zip shots
-          gh release view apps-trial > /dev/null 2>&1 ||
-            gh release create apps-trial --draft --title 'Trial apps (draft)' --notes 'Built by apps.yml; docs/ops/apps.md.'
-          gh release upload apps-trial --clobber ios-shots.zip

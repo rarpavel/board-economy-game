@@ -1,0 +1,91 @@
+# On this branch only; not for main. A walk over the game in the iPhone simulator with real touches (tools/ios-audit).
+name: Virtual iPhone touches
+on:
+  push:
+    branches: [claude/project-thread-bu9ziu]
+permissions:
+  contents: read
+jobs:
+  touches:
+    if: contains(github.event.head_commit.message, '[touches]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5433/rollisle
+      SITE_PORTS: 4173,4174,4175,4176,4177,4178,4179
+      SITE_BEFORE: '{"4178":"<script>localStorage.setItem(\"rl.theme\",\"dark\")</script>"}'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install chromium
+        timeout-minutes: 12
+      - name: Database
+        run: |
+          mkdir -p /tmp/a5/shots /tmp/a5/trees /tmp/a5/cmd
+          PG=$(ls -d "$(brew --prefix)"/opt/postgresql@* 2> /dev/null | sort -V | tail -1 || true)
+          if [ -z "$PG" ]; then brew install postgresql@17 > /tmp/a5/brew-pg.log 2>&1; PG="$(brew --prefix)/opt/postgresql@17"; fi
+          echo "$PG"
+          "$PG/bin/initdb" -D /tmp/pg -U postgres -A trust > /tmp/a5/pg.log 2>&1
+          "$PG/bin/pg_ctl" -D /tmp/pg -l /tmp/a5/pg-server.log -o "-p 5433" -w start
+          "$PG/bin/createdb" -h localhost -p 5433 -U postgres rollisle
+          pnpm --filter @rollisle/server db:migrate
+      - name: Game and friend
+        run: |
+          nohup node packages/client/e2e-phone/stand.ts > /tmp/a5/stand.log 2>&1 &
+          for _ in $(seq 120); do curl -sf -o /dev/null http://localhost:4179 && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:4179 || { tail -30 /tmp/a5/stand.log; exit 1; }
+          nohup node packages/client/e2e-phone/audit-friend.ts > /tmp/a5/friend.log 2>&1 &
+      - name: Simulator
+        run: |
+          xcodebuild -version | tee /tmp/a5/versions.log; xcrun simctl list runtimes | tee -a /tmp/a5/versions.log
+          brew list xcodegen > /dev/null 2>&1 || brew install xcodegen > /tmp/a5/brew.log 2>&1
+          (cd tools/ios-audit && xcodegen)
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          d=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0));
+            const v = (r) => Number(/iOS-(\d+)/.exec(r)?.[1] ?? 0);
+            const p = Object.keys(devices).filter((r) => r.includes("iOS")).sort((a, b) => v(b) - v(a))
+              .flatMap((r) => devices[r]).filter((x) => /^iPhone \d+ Pro$/.test(x.name));
+            console.log(p[0].udid, p[0].name);' | tee -a /tmp/a5/versions.log | cut -d' ' -f1)
+          echo "DEVICE=$d" >> "$GITHUB_ENV"
+          xcrun simctl boot "$d"; xcrun simctl bootstatus "$d"
+          xcrun simctl ui "$d" appearance light || true
+          set -o pipefail
+          xcodebuild build-for-testing -project tools/ios-audit/Audit.xcodeproj -scheme Audit -destination "id=$d" \
+            -derivedDataPath build 2>&1 | tee /tmp/a5/build.log | tail -30
+          tail -3 /tmp/a5/friend.log
+      - name: Safari
+        if: ${{ !cancelled() }}
+        run: |
+          for t in test1Safari test2Link test3SignIn; do
+            xcodebuild test-without-building -project tools/ios-audit/Audit.xcodeproj -scheme Audit -destination "id=$DEVICE" \
+              -derivedDataPath build -only-testing:AuditTests/AuditTests/$t > /tmp/a5/$t.log 2>&1 || true
+            grep -E "^A5 |error:|Test Case" /tmp/a5/$t.log | tail -80
+          done
+      - name: Icon
+        if: ${{ !cancelled() }}
+        run: |
+          for t in test4IconLight test5IconDark; do
+            xcodebuild test-without-building -project tools/ios-audit/Audit.xcodeproj -scheme Audit -destination "id=$DEVICE" \
+              -derivedDataPath build -only-testing:AuditTests/AuditTests/$t > /tmp/a5/$t.log 2>&1 || true
+            grep -E "^A5 |error:|Test Case" /tmp/a5/$t.log | tail -60
+          done
+      - name: Icon on a dark phone
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun simctl ui "$DEVICE" appearance dark; sleep 10
+          xcodebuild test-without-building -project tools/ios-audit/Audit.xcodeproj -scheme Audit -destination "id=$DEVICE" \
+            -derivedDataPath build -only-testing:AuditTests/AuditTests/test6IconDarkPhone > /tmp/a5/test6.log 2>&1 || true
+          grep -E "^A5 |error:|Test Case" /tmp/a5/test6.log | tail -60
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: touches-${{ matrix.os }}
+          path: /tmp/a5/

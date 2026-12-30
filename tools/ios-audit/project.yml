@@ -1,0 +1,13 @@
+name: Audit
+options: { bundleIdPrefix: com.ralevio.audit, deploymentTarget: { iOS: '18.0' } }
+targets:
+  AuditTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AuditTests.swift]
+    settings:
+      { base: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: 5.0 } }
+schemes:
+  Audit:
+    build: { targets: { AuditTests: [test] } }
+    test: { targets: [AuditTests] }
