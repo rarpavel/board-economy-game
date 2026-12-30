@@ -476,10 +476,42 @@ export function releaseMarkdown(d: ReleaseData, phases: readonly PhaseResult[]):
     '',
     'Client numbers are seen from the generator and include the network (networkMs = median of plain calls before the load).',
     '',
+    ...lagLines(d),
     ...httpLines(d),
     ...dropLines(d),
   ];
   return lines.join('\n');
+}
+
+/** When and on which slot the event loop paused longest, with what went on then (timeline.tsv: all). */
+export function lagLines(d: ReleaseData): string[] {
+  const samples = d.rows.flatMap((r, i) =>
+    r.slots.flatMap((s, slot) => {
+      if (s.lagMs === null) return [];
+      const before = d.rows[i - 1];
+      const ends = r.finished - (before?.finished ?? 0);
+      const others = r.slots.reduce((sum, o, j) => (j === slot ? sum : sum + o.matches), 0);
+      return [{ t: r.t, slot, lagMs: s.lagMs, matches: s.matches, others, ends }];
+    }),
+  );
+  if (samples.length === 0) return [];
+  const over = samples.filter((s) => s.lagMs > 50);
+  return [
+    '## Event-loop lag',
+    '',
+    `${over.length} of ${samples.length} samples over 50 ms. The highest:`,
+    '',
+    '| At, s | Slot | Lag p99 ms | Matches on it | On the other slot | Matches ended in this sample |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...[...samples]
+      .sort((a, b) => b.lagMs - a.lagMs)
+      .slice(0, 15)
+      .map(
+        (s) =>
+          `| ${s.t.toFixed(0)} | ${s.slot} | ${n(s.lagMs)} | ${s.matches} | ${s.others} | ${s.ends} |`,
+      ),
+    '',
+  ];
 }
 
 const failedCall = (c: TimedCall): boolean => c.status === 0 || c.status >= 400;
