@@ -1,0 +1,86 @@
+name: Virtual iPhone
+# The browser game in Safari of the iPhone simulator (packages/client/e2e-phone/iphone.ts), against a server on the same
+# Mac, never the live one. About 30 minutes, so weekly and on demand, never on a pull request. Apart from «Virtual
+# phones»: GitHub may give no Mac for hours.
+on:
+  schedule:
+    - cron: '20 11 * * 2'
+  workflow_dispatch:
+concurrency:
+  group: phones-iphone-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # A Mac is free only for a public repository; a scheduled run's event may not say which it is, so GitHub is asked.
+  free:
+    runs-on: ubuntu-latest
+    outputs:
+      private: ${{ steps.repo.outputs.private }}
+    steps:
+      - id: repo
+        run: echo "private=$(gh api "repos/$GITHUB_REPOSITORY" -q .private)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+  safari:
+    needs: free
+    if: needs.free.outputs.private == 'false'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rollisle/client exec playwright install chromium
+        timeout-minutes: 12
+      - name: Start the phone and the game
+        run: |
+          mkdir -p packages/client/test-results/iphone
+          device=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0));
+            const phones = Object.keys(devices).filter((r) => r.includes("iOS")).sort().reverse()
+              .flatMap((r) => devices[r]).filter((d) => /^iPhone \d+ Pro$/.test(d.name));
+            if (!phones[0]) throw new Error("no iPhone simulator");
+            console.log(phones[0].udid);')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+          nohup node packages/client/e2e-phone/stand.ts > packages/client/test-results/iphone/stand.log 2>&1 &
+          xcrun simctl bootstatus "$device"
+          for _ in $(seq 90); do curl -sf -o /dev/null http://localhost:4173 && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:4173 || { tail -30 packages/client/test-results/iphone/stand.log; exit 1; }
+          # Safari's first-run tip lies over the page and takes the touches: it is shown here and gone with Safari.
+          xcrun simctl openurl "$device" http://localhost:4173
+          sleep 15
+          xcrun simctl io "$device" screenshot packages/client/test-results/iphone/first-run.png
+          xcrun simctl terminate "$device" com.apple.mobilesafari
+          sudo safaridriver --enable
+          # Outside a WebDriver session too, Safari lets itself be driven only when this is on.
+          xcrun simctl spawn "$device" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool true
+      - name: Play
+        working-directory: packages/client
+        run: |
+          set -o pipefail
+          node e2e-phone/iphone.ts "$DEVICE" 2>&1 | tee test-results/iphone/test.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-iphone
+          path: packages/client/test-results/iphone/
+  shots:
+    needs: safari
+    if: ${{ !cancelled() && needs.safari.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: phones
+      - run: zip -qr phones-iphone.zip phones && gh release upload apps-trial --clobber phones-iphone.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

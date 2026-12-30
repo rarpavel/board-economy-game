@@ -34,7 +34,9 @@ Not covered: a 40-minute match without a crash and its memory (row 5), and the s
 - `install`: «Додати Rollisle на екран», the icon, the game without the address bar, a notice that opens it. On a page at `localhost` Chrome makes a shortcut and not an app of its own, so that difference stays for a real phone.
 - `match`: a friend's link, a whole match, the screen stays on, 30 s and 2 min away and back.
 
-It is not a real phone: smoothness, memory, a maker's battery saver and an iPhone are not covered. Row 4 of the checklist still needs the phones.
+`.github/workflows/phones-iphone.yml` («Virtual iPhone», Tuesdays and on demand) plays the same game in Safari of the iPhone simulator: `packages/client/e2e-phone/iphone.ts`, pictures in `phones-iphone.zip` of the same release. It shows a friend's link for a new player and a whole match to its results. The buttons are pressed by a script in the page, not by a touch, because the touches of Safari's driver do not reach a page there. It does not show notices, the screen lock, coming back to the match or the game on the home screen.
+
+Neither is a real phone: smoothness, memory, a maker's battery saver and notices on an iPhone are not covered. Row 4 of the checklist still needs the phones.
 
 ## In the code
 `packages/client/phone-check/`, built after the client into `dist/phone-check/` by `pnpm --filter @rollisle/client build` (`vite.phone-check.config.ts`). The board's sequence is the one of the bench (`bench/runDiorama.ts`). On the dev server: `/phone-check/index.html`, `?seconds=N` for a short run.
